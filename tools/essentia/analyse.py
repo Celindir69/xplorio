@@ -69,7 +69,7 @@ MUSICNN_SECONDS = 45
 MUSICNN_HOP = 187
 CRASH = 'analysis crashed (file damaged or too large?)'
 CRASH_OLD = 'Analyse abgest\u00fcrzt (Datei besch\u00e4digt oder zu gro\u00df?)'   # written by earlier versions
-FFMPEG_PATHS = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg']   # in case it is not in PATH (e.g. from cron)
+FFMPEG_PATHS = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/local/bin/ffmpeg']   # Homebrew, MacPorts   # in case it is not in PATH (e.g. from cron)
 
 
 def find_ffmpeg(arg):
@@ -172,19 +172,25 @@ def cutoff(parts, rate):
     acc, frames = None, 0
     for a in parts:
         m = a.astype(np.float64).mean(axis=1) / 2147483648.0
-        for i in range(0, len(m) - n, n // 2):
-            x = m[i:i + n]
-            if np.max(np.abs(x)) < 1e-4:          # silence: says nothing about the spectrum
-                continue
-            p = np.abs(np.fft.rfft(x * win)) ** 2
-            acc = p if acc is None else acc + p
-            frames += 1
+        if len(m) <= n:
+            continue
+        idx = np.arange(0, len(m) - n, n // 2)
+        fr = np.lib.stride_tricks.sliding_window_view(m, n)[idx]          # all frames at once
+        fr = fr[np.max(np.abs(fr), axis=1) >= 1e-4]                       # silence says nothing about the spectrum
+        if not len(fr):
+            continue
+        p = (np.abs(np.fft.rfft(fr * win, axis=1)) ** 2).sum(axis=0)
+        acc = p if acc is None else acc + p
+        frames += len(fr)
     if acc is None or frames < 8:
         return 0
-    freqs = np.fft.rfftfreq(n, 1.0 / rate)
     band = 250.0
+    bins = n / float(rate)                                                # bins per Hz
     edges = np.arange(0, rate / 2, band)
-    lvl = np.array([10 * np.log10(acc[(freqs >= e) & (freqs < e + band)].mean() / frames + 1e-30) for e in edges])
+    starts = np.minimum((edges * bins).astype(int), len(acc) - 1)
+    sums = np.add.reduceat(acc, starts)
+    counts = np.diff(np.append(starts, len(acc)))
+    lvl = 10 * np.log10(sums / np.maximum(counts, 1) / frames + 1e-30)
     top = rate / 2 - 1000
     for k, f in enumerate(edges):
         if f < 12000 or f > top:
@@ -446,6 +452,14 @@ def worker_init(folder, seconds, profile=False, max_minutes=0, marks='', ffmpeg=
     W['es'] = es
     W['seconds'] = seconds
     W['profile'] = profile
+    W['folder'] = folder
+
+
+def load_models():
+    """the models, only once a file needs the full analysis (the quick checks of older files need none)"""
+    if W.get('rhythm'):
+        return
+    es, folder = W['es'], W['folder']
     W['rhythm'] = es.RhythmExtractor2013(method='degara')
     W['key'] = es.KeyExtractor(profileType='edma')
     W['resample'] = es.Resample(inputSampleRate=SR, outputSampleRate=SR_MODEL, quality=4)
@@ -538,6 +552,7 @@ def analyse_file(rec, path, use_ffmpeg=False):
             return rec
     try:
         es = W['es']
+        load_models()
         tt, t0 = {}, [time.time()]
         def lap(name):
             if W['profile']:
@@ -770,7 +785,8 @@ def main():
     ap.add_argument('--out', default='essentia.jsonl', help='result file (default: essentia.jsonl)')
     ap.add_argument('--models', default=os.path.expanduser('~/.cache/mx-essentia'), help='folder for the models')
     ap.add_argument('--seconds', type=int, default=120, help='listen to only this many seconds from the middle (0 = whole track)')
-    ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 4) // 4), help='parallel processes')
+    ap.add_argument('--jobs', type=int, default=None, help='parallel processes (default: a quarter of the cores, '
+                    'half when only the quick checks of older files are due)')
     ap.add_argument('--exclude', action='append', default=[], help='pattern for paths to skip, e.g. "*/Audiobooks/*"')
     ap.add_argument('--retry-errors', action='store_true', help='retry files that had errors')
     ap.add_argument('--prune', action='store_true', help='remove entries outside the given music folders '
@@ -794,6 +810,9 @@ def main():
                     help='upload the progress this often, only while the player is not playing '
                          '(default with --player 120, else 0 = only at the end)')
     a = ap.parse_args()
+    a.jobs_auto = a.jobs is None
+    if a.jobs is None:
+        a.jobs = max(1, (os.cpu_count() or 4) // 4)
     if not a.roots and not a.upload:
         ap.error('give music folders (or only --upload)')
     if a.prune and a.keep_missing:
@@ -851,6 +870,8 @@ def main():
             again = set(j[0] for j in todo)
             print('%d files recognised in a new location (file name and size), %d of them without a new analysis.'
                   % (len(moved), sum(1 for o in moved if o['p'] not in again)), flush=True)
+        if hr_only and not todo and a.jobs_auto:
+            a.jobs = max(a.jobs, (os.cpu_count() or 4) // 2)   # only the quick checks: no models, more at once
         todo += hr_only                       # after the new files: the quick check of older ones
         if a.limit:
             todo = todo[:a.limit]
