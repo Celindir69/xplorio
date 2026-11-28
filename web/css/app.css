@@ -48,6 +48,13 @@
   .qBadge.lossy, .qBadge.radio, .qBadge.stream { display:inline-block; color:var(--fg); opacity:.5; }
   /* where supported, the box hugs the capitals exactly: centered with any font (iOS showed the text too low) */
   @supports (text-box: trim-both cap alphabetic) { .qBadge { text-box:trim-both cap alphabetic; padding:.5em .7em; } }
+  /* signal path badge (signalpath.js): same shape as the quality badge, a tap shows the steps */
+  .pBadge { display:none; font-size:calc(2.5 * var(--vw)); font-weight:700; letter-spacing:.06em; line-height:1; cursor:pointer;
+    padding:.46em .7em .24em; border-radius:calc(1.2 * var(--vw)); border:1px solid currentColor; text-transform:uppercase; white-space:nowrap; }
+  .pBadge.bitperfect { display:inline-block; color:#4caf6e; }
+  .pBadge.altered { display:inline-block; color:var(--fg); opacity:.5; }
+  .pBadge.open { display:inline-block; color:var(--fg); opacity:.5; border-style:dashed; }
+  @supports (text-box: trim-both cap alphabetic) { .pBadge { text-box:trim-both cap alphabetic; padding:.5em .7em; } }
 
 #seekWrap { flex:0 0 auto; width:88%; margin-bottom:1.6vh; }
   #seekBar { width:100%; height:4px; background:rgba(var(--fg-rgb),.25);
@@ -602,7 +609,7 @@
     #mTechRow { justify-content:flex-start; }
     html:not(.stage) #mTechRow { flex-wrap:nowrap; }   /* pen stays on the line (next to the text) */
     html:not(.stage) #mTech { min-width:0; }   /* if too narrow, the text wraps, not the pen */
-    .qBadge { font-size:calc(1.9 * var(--vw)); }
+    .qBadge, .pBadge { font-size:calc(1.9 * var(--vw)); }
     #seekWrap { width:100%; margin-bottom:0; }
     #ctrl { margin-bottom:0; gap:calc(4 * var(--vw)); justify-content:center; width:100%; }
     .ctrlBtn.main svg { width:calc(10 * var(--vw)); height:calc(10 * var(--vw)); }
@@ -712,7 +719,7 @@ html.stage #mArtist { font-size:clamp(16px, 1.7vw, 28px); }
 html.stage #mAlbum  { font-size:clamp(14px, 1.35vw, 22px); }
 html.stage #mTech   { font-size:clamp(11px, 1vw, 15px); }
 html.stage #mGenre  { font-size:clamp(11px, 1vw, 15px); }
-html.stage .qBadge  { font-size:clamp(10px, .85vw, 13px); }
+html.stage .qBadge, html.stage .pBadge { font-size:clamp(10px, .85vw, 13px); }
 html.stage #mTechRow { justify-content:flex-start; }
 html.stage #seekWrap { grid-row:3; grid-column:1 / -1; width:100%; margin:1.8vh 0 0 0; }
 html.stage #seekTimes { font-size:13px; margin-top:6px; }
@@ -1481,6 +1488,21 @@ html.remoteVol #vSlider { pointer-events:none; }
 .amSheetBtn { flex:1; max-width:10em; font:inherit; padding:.6em 1em; border-radius:999px; border:1px solid rgba(255,255,255,.3);
   background:transparent; color:#fff; cursor:pointer; }
 .amSheetBtn.ok { background:#fff; border-color:transparent; color:#111; font-weight:600; }
+
+/* signal path panel (signalpath.js): the steps from the file to the sound output */
+#spSheet { position:fixed; z-index:21; left:50%; bottom:max(env(safe-area-inset-bottom,0px), 24px); transform:translate(-50%, 20px);
+  opacity:0; pointer-events:none; width:min(92%, 30em); max-height:80vh; overflow-y:auto; box-sizing:border-box; padding:1em 1.2em;
+  border-radius:14px; background:rgba(30,30,30,.97); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); color:#fff; font-size:15px; transition:opacity .25s, transform .25s; }
+#spSheet.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+.spHead { font-weight:700; text-align:center; margin-bottom:.6em; }
+.spSteps { list-style:none; margin:0; padding:0; }
+.spStep { display:flex; gap:.7em; align-items:baseline; padding:.3em 0; line-height:1.35; }
+.spMark { flex:0 0 1.1em; text-align:center; font-weight:700; }
+.spStep.ok .spMark { color:#4caf6e; }
+.spStep.bad .spMark { color:#e0a030; }
+.spStep.open .spMark, .spStep.info .spMark { opacity:.6; }
+.spSum { margin-top:.8em; font-size:.9em; opacity:.8; line-height:1.4; }
+.spBtns { display:flex; justify-content:center; margin-top:.9em; }
 
 /* library check, duplicate tracks: album heading with pen, one line per group (title, why, Keep), files below */
 .ckDupTrHead { display:flex; align-items:center; justify-content:space-between; gap:calc(2 * var(--vw)); }

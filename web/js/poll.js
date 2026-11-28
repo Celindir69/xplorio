@@ -67,6 +67,7 @@ function bitrateAttach(st) {
 function paintQuality(st) {
   qualityState = st;
   var inp = typeof rotelInput === 'function' ? rotelInput() : null;   /* other input on the amplifier: its name instead of the format */
+  if (typeof spHide === 'function' && (st.vinyl || st.trackType === 'input' || inp)) spHide();   /* no MPD signal path to show */
   if (st.vinyl) { mTech.dataset.key = ''; mTech.textContent = vinylNowTech(st.vinyl); mBadge.textContent = ''; mBadge.className = 'qBadge'; return; }   /* record on the turntable */
   if (st.trackType === 'input') { mTech.dataset.key = ''; mTech.textContent = ''; mBadge.textContent = ''; mBadge.className = 'qBadge'; return; }   /* large icon instead of cover */
   if (inp) { mTech.dataset.key = ''; mTech.textContent = inp.name; mBadge.textContent = ''; mBadge.className = 'qBadge'; return; }
@@ -93,6 +94,7 @@ function paintQuality(st) {
   }
   mBadge.textContent = q.label;
   mBadge.className = 'qBadge' + (q.kind ? ' ' + q.kind : '');
+  if (typeof spAttach === 'function') { if (rq) spHide(); else spAttach(st); }   /* signal path badge (signalpath.js) */
 }
 function rgPick(on) {
   if (rgPicked === on) return;
