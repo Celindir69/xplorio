@@ -5,6 +5,9 @@
    switches those back on (their names: lastOn), else the first one (the system output). Pure helpers here, the service is in tag-service.js. Node 8, ES5 only. */
 var net = require('net');
 
+/* bitrate in kbit/s: lame and vorbis take kbit/s, opus bit/s ("auto"/"max": unknown) */
+function kbps(encoder, v) { var n = parseInt(v, 10) || 0; return encoder === 'opus' && n >= 1000 ? Math.round(n / 1000) : n; }
+
 /* audio_output blocks of mpd.conf -> [{type, name, port, enabled, encoder, bitrate, path, format}] */
 function confOutputs(text) {
   var out = [], re = /audio_output\s*\{([^}]*)\}/g, m;
@@ -18,7 +21,7 @@ function confOutputs(text) {
       if (k) o[k[1].toLowerCase()] = k[2];
     });
     out.push({type: o.type || '', name: o.name || '', port: parseInt(o.port, 10) || 8000, enabled: o.enabled !== 'no', encoder: o.encoder || 'lame',
-              bitrate: parseInt(o.bitrate, 10) || 0, path: o.path || '', format: o.format || ''});   /* path, format: fifo output (vumeter.js) */
+              bitrate: kbps(o.encoder, o.bitrate), path: o.path || '', format: o.format || ''});   /* path, format: fifo output (vumeter.js) */
   }
   return out;
 }

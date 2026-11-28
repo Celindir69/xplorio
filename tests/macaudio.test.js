@@ -233,3 +233,23 @@ ta('USB DAC off and on again: the playing output is opened again once; others an
     });
   });
 });
+
+t('stream to the phone: format read, rewritten in its block, offered by MPD\'s encoders', function(){
+  var c = CONF + 'audio_output {\n  type            "httpd"\n  name            "Mobile"\n  encoder         "lame"\n  bitrate         "192"\n  format          "44100:16:2"\n  port            "8000"\n  enabled         "no"\n}\n';
+  assert.strictEqual(ma.streamFormat(CONF), null);                 /* no stream output */
+  assert.strictEqual(ma.streamFormat(c), 'mp3');
+  var o = ma.writeStream(c, 'opus');
+  assert.strictEqual(ma.streamFormat(o), 'opus');
+  assert.ok(/encoder\s+"opus"\n\s+bitrate\s+"160000"\n\s+format\s+"48000:16:2"\n\}/.test(o));
+  assert.ok(o.indexOf('port            "8000"') > 0 && o.indexOf(CONF) === 0);   /* the rest stays */
+  assert.strictEqual((o.match(/encoder/g) || []).length, 1);
+  assert.strictEqual(ma.streamFormat(ma.writeStream(o, 'mp3hq')), 'mp3hq');
+  assert.ok(!/bitrate/.test(ma.writeStream(o, 'mp3hq')));             /* VBR: quality only */
+  assert.strictEqual(ma.streamFormat(ma.writeStream(o, 'flac')), 'flac');
+  var back = ma.writeStream(ma.writeStream(c, 'flac'), 'mp3');
+  assert.strictEqual(ma.streamFormat(back), 'mp3');
+  assert.strictEqual(ma.writeStream(back, 'mp3'), back);             /* same again: unchanged, MPD does not restart */
+  assert.deepStrictEqual(ma.streamsOf('Encoder plugins:\n null vorbis opus lame wave flac\n\nArchive plugins:\n zzip'), ['mp3', 'mp3hq', 'opus', 'flac']);
+  assert.deepStrictEqual(ma.streamsOf('Encoder plugins:\n null lame\nArchive plugins: zzip'), ['mp3', 'mp3hq']);
+  assert.deepStrictEqual(ma.streamsOf(''), []);
+});

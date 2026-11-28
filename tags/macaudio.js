@@ -132,6 +132,45 @@ function writeBuffer(text, kib) {
   return t.replace(/\n*$/, '\n') + 'audio_buffer_size "' + kib + '"\n';
 }
 
+/* format of the stream to the phone (the httpd output "Mobile" that make-app.sh adds; Xplorio > headphones button).
+   mp3: as set up (192 kbit/s); mp3hq: LAME VBR V0 (about 245 kbit/s); opus: 160 kbit/s in Ogg (MPD makes it 48 kHz);
+   flac: lossless in CD quality (about 900 kbit/s). Offered only what MPD's encoders allow (mpd --version) */
+var STREAMS = {
+  mp3:   {encoder: 'lame', lines: ['bitrate         "192"'], format: '44100:16:2'},
+  mp3hq: {encoder: 'lame', lines: ['quality         "0"'], format: '44100:16:2'},
+  opus:  {encoder: 'opus', lines: ['bitrate         "160000"'], format: '48000:16:2'},
+  flac:  {encoder: 'flac', lines: ['compression     "5"'], format: '44100:16:2'}
+};
+var STREAM_KEYS = ['mp3', 'mp3hq', 'opus', 'flac'];
+var STREAM_SET = /^[ \t]*(encoder|bitrate|quality|compression|format)[ \t]+[^\n]*\n?/gm;
+function streamBlock(text) { return blocks(text).filter(function(b){ return b.type === 'httpd'; })[0] || null; }
+/* the stream's format as one of STREAM_KEYS, '' = something else (set by hand), null = no stream output */
+function streamFormat(text) {
+  var b = streamBlock(text);
+  if (!b) return null;
+  var body = text.slice(b.start, b.end);
+  function val(k) { var x = new RegExp('^\\s*' + k + '\\s+"([^"]*)"', 'm').exec(body); return x ? x[1] : ''; }
+  var enc = val('encoder') || 'vorbis';
+  if (enc === 'lame') return val('quality') === '0' && !val('bitrate') ? 'mp3hq' : val('bitrate') === '192' && !val('quality') ? 'mp3' : '';
+  if (enc === 'opus') return 'opus';
+  if (enc === 'flac') return 'flac';
+  return '';
+}
+function writeStream(text, key) {
+  var b = streamBlock(text), f = STREAMS[key];
+  if (!b || !f) return text;
+  var body = text.slice(b.start, b.end).replace(STREAM_SET, '');
+  var set = ['  encoder         "' + f.encoder + '"'].concat(f.lines.map(function(l){ return '  ' + l; }), ['  format          "' + f.format + '"']).join('\n') + '\n';
+  body = body.replace(/\}([ \t]*\n?)$/, set + '}$1');
+  return text.slice(0, b.start) + body + text.slice(b.end);
+}
+/* which STREAM_KEYS MPD can encode: "Encoder plugins:" of mpd --version */
+function streamsOf(versionText) {
+  var m = /^\s*Encoder plugins:\s*\n?([\s\S]*?)(?:\n\s*\n|\n[A-Z][a-z]+ plugins:|$)/m.exec(String(versionText || ''));
+  var have = m ? m[1].replace(/[\[\]]/g, ' ') : '';
+  return STREAM_KEYS.filter(function(k){ return new RegExp('(^|\\s)' + STREAMS[k].encoder + '(\\s|$)').test(have); });
+}
+
 /* replaygain_missing_preamp (dB) of mpd.conf: gain for everything without ReplayGain tags (radio, streaming, untagged
    files) while ReplayGain is on. Tagged files are levelled to about -18 LUFS, streams are usually much louder.
    0 = MPD's default (unchanged). The wrongly named "replay_gain_missing_preamp" of an earlier version, which MPD
@@ -180,7 +219,7 @@ MacAudio.prototype.status = function(cb) {
     var confText = self.conf();
     function done(list) {
       self.ffmpegOk(function(ff){
-      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, bufferKib: bufferSize(confText), buffers: BUFFERS, exclusive: list.some(function(o){ return o.hog; }), fixedVolume: list.some(function(o){ return o.fixed; }),
+      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS, exclusive: list.some(function(o){ return o.hog; }), fixedVolume: list.some(function(o){ return o.fixed; }),
                 dop: list.some(function(o){ return o.dop; }), managed: managed, busy: self.busy});
       });
     }
@@ -217,7 +256,13 @@ MacAudio.prototype.ffmpegOk = function(cb) {
   var self = this;
   if (this.ffmpeg !== undefined) return cb(this.ffmpeg);
   if (!this.o.decoders) return cb(false);
-  this.o.decoders(function(e, text){ self.ffmpeg = !e && ffmpegDecodes(text); cb(self.ffmpeg); });
+  this.o.decoders(function(e, text){ self.ffmpeg = !e && ffmpegDecodes(text); self.encoders = e ? [] : streamsOf(text); cb(self.ffmpeg); });
+};
+/* format of the stream to the phone (one of STREAM_KEYS that MPD can encode): mpd.conf, MPD restarts */
+MacAudio.prototype.setStream = function(key, cb) {
+  if (STREAM_KEYS.indexOf(key) < 0 || (this.encoders && this.encoders.indexOf(key) < 0)) return cb(new Error('value'));
+  if (streamFormat(this.conf()) === null) return cb(new Error('output'));
+  this.change(function(t){ return writeStream(t, key); }, cb);
 };
 
 /* DSD through ffmpeg on/off: mpd.conf, MPD restarts */
@@ -335,4 +380,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {MacAudio: MacAudio, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};

@@ -3514,6 +3514,10 @@ function doMacAudio(body, cb) {
     if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
     return macAudio.setDsd(!!body.on, function(e){ answer(e); });
   }
+  if (body.action === 'audioStream') {
+    if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
+    return macAudio.setStream(String(body.stream || ''), function(e){ answer(e); });
+  }
   if (body.action === 'audioBuffer') {
     if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
     return macAudio.setBuffer(parseInt(body.kib, 10) || 0, function(e){ answer(e); });

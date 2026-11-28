@@ -164,6 +164,15 @@ function msAudioCard() {
       c.appendChild(br);
       c.appendChild(histEl('div', 'syNote', msBufferTime(a.bufferKib || 4096)));
       c.appendChild(histEl('div', 'syNote', T('mac.audioBufferNote')));
+      if (a.stream !== null && a.stream !== undefined && (a.streams || []).length > 1) {   /* stream to the phone (headphones button) */
+        var sr = histEl('div', 'msSetRow');
+        sr.appendChild(histEl('div', 'msSetLabel', T('mac.audioStream')));
+        sr.appendChild(pbChips(a.streams.map(function(k){ return [k, T('mac.audioStream.' + k)]; }), a.stream, function(v){
+          if (!msAudioBusy) msAudioSend({action: 'audioStream', stream: v}, 'mac.tidalSaved');
+        }));
+        c.appendChild(sr);
+        c.appendChild(histEl('div', 'syNote', T('mac.audioStreamNote')));
+      }
       c = cc;
     }
   } else if (!msAudioMsg) c.appendChild(browseNote(T('hist.loading')));
