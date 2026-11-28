@@ -9,6 +9,7 @@
 var fs = require('fs');
 var moodtags = require('./moodtags.js');
 var jsonl = require('./jsonl.js');
+var hiresauth = require('./hiresauth.js');
 
 var PROB = 0.6;                  /* from this probability on a mood counts */
 var RELOAD_CHECK_MS = 10000;     /* check at most this often whether the file is new */
@@ -39,6 +40,7 @@ function Entry(o, intern) {
   if (st.length > STYLES_MAX) st = st.sort(function(a, b){ return b[1] - a[1]; }).slice(0, STYLES_MAX);
   this.styles = st.map(function(x){ return [intern(String(x[0])), +x[1]]; });
   this.nomix = o.nomix === 1 || o.nomix === true;           /* NoMix in the comment tag (nomix.js) */
+  this.hr = hiresauth.fromLine(o.hr);                       /* real quality of a lossless file (hiresauth.js), else null */
   this._c = null;                                           /* classify cache */
 }
 
@@ -90,6 +92,20 @@ Store.prototype.get = function(ar, ti, al) {
     for (var i = 0; i < list.length; i++) if (String(list[i].al || '').toLowerCase() === a) return list[i];
   }
   return list[0];
+};
+
+/* real quality (hiresauth.js) of the analysed file with this sample rate and bit depth: of several versions of a track
+   (CD and hi-res, same artist and title) the one that is this file. format: MPD's "96000:24:2"; null = none analysed */
+Store.prototype.hrFor = function(ar, ti, format) {
+  this.reload();
+  var list = this.byKey[moodtags.trackKey(ar, ti)];
+  if (!list) return null;
+  var f = String(format || '').split(':'), rate = parseInt(f[0], 10) || 0, bits = parseInt(f[1], 10) || 0;
+  for (var i = 0; i < list.length; i++) {
+    var h = list[i].hr;
+    if (h && (!rate || !h.sr || h.sr === rate) && (!bits || !h.b || h.b === bits)) return h;
+  }
+  return null;
 };
 
 /* entry -> {mood, energy, style, bpm, key, dance, voice} in the mood tag vocabulary (once per file version) */

@@ -6,6 +6,7 @@ var fs   = require('fs');
 var path = require('path');
 var genres = require('./genres.js');
 var duplicates = require('./duplicates.js');
+var hiresauth = require('./hiresauth.js');
 var filecheck = require('./filecheck.js');
 
 var IMG_RE = /\.(jpe?g|png)$/i;
@@ -450,7 +451,7 @@ function analyze(songs, hasCover, audioOf, extra, done) {
   var each = eachIn(typeof done === 'function', extra.sliceMs === undefined ? SLICE_MS : extra.sliceMs);   /* sliceMs: tests */
   var ctx = extra.ctx && extra.ctx.songs === songs ? extra.ctx : grouping(songs);
   var dirs = ctx.dirs, order = ctx.order.slice();
-  var res = {songs: songs.length, albums: order.length, noCover: [], albumArtist: [], albumName: [], yearMixed: [], noTrack: [], noTags: [], tagText: [], gaps: [], dupTracks: [], spelling: [], mixedQuality: [],
+  var res = {songs: songs.length, albums: order.length, noCover: [], albumArtist: [], albumName: [], yearMixed: [], noTrack: [], noTags: [], tagText: [], gaps: [], dupTracks: [], spelling: [], mixedQuality: [], hiresAuth: [],
              dsfTags: [], coverQuality: [], folderName: []};
   var forGenres = [], verOf = {};
   var albumsOf = ctx.albumsOf, albumOrder = ctx.albumOrder;   /* duplicate tracks: per album, disc folders ("CD2") together with their album */
@@ -512,6 +513,8 @@ function analyze(songs, hasCover, audioOf, extra, done) {
     }
     var mq = mixedQuality(list);
     if (mq) res.mixedQuality.push(merge(base, merge(mq, {files: files()})));
+    var ha = hiresauth.album(list, extra.hrOf || function(s){ var e = audioOf && audioOf(s); return e && e.hr; });                  /* real quality from the audio analysis (hiresauth.js) */
+    if (ha) res.hiresAuth.push(merge(base, merge(ha, {files: files()})));
   }, versionsAndDups);
   }
   function versionsAndDups() {
