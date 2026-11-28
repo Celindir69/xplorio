@@ -587,6 +587,11 @@ function msEssentiaCard(d) {
 /* analysis on this Mac (POST /mac/analysis, tags/essentiarun.js): {} = state, {action: start|stop|check}, {nightly}.
    While it runs the state is asked every 5 s */
 var MS_ANA_ERRORS = {python: 'mac.anaErrPython', script: 'mac.anaErrScript', roots: 'mac.anaErrRoots', running: 'mac.anaRunning', start: 'mac.anaErrStart', busy: 'mac.anaBusyRg', clean: 'mac.anaErrClean'};
+/* minutes -> "45 min", "2 h", "10 h 58 min" */
+function msDuration(min) {
+  var m = Math.max(1, Math.round(+min || 0)), h = Math.floor(m / 60);
+  return h ? h + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min';
+}
 function msAnaSend(body, okText) {
   var seq = msSeq;
   if (Object.keys(body).length) body.token = msToken();
@@ -639,8 +644,8 @@ function msAnaPart(c) {
     kv.appendChild(histEl('span', 'syK', T('mac.essState')));
     var txt;
     var est = !p.done && p.total && (a.perFile || 10) * p.total / 60;   /* before the first progress: from the last run */
-    if (a.running) txt = p.total ? T('mac.anaProgress', {n: p.done || 0, m: p.total}) + (p.minutesLeft !== undefined && p.done ? ' · ' + T('mac.anaLeft', {min: p.minutesLeft})
-      : est ? ' · ' + T('mac.anaEstimate', {t: est >= 90 ? Math.round(est / 60) + ' h' : Math.max(1, Math.round(est)) + ' min'}) : '')
+    if (a.running) txt = p.total ? T('mac.anaProgress', {n: p.done || 0, m: p.total}) + (p.minutesLeft !== undefined && p.done ? ' · ' + T('mac.anaLeft', {t: msDuration(p.minutesLeft)})
+      : est ? ' · ' + T('mac.anaEstimate', {t: msDuration(est)}) : '')
       : p.found !== undefined ? T('mac.anaNone2')
       : T('mac.anaPreparing');
     else if (a.lastEnd) txt = T('mac.anaLast', {date: langDate(a.lastEnd), n: a.lastAnalysed || 0}) + (a.lastError ? ' · ' + T('mac.anaStopped') : '');

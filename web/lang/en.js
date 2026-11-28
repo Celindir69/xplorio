@@ -706,7 +706,7 @@ langRegister('en', 'English', {
   'mac.anaInstallNew': 'On newer Macs with Homebrew:',
   'mac.anaCheck': 'Look again',
   'mac.anaProgress': '{n} of {m} analysed',
-  'mac.anaLeft': 'about {min} min left',
+  'mac.anaLeft': 'about {t} left',
   'mac.anaEstimate': 'estimated about {t}',
   'mac.anaNone2': 'Nothing new to analyse.',
   'mac.anaPreparing': 'Preparing (loading models, scanning folders) …',
