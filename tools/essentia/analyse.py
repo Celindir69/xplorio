@@ -18,6 +18,10 @@ Intel Mac with macOS 14: Python 3.13 and pip install "essentia-tensorflow==2.1b6
 The script downloads the pretrained models (about 100 MB) itself on the first run.
 Optional ffmpeg (brew install ffmpeg): reads files on which Essentia fails or crashes. Once it is set up,
 "python3 analyse.py --retry-errors …" catches up on the files that failed so far.
+Also checks lossless files for their real quality ("hr" in each line, for the library check on the player):
+bit depth only padded (24 bit holding 16), hi-res upsampled from CD, or made from an MP3/AAC (estimates from the
+spectrum, except the padding, which is exact). Reads three 10 s excerpts at the file's own rate, with ffmpeg if present.
+Files already analysed get only this check on the next run (fast, no models).
 Models: CC BY-NC-SA 4.0 (non-commercial only), https://essentia.upf.edu/models
 """
 import argparse
@@ -82,6 +86,144 @@ def ffmpeg_load(ffmpeg, path):
     if r.returncode != 0 and len(audio) < SR * 5:
         raise RuntimeError('ffmpeg: ' + (r.stderr.decode('utf-8', 'replace').strip().splitlines() or ['error'])[-1][:150])
     return audio
+
+
+# ---------- Real quality of lossless files ("hr") ----------
+
+HR_VERSION = 1
+LOSSLESS_EXT = {'.flac', '.wav', '.aif', '.aiff', '.m4a', '.alac', '.wv', '.ape'}
+HR_EXCERPT = 10                  # seconds per excerpt, three of them (at 25, 50 and 75 % of the track)
+HR_WHOLE_MAX = 30_000_000        # without ffmpeg Essentia reads the whole file: at most this many samples per channel
+HR_CLIFF_DB = 25                 # a drop this deep within half a kHz, with nothing louder above, is a filter
+
+
+def needs_hr(path):
+    return os.path.splitext(path)[1].lower() in LOSSLESS_EXT
+
+
+def file_format(path):
+    """-> (sample rate, bits, channels, seconds, lossless?) from the file's header (mutagen)"""
+    import mutagen
+    f = mutagen.File(path)
+    if f is None or not f.info:
+        return 0, 0, 0, 0.0, False
+    i = f.info
+    codec = str(getattr(i, 'codec', '') or '').lower()
+    lossless = not codec or codec == 'alac' or path.lower().endswith(('.flac', '.wav', '.aif', '.aiff', '.wv', '.ape', '.alac'))
+    if path.lower().endswith(('.m4a', '.mp4')) and codec != 'alac':
+        lossless = False
+    return (int(getattr(i, 'sample_rate', 0) or 0), int(getattr(i, 'bits_per_sample', 0) or 0),
+            int(getattr(i, 'channels', 0) or 0), float(getattr(i, 'length', 0) or 0), lossless)
+
+
+def hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds):
+    """three excerpts as 32-bit integers at the file's own rate, [frames x channels] each"""
+    import numpy as np
+    out = []
+    starts = [seconds * q for q in (0.25, 0.5, 0.75)] if seconds > HR_EXCERPT * 4 else [0]
+    for st in starts:
+        r = subprocess.run([ffmpeg, '-v', 'error', '-nostdin', '-ss', '%.2f' % st, '-t', str(HR_EXCERPT), '-i', path, '-vn',
+                            '-f', 's32le', '-acodec', 'pcm_s32le', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+        a = np.frombuffer(r.stdout, dtype='<i4')
+        if chans > 1:
+            a = a[:len(a) // chans * chans].reshape(-1, chans)
+        else:
+            a = a.reshape(-1, 1)
+        if len(a):
+            out.append(a)
+    return out
+
+
+def hr_excerpts_essentia(path, rate, chans, seconds):
+    """without ffmpeg: Essentia's AudioLoader (whole file, own rate, float exact for up to 24 bit) -> same shape"""
+    import numpy as np
+    if seconds * rate > HR_WHOLE_MAX:
+        return None
+    import essentia.standard as es
+    audio = es.AudioLoader(filename=path)()[0]
+    a = np.round(np.asarray(audio, dtype=np.float64) * 2147483648.0).astype(np.int64)
+    n = len(a)
+    if n > HR_EXCERPT * rate * 4:
+        return [a[int(n * q):int(n * q) + HR_EXCERPT * rate] for q in (0.25, 0.5, 0.75)]
+    return [a]
+
+
+def used_bits(parts):
+    """bits really in use, from 32-bit samples: 32 minus the lowest bits that are zero in every sample; 0 = silence"""
+    import numpy as np
+    acc = 0
+    for a in parts:
+        acc |= int(np.bitwise_or.reduce(np.abs(a.astype(np.int64)).ravel())) if a.size else 0
+    if not acc:
+        return 0
+    tz = (acc & -acc).bit_length() - 1
+    return 32 - tz
+
+
+def cutoff(parts, rate):
+    """frequency (Hz) at which the music stops behind a steep filter, 0 = none (natural roll-off)"""
+    import numpy as np
+    n = 4096
+    while n * 44100 < 8192 * rate:
+        n *= 2
+    win = np.hanning(n)
+    acc, frames = None, 0
+    for a in parts:
+        m = a.astype(np.float64).mean(axis=1) / 2147483648.0
+        for i in range(0, len(m) - n, n // 2):
+            x = m[i:i + n]
+            if np.max(np.abs(x)) < 1e-4:          # silence: says nothing about the spectrum
+                continue
+            p = np.abs(np.fft.rfft(x * win)) ** 2
+            acc = p if acc is None else acc + p
+            frames += 1
+    if acc is None or frames < 8:
+        return 0
+    freqs = np.fft.rfftfreq(n, 1.0 / rate)
+    band = 250.0
+    edges = np.arange(0, rate / 2, band)
+    lvl = np.array([10 * np.log10(acc[(freqs >= e) & (freqs < e + band)].mean() / frames + 1e-30) for e in edges])
+    top = rate / 2 - 1000
+    for k, f in enumerate(edges):
+        if f < 12000 or f > top:
+            continue
+        below = lvl[(edges >= f - 1500) & (edges < f)]
+        above = lvl[(edges >= f + 500) & (edges <= top)]
+        if not len(below) or not len(above):
+            continue
+        if np.median(below) - np.max(above) >= HR_CLIFF_DB:
+            return int(f)
+    return 0
+
+
+def hires_check(path, ffmpeg=''):
+    """-> {'v', 'sr', 'b', 'eb' (bits in use), 'cut' (Hz, 0 = none)}; {'v', 'na': 1} for lossy m4a; {'v', 'err'}"""
+    rec = {'v': HR_VERSION}
+    try:
+        rate, bits, chans, seconds, lossless = file_format(path)
+        if not lossless:
+            rec['na'] = 1
+            return rec
+        if not rate or not chans:
+            rec['err'] = 'format unknown'
+            return rec
+        rec.update({'sr': rate, 'b': bits})
+        parts = hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds) if ffmpeg else hr_excerpts_essentia(path, rate, chans, seconds)
+        if not parts:
+            rec['err'] = 'too long without ffmpeg' if parts is None else 'not readable'
+            return rec
+        rec['eb'] = used_bits(parts)
+        rec['cut'] = cutoff(parts, rate)
+    except Exception as e:
+        rec['err'] = (str(e) or e.__class__.__name__)[:120]
+    return rec
+
+
+def hires_only(job):
+    """an analysed file without the quality check: only the check, the rest of its line stays"""
+    rec = dict(job[4])
+    rec['hr'] = hires_check(job[0], W.get('ffmpeg', ''))
+    return rec
 
 
 def head_path(model):
@@ -235,7 +377,9 @@ def mean_rows(a):
 
 
 def analyse(job):
-    path, size, mtime, use_ffmpeg = job
+    path, size, mtime, use_ffmpeg = job[:4]
+    if len(job) > 4 and job[4]:
+        return hires_only(job)
     rec = {'v': VERSION, 'p': path, 'sz': size, 'mt': mtime}
     # marker per process: if the process crashes on this file (Essentia/TensorFlow), the main process knows which one
     mark = os.path.join(W['marks'], str(os.getpid())) if W.get('marks') else ''
@@ -287,6 +431,8 @@ def analyse_file(rec, path, use_ffmpeg=False):
     rec.update({'ar': ar, 'ti': ti, 'al': al})
     if has_nomix(path):
         rec['nomix'] = 1
+    if needs_hr(path):
+        rec['hr'] = hires_check(path, W.get('ffmpeg', ''))
     lim = W.get('max_minutes') or 0
     if lim:
         ln = length_of(path)                           # the whole file is loaded: very long recordings blow the memory
@@ -583,7 +729,7 @@ def main():
             k = (os.path.basename(q), o.get('sz'))
             if k not in by_name or (o.get('v') == VERSION and not o.get('err')):   # prefer a current, error-free one
                 by_name[k] = q
-        present, todo, moved = set(), [], []
+        present, todo, moved, hr_only = set(), [], [], []
         for p, size, mtime in find_files(roots, a.exclude):
             present.add(p)
             o = done.get(p)
@@ -594,6 +740,8 @@ def main():
                     done[p] = o
                     moved.append(o)
             if o and o.get('sz') == size and o.get('mt') == mtime and o.get('v') == VERSION and not (a.retry_errors and o.get('err') and not o.get('skip')):
+                if not o.get('err') and needs_hr(p) and (o.get('hr') or {}).get('v') != HR_VERSION:
+                    hr_only.append((p, size, mtime, False, o))     # analysed before the quality check existed: only that
                 continue
             # after a crash read with ffmpeg right away, else it crashes again
             todo.append((p, size, mtime, bool(ffmpeg and o and o.get('err') in (CRASH, CRASH_OLD))))
@@ -604,9 +752,12 @@ def main():
             again = set(j[0] for j in todo)
             print('%d files recognised in a new location (file name and size), %d of them without a new analysis.'
                   % (len(moved), sum(1 for o in moved if o['p'] not in again)), flush=True)
+        todo += hr_only                       # after the new files: the quick check of older ones
         if a.limit:
             todo = todo[:a.limit]
         print('%d audio files found, %d to analyse (%d processes).' % (len(present), len(todo), a.jobs), flush=True)
+        if hr_only:
+            print('%d of them only need the quality check (lossless files analysed before it existed).' % len(hr_only), flush=True)
         if todo:
             t0, n, errs, skips, prof = time.time(), 0, 0, 0, {}
             marks = a.out + '.laeuft'
@@ -696,8 +847,10 @@ def main():
                                         continue
                                     if ffmpeg and not j[3] and j[0] not in ff_tried:   # once more on its own, with ffmpeg
                                         ff_tried.add(j[0])
-                                        solo.append((j[0], j[1], j[2], True))
+                                        solo.append((j[0], j[1], j[2], True) + tuple(j[4:]))
                                         queue = [q for q in queue if q[0] != j[0]]
+                                    elif len(j) > 4 and j[4]:   # only the quality check crashed: the analysis stays
+                                        handle(f, dict(j[4], hr={'v': HR_VERSION, 'err': CRASH}))
                                     else:
                                         handle(f, {'v': VERSION, 'p': j[0], 'sz': j[1], 'mt': j[2], 'err': CRASH})
                             else:

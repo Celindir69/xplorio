@@ -18,6 +18,7 @@ var CHECK_CATS = [
   {key: 'splitAlbums', name: T('check.cat.splitAlbums'), hint: T('check.cat.splitAlbumsHint')},
   {key: 'dupTracks', name: T('check.cat.dupTracks'), hint: T('check.cat.dupTracksHint')},
   {key: 'mixedQuality', name: T('check.cat.mixedQuality'), hint: T('check.cat.mixedQualityHint')},
+  {key: 'hiresAuth', name: T('check.cat.hiresAuth'), hint: T('check.cat.hiresAuthHint')},
   {key: 'albumName', name: T('check.cat.albumName'), hint: T('check.cat.albumNameHint')},
   {key: 'year', name: T('check.cat.year'), hint: T('check.cat.yearHint')},
   {key: 'noTrack', name: T('check.cat.noTrack'), hint: T('check.cat.noTrackHint')},
@@ -32,7 +33,7 @@ var CHECK_CATS = [
   {key: 'genreMerge', name: T('check.cat.genreMerge'), hint: T('check.cat.genreMergeHint')},
   {key: 'genreConflict', name: T('check.cat.genreConflict'), hint: T('check.cat.genreConflictHint')}
 ];
-var CHECK_KEEPABLE = {genreConflict: 1, genreMerge: 1, genreMissing: 1, duplicates: 1, splitAlbums: 1, year: 1, albumName: 1, spelling: 1, mixedQuality: 1,
+var CHECK_KEEPABLE = {genreConflict: 1, genreMerge: 1, genreMissing: 1, duplicates: 1, splitAlbums: 1, year: 1, albumName: 1, spelling: 1, mixedQuality: 1, hiresAuth: 1,
                       coverQuality: 1, folderName: 1, tagText: 1, hiddenKeys: 1};   /* categories with "Keep" */
 var checkGenreOk = {};                                   /* genre suggestions marked "keep" (tag service genre-ok.json), see checkKeepOf */
 var CHECK_CHEVRON = '<svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>';
@@ -344,6 +345,7 @@ function checkFill(box, cat, list) {
       else if (cat.key === 'artistFix') box.insertBefore(checkArtistFixRow(list[shown]), moreRow);
       else if (cat.key === 'spelling') box.insertBefore(checkSpellingRow(list[shown], false), moreRow);
       else if (cat.key === 'mixedQuality') checkQualityRows(list[shown], false).forEach(function(el){ box.insertBefore(el, moreRow); });
+      else if (cat.key === 'hiresAuth') checkHiresRows(list[shown], false).forEach(function(el){ box.insertBefore(el, moreRow); });
       else if (cat.key === 'duplicates') checkDupRows(list[shown]).forEach(function(el){ box.insertBefore(el, moreRow); });
       else if (cat.key === 'splitAlbums') checkSplitRows(list[shown]).forEach(function(el){ box.insertBefore(el, moreRow); });
       else if (cat.key === 'dupTracks') checkDupTrackRows(list[shown]).forEach(function(el){ box.insertBefore(el, moreRow); });
@@ -375,6 +377,7 @@ function checkKeepOf(cat, it) {
   if (cat === 'year') return {k: 'year|' + it.dir, v: checkValuesKey(it.years)};  /* as long as the album keeps these years */
   if (cat === 'albumName') return {k: 'albumname|' + it.dir, v: checkValuesKey(it.names)};
   if (cat === 'mixedQuality') return {k: 'quality|' + it.dir, v: checkValuesKey(it.formats)};   /* as long as the formats stay */
+  if (cat === 'hiresAuth') return {k: 'hires|' + it.dir, v: checkHiresKey(it)};               /* as long as the same tracks are suspect */
   if (cat === 'coverQuality') return {k: 'cover|' + it.dir, v: it.image + ':' + it.why};   /* until the image changes */
   if (cat === 'folderName') return {k: 'folder|' + it.dir, v: it.folder};
   if (cat === 'tagText') return {k: 'tagtext|' + it.dir, v: checkTagTextKey(it)};   /* as long as these values stay */
@@ -445,7 +448,7 @@ function checkGenreButtons(row, cat, doneKey, it, files, kept) {
     if (cat === 'spelling') checkSpellingOthers(it).forEach(function(to){       /* another spelling instead of the suggestion */
       apply(T('check.spelling.use', {name: to}), T('check.fix.applyHint', {value: to}), to);
     });
-    btn(T('check.conflict.keep'), T(cat === 'genreMissing' ? 'check.conflict.keepNoneHint' : cat === 'mixedQuality' ? 'check.quality.keepHint' : CHECK_SIMPLE[cat] ? 'check.simple.keepHint'
+    btn(T('check.conflict.keep'), T(cat === 'genreMissing' ? 'check.conflict.keepNoneHint' : cat === 'mixedQuality' ? 'check.quality.keepHint' : cat === 'hiresAuth' ? 'check.hires.keepHint' : CHECK_SIMPLE[cat] ? 'check.simple.keepHint'
         : fix ? 'check.fix.keepHint' : 'check.conflict.keepHint'), function(b){ keep(true, b); });
   }
   row.classList.add('ckGenreRow');
@@ -504,6 +507,7 @@ function checkKeptSection(box, cat) {
     if (cat === 'tagText') return list.appendChild(checkTagTextRow(it, true));
     if (cat === 'hiddenKeys') return list.appendChild(checkHiddenRow(it, true));
     if (cat === 'mixedQuality') return checkQualityRows(it, true).forEach(function(el){ list.appendChild(el); });
+    if (cat === 'hiresAuth') return checkHiresRows(it, true).forEach(function(el){ list.appendChild(el); });
     if (CHECK_SIMPLE[cat]) return list.appendChild(checkSimpleRow(cat, it, true));
     list.appendChild(cat === 'genreMerge' ? checkGenreGroupRow(cat, it, true) : cat === 'genreMissing' ? checkGenreAlbumRow(cat, it, true) : checkConflictRow(it, true));
   });
@@ -794,6 +798,34 @@ function checkQualityRows(it, kept) {
   if (!kept) it.worse.forEach(function(f){
     var nr = f.track ? (f.disc ? f.disc + '-' : '') + (f.track < 10 ? '0' : '') + f.track + ' ' : '';   /* "03 Title", "2-03 Title" */
     rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name, format: f.format, seconds: f.seconds}, 'mixedQuality|'));
+  });
+  return rows;
+}
+
+/* ---------- Real quality (tag service hiresauth.js, from the audio analysis on the Mac) ---------- */
+/* head "Album · Artist", what was found ("2 tracks: 24 bit, only 16 in use") and Keep; below it one row per track with ▶ */
+function checkKhz(hz) { return langNum(Math.round(hz / 100) / 10); }
+function checkHiresWhy(f) {
+  if (f.why === 'padded') return T('check.hires.fPadded', {bits: f.bits, used: f.used});
+  if (f.why === 'upsampled') return T('check.hires.fUpsampled', {rate: checkKhz(f.rate), cut: checkKhz(f.cut)});
+  return T('check.hires.fLossy', {cut: checkKhz(f.cut)});
+}
+function checkHiresKey(it) { return (it.bad || []).map(function(f){ return f.why + ':' + f.uri.replace(/^.*\//, ''); }).sort().join('|').slice(0, 300); }
+function checkHiresRows(it, kept) {
+  var parts = ['padded', 'upsampled', 'lossy'].filter(function(w){ return it.why && it.why[w]; }).map(function(w){
+    return T('check.hires.' + w, {n: it.why[w]});
+  });
+  var head = document.createElement('div'); head.className = 'sRow ckGenreRow';
+  var meta = document.createElement('div'); meta.className = 'sMeta';
+  var ti = document.createElement('div'); ti.className = 'sTitle'; ti.textContent = it.name + (it.artist ? ' · ' + it.artist : '');
+  var su = document.createElement('div'); su.className = 'sSub';
+  su.textContent = parts.join(' · ') + ' · ' + T('check.hires.of', {n: checkNum(it.suspect), checked: checkNum(it.checked)}) + ' · ' + it.dir;
+  meta.appendChild(ti); meta.appendChild(su); head.appendChild(meta);
+  checkGenreButtons(head, 'hiresAuth', 'hiresAuth|' + it.dir, it, it.files, kept);
+  var rows = [head];
+  if (!kept) (it.bad || []).forEach(function(f){
+    var nr = f.track ? (f.disc ? f.disc + '-' : '') + (f.track < 10 ? '0' : '') + f.track + ' ' : '';
+    rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name + ' · ' + checkHiresWhy(f), format: f.format, seconds: f.seconds}, 'hiresAuth|', true));
   });
   return rows;
 }
@@ -1270,7 +1302,7 @@ function checkDupTrackRows(a) {
   });
   return rows;
 }
-function checkDupTrackFile(f, prefix) {                  /* prefix: done mark of the category, 'dupTracks|' by default */
+function checkDupTrackFile(f, prefix, noMove) {          /* prefix: done mark of the category, 'dupTracks|' by default; noMove: only ▶ */
   var key = (prefix || 'dupTracks|') + f.uri;
   var row = document.createElement('div'); row.className = 'sRow ckDupRow ckDupFile' + (checkDone[key] ? ' done' : '');
   var meta = document.createElement('div'); meta.className = 'sMeta';
@@ -1308,7 +1340,7 @@ function checkDupTrackFile(f, prefix) {                  /* prefix: done mark of
       msg.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
     }).catch(function(){ btn.disabled = false; msg.style.display = ''; msg.textContent = T('check.dup.error', {error: '?'}); });
   });
-  row.appendChild(btn);
+  if (!noMove) row.appendChild(btn);
   return row;
 }
 

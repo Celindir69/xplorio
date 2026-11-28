@@ -759,6 +759,7 @@ function checkCovers(songs, cand, cache, extra) {
   })();
   function finish() {
     /* in portions (libcheck SLICE_MS): the service keeps answering covers, lyrics and history meanwhile */
+    extra.hrOf = function(s){ return audioStore.hrFor(s.artist, s.title, s.format); };   /* real quality (hiresauth.js) */
     libcheck.analyze(songs, function(d){ return !noCover[d]; },
       function(s){ return audioStore.get(s.artist, s.title, s.album); }, extra, saved);
   }
