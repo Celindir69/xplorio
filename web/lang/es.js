@@ -704,7 +704,7 @@ langRegister('es', 'Español', {
   'mac.anaInstallNew': 'En Mac recientes con Homebrew:',
   'mac.anaCheck': 'Buscar de nuevo',
   'mac.anaProgress': '{n} de {m} analizadas',
-  'mac.anaLeft': 'quedan unos {min} min',
+  'mac.anaLeft': 'quedan unos {t}',
   'mac.anaEstimate': 'unos {t} estimados',
   'mac.anaNone2': 'Nada nuevo que analizar.',
   'mac.anaPreparing': 'Preparando (cargando modelos, recorriendo carpetas) …',
