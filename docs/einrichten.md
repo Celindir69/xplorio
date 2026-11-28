@@ -1052,7 +1052,10 @@ anderen Eingang (jemand daheim hört etwa Phono), sind Lautstärke und Ein/Aus i
 
 **Xplorio4Mac:** `make-app.sh` legt den Stream-Ausgang selbst an (MP3, nur für diesen Mac, aus, bis jemand mithört),
 wenn das installierte MPD den httpd-Ausgang und den Encoder lame kennt; sonst meldet es das beim Bauen. „Nur dieses
-Gerät“ schaltet die gerade gewählte Ausgabe des Macs aus, „Anlage“ schaltet genau diese wieder ein.
+Gerät“ schaltet die gerade gewählte Ausgabe des Macs aus, „Anlage“ schaltet genau diese wieder ein. Das Format des Streams
+lässt sich in den Mac-Einstellungen unter Audioausgabe → „Format fürs Handy“ wählen: MP3 192 (Vorgabe), MP3 hoch
+(VBR um 245 kbit/s), Opus (160 kbit/s) oder FLAC (verlustfrei, rund 900 kbit/s), je nachdem, welche Encoder das MPD
+kennt. MP3 spielt überall; Opus und FLAC als Live-Stream nicht in jedem Safari auf iOS.
 
 **Einrichten unter Volumio 4:** das Plugin „MPD HTTP & Icecast output“ ([mpd-output](https://github.com/foonerd/mpd-output))
 aus dem Plugin-Store installieren und in seinen Einstellungen den HTTP-Stream einschalten, am besten mit Encoder MP3
