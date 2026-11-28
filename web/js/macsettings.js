@@ -601,7 +601,13 @@ function msAnaSend(body, okText) {
     } else if (r && r.available === false) msAna = r;
     else { msAnaBad = true; if (r && r.error === 'auth') msAuthLost(); msAnaMsg = T(msErrKey(r && r.error)); }
     if (msData) msRender();
-  }).catch(function(){ if (seq === msSeq) { msAnaBad = true; msAnaMsg = T('mac.err.fs'); if (msData) msRender(); } });
+  }).catch(function(){
+    if (seq !== msSeq) return;
+    msAnaBad = true; msAnaMsg = T('mac.err.fs');
+    /* one answer missing (tag service busy): while a run is shown as running, keep asking, the next answer clears it */
+    if (msAna && msAna.running) msAnaTimer = setTimeout(function(){ if (seq === msSeq && overlayMacSettings.classList.contains('on')) msAnaSend({}); }, 5000);
+    if (msData) msRender();
+  });
 }
 /* "Clean up analysis": the counts first, then ask, then remove (backup essentia.jsonl.bak) */
 function msAnaCleaned(c, check) {
