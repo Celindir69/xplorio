@@ -21,7 +21,9 @@ Optional ffmpeg (brew install ffmpeg): reads files on which Essentia fails or cr
 Also checks lossless files for their real quality ("hr" in each line, for the library check on the player):
 bit depth only padded (24 bit holding 16), hi-res upsampled from CD, or made from an MP3/AAC (estimates from the
 spectrum, except the padding, which is exact). Reads three 10 s excerpts at the file's own rate, with ffmpeg if present.
-Files already analysed get only this check on the next run (fast, no models).
+Also measures how each track begins and ends ("ed": silence before and after the music, length of fade-in and
+fade-out), for the crossfade "Automatic" on the player: the overlap per transition follows the two tracks.
+Files already analysed get only these two checks on the next run (fast, no models).
 Models: CC BY-NC-SA 4.0 (non-commercial only), https://essentia.upf.edu/models
 """
 import argparse
@@ -219,10 +221,103 @@ def hires_check(path, ffmpeg=''):
     return rec
 
 
-def hires_only(job):
-    """an analysed file without the quality check: only the check, the rest of its line stays"""
+# ---------- How a track begins and ends ("ed") ----------
+
+ED_VERSION = 1
+ED_EDGE = 30                     # seconds at each end that are looked at
+ED_SILENT_DB = -60.0             # quieter than this (dBFS, 50 ms RMS) counts as silence
+ED_FADE_DB = 8.0                 # a fade: the level lies this far below the track's usual level
+ED_MAX = 20.0                    # longer silences and fades are capped
+
+
+def edge_levels(audio, sr):
+    """mono float audio -> loudness per 50 ms (dBFS RMS)"""
+    import numpy as np
+    hop = int(sr * 0.05)
+    n = len(audio) // hop
+    if n < 4:
+        return np.zeros(0)
+    fr = np.asarray(audio[:n * hop], dtype=np.float64).reshape(n, hop)
+    return 10 * np.log10(np.mean(fr * fr, axis=1) + 1e-12)
+
+
+def edges_of(head, tail, sr, ref=None):
+    """the first and last seconds of a track (mono float) -> {'v', 'li', 'lo', 'fi', 'fo'} in seconds:
+    silence before (li) and after (lo) the music, fade-in (fi) and fade-out (fo) length.
+    ref: the track's usual level (dBFS); else from the two edges themselves"""
+    import numpy as np
+    step = 0.05
+    a, b = edge_levels(head, sr), edge_levels(tail, sr)
+    rec = {'v': ED_VERSION}
+    loud_a, loud_b = np.where(a > ED_SILENT_DB)[0], np.where(b > ED_SILENT_DB)[0]
+    if not len(loud_a) or not len(loud_b):
+        rec['err'] = 'silent'
+        return rec
+    if ref is None:
+        both = np.concatenate([a[a > ED_SILENT_DB], b[b > ED_SILENT_DB]])
+        ref = float(np.percentile(both, 75))
+    level = ref - ED_FADE_DB
+
+    def smooth(x):
+        k = 20                                   # one second
+        return np.convolve(x, np.ones(k) / k, mode='same') if len(x) >= k else x
+    sa, sb = smooth(a), smooth(b)
+    start, end = loud_a[0], loud_b[-1]           # first and last frame with music
+    up = np.where(sa[start:] >= level)[0]
+    down = np.where(sb[:end + 1] >= level)[0]
+    rec['li'] = round(float(min(start * step, ED_MAX)), 2)
+    rec['lo'] = round(float(min((len(b) - 1 - end) * step, ED_MAX)), 2)
+    rec['fi'] = round(float(min((up[0] if len(up) else len(sa) - start) * step, ED_MAX)), 2)
+    rec['fo'] = round(float(min((end - down[-1] if len(down) else end) * step, ED_MAX)), 2)
+    return rec
+
+
+def edges_whole(audio, sr):
+    """from the whole track (the analysis has it loaded anyway)"""
+    import numpy as np
+    n = int(ED_EDGE * sr)
+    lv = edge_levels(audio, sr)
+    music = lv[lv > ED_SILENT_DB]
+    ref = float(np.percentile(music, 75)) if len(music) else None
+    return edges_of(audio[:n], audio[-n:] if len(audio) > n else audio, sr, ref)
+
+
+def edges_check(path, ffmpeg=''):
+    """only the two ends of a file: with ffmpeg just those seconds, else the whole file through Essentia"""
+    import numpy as np
+    try:
+        if ffmpeg:
+            def part(args):
+                r = subprocess.run([ffmpeg, '-v', 'error', '-nostdin'] + args + ['-i', path, '-vn', '-ac', '1', '-ar', str(SR),
+                                    '-f', 'f32le', '-'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+                return np.frombuffer(r.stdout, dtype=np.float32)
+            head = part(['-t', str(ED_EDGE)])
+            tail = part(['-sseof', '-%d' % ED_EDGE])
+            if len(head) < SR or len(tail) < SR:
+                return {'v': ED_VERSION, 'err': 'not readable'}
+            return edges_of(head, tail, SR)
+        import essentia.standard as es
+        audio = es.MonoLoader(filename=path, sampleRate=SR)()
+        if len(audio) < SR * 5:
+            return {'v': ED_VERSION, 'err': 'too short or not readable'}
+        return edges_whole(audio, SR)
+    except Exception as e:
+        return {'v': ED_VERSION, 'err': (str(e) or e.__class__.__name__)[:120]}
+
+
+def needs_extra(path, o):
+    """an analysed line without the checks of this version (quality for lossless files, the ends for all)"""
+    return (needs_hr(path) and (o.get('hr') or {}).get('v') != HR_VERSION) or (o.get('ed') or {}).get('v') != ED_VERSION
+
+
+def extras_only(job):
+    """an analysed file without the newer checks: only those, the rest of its line stays"""
     rec = dict(job[4])
-    rec['hr'] = hires_check(job[0], W.get('ffmpeg', ''))
+    ff = W.get('ffmpeg', '')
+    if needs_hr(job[0]) and (rec.get('hr') or {}).get('v') != HR_VERSION:
+        rec['hr'] = hires_check(job[0], ff)
+    if (rec.get('ed') or {}).get('v') != ED_VERSION:
+        rec['ed'] = edges_check(job[0], ff)
     return rec
 
 
@@ -379,7 +474,7 @@ def mean_rows(a):
 def analyse(job):
     path, size, mtime, use_ffmpeg = job[:4]
     if len(job) > 4 and job[4]:
-        return hires_only(job)
+        return extras_only(job)
     rec = {'v': VERSION, 'p': path, 'sz': size, 'mt': mtime}
     # marker per process: if the process crashes on this file (Essentia/TensorFlow), the main process knows which one
     mark = os.path.join(W['marks'], str(os.getpid())) if W.get('marks') else ''
@@ -456,6 +551,10 @@ def analyse_file(rec, path, use_ffmpeg=False):
             rec['err'] = 'too short or not readable'
             return rec
         rec['d'] = round(n / SR)
+        try:
+            rec['ed'] = edges_whole(audio, SR)         # before the middle is cut out
+        except Exception as e:
+            rec['ed'] = {'v': ED_VERSION, 'err': (str(e) or e.__class__.__name__)[:120]}
         sec = W['seconds']
         if sec and n > sec * SR:                       # the middle part is enough and saves time
             start = (n - sec * SR) // 2
@@ -740,8 +839,8 @@ def main():
                     done[p] = o
                     moved.append(o)
             if o and o.get('sz') == size and o.get('mt') == mtime and o.get('v') == VERSION and not (a.retry_errors and o.get('err') and not o.get('skip')):
-                if not o.get('err') and needs_hr(p) and (o.get('hr') or {}).get('v') != HR_VERSION:
-                    hr_only.append((p, size, mtime, False, o))     # analysed before the quality check existed: only that
+                if not o.get('err') and needs_extra(p, o):
+                    hr_only.append((p, size, mtime, False, o))     # analysed before the newer checks existed: only those
                 continue
             # after a crash read with ffmpeg right away, else it crashes again
             todo.append((p, size, mtime, bool(ffmpeg and o and o.get('err') in (CRASH, CRASH_OLD))))
@@ -757,7 +856,7 @@ def main():
             todo = todo[:a.limit]
         print('%d audio files found, %d to analyse (%d processes).' % (len(present), len(todo), a.jobs), flush=True)
         if hr_only:
-            print('%d of them only need the quality check (lossless files analysed before it existed).' % len(hr_only), flush=True)
+            print('%d of them only need the newer checks (quality, beginning and end; fast).' % len(hr_only), flush=True)
         if todo:
             t0, n, errs, skips, prof = time.time(), 0, 0, 0, {}
             marks = a.out + '.laeuft'
@@ -849,8 +948,8 @@ def main():
                                         ff_tried.add(j[0])
                                         solo.append((j[0], j[1], j[2], True) + tuple(j[4:]))
                                         queue = [q for q in queue if q[0] != j[0]]
-                                    elif len(j) > 4 and j[4]:   # only the quality check crashed: the analysis stays
-                                        handle(f, dict(j[4], hr={'v': HR_VERSION, 'err': CRASH}))
+                                    elif len(j) > 4 and j[4]:   # only the newer checks crashed: the analysis stays
+                                        handle(f, dict(j[4], hr={'v': HR_VERSION, 'err': CRASH}, ed={'v': ED_VERSION, 'err': CRASH}))
                                     else:
                                         handle(f, {'v': VERSION, 'p': j[0], 'sz': j[1], 'mt': j[2], 'err': CRASH})
                             else:

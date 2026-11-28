@@ -41,7 +41,15 @@ function Entry(o, intern) {
   this.styles = st.map(function(x){ return [intern(String(x[0])), +x[1]]; });
   this.nomix = o.nomix === 1 || o.nomix === true;           /* NoMix in the comment tag (nomix.js) */
   this.hr = hiresauth.fromLine(o.hr);                       /* real quality of a lossless file (hiresauth.js), else null */
+  this.ed = edgesOf(o.ed);                                  /* silence and fades at both ends (xfauto.js), else null */
   this._c = null;                                           /* classify cache */
+}
+
+/* "ed" of a line -> {li, lo, fi, fo} in seconds, or null (not measured, silent, error) */
+function edgesOf(ed) {
+  if (!ed || typeof ed !== 'object' || ed.err) return null;
+  function n(x) { return typeof x === 'number' && isFinite(x) && x >= 0 ? x : 0; }
+  return {li: n(ed.li), lo: n(ed.lo), fi: n(ed.fi), fo: n(ed.fo)};
 }
 
 function Store(file) {
@@ -172,4 +180,4 @@ function merge(lf, au) {
   return r.mood.length || r.energy !== null || r.style.length || r.bpm ? r : lf;
 }
 
-module.exports = {Store: Store, merge: merge, PROB: PROB};
+module.exports = {edgesOf: edgesOf, Store: Store, merge: merge, PROB: PROB};

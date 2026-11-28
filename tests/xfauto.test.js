@@ -79,4 +79,37 @@ t('Playback page: "Automatic" with seconds goes to xfauto; a fixed value switche
   });
   ctl.set({crossfadeAuto: true}, function(c){ assert.strictEqual(c, 400, 'automatic needs seconds'); });
 });
+
+/* ends measured by analyse.py on generated files: fades.flac (2 s silence, 4 s fade-in, 8 s fade-out, 3 s silence),
+   hard.flac (music to the last sample) */
+var FADES = {li: 2.05, lo: 3.15, fi: 1.65, fo: 3.2}, HARD = {li: 0, lo: 0, fi: 0, fo: 0};
+t('smart: silence plus an overlap as long as the fade; hard endings short; capped', function(){
+  assert.strictEqual(xfa.smart(HARD, HARD, 8), 2, 'hard end into a hard start: short blend');
+  assert.strictEqual(xfa.smart(HARD, HARD, 1), 1);
+  assert.strictEqual(xfa.smart(FADES, FADES, 5), Math.round(3.15 + 2.05 + 3.2));
+  assert.strictEqual(xfa.smart({lo: 0, fo: 12}, HARD, 5), 8, 'long fade-out: at most max(seconds, 8)');
+  assert.strictEqual(xfa.smart(HARD, {li: 0, fi: 6}, 5), 5, 'slow fade-in: up to the chosen seconds');
+  assert.strictEqual(xfa.smart({lo: 20, fo: 20}, {li: 20, fi: 0}, 5), xfa.SMART_MAX);
+  assert.strictEqual(xfa.smart(null, HARD, 5), null);
+});
+
+t('pick with the analysis: inside an album still 0, missing analysis keeps the seconds', function(){
+  var ed = function(s){ return s.ed || null; };
+  var a = {file: 'a', album: 'X', ed: FADES}, b = {file: 'b', album: 'Y', ed: HARD}, c = {file: 'c', album: 'Z'};
+  assert.strictEqual(xfa.pick(a, {file: 'a2', album: 'X', ed: HARD}, 5, ed), 0);
+  assert.strictEqual(xfa.pick(a, b, 5, ed), Math.round(3.15 + 0 + 3.2));
+  assert.strictEqual(xfa.pick(b, a, 5, ed), Math.round(0 + 2.05 + 2));
+  assert.strictEqual(xfa.pick(a, c, 5, ed), 5);
+  assert.strictEqual(xfa.pick(a, null, 5, ed), 5);
+});
+
+t('essentia.jsonl: ends read, errors and old lines without', function(){
+  var es = require('../tags/essentia.js');
+  assert.deepStrictEqual(es.edgesOf({v: 1, li: 2.05, lo: 3.15, fi: 1.65, fo: 3.2}), FADES);
+  assert.strictEqual(es.edgesOf({v: 1, err: 'silent'}), null);
+  assert.strictEqual(es.edgesOf(undefined), null);
+  var f = path.join(dir, 'e.jsonl');
+  fs.writeFileSync(f, JSON.stringify({v: 2, ar: 'A', ti: 'T', al: 'X', ed: {v: 1, li: 1, lo: 2, fi: 0, fo: 4}}) + '\n');
+  assert.deepStrictEqual(new es.Store(f).get('A', 'T', 'X').ed, {li: 1, lo: 2, fi: 0, fo: 4});
+});
 console.log(n + ' checks');

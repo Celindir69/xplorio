@@ -905,7 +905,7 @@ langRegister('en', 'English', {
   'pb.xfade': 'Transitions (crossfade)',
   'pb.xfadeBad': 'Please enter a whole number from 1 to 60 seconds.',
   'pb.xfadeNote': 'Fades the end of a track into the start of the next. Better off for albums without gaps between tracks (live, classical, DJ mixes).',
-  'pb.xfadeAutoNote': 'No crossfade within an album; crossfade when moving to another album and in mixes. Xplorio decides again at each transition.',
+  'pb.xfadeAutoNote': 'No crossfade within an album; crossfade when moving to another album and in mixes. With the audio analysis from the Mac, Xplorio fits the length to each transition: silence at the end and start is bridged, tracks that fade out blend longer, hard endings briefly. The seconds above are the measure and apply where the analysis is missing.',
   'pb.rg': 'Volume levelling (ReplayGain)',
   'pb.rg.off': 'Off',
   'pb.rg.track': 'Track',
