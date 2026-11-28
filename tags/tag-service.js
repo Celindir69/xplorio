@@ -2525,7 +2525,8 @@ var rgAuto = new rgauto.RgAuto({file: path.join(DATA_DIR, 'replaygain.json'), mp
   restore: playerIsMpd(),                               /* Mac: MPD forgets the mode on every start (Volumio keeps its own) */
   idle: function(onChange){ return rgauto.mpdIdle(MPD_HOST, MPD_PORT, function(connected){ onChange(connected); xfAuto.check(); watchPlayerSoon(); }); }});
 var xfauto = require('./xfauto.js');                    /* crossfade "Automatic": off inside an album, on for mixes */
-var xfAuto = new xfauto.XfAuto({file: path.join(DATA_DIR, 'crossfade.json'), mpd: mpdOne});
+var xfAuto = new xfauto.XfAuto({file: path.join(DATA_DIR, 'crossfade.json'), mpd: mpdOne,
+  edges: function(s){ var e = audioStore.get(s.artist, s.title, s.album); return e && e.ed; }});   /* length per transition from the analysis */
 var playCtl = new playback.Playback({mpd: mpdOne, rg: rgAuto, xf: xfAuto});
 /* gain for radio, streaming and files without ReplayGain tags (replaygain_missing_preamp), in every answer.
    On the Mac in its own mpd.conf (macaudio.js). With Volumio through the Xplorio plugin (XPLORIO_PLUGIN, set by the

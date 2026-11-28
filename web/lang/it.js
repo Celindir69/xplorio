@@ -903,7 +903,7 @@ langRegister('it', 'Italiano', {
   'pb.xfade': 'Transizioni (crossfade)',
   'pb.xfadeBad': 'Inserisci un numero intero da 1 a 60 secondi.',
   'pb.xfadeNote': 'Sfuma la fine di un brano nell\'inizio del successivo. Meglio disattivarlo per gli album senza pause tra i brani (live, classica, DJ mix).',
-  'pb.xfadeAutoNote': 'Nessuna dissolvenza all’interno di un album; dissolvenza passando a un altro album e nei mix. Xplorio decide di nuovo a ogni passaggio.',
+  'pb.xfadeAutoNote': 'Nessuna dissolvenza all’interno di un album; dissolvenza passando a un altro album e nei mix. Con l’analisi audio del Mac, Xplorio adatta la durata a ogni passaggio: il silenzio alla fine e all’inizio viene superato, i brani che sfumano si mescolano più a lungo, i finali netti brevemente. I secondi qui sopra sono la misura e valgono dove manca l’analisi.',
   'pb.rg': 'Livellamento del volume (ReplayGain)',
   'pb.rg.off': 'Off',
   'pb.rg.track': 'Brano',

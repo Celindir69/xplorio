@@ -903,7 +903,7 @@ langRegister('es', 'Español', {
   'pb.xfade': 'Transiciones (crossfade)',
   'pb.xfadeBad': 'Introduce un número entero de 1 a 60 segundos.',
   'pb.xfadeNote': 'Funde el final de una canción con el principio de la siguiente. Mejor desactivado para álbumes sin pausas entre canciones (directos, clásica, sesiones de DJ).',
-  'pb.xfadeAutoNote': 'Sin fundido dentro de un álbum; con fundido al pasar a otro álbum y en mezclas. Xplorio decide de nuevo en cada transición.',
+  'pb.xfadeAutoNote': 'Sin fundido dentro de un álbum; con fundido al pasar a otro álbum y en mezclas. Con el análisis de audio del Mac, Xplorio ajusta la duración a cada transición: salta el silencio al final y al principio, las canciones que se desvanecen se funden más tiempo y los finales bruscos, poco. Los segundos de arriba son la medida y se aplican donde falta el análisis.',
   'pb.rg': 'Nivelación de volumen (ReplayGain)',
   'pb.rg.off': 'Desactivada',
   'pb.rg.track': 'Canción',

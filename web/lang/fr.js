@@ -904,7 +904,7 @@ langRegister('fr', 'Français', {
   'pb.xfade': 'Transitions (fondu enchaîné)',
   'pb.xfadeBad': 'Saisis un nombre entier de 1 à 60 secondes.',
   'pb.xfadeNote': 'Fond la fin d\'un titre dans le début du suivant. Mieux vaut le désactiver pour les albums sans blanc entre les titres (live, classique, mix DJ).',
-  'pb.xfadeAutoNote': 'Pas de fondu à l’intérieur d’un album ; fondu au passage à un autre album et dans les mix. Xplorio décide à chaque transition.',
+  'pb.xfadeAutoNote': 'Pas de fondu à l’intérieur d’un album ; fondu au passage à un autre album et dans les mix. Avec l’analyse audio du Mac, Xplorio adapte la durée à chaque transition : le silence à la fin et au début est comblé, les titres qui s’éteignent en fondu se mélangent plus longtemps, les fins abruptes brièvement. Les secondes ci-dessus servent de mesure et s’appliquent là où l’analyse manque.',
   'pb.rg': 'Égalisation du volume (ReplayGain)',
   'pb.rg.off': 'Désactivée',
   'pb.rg.track': 'Titre',
