@@ -1,0 +1,159 @@
+/* Signal path in the player view: a small badge next to the quality badge ("Bit-perfect", "Verändert" or "Signalweg"),
+   a tap shows every step from the file to the sound output. Facts from the tag service (GET /signalpath, tags/signalpath.js),
+   judged here: spJudge is a pure function (tests/signalpath.test.js).
+   "Bit-perfect" means: Xplorio sees no step that changes the samples. What the DAC or the amplifier does afterwards,
+   Xplorio cannot see; the panel says so.
+   Classic script, shared global scope; load order see xplorio.html. */
+
+var SP_LOSSY = /\.(mp3|mp2|m4a|mp4|m4b|aac|ogg|oga|opus|wma)$/i;
+
+/* "96000:24:2" -> {rate: 96000, bits: '24', ch: 2}, "dsd64:2" -> {dsd: 64, ch: 2}, "48000:f:2" -> bits 'f' */
+function spAudio(a) {
+  var p = String(a || '').split(':'), d = /^dsd(\d+)$/i.exec(p[0] || '');
+  if (d) return {dsd: +d[1], ch: +p[1] || 0};
+  if (!/^\d+$/.test(p[0] || '')) return null;
+  return {rate: +p[0], bits: p[1] || '', ch: +p[2] || 0};
+}
+function spRate(hz) { return (Math.round(hz / 100) / 10) + ' kHz'; }
+function spBits(b) { return b === 'f' ? '32 bit float' : b + ' bit'; }
+
+/* facts -> {verdict: 'bitperfect' | 'altered' | 'open', steps: [{s: 'ok'|'bad'|'open'|'info', k: key, v: vars}]}, null = nothing to judge */
+function spJudge(f) {
+  if (!f || f.state === 'stop' || !f.outputs || !f.outputs.length) return null;
+  var a = spAudio(f.audio), steps = [];
+  if (!a) return null;
+  var dsd = !!a.dsd, ext = (/\.([a-z0-9]+)$/i.exec(f.file || '') || [])[1] || '';
+  function step(s, k, v) { steps.push({s: s, k: k, v: v || {}}); }
+
+  /* 1. the file and what the decoder makes of it */
+  var what = [ext.toUpperCase()].concat(dsd ? ['DSD' + a.dsd] : [spRate(a.rate), a.bits && a.bits !== 'f' && !SP_LOSSY.test(f.file) ? spBits(a.bits) : '']).filter(Boolean).join(' · ');
+  step('info', SP_LOSSY.test(f.file) ? 'sp.sourceLossy' : 'sp.source', {what: what});
+
+  /* 2. ReplayGain and normalization change the level, so every sample */
+  if (f.rgMode && f.rgMode !== 'off') {
+    if (f.gain && Math.abs(f.gain.db + (f.preamp || 0)) >= 0.01) step(dsd ? 'open' : 'bad', 'sp.rg', {db: qGainTextSafe(f.gain.db + (f.preamp || 0))});
+    else if (!f.gain && f.missingPreamp) step(dsd ? 'open' : 'bad', 'sp.rgMissing', {db: qGainTextSafe(f.missingPreamp)});
+    else step('ok', 'sp.rgNone');
+  } else step('ok', 'sp.rgOff');
+  if (f.normalization) step('bad', 'sp.norm');
+
+  /* 3. per sound output: format, DSD, volume, device */
+  f.outputs.forEach(function(o){
+    var fmt = String(o.format || f.outputFormat || '').split(':');
+    if (dsd) {
+      if (o.dop) step('ok', 'sp.dop', {name: o.name});
+      else step('bad', 'sp.dsdPcm', {name: o.name});
+    } else if (fmt[0]) {
+      var r = fmt[0], b = fmt[1] || '*';
+      if (r !== '*' && +r !== a.rate) step('bad', 'sp.resample', {from: spRate(a.rate), to: spRate(+r)});
+      if (b !== '*' && b !== a.bits) {
+        if (b === 'f' || a.bits === 'f') step('open', 'sp.float', {to: spBits(b)});
+        else if (+b < +a.bits) step('bad', 'sp.truncate', {from: spBits(a.bits), to: spBits(b)});
+        else step('ok', 'sp.pad', {from: spBits(a.bits), to: spBits(b)});
+      }
+      if ((r === '*' || +r === a.rate) && (b === '*' || b === a.bits)) step('ok', 'sp.noResample');
+    } else if (o.allowed) step('open', 'sp.allowed', {name: o.name});
+    else if (o.device !== null || f.confRead) step('ok', 'sp.noResample');
+
+    if (o.mixer === 'software') {
+      if (f.volume !== null && f.volume >= 0 && f.volume < 100) step(dsd ? 'open' : 'bad', 'sp.softVol', {v: f.volume});
+      else step('ok', 'sp.softVolFull');
+    } else if (o.mixer === 'hardware') step('ok', 'sp.hwVol');
+    else if (o.mixer === 'none' || o.mixer === 'null') step('ok', 'sp.fixedVol');
+    else step('open', 'sp.volUnknown');
+
+    if (o.type === 'osx') {
+      if (!o.device) step('open', 'sp.macSystem', {name: o.name});
+      else if (o.hog) step('ok', 'sp.macHog', {name: o.name});
+      else step('open', 'sp.macShared', {name: o.name});
+    } else if (o.type === 'alsa') {
+      if (/^hw:/.test(o.device || '')) step('ok', 'sp.alsaHw', {name: o.name, dev: o.device});
+      else step('open', 'sp.alsaPlug', {name: o.name, dev: o.device || '?'});
+    } else step('open', 'sp.mixed', {name: o.name});
+  });
+
+  if (f.crossfade > 0) step('info', 'sp.xfade', {s: f.crossfade});
+
+  var verdict = steps.some(function(x){ return x.s === 'bad'; }) ? 'altered' : steps.some(function(x){ return x.s === 'open'; }) ? 'open' : 'bitperfect';
+  return {verdict: verdict, steps: steps};
+}
+/* "+3.2 dB" / "−6.1 dB" (qGainText from quality.js if loaded) */
+function qGainTextSafe(db) {
+  if (typeof qGainText === 'function') return qGainText(db);
+  return (db > 0 ? '+' : db < 0 ? '−' : '') + Math.abs(Math.round(db * 10) / 10).toFixed(1) + ' dB';
+}
+
+/* ---------- page ---------- */
+var spState = {key: '', at: 0, facts: null, uri: null, busy: false};
+var SP_EVERY = 30000;            /* asked again while playing: output, mixer or Playback page may change */
+
+function spNorm(uri) { return String(uri || '').replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''); }
+
+/* from paintQuality: fetch the facts when the track or the volume changes, else every 30 s */
+function spAttach(st) {
+  var el = typeof document !== 'undefined' && document.getElementById('mPath');
+  if (!el) return;
+  var local = typeof TAGS !== 'undefined' && typeof isLocalTrack === 'function' && isLocalTrack(st);
+  if (!local) { spPaint(null); return; }
+  var key = st.uri + '|' + st.volume + '|' + st.status;
+  if (!spState.busy && (key !== spState.key || Date.now() - spState.at > SP_EVERY)) {
+    spState.key = key; spState.at = Date.now(); spState.busy = true;
+    var uri = st.uri;
+    withTimeout(fetch(TAGS + '/signalpath?uri=' + encodeURIComponent(uri)), 8000).then(function(r){ return r.json(); })
+      .then(function(j){
+        spState.busy = false;
+        spState.facts = j && j.ok ? j.path : null; spState.uri = uri;
+        if (qualityState) spPaint(qualityState);
+      }).catch(function(){ spState.busy = false; spState.facts = null; });
+  }
+  spPaint(st);
+}
+function spCurrent(st) {
+  var f = spState.facts;
+  if (!st || !f || spState.uri !== st.uri || spNorm(st.uri) !== f.file) return null;
+  return spJudge(f);
+}
+function spPaint(st) {
+  var el = document.getElementById('mPath');
+  if (!el) return;
+  var j = st ? spCurrent(st) : null;
+  el.className = 'pBadge' + (j ? ' ' + j.verdict : '');
+  el.textContent = j ? T('sp.badge.' + j.verdict) : '';
+  if (spSheet && spSheet.classList.contains('on')) spSheetFill(j);
+}
+/* stop the badge when the player shows something else (record, amplifier input, listening on this device) */
+function spHide() { spPaint(null); }
+
+var spSheet = null;
+var SP_MARK = {ok: '✓', bad: '✕', open: '?', info: '·'};
+function spSheetFill(j) {
+  var list = spSheet.querySelector('.spSteps'), sum = spSheet.querySelector('.spSum');
+  while (list.firstChild) list.removeChild(list.firstChild);
+  if (!j) { sum.textContent = T('sp.none'); return; }
+  j.steps.forEach(function(x){
+    var li = document.createElement('li'); li.className = 'spStep ' + x.s;
+    var m = document.createElement('span'); m.className = 'spMark'; m.textContent = SP_MARK[x.s];
+    var t = document.createElement('span'); t.className = 'spText'; t.textContent = T(x.k, x.v);
+    li.appendChild(m); li.appendChild(t); list.appendChild(li);
+  });
+  sum.textContent = T('sp.sum.' + j.verdict);
+}
+function spSheetShow() {
+  if (!spSheet) {
+    spSheet = document.createElement('div'); spSheet.id = 'spSheet';
+    spSheet.innerHTML = '<div class="spHead"></div><ul class="spSteps"></ul><div class="spSum"></div><div class="spBtns"><button class="amSheetBtn ok"></button></div>';
+    spSheet.querySelector('button').addEventListener('click', function(ev){ ev.stopPropagation(); spSheet.classList.remove('on'); });
+    spSheet.addEventListener('click', function(ev){ ev.stopPropagation(); });
+    document.body.appendChild(spSheet);
+  }
+  spSheet.querySelector('.spHead').textContent = T('sp.title');
+  spSheet.querySelector('button').textContent = T('amexport.close');
+  spSheetFill(qualityState ? spCurrent(qualityState) : null);
+  spSheet.classList.add('on');
+}
+(function(){
+  if (typeof document === 'undefined') return;
+  var el = document.getElementById('mPath');
+  if (el) el.addEventListener('click', function(ev){ ev.stopPropagation(); spSheetShow(); });
+  document.addEventListener('click', function(ev){ if (spSheet && spSheet.classList.contains('on') && !ev.target.closest('#spSheet, #mPath')) spSheet.classList.remove('on'); });
+})();

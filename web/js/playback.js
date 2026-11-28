@@ -48,6 +48,7 @@ function pbSet(body) {
     else if (r && (r.error === 'auth' || r.error === 'pwneeded') && typeof msErrKey === 'function') pbMsg = T(msErrKey(r.error));
     else pbMsg = T(r && r.error === 'restart' ? 'pb.rgMissingFail' : 'pb.error');
     if (body.replaygain !== undefined && typeof rgRefresh === 'function') rgRefresh();
+    if (typeof spState !== 'undefined') spState.at = 0;           /* signal path: ask again at the next poll */
     pbRender();
   }).catch(function(){ if (seq === pbSeq) { pbPreampBusy = false; pbMsg = T('pb.error'); pbRender(); } });
 }

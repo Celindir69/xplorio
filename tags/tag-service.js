@@ -2616,6 +2616,21 @@ function doReplayGain(query, cb) {
     fileRgTags(r.full, function(p){ done(p.ok ? null : new Error(p.error), p); });
   }, function(o){ cb(o.ok ? 200 : 503, o); });
 }
+/* GET /signalpath?uri=: what happens to the music between the file and the sound output (player view, badge
+   "Bit-perfect"): MPD status, outputs and mpd.conf, ReplayGain of this file (tags/signalpath.js; judged in the browser) */
+var signalpath = require('./signalpath.js');
+function doSignalPath(query, cb) {
+  var r = resolveUri(query.uri);
+  signalpath.collect({
+    fields: mpdOne,
+    lines: function(cmds, done){ remote.mpd(MPD_HOST, MPD_PORT, cmds, done); },
+    confText: function(){ try { return fs.readFileSync(MPD_CONF, 'utf8'); } catch (e) { return null; } },
+    normalization: function(){ return playback.normalization({mpdConf: MPD_CONF, volumioMpd: '/data/configuration/music_service/mpd/config.json'}); },
+    gain: r && !r.missing ? function(done){
+      playCtl.gain(function(fin){ fileRgTags(r.full, function(p){ fin(p.ok ? null : new Error(p.error), p); }); }, done);
+    } : null
+  }, function(o){ cb(o.ok ? 200 : 503, o); });
+}
 /* POST /applemusic {tracks: [{artist, title, album}]} or {items: [Xplorio items]} -> {ok, tracks: [{id, artist, title, album}], of}: Apple Music entries
    via the iTunes search (hidden test, tags/applemusic.js) */
 var applemusic = require('./applemusic.js');
@@ -3939,6 +3954,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/playback') return doPlaybackGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/bitrate') return doBitrate(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/mqa') return doMqa(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/signalpath') return doSignalPath(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/replaygain') return doReplayGain(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/sysinfo') return doSysinfo(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/warnings') return send(res, 200, sysWarn.list());
