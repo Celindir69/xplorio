@@ -514,6 +514,11 @@ function analyze(songs, hasCover, audioOf, extra, done) {
     var mq = mixedQuality(list);
     if (mq) res.mixedQuality.push(merge(base, merge(mq, {files: files()})));
     var ha = hiresauth.album(list, extra.hrOf || function(s){ var e = audioOf && audioOf(s); return e && e.hr; });                  /* real quality from the audio analysis (hiresauth.js) */
+    if (ha && ha.cd && extra.cdOf) {                                  /* checked against CD before: a match proves the CD copy */
+      var cdr = extra.cdOf(a, ha.cd);
+      if (cdr && cdr.status === 'match') ha = null;
+      else if (cdr && cdr.status !== 'queued' && cdr.status !== 'running') ha.cdRes = cdr;
+    }
     if (ha) res.hiresAuth.push(merge(base, merge(ha, {files: files()})));
   }, versionsAndDups);
   }

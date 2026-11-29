@@ -849,12 +849,56 @@ function checkHiresRows(it, kept) {
   checkGenreButtons(head, 'hiresAuth', 'hiresAuth|' + it.dir, it, it.files, kept);
   var left = (it.bad || []).filter(function(f){ return !checkDone['hiresAuth|' + f.uri]; });
   if (!kept && left.length) checkHiresMoveAll(head, left);
+  if (!kept && it.cd) checkCdButton(head, it);
   var rows = [head];
   if (!kept) (it.bad || []).forEach(function(f){
     var nr = f.track ? (f.disc ? f.disc + '-' : '') + (f.track < 10 ? '0' : '') + f.track + ' ' : '';
     rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name + ' · ' + checkHiresWhy(f), format: f.format, seconds: f.seconds}, 'hiresAuth|'));
   });
   return checkFoldTracks('hiresAuth|' + it.dir, rows);
+}
+/* "Check against CD" (tag service cdcheck.js, AccurateRip): only for albums that could be CD rips (it.cd: tracks per disc).
+   Runs on the tag service; the row shows the progress, a match greys the album out (gone after the next check) */
+var checkCdState = {};
+function checkCdText(st) {
+  if (!st) return '';
+  if (st.status === 'queued' || st.status === 'running') return T('check.cd.running', {n: st.done || 0, m: st.total || 0});
+  if (st.status === 'error') return T(st.error === 'ffmpeg' ? 'check.cd.noFfmpeg' : st.error === 'net' ? 'check.cd.noNet' : 'check.cd.error');
+  return T('check.cd.' + st.status, {n: st.matched || 0, m: st.total || 0, conf: st.conf || 0});
+}
+function checkCdButton(head, it) {
+  var box = head.querySelector('.ckGenreBtns'), sub = head.querySelector('.sSub');
+  if (!box || !sub) return;
+  var st = checkCdState[it.dir] || it.cdRes || null;
+  var line = document.createElement('div'); line.className = 'sSub ckCdLine';
+  sub.parentNode.insertBefore(line, sub.nextSibling);
+  var b = document.createElement('button'); b.className = 'ckBtn ckOkBtn';
+  b.textContent = T('check.cd.button'); b.title = T('check.cd.hint');
+  box.appendChild(b);
+  function show() {
+    line.textContent = checkCdText(st); line.style.display = st ? '' : 'none';
+    var busy = st && (st.status === 'queued' || st.status === 'running');
+    b.disabled = !!busy; b.style.display = st && st.status === 'match' ? 'none' : '';
+    if (st && st.status === 'match') head.classList.add('done');
+  }
+  function poll() {
+    if (!document.body.contains(line)) return;              /* list redrawn: the new row asks for itself */
+    tagGetJson('/cdcheck?dir=' + encodeURIComponent(it.dir)).then(function(r){
+      if (r && r.ok && r.state) { st = checkCdState[it.dir] = r.state; show(); }
+      if (st && (st.status === 'queued' || st.status === 'running')) setTimeout(poll, 2000);
+    }).catch(function(){ setTimeout(poll, 5000); });
+  }
+  b.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    b.disabled = true;
+    tagPostJson('/cdcheck', {dir: it.dir}).then(function(r){
+      if (!r || !r.ok) { b.disabled = false; showToast(T('check.cd.error')); return; }
+      st = checkCdState[it.dir] = r.state; show();
+      if (st && (st.status === 'queued' || st.status === 'running')) setTimeout(poll, 2000);
+    }).catch(function(){ b.disabled = false; showToast(T('check.cd.error')); });
+  });
+  show();
+  if (st && (st.status === 'queued' || st.status === 'running')) setTimeout(poll, 2000);
 }
 /* "Move" next to "Keep": every suspect track of the album still there into the trash folder at once (one by one: per track) */
 function checkHiresMoveAll(head, files) {
