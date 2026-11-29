@@ -302,6 +302,7 @@ langRegister('en', 'English', {
   'check.quality.keepHint': 'The mix is intended: do not show again',
   'check.cat.hiresAuth': 'Real quality: hi-res and lossless',
   'check.cat.hiresAuthHint': 'Lossless tracks whose quality is only on the label. “Only 16 bit in use” is certain (the lowest bits are zero everywhere). “Upsampled” and “from MP3/AAC” are estimates from the spectrum: the music stops behind a steep filter. Old tapes, vinyl transfers and some masterings can look alike. Based on the audio analysis on the Mac. “Move” puts the suspect tracks into the trash folder (all of them at the album, else one), “Keep” hides the album, ▶ plays a track.',
+  'check.tracks': {one: '1 track', other: '{n} tracks'},
   'check.hires.moveHint': {one: 'Move the suspect track to the trash folder', other: 'Move the {n} suspect tracks to the trash folder'},
   'check.hires.moveConfirm': 'Move {n} suspect tracks from\n\n{dir}\n\nto {to}?',
   'check.hires.moved': {one: '1 track moved', other: '{n} tracks moved'},

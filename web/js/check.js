@@ -799,6 +799,31 @@ function checkQualityRows(it, kept) {
     var nr = f.track ? (f.disc ? f.disc + '-' : '') + (f.track < 10 ? '0' : '') + f.track + ' ' : '';   /* "03 Title", "2-03 Title" */
     rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name, format: f.format, seconds: f.seconds}, 'mixedQuality|'));
   });
+  return checkFoldTracks('mixedQuality|' + it.dir, rows);
+}
+
+/* the track rows below an album head start folded: a line "3 tracks" under the album's text opens them (kept on redraw) */
+var checkTracksOpen = {};
+function checkFoldTracks(key, rows) {
+  var head = rows[0], tracks = rows.slice(1), meta = head.querySelector('.sMeta');
+  if (!tracks.length || !meta) return rows;
+  var open = !!checkTracksOpen[key];
+  var fold = document.createElement('div'); fold.className = 'ckFold' + (open ? ' open' : '');
+  fold.innerHTML = '<span></span>' + CHECK_CHEVRON;
+  fold.firstChild.textContent = T('check.tracks', {n: tracks.length});
+  fold.setAttribute('role', 'button'); fold.tabIndex = 0;
+  function show() { tracks.forEach(function(r){ r.style.display = open ? '' : 'none'; }); fold.classList.toggle('open', open); }
+  function toggle(ev) {
+    if (ev) { ev.stopPropagation(); if (ev.target.closest && ev.target.closest('button, .tagEditMini')) return; }
+    open = !open;
+    if (open) checkTracksOpen[key] = 1; else delete checkTracksOpen[key];
+    show();
+  }
+  fold.addEventListener('keydown', function(ev){ if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(ev); } });
+  meta.appendChild(fold);
+  meta.style.cursor = 'pointer';
+  meta.addEventListener('click', toggle);
+  show();
   return rows;
 }
 
@@ -829,7 +854,7 @@ function checkHiresRows(it, kept) {
     var nr = f.track ? (f.disc ? f.disc + '-' : '') + (f.track < 10 ? '0' : '') + f.track + ' ' : '';
     rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name + ' · ' + checkHiresWhy(f), format: f.format, seconds: f.seconds}, 'hiresAuth|'));
   });
-  return rows;
+  return checkFoldTracks('hiresAuth|' + it.dir, rows);
 }
 /* "Move" next to "Keep": every suspect track of the album still there into the trash folder at once (one by one: per track) */
 function checkHiresMoveAll(head, files) {
