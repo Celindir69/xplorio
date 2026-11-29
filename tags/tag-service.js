@@ -1031,6 +1031,7 @@ function doFileMove(body, cb) {
   if (!last || !last.dupTracks) return cb(200, {ok: false, error: 'not checked yet'});
   last.dupTracks.forEach(function(a){ a.groups.forEach(function(g){ g.files.forEach(function(f){ listed[f.uri] = 'dupTrack'; }); }); });
   (last.mixedQuality || []).forEach(function(a){ a.worse.forEach(function(f){ listed[f.uri] = listed[f.uri] || 'mixedQuality'; }); });   /* lossy tracks next to lossless ones */
+  (last.hiresAuth || []).forEach(function(a){ (a.bad || []).forEach(function(f){ listed[f.uri] = listed[f.uri] || 'hiresAuth'; }); });   /* not the quality the file claims */
   var bad = files.filter(function(f){ return !listed[f] || !dupFile(f); });
   if (bad.length) return cb(200, {ok: false, error: 'not listed by the check: ' + bad[0]});
   var moved = [];
@@ -1046,7 +1047,7 @@ function doFileMove(body, cb) {
     }
     moved.push({from: files[i], to: to});
     dupIgnore(duplicates.driveOf(files[i]));
-    markDone(last, ['dupTracks|' + files[i], 'mixedQuality|' + files[i]]);
+    markDone(last, ['dupTracks|' + files[i], 'mixedQuality|' + files[i], 'hiresAuth|' + files[i]]);
   }
   mpdForget(moved.map(function(m){ return path.dirname(m.from); }).filter(function(d, i, all){ return all.indexOf(d) === i; }), function(){});   /* their folders: MPD drops the files */
   trashNote(moved, function(f){ return listed[f]; });

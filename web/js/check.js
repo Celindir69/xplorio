@@ -822,12 +822,35 @@ function checkHiresRows(it, kept) {
   su.textContent = parts.join(' · ') + ' · ' + T('check.hires.of', {n: checkNum(it.suspect), checked: checkNum(it.checked)}) + ' · ' + it.dir;
   meta.appendChild(ti); meta.appendChild(su); head.appendChild(meta);
   checkGenreButtons(head, 'hiresAuth', 'hiresAuth|' + it.dir, it, it.files, kept);
+  var left = (it.bad || []).filter(function(f){ return !checkDone['hiresAuth|' + f.uri]; });
+  if (!kept && left.length) checkHiresMoveAll(head, left);
   var rows = [head];
   if (!kept) (it.bad || []).forEach(function(f){
     var nr = f.track ? (f.disc ? f.disc + '-' : '') + (f.track < 10 ? '0' : '') + f.track + ' ' : '';
-    rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name + ' · ' + checkHiresWhy(f), format: f.format, seconds: f.seconds}, 'hiresAuth|', true));
+    rows.push(checkDupTrackFile({uri: f.uri, name: nr + f.name + ' · ' + checkHiresWhy(f), format: f.format, seconds: f.seconds}, 'hiresAuth|'));
   });
   return rows;
+}
+/* "Move" next to "Keep": every suspect track of the album still there into the trash folder at once (one by one: per track) */
+function checkHiresMoveAll(head, files) {
+  var box = head.querySelector('.ckGenreBtns');
+  if (!box) return;
+  var b = document.createElement('button'); b.className = 'ckBtn ckOkBtn';
+  b.textContent = T('check.dup.move'); b.title = T('check.hires.moveHint', {n: files.length});
+  b.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    var dir = files[0].uri.replace(/\/[^\/]*$/, '');
+    if (!confirm(T('check.hires.moveConfirm', {n: files.length, dir: '/mnt/' + dir, to: '/mnt/' + checkDupTrashPath(dir)}))) return;
+    b.disabled = true;
+    var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
+    tagPostJson('/filemove', {files: files.map(function(f){ return f.uri; }), token: token}).then(function(r){
+      ((r && r.moved) || []).forEach(function(m){ checkDone['hiresAuth|' + m.from] = 1; });
+      if (r && r.ok) showToast(T('check.hires.moved', {n: r.moved.length}));
+      else showToast(r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'}));
+      if (checkShown && checkShown.res) checkRender(checkShown.res);
+    }).catch(function(){ b.disabled = false; showToast(T('check.dup.error', {error: '?'})); });
+  });
+  box.insertBefore(b, box.firstChild);
 }
 
 /* ---------- Year and album name not the same in all tracks: values found -> suggestion, "Apply" / "Keep" ---------- */
