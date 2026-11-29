@@ -760,6 +760,7 @@ function checkCovers(songs, cand, cache, extra) {
   function finish() {
     /* in portions (libcheck SLICE_MS): the service keeps answering covers, lyrics and history meanwhile */
     extra.hrOf = function(s){ return audioStore.hrFor(s.artist, s.title, s.format); };   /* real quality (hiresauth.js) */
+    extra.cdOf = function(dir, discs){ return cdCheck.state(dir, discs); };          /* checked against CD (cdcheck.js) */
     libcheck.analyze(songs, function(d){ return !noCover[d]; },
       function(s){ return audioStore.get(s.artist, s.title, s.album); }, extra, saved);
   }
@@ -1022,6 +1023,43 @@ function dupFile(rel) {
   try { if (!fs.statSync(p.full).isFile()) return null; } catch (e) { return null; }
   return p.full;
 }
+/* ---------- Check against CD (library check "Real quality", cdcheck.js): AccurateRip for albums suspected to come from MP3/AAC ---------- */
+/* POST /cdcheck {dir}: starts the check of an album listed by the last library check (with its discs, hiresauth.cdDiscs);
+   GET /cdcheck?dir=…: {ok, state: {status: queued|running|match|partial|nomatch|notfound|notcd|error, done, total, matched, conf}} */
+var cdcheck = require('./cdcheck.js');
+var cdCheck = new cdcheck.CdCheck({
+  root: MUSIC_ROOT, file: path.join(DATA_DIR, 'cdcheck.json'),
+  ffmpeg: cdcheck.findFfmpeg(process.env.FFMPEG, function(f){ try { return fs.statSync(f).isFile(); } catch (e) { return false; } }),
+  get: function(u, cb){
+    var done = false;
+    function end(e, st, buf) { if (!done) { done = true; cb(e, st, buf); } }
+    var rq = http.get(u, {headers: {'User-Agent': 'Xplorio'}}, function(r){
+      var parts = [], n = 0;
+      r.on('data', function(d){ n += d.length; if (n < 1048576) parts.push(d); });
+      r.on('end', function(){ end(null, r.statusCode, Buffer.concat(parts)); });
+      r.on('error', end);
+    });
+    rq.setTimeout(20000, function(){ rq.abort(); end(new Error('timeout')); });
+    rq.on('error', end);
+  }
+});
+function cdListed(dir) {
+  var last = readCheck();
+  return ((last && last.hiresAuth) || []).filter(function(a){ return a.dir === dir && a.cd; })[0] || null;
+}
+function doCdCheck(body, cb) {
+  var a = cdListed(String(body.dir || ''));
+  if (!a) return cb(200, {ok: false, error: 'not listed by the check'});
+  cb(200, {ok: true, state: cdCheck.state(a.dir, a.cd) || cdCheck.start(a.dir, a.cd)});
+}
+function doCdCheckGet(query, cb) {
+  var a = cdListed(String(query.dir || ''));
+  if (!a) return cb(200, {ok: false, error: 'not listed by the check'});
+  var st = cdCheck.state(a.dir, a.cd);
+  if (!st && cdCheck.last && cdCheck.last.dir === a.dir) st = cdCheck.last.res;      /* failed the last time (not kept) */
+  cb(200, {ok: true, state: st});
+}
+
 function doFileMove(body, cb) {
   if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
   var files = Array.isArray(body.files) ? body.files.map(String) : [];
@@ -3936,6 +3974,7 @@ function handle(req, res) {
   if (route.indexOf('/mac/') === 0) return doMac(req, res, route);
   if (req.method === 'GET' && route === '/stream')  return doStream(req, res);
   if (req.method === 'GET' && route === '/remote')  return doRemoteGet(function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/cdcheck') return doCdCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/vu')      return doVu(req, res);
   if (req.method === 'GET' && route === '/vustatus') return doVuStatus(function(c, o){ send(res, c, o); });
   /* tracks the AutoDJ plugin must never pick ("don't like", NoMix in the comment): {ok, files: ["USB/…", …]} */
@@ -3987,7 +4026,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
   if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
-  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
+  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;
   req.setEncoding('utf8');
   req.on('data', function(d){ data += d; if (data.length > MAX_BODY) { tooBig = true; req.destroy(); } });
@@ -3996,7 +4035,7 @@ function handle(req, res) {
     var body;
     try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
+    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
     try { fn(body || {}, function(c, o){ send(res, c, o); }); }
     catch (e) { console.error('request ' + route + ' failed: ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'}); }
   });

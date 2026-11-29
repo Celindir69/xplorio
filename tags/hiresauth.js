@@ -52,7 +52,26 @@ function album(list, hrOf) {
   });
   if (!out.length) return null;
   out.sort(function(a, b){ return a.disc - b.disc || a.track - b.track || (a.uri < b.uri ? -1 : 1); });
-  return {bad: out.slice(0, 50), suspect: out.length, checked: checked, why: why};
+  var res = {bad: out.slice(0, 50), suspect: out.length, checked: checked, why: why};
+  if (why.lossy) { var cd = cdDiscs(list); if (cd.discs) res.cd = cd.discs; else res.cdWhy = cd.why; }
+  return res;
 }
 
-module.exports = {fromLine: fromLine, verdict: verdict, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};
+/* can the album be looked up as CD rips (AccurateRip, cdcheck.js)? Every file lossless 44.1 kHz/16 bit stereo, per disc the
+   tracks 1..n without gaps or doubles -> {discs: [[uri in track order] per disc]} or {why: 'format' | 'tracks'} */
+function cdDiscs(list) {
+  function num(v) { var m = /^\s*(\d+)/.exec(v || ''); return m ? +m[1] : 0; }
+  if (!list.length || list.some(function(s){ var q = duplicates.quality([s]); return q.rank !== 2 || q.bits === 1 || s.format !== '44100:16:2'; })) return {why: 'format'};
+  var by = {};
+  list.forEach(function(s){ var d = num(s.disc) || 1; (by[d] = by[d] || []).push(s); });
+  var discs = [];
+  for (var d in by) {
+    var t = by[d].slice().sort(function(a, b){ return num(a.track) - num(b.track); });
+    if (t.length > 99 || t.some(function(s, i){ return num(s.track) !== i + 1; })) return {why: 'tracks'};
+    discs.push({d: +d, files: t.map(function(s){ return s.file; })});
+  }
+  discs.sort(function(a, b){ return a.d - b.d; });
+  return {discs: discs.map(function(x){ return x.files; })};
+}
+
+module.exports = {cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};
