@@ -300,6 +300,7 @@ langRegister('de', 'Deutsch', {
   'check.quality.keepHint': 'Die Mischung ist gewollt: nicht mehr anzeigen',
   'check.cat.hiresAuth': 'Echtheit: Hi-Res und verlustfrei',
   'check.cat.hiresAuthHint': 'Verlustfreie Titel, deren Qualität nur auf dem Etikett steht. „Nur 16 Bit genutzt“ ist sicher (die unteren Bits sind überall null). „Hochgerechnet“ und „aus MP3/AAC“ sind Schätzungen aus dem Frequenzbild: Die Musik endet hinter einem steilen Filter. Alte Bänder, Vinyl-Überspielungen und manche Masterings können ähnlich aussehen. Grundlage ist die Audio-Analyse auf dem Mac. „Verschieben“ legt die verdächtigen Titel in den Papierkorb-Ordner (beim Album alle, sonst einen), „Behalten“ blendet das Album aus, ▶ spielt einen Titel.',
+  'check.tracks': {one: '1 Titel', other: '{n} Titel'},
   'check.hires.moveHint': {one: 'Den verdächtigen Titel in den Papierkorb-Ordner verschieben', other: 'Die {n} verdächtigen Titel in den Papierkorb-Ordner verschieben'},
   'check.hires.moveConfirm': '{n} verdächtige Titel aus\n\n{dir}\n\nnach {to} verschieben?',
   'check.hires.moved': {one: '1 Titel verschoben', other: '{n} Titel verschoben'},

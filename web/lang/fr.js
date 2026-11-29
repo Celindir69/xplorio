@@ -301,6 +301,7 @@ langRegister('fr', 'Français', {
   'check.quality.keepHint': 'Le mélange est voulu : ne plus afficher',
   'check.cat.hiresAuth': 'Qualité réelle : hi-res et sans perte',
   'check.cat.hiresAuthHint': 'Titres sans perte dont la qualité n’existe que sur l’étiquette. « Seulement 16 bits utilisés » est certain (les bits de poids faible sont partout à zéro). « Suréchantillonné » et « issu d’un MP3/AAC » sont des estimations d’après le spectre : la musique s’arrête derrière un filtre raide. Les vieilles bandes, les transferts de vinyles et certains masterings peuvent y ressembler. Basé sur l’analyse audio du Mac. « Déplacer » met les titres suspects dans le dossier corbeille (tous au niveau de l’album, sinon un seul), « Garder » masque l’album, ▶ lit un titre.',
+  'check.tracks': {one: '1 titre', other: '{n} titres'},
   'check.hires.moveHint': {one: 'Déplacer le titre suspect dans le dossier corbeille', other: 'Déplacer les {n} titres suspects dans le dossier corbeille'},
   'check.hires.moveConfirm': 'Déplacer {n} titres suspects de\n\n{dir}\n\nvers {to} ?',
   'check.hires.moved': {one: '1 titre déplacé', other: '{n} titres déplacés'},

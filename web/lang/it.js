@@ -300,6 +300,7 @@ langRegister('it', 'Italiano', {
   'check.quality.keepHint': 'Il mix è voluto: non mostrare più',
   'check.cat.hiresAuth': 'Qualità reale: hi-res e lossless',
   'check.cat.hiresAuthHint': 'Brani lossless la cui qualità è solo sull’etichetta. «Solo 16 bit usati» è certo (i bit più bassi sono ovunque zero). «Sovracampionato» e «da MP3/AAC» sono stime dallo spettro: la musica finisce dietro un filtro ripido. Vecchi nastri, riversamenti da vinile e alcuni master possono sembrare simili. Basato sull’analisi audio del Mac. «Sposta» mette i brani sospetti nella cartella cestino (tutti a livello di album, altrimenti uno), «Mantieni» nasconde l’album, ▶ riproduce un brano.',
+  'check.tracks': {one: '1 brano', other: '{n} brani'},
   'check.hires.moveHint': {one: 'Sposta il brano sospetto nella cartella cestino', other: 'Sposta i {n} brani sospetti nella cartella cestino'},
   'check.hires.moveConfirm': 'Spostare {n} brani sospetti da\n\n{dir}\n\na {to}?',
   'check.hires.moved': {one: '1 brano spostato', other: '{n} brani spostati'},

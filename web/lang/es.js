@@ -300,6 +300,7 @@ langRegister('es', 'Español', {
   'check.quality.keepHint': 'La mezcla es intencionada: no volver a mostrar',
   'check.cat.hiresAuth': 'Calidad real: alta resolución y sin pérdida',
   'check.cat.hiresAuthHint': 'Pistas sin pérdida cuya calidad solo está en la etiqueta. «Solo 16 bits en uso» es seguro (los bits más bajos son cero en todas partes). «Remuestreado» y «de MP3/AAC» son estimaciones a partir del espectro: la música termina tras un filtro abrupto. Cintas antiguas, transferencias de vinilo y algunas masterizaciones pueden parecerse. Basado en el análisis de audio del Mac. «Mover» lleva las pistas sospechosas a la carpeta papelera (en el álbum todas, si no una), «Mantener» oculta el álbum, ▶ reproduce una pista.',
+  'check.tracks': {one: '1 pista', other: '{n} pistas'},
   'check.hires.moveHint': {one: 'Mover la pista sospechosa a la carpeta papelera', other: 'Mover las {n} pistas sospechosas a la carpeta papelera'},
   'check.hires.moveConfirm': '¿Mover {n} pistas sospechosas de\n\n{dir}\n\na {to}?',
   'check.hires.moved': {one: '1 pista movida', other: '{n} pistas movidas'},
