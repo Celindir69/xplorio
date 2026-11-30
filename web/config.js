@@ -13,6 +13,8 @@ window.APP_CONFIG = {
   M4A_LOSSLESS: true, /* classify m4a as lossless (ALAC); false = no badge for m4a (AAC would otherwise be misclassified) */
   VU_REF_DBFS: -8,    /* VU meter: level (dBFS RMS) the needle shows as 0 VU; lower = needles further right (docs/einrichten.md) */
   VU_NEEDLE: 'fast', /* VU meter: needle 'fast' or 'classic' (slow like a real VU meter, ~300 ms to the value) */
+  VU_RG_OFF_DB: 0,    /* VU meter: dB added to the needles while ReplayGain is off (MPD's mode), e.g. -6 when VU_REF_DBFS is set for ReplayGain;
+                         'auto' = the gain ReplayGain would apply to the track (album in order, track in shuffle) */
   VU_DELAY_MS: 400,   /* VU meter: the needles wait this long, MPD fills the fifo ahead of the amplifier's sound */
   PLAYER: 'volumio',  /* who plays: 'volumio' (default) or 'mpd' = MPD alone, without Volumio (e.g. on a Mac with
                          "brew install mpd"). Playback and queue then go through the tag service (tags/mpdplayer.js);

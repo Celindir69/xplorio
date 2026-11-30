@@ -121,6 +121,7 @@ function spPaint(st) {
   var j = st ? spCurrent(st) : null;
   el.className = 'pBadge' + (j ? ' ' + j.verdict : '');
   el.textContent = j ? T('sp.badge.' + j.verdict) : '';
+  if (el.parentNode && el.parentNode.classList) el.parentNode.classList.toggle('twoLines', !!j);
   if (spSheet && spSheet.classList.contains('on')) spSheetFill(j);
 }
 /* stop the badge when the player shows something else (record, amplifier input, listening on this device) */

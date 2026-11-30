@@ -2649,13 +2649,14 @@ function fileRgTags(full, cb) {
     });
   });
 }
-/* GET /replaygain?uri=: gain MPD applies to this file (player view), {ok, mode, gain: {mode, db} | null} */
+/* GET /replaygain?uri=: gain MPD applies to this file (player view), {ok, mode, gain: {mode, db} | null, unused (off: the gain
+   "Automatic" would apply, VU meter)} */
 function doReplayGain(query, cb) {
   var r = resolveUri(query.uri);
   if (!r || r.missing) return cb(200, {ok: true, mode: null, gain: null});
   playCtl.gain(function(done){
     fileRgTags(r.full, function(p){ done(p.ok ? null : new Error(p.error), p); });
-  }, function(o){ cb(o.ok ? 200 : 503, o); });
+  }, function(o){ cb(o.ok ? 200 : 503, o); }, true);
 }
 /* GET /signalpath?uri=: what happens to the music between the file and the sound output (player view, badge
    "Bit-perfect"): MPD status, outputs and mpd.conf, ReplayGain of this file (tags/signalpath.js; judged in the browser) */

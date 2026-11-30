@@ -1157,6 +1157,11 @@ unverändert und bitgenau.
   alle Titel bei etwa -18 LUFS, dann passt `-18`. Ohne ReplayGain liegen heutige Aufnahmen meist bei -5 bis -9 dBFS,
   dann passt der Standard `-8`. Stehen die Nadeln oft am Anschlag, Wert erhöhen. Bewegen sich leise Aufnahmen (Klassik,
   ältere CDs) kaum, Wert senken.
+- `VU_RG_OFF_DB` (Standard `0`, mit dem Plugin unter **VU-Meter: ohne ReplayGain**): Ist `VU_REF_DBFS` für ReplayGain
+  eingestellt (etwa `-18`), schlagen die Nadeln ohne ReplayGain viel weiter aus. Solange MPDs ReplayGain-Modus aus ist
+  (auch bei „Nur Mixe“, wenn ein Album der Reihe nach läuft), wird dieser Wert addiert, etwa `-6`. Mit `'auto'` (**Automatisch**) ist es der ReplayGain-Wert des Titels
+  (Album der Reihe nach, Titel bei Zufall), die Nadeln stehen dann wie mit ReplayGain. Gilt für Titel aus
+  der eigenen Bibliothek.
 - `VU_NEEDLE` (Standard `'fast'`, mit dem Plugin unter **VU-Meter: Nadel**): `'fast'` folgt dem Pegel fast sofort,
   `'classic'` ist träge wie ein echtes VU-Meter (etwa 300 ms bis zum Wert, leichtes Überschwingen).
 - `VU_DELAY_MS` (Standard `400`, mit dem Plugin unter **VU-Meter: Verzögerung**): MPD füllt den FIFO, bevor der Ton durch den Puffer zum DAC läuft. Die Nadeln

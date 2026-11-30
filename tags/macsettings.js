@@ -31,7 +31,8 @@ var FIELDS = [
   {id: 'effects',      key: 'EFFECTS',       kind: 'select', options: ['full', 'lite'], def: 'full'},
   {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'num', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic'], def: 'fast'},
-  {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'num', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400'}
+  {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'num', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400'},
+  {id: 'vuRgOff',      key: 'VU_RG_OFF_DB',  kind: 'num', options: ['0', 'auto', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-10', '-12'], def: '0'}   /* needles while ReplayGain is off: dB, or 'auto' = the track's own gain */
 ];
 
 function lstat(p) { try { return fs.lstatSync(p); } catch (e) { return null; } }
@@ -186,7 +187,7 @@ MacSettings.prototype.saveSettings = function(values, cfg) {
   lines.push('/* Xplorio on the Mac: written by the settings page (gear menu); changes above the marker are replaced. */');
   lines.push("window.APP_CONFIG.PLAYER = 'mpd';");
   FIELDS.forEach(function(f){
-    var v = f.kind === 'hosts' ? check(f, cur[f.id]) : f.kind === 'num' ? Number(cur[f.id]) : cur[f.id];
+    var v = f.kind === 'hosts' ? check(f, cur[f.id]) : f.kind === 'num' && cur[f.id] !== 'auto' ? Number(cur[f.id]) : cur[f.id];
     lines.push('window.APP_CONFIG.' + f.key + ' = ' + JSON.stringify(v) + ';');
   });
   var file = this.o.configFile, real = file;

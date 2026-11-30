@@ -42,6 +42,7 @@
 					"vuRef",
 					"vuNeedle",
 					"vuDelay",
+					"vuRgOff",
 					"streamPreamp",
 					"language",
 					"theme"
@@ -107,6 +108,17 @@
 					"doc": "TRANSLATE.XPLORIO.VU_DELAY_DOC",
 					"value": {
 						"value": "400",
+						"label": ""
+					},
+					"options": []
+				},
+				{
+					"id": "vuRgOff",
+					"element": "select",
+					"label": "TRANSLATE.XPLORIO.VU_RG_OFF",
+					"doc": "TRANSLATE.XPLORIO.VU_RG_OFF_DOC",
+					"value": {
+						"value": "0",
 						"label": ""
 					},
 					"options": []

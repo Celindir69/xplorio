@@ -86,8 +86,13 @@ t('interface settings: written through the link, own lines stay, values the page
   assert.strictEqual(c.LANGUAGE, 'en'); assert.strictEqual(c.THEME, 'dark'); assert.strictEqual(c.MY_OWN, 1);
   assert.deepStrictEqual([s.settings(c).vuRef, s.settings(c).vuNeedle, s.settings(c).vuDelay], ['-8', 'fast', '400']);   /* VU meter: defaults */
   assert.strictEqual(s.saveSettings({vuRef: '-3'}, c).error, 'value');
-  s.saveSettings({vuRef: '-12', vuNeedle: 'classic', vuDelay: '600'}, c);
+  assert.strictEqual(s.settings(c).vuRgOff, '0');
+  s.saveSettings({vuRef: '-12', vuNeedle: 'classic', vuDelay: '600', vuRgOff: '-6'}, c);
   c = cfgOf(file);
+  assert.strictEqual(c.VU_RG_OFF_DB, -6);
+  s.saveSettings({vuRgOff: 'auto'}, c);
+  assert.strictEqual(cfgOf(file).VU_RG_OFF_DB, 'auto'); c = cfgOf(file);
+  assert.strictEqual(s.settings(c).vuRgOff, 'auto');
   assert.strictEqual(c.VU_REF_DBFS, -12); assert.strictEqual(c.VU_DELAY_MS, 600); assert.strictEqual(c.VU_NEEDLE, 'classic');   /* numbers, as the meter reads them */
   assert.strictEqual(s.settings(c).vuRef, '-12');
   assert.strictEqual(s.saveSettings({rotelHost: 'amp; rm -rf'}, c).error, 'value');                /* Rotel: only an address */

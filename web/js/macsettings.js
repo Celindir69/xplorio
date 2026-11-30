@@ -1135,6 +1135,8 @@ function msUiCard(d) {
   line(T('mac.set.vuNeedle'), pbChips([['fast', T('mac.vuFast')], ['classic', T('mac.vuClassic')]], cur('vuNeedle'), function(v){ ch.vuNeedle = v; msRender(); }));
   line(T('mac.set.vuDelay'), pick('vuDelay', ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'],
     function(o){ return o + ' ms' + (o === '400' ? ' (' + T('mac.std') + ')' : ''); }));
+  line(T('mac.set.vuRgOff'), pick('vuRgOff', ['0', 'auto', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-10', '-12'],
+    function(o){ return o === '0' ? T('mac.vuRgOff0') : o === 'auto' ? T('mac.vuRgOffAuto') : o.replace('-', '−') + ' dB'; }));
   c.appendChild(histEl('div', 'syNote', T('mac.vuNote')));
   c.appendChild(histEl('div', 'syNote', T('mac.uiNote')));
   var row = histEl('div', 'pbRow msAddRow');
