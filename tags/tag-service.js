@@ -1658,7 +1658,7 @@ var ALBUMS_CHECK_MS = 60000;                             /* ask MPD at most this
 var ALBUMS_QUIET_MS = parseInt(process.env.ALBUMS_QUIET_MS || '300000', 10);   /* database changed: rebuild only after it stayed unchanged this long */
 var albumQuiet = null, albumQuietTimer = null;
 var ALBUMS_AFTER_SCAN_MS = 90000;                        /* after our own scan: update the album list once MPD and Volumio are done */
-var ALBUMS_VERSION = 13;                                 /* 2: with genre, 3: plus library-tracks.json, 4: with duration and album, 5: tracks with genre, 6: albums with year, 7: with modification date, 8: with full date, 9: with album versions, 10: more additions ignored, 11: version name without additions, 12: MQA as addition, 13: file info (fi) per album */
+var ALBUMS_VERSION = 14;                                 /* 2: with genre, 3: plus library-tracks.json, 4: with duration and album, 5: tracks with genre, 6: albums with year, 7: with modification date, 8: with full date, 9: with album versions, 10: more additions ignored, 11: version name without additions, 12: MQA as addition, 13: file info (fi) per album, 14: channels (ch) in file info and versions */
 var TRACKS_FILE = path.join(DATA_DIR, 'library-tracks.json');   /* [[artist, title, file, seconds, album, album genre], …] */
 
 function albumsEnsure(cb, now) {
@@ -2109,8 +2109,8 @@ function vinylLocal(ds) {
   var list = (albumIdx && albumIdx.list) || [];
   return ds.map(function(d, i){
     var x = vinylVersion(d), a = list.filter(function(l){ return l.dir === d; })[0] || {}, o = {dir: d};
-    if (x) ['al', 'ext', 'bits', 'rate', 'codec', 'tracks', 'seconds'].forEach(function(k){ if (x.v[k] !== undefined) o[k] = x.v[k]; });
-    else { o.al = a.al || ''; if (a.fi) { o.ext = a.fi.ext; o.tracks = a.fi.n; } }
+    if (x) ['al', 'ext', 'bits', 'rate', 'codec', 'ch', 'tracks', 'seconds'].forEach(function(k){ if (x.v[k] !== undefined) o[k] = x.v[k]; });
+    else { o.al = a.al || ''; if (a.fi) { o.ext = a.fi.ext; o.tracks = a.fi.n; if (a.fi.ch) o.ch = a.fi.ch; } }
     if (a.y) o.y = a.y;
     if (i === 0 && ds.length > 1) o.best = true;
     return o;

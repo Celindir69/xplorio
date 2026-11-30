@@ -34,8 +34,8 @@ t('file info per album: quality like the versions, tracks and duration (all disc
     S('USB/A/CD1/01.flac', {album: 'A', format: '96000:24:2', time: '200.4'}),
     S('USB/A/CD2/01.flac', {album: 'A', format: '96000:24:2', time: '100.2'}),
     S('USB/B/01.m4a', {album: 'B', format: '44100:f:2', time: '60'})]).map(function(a){ return a.fi; });
-  assert.deepStrictEqual(fi[0], {ext: 'flac', n: 2, s: 301, bits: 24, rate: 96000});
-  assert.deepStrictEqual(fi[1], {ext: 'm4a', n: 1, s: 60, rate: 44100, codec: 'aac'});
+  assert.deepStrictEqual(fi[0], {ext: 'flac', n: 2, s: 301, bits: 24, rate: 96000, ch: 2});
+  assert.deepStrictEqual(fi[1], {ext: 'm4a', n: 1, s: 60, rate: 44100, codec: 'aac', ch: 2});
 });
 t('last heard: by folder, by album+artist (Last.fm), compilations by album name', function(){
   var last = albums.lastIndex([

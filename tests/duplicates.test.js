@@ -98,4 +98,17 @@ t('medium and quality markers do not count, year spans and live do', function(){
   assert.notStrictEqual(k('Abbey Road (Live)'), 'abbeyroad');
   assert.notStrictEqual(k('Abbey Road (Childhood)'), 'abbeyroad');
 });
+t('channels from MPD format: stereo, 5.1, DSD in both spellings, unknown', function(){
+  function c(files) { return dup.quality(files.map(function(f){ return {file: f[0], format: f[1]}; })).ch; }
+  assert.strictEqual(c([['a.flac', '44100:16:2']]), 2);
+  assert.strictEqual(c([['a.flac', '48000:24:6'], ['b.flac', '48000:24:6']]), 6);
+  assert.strictEqual(c([['a.dsf', 'dsd64:6']]), 6);
+  assert.strictEqual(c([['a.dsf', '352800:dsd:2']]), 2);
+  assert.strictEqual(c([['a.mp3', '']]), undefined);
+  var r = dup.find([
+    {file: 'USB/SACD-2Ch/Chaos/1.dsf', album: 'Chaos', albumartist: 'Al', format: '352800:dsd:2', time: '300'},
+    {file: 'USB/SACD-5.1Ch/Chaos/1.dsf', album: 'Chaos', albumartist: 'Al', format: '352800:dsd:6', time: '300'}
+  ], function(x){ return x.toLowerCase(); });
+  assert.deepStrictEqual(r[0].versions.map(function(v){ return v.ch; }).sort(), [2, 6]);
+});
 console.log(n + ' checks');

@@ -117,7 +117,7 @@ function browseGenre(e, seq) {
 }
 
 /* below a local album in a list, like in the version list: badge, file type, tracks, duration; then the path.
-   fi: {ext, bits, rate, codec, n, s} (tag service album list) */
+   fi: {ext, bits, rate, codec, ch, n, s} (tag service album list) */
 function albumFileLines(meta, fi, dir) {
   var q = versionQuality(fi), line = histEl('div', 'sSub verQ');
   if (q.label) line.appendChild(histEl('span', 'qBadge ' + q.kind, q.label));
