@@ -945,8 +945,11 @@ from the new folder; the settings stay. The program is compiled on the Mac itsel
   “Software volume control” off (`mixer_type "none"`): MPD plays at 100 % and leaves the samples untouched
   (bit-perfect); the amplifier or DAC sets the volume. “DSD as DoP” (`dop`) sends DSD files unchanged to USB DACs, only for DACs with DoP (others play noise).
   The system output, AirPlay and Bluetooth keep MPD's volume.
-  With the Rotel control the volume slider sets the amplifier only while a device output (e.g. the USB DAC into the
-  amplifier) plays; through the system output (AirPlay, Bluetooth, Mac speakers) it sets MPD's volume.
+  With the Rotel control the volume slider sets the amplifier only while an output that leads into the amplifier plays
+  (e.g. the USB DAC into the amplifier); through any other (system output, AirPlay, Bluetooth, Mac speakers, HDMI to a
+  TV or surround receiver) it sets MPD's volume, and the amplifier's power button, remote control and input display
+  disappear. Which outputs lead into the amplifier is set in the Rotel card under "Rotel is connected to"; "Automatic"
+  takes all device outputs except HDMI, AirPlay, Bluetooth and the Mac speakers.
   “DSD through ffmpeg” switches off MPD's own DSD decoders (`dsf`, `dsdiff`) in `mpd.conf`; ffmpeg then converts DSD
   to PCM. Needed with MPD 0.24.0 from MacPorts, whose DSD decoder only produces noise on the Mac; needs an MPD with
   ffmpeg (`sudo port upgrade --enforce-variants mpd +mad +ffmpeg`), otherwise the switch does not appear. Fixed from MPD 0.24.19 on (not yet in MacPorts; script `mpd-neu.sh` with the guides).

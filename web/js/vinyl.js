@@ -290,7 +290,7 @@ function vinylNowFetch() {
 /* asked every 15 s, but only while it can matter: a record is shown, the amplifier is on another input (e.g. phono),
    or there is no Rotel to tell */
 setInterval(function(){
-  var amp = typeof ROTEL_ON !== 'undefined' && ROTEL_ON;
+  var amp = typeof rotelUsed === 'function' && rotelUsed();
   var other = typeof rotelInput === 'function' && rotelInput();
   if (vinylNow || !amp || (other && !other.off)) vinylNowFetch();
 }, 15000);
@@ -349,7 +349,7 @@ function vinylNowApply(st) {
   var n = vinylNow;
   if (!n) return null;
   if (st.status === 'play' && st.trackType !== 'input' && Date.now() - n.seen > 8000) { vinylNowEnd(); return null; }
-  if (typeof ROTEL_ON !== 'undefined' && ROTEL_ON && rotelReachable && rotelLinked && (typeof remoteMode === 'undefined' || remoteMode !== 'remote')) {
+  if (typeof rotelUsed === 'function' && rotelUsed() && rotelReachable && rotelLinked && (typeof remoteMode === 'undefined' || remoteMode !== 'remote')) {
     var known = rotelOn && rotelProf && rotelSource, hasTt = vinylTurntables().length > 0;
     var onTt = known && vinylOnTurntable(rotelSource), mine = known && rotelIsPlayer(rotelSource);
     if (onTt) n.amp.tt = true;

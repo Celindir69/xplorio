@@ -113,6 +113,12 @@ t('interface settings: written through the link, own lines stay, values the page
   s.saveSettings({rotelTurntable: ['AUX']}, c);
   c = cfgOf(file);
   assert.strictEqual(JSON.stringify(c.ROTEL_TURNTABLE_INPUTS), '["aux"]'); assert.deepStrictEqual(s.settings(c).rotelTurntable, ['aux']);
+  assert.deepStrictEqual(s.settings(c).rotelOutputs, []);                                      /* sound outputs into the amplifier: automatic */
+  assert.strictEqual(s.saveSettings({rotelOutputs: 'RME'}, c).error, 'value');
+  assert.strictEqual(s.saveSettings({rotelOutputs: ['bad\nname']}, c).error, 'value');
+  s.saveSettings({rotelOutputs: [' RME Fireface ', 'Rotel "USB"']}, c);
+  c = cfgOf(file);
+  assert.strictEqual(JSON.stringify(c.ROTEL_OUTPUTS), '["RME Fireface","Rotel \\"USB\\""]'); assert.deepStrictEqual(s.settings(c).rotelOutputs, ['RME Fireface', 'Rotel "USB"']);
 });
 
 ta('commands: ListenBrainz token saved, checked for its form, deleted', function(done){

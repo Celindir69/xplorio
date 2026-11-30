@@ -24,7 +24,7 @@ function openPlayback(amp) {
   while (pbBody.firstChild) pbBody.removeChild(pbBody.firstChild);
   pbBody.appendChild(browseNote(T('hist.loading')));
   pbLoad(amp);
-  if (ROTEL_ON) pbAmpStart();
+  if (rotelUsed()) pbAmpStart();
 }
 function pbLoad(amp) {
   var seq = pbSeq;
@@ -71,7 +71,7 @@ function pbRender() {
   pbBody.appendChild(grid);
   if (!d) {                                                /* without tag service: only the remote control */
     grid.appendChild(histEl('div', 'syNote pbFoot', T('pb.offline')));
-    if (ROTEL_ON) grid.appendChild(pbAmpCard());
+    if (rotelUsed()) grid.appendChild(pbAmpCard());
     return;
   }
 
@@ -123,7 +123,7 @@ function pbRender() {
   }
   grid.appendChild(rg);
 
-  if (ROTEL_ON) grid.appendChild(pbAmpCard());
+  if (rotelUsed()) grid.appendChild(pbAmpCard());
 
   /* Volumio's normalization: display only, change it in Volumio */
   var nm = sysCard(T('pb.norm'), 'syWide');
@@ -274,7 +274,7 @@ function pbAmpPaint() {
 
 /* remote control icon at the top right of the player, Rotel only */
 var btnRemote = document.getElementById('btnRemote');
-if (ROTEL_ON) { btnRemote.style.display = ''; btnRemote.addEventListener('click', function(){ openPlayback(true); }); }
+if (ROTEL_ON) { btnRemote.style.display = rotelUsed() ? '' : 'none'; btnRemote.addEventListener('click', function(){ openPlayback(true); }); }
 
 document.getElementById('closePlayback').addEventListener('click', function(){ pbSeq++; closeAllOverlays(); });
 document.getElementById('playbackBack').addEventListener('click', function(){ pbSeq++; openMenu(); });

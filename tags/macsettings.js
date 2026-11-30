@@ -10,6 +10,7 @@ var path = require('path');
 
 var SLOTS = ['INTERNAL', 'USB', 'NAS'];
 var CMD_RE = /^[a-z0-9_+\-]{1,24}$/;                        /* amplifier command, as in rotel/rotel-bridge.js */
+var NAME_RE = /^[^\u0000-\u001f\u007f]{1,200}$/;                /* sound output name (as macOS calls the device) */
 var MARK = '/* ---- own additions (kept) ---- */';
 /* settings of the interface: id, APP_CONFIG key, kind (like plugin/index.js) */
 var FIELDS = [
@@ -28,6 +29,7 @@ var FIELDS = [
   {id: 'rotelModel',   key: 'ROTEL_MODEL',   kind: 'select', options: ['RA-1572', 'RA-1592', 'RC-1592', 'RSP-1582'], def: 'RA-1572'},
   {id: 'rotelXplorio', key: 'ROTEL_XPLORIO_INPUTS', kind: 'cmds', def: []},   /* inputs Xplorio plays on; [] = PC-USB */
   {id: 'rotelTurntable', key: 'ROTEL_TURNTABLE_INPUTS', kind: 'cmds', def: []},   /* inputs the turntable is on; [] = Phono */
+  {id: 'rotelOutputs', key: 'ROTEL_OUTPUTS', kind: 'names', def: []},   /* sound outputs the amplifier hangs on; [] = automatic (macaudio.js ampOutput) */
   {id: 'effects',      key: 'EFFECTS',       kind: 'select', options: ['full', 'lite'], def: 'full'},
   {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'num', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic'], def: 'fast'},
@@ -145,6 +147,7 @@ function valueOf(f, cfg) {
   if (f.kind === 'host') return typeof v === 'string' ? v : f.def;
   if (f.kind === 'num') return v !== undefined && f.options.indexOf(String(v)) >= 0 ? String(v) : f.def;
   if (f.kind === 'cmds') return Array.isArray(v) ? [].concat(v).filter(function(c){ return typeof c === 'string' && CMD_RE.test(c); }) : f.def.slice();
+  if (f.kind === 'names') return Array.isArray(v) ? [].concat(v).filter(function(n){ return typeof n === 'string' && NAME_RE.test(n); }) : f.def.slice();
   return v;
 }
 function check(f, v) {
@@ -155,6 +158,11 @@ function check(f, v) {
   if (f.kind === 'cmds') {
     var cmds = (Array.isArray(v) ? [].concat(v) : String(v || '').split(/[\s,;]+/)).map(function(c){ return String(c).trim().toLowerCase(); }).filter(Boolean);
     return cmds.length <= 20 && cmds.every(function(c){ return CMD_RE.test(c); }) ? cmds : undefined;
+  }
+  if (f.kind === 'names') {
+    if (!Array.isArray(v)) return undefined;
+    var names = v.map(function(n){ return String(n).trim(); }).filter(Boolean);
+    return names.length <= 20 && names.every(function(n){ return NAME_RE.test(n); }) ? names : undefined;
   }
   if (f.kind === 'hosts') {
     var list = String(v || '').split(/[\s,;]+/).filter(Boolean);

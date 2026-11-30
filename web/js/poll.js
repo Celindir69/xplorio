@@ -458,7 +458,7 @@ setInterval(function(){
 
 setInterval(function(){ updateSyncedLyrics(); }, 200);
 setInterval(function(){ poll('tick'); }, POLL_MS);      /* fallback; changes come by pushState */
-setInterval(function(){ if (!document.hidden && !volDrag && ROTEL_ON) rotel('/state'); }, 2000);   /* amplifier: the bridge answers from memory */
+setInterval(function(){ if (!document.hidden && !volDrag && rotelUsed()) rotel('/state'); }, 2000);   /* amplifier: the bridge answers from memory */
 player.on('connect', function(){ poll(); });           /* also after a reconnect: whatever changed meanwhile */
 poll();
 
