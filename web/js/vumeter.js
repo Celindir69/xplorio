@@ -166,18 +166,71 @@ function vuDigiStep(d, faces, dt, now) {
   });
 }
 
+/* ---------- Record: a turntable in place of the instruments while a record plays (nothing for the meter to measure) ----------
+   Same box as the digital bars. Platter and record turn at 33⅓ (CSS), the cover is the label; the tonearm rests in
+   the groove and sways a little, as on an eccentric pressing. */
+var vuDeckN = 0;
+function vuDeck() {
+  var n = ++vuDeckN, cx = 150, cy = 65;
+  var svg = vuEl('svg', {viewBox: '0 0 420 130', 'class': 'vuDeck', 'aria-hidden': 'true'});
+  var defs = vuEl('defs', {}, svg);
+  var clip = vuEl('clipPath', {id: 'vuLbl' + n}, defs);
+  vuEl('circle', {cx: cx, cy: cy, r: 19}, clip);
+  var vin = vuEl('radialGradient', {id: 'vuVin' + n, cx: '50%', cy: '50%', r: '50%'}, defs);
+  [['0', '#2a2a2a'], ['.42', '#141414'], ['.43', '#0b0b0b'], ['.97', '#161616'], ['1', '#050505']].forEach(function(s){
+    vuEl('stop', {offset: s[0], 'stop-color': s[1]}, vin);
+  });
+  var shine = vuEl('linearGradient', {id: 'vuShine' + n, x1: '0', y1: '0', x2: '1', y2: '1'}, defs);
+  [['0', 'rgba(255,255,255,0)'], ['.42', 'rgba(255,255,255,0)'], ['.5', 'rgba(255,255,255,.13)'], ['.58', 'rgba(255,255,255,0)'], ['1', 'rgba(255,255,255,0)']].forEach(function(s){
+    vuEl('stop', {offset: s[0], 'stop-color': s[1]}, shine);
+  });
+  var metal = vuEl('linearGradient', {id: 'vuMetal' + n, x1: '0', y1: '0', x2: '1', y2: '0'}, defs);
+  [['0', '#8d8d8d'], ['.5', '#e6e6e6'], ['1', '#7a7a7a']].forEach(function(s){ vuEl('stop', {offset: s[0], 'stop-color': s[1]}, metal); });
+  vuEl('rect', {x: 0, y: 0, width: 420, height: 130, rx: 6, fill: '#1a130d'}, svg);                 /* plinth */
+  vuEl('rect', {x: .5, y: .5, width: 419, height: 129, rx: 6, fill: 'none', stroke: 'rgba(255,255,255,.06)'}, svg);
+  var spin = vuEl('g', {'class': 'vuSpin'}, svg);                                                   /* turns */
+  vuEl('circle', {cx: cx, cy: cy, r: 61, fill: '#3a3a3a'}, spin);                                    /* platter with strobe dots */
+  for (var i = 0; i < 72; i++) {
+    var a = i * 5 * Math.PI / 180;
+    vuEl('rect', {x: cx + 59.6 * Math.sin(a) - .7, y: cy - 59.6 * Math.cos(a) - .7, width: 1.4, height: 1.4, fill: '#9a9a9a',
+                  transform: 'rotate(' + i * 5 + ' ' + (cx + 59.6 * Math.sin(a)) + ' ' + (cy - 59.6 * Math.cos(a)) + ')'}, spin);
+  }
+  vuEl('circle', {cx: cx, cy: cy, r: 57.5, fill: 'url(#vuVin' + n + ')'}, spin);                    /* record */
+  [54, 50, 45.5, 41, 36.5, 31, 26].forEach(function(r, k){                                           /* grooves, gaps between tracks */
+    vuEl('circle', {cx: cx, cy: cy, r: r, fill: 'none', stroke: k % 3 ? 'rgba(255,255,255,.045)' : 'rgba(0,0,0,.55)', 'stroke-width': k % 3 ? .5 : 1.1}, spin);
+  });
+  vuEl('circle', {cx: cx, cy: cy, r: 19.5, fill: '#b8322a'}, spin);                                  /* label: color, or the cover */
+  var img = vuEl('image', {x: cx - 19, y: cy - 19, width: 38, height: 38, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#vuLbl' + n + ')'}, spin);
+  vuEl('rect', {x: cx - 6, y: cy - 15, width: 12, height: 3, rx: 1, fill: 'rgba(255,255,255,.35)'}, spin);   /* so the turning shows on a plain label */
+  vuEl('circle', {cx: cx, cy: cy, r: 57.5, fill: 'url(#vuShine' + n + ')'}, svg);                   /* light stays where it is */
+  vuEl('circle', {cx: cx, cy: cy, r: 2.2, fill: 'url(#vuMetal' + n + ')'}, svg);                    /* spindle */
+  var arm = vuEl('g', {'class': 'vuArm'}, svg);                                                      /* pivot at 278/24 */
+  vuEl('circle', {cx: 278, cy: 24, r: 11, fill: '#2b2b2b', stroke: '#555', 'stroke-width': 1}, svg);
+  vuEl('rect', {x: 274, y: 2, width: 8, height: 11, rx: 2, fill: 'url(#vuMetal' + n + ')'}, arm);   /* counterweight */
+  vuEl('path', {d: 'M278 24 L266 70 Q259 92 202 99', fill: 'none', stroke: 'url(#vuMetal' + n + ')', 'stroke-width': 2.6, 'stroke-linecap': 'round'}, arm);
+  vuEl('rect', {x: 186, y: 95, width: 16, height: 8, rx: 1.5, fill: '#cfcfcf', transform: 'rotate(-8 194 99)'}, arm);   /* headshell */
+  vuEl('circle', {cx: 278, cy: 24, r: 4.5, fill: 'url(#vuMetal' + n + ')'}, svg);
+  vuEl('rect', {x: 296, y: 40, width: 4, height: 30, rx: 2, fill: '#3b3b3b'}, svg);                  /* arm rest */
+  var sp = vuEl('text', {x: 350, y: 102, 'text-anchor': 'middle', 'class': 'vuDeckTxt'}, svg);         /* speed */
+  sp.textContent = '33⅓';
+  vuEl('circle', {cx: 350, cy: 76, r: 12, fill: '#2b2b2b', stroke: 'url(#vuMetal' + n + ')', 'stroke-width': 1.5}, svg);
+  vuEl('line', {x1: 350, y1: 76, x2: 350, y2: 67, stroke: '#ddd', 'stroke-width': 1.6, 'stroke-linecap': 'round'}, svg);
+  vuEl('circle', {cx: 350, cy: 34, r: 2.6, 'class': 'vuDeckLed'}, svg);                              /* power */
+  return {svg: svg, img: img, src: ''};
+}
+
 /* dark frame with the two instruments side by side (or the digital bars) */
 function vuBuild() {
   var box = document.createElement('div');
   box.className = 'vuBox';
   var l = vuFace('Left'), r = vuFace('Right');
-  var dg = vuDigital();
-  box.appendChild(l.svg); box.appendChild(r.svg); box.appendChild(dg.svg);
+  var dg = vuDigital(), deck = vuDeck();
+  box.appendChild(l.svg); box.appendChild(r.svg); box.appendChild(dg.svg); box.appendChild(deck.svg);
   box.addEventListener('click', function(e){
     e.stopPropagation();
     vuSetStyle(VU_STYLES[(VU_STYLES.indexOf(vuStyle) + 1) % VU_STYLES.length]);
   });
-  vuMeters.push({box: box, faces: [l, r], digi: dg});
+  vuMeters.push({box: box, faces: [l, r], digi: dg, deck: deck});
   return box;
 }
 
@@ -271,7 +324,8 @@ function vuDsdOff() { return vuOpt === 'nodsd' && vuDsd; }
 function vuUpdate() {
   document.documentElement.classList.toggle('vuAvail', vuOn());
   document.documentElement.classList.toggle('vuOn', vuOn() && vuWanted);
-  var shown = vuShown(), want = shown && vuOpt !== 'demo' && !vuDsdOff() && typeof TAGS !== 'undefined';
+  document.documentElement.classList.toggle('vuVinyl', vuVinyl);
+  var shown = vuShown(), want = shown && vuOpt !== 'demo' && !vuDsdOff() && !vuVinyl && typeof TAGS !== 'undefined';
   if (want && !vuSrc) {
     vuSrc = new EventSource(TAGS + '/vu');
     vuSrc.onmessage = function(e){
@@ -285,10 +339,20 @@ function vuUpdate() {
 }
 
 /* player state (poll.js): DSD or not, playing or not */
+/* a record plays: shown with "Play a record" (vinyl.js), or the amplifier is on a turntable input (controls.js) */
+var vuVinyl = false;
 function vuSync(st) {
   var dsd = typeof classifyQuality === 'function' && classifyQuality(st).kind === 'dsd';
+  var vinyl = st.trackType === 'vinyl' || (st.trackType === 'input' && typeof vinylOnTurntable === 'function' &&
+    typeof rotelSource !== 'undefined' && vinylOnTurntable(rotelSource));
+  var label = vinyl && st.trackType === 'vinyl' ? String(st.albumart || '') : '';
   vuPlaying = st.status === 'play';
-  if (dsd !== vuDsd) { vuDsd = dsd; vuUpdate(); }
+  vuMeters.forEach(function(m){
+    if (m.deck.src === label) return;
+    m.deck.src = label;
+    if (label) m.deck.img.setAttribute('href', label); else m.deck.img.removeAttribute('href');
+  });
+  if (dsd !== vuDsd || vinyl !== vuVinyl) { vuDsd = dsd; vuVinyl = vinyl; vuUpdate(); }
 }
 
 /* ---------- Where the instruments are ----------

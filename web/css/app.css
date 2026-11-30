@@ -1572,6 +1572,17 @@ html[data-vu="blue"] { --vu-g0:#5aa4e6; --vu-g1:#2367b4; --vu-g2:#0b2a57; --vu-i
 .vuBox .vuDigi { display:none; flex:1 1 0; min-width:0; width:100%; height:auto; cursor:pointer; }
 html[data-vu="digital"] .vuBox .vuFace { display:none; }
 html[data-vu="digital"] .vuBox .vuDigi { display:block; }
+/* a record plays: a turntable in place of the instruments (vumeter.js vuDeck), the record turns at 33⅓ */
+.vuBox .vuDeck { display:none; flex:1 1 0; min-width:0; width:100%; height:auto; }
+html.vuVinyl .vuBox .vuFace, html.vuVinyl .vuBox .vuDigi { display:none; }
+html.vuVinyl .vuBox .vuDeck { display:block; }
+.vuSpin { transform-box:view-box; transform-origin:150px 65px; animation:vuSpin 1.8s linear infinite; }
+.vuArm { transform-box:view-box; transform-origin:278px 24px; animation:vuArm 1.8s ease-in-out infinite; }
+@keyframes vuSpin { to { transform:rotate(360deg); } }
+@keyframes vuArm { 0%, 100% { transform:rotate(0deg); } 50% { transform:rotate(.6deg); } }
+.vuDeckTxt { font:600 11px/1 -apple-system, 'Helvetica Neue', Arial, sans-serif; fill:#bdb3a6; letter-spacing:.5px; }
+.vuDeckLed { fill:#ff3a1c; filter:drop-shadow(0 0 2px #ff3a1c); }
+@media (prefers-reduced-motion:reduce) { .vuSpin, .vuArm { animation:none; } }
 .vuDgSeg { fill:#1d2a0c; }
 .vuDgSeg.on { fill:#9be22d; }
 .vuDgSeg.red { fill:#3a1212; }
