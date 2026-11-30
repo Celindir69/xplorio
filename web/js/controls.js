@@ -27,7 +27,8 @@ cRandom.addEventListener('click', function(){
 
 
 /* ---------- Rotel volume ---------- */
-var ROTEL_ON = rotelHere(!!(window.APP_CONFIG && window.APP_CONFIG.ROTEL));
+/* ROTEL_ON: amplifier control on this device, for the Rotel or (Mac) a Marantz receiver; which one plays is AMP_TARGET */
+var ROTEL_ON = rotelHere(!!(window.APP_CONFIG && (window.APP_CONFIG.ROTEL || window.APP_CONFIG.MARANTZ)));
 /* ?rotel=false: no amplifier control on this device (volume through Volumio, no on/off, no remote control);
    ?rotel=true: back to the setting (APP_CONFIG.ROTEL). Remembered per device */
 function rotelHere(cfg) {
@@ -37,7 +38,14 @@ function rotelHere(cfg) {
     return cfg && localStorage.getItem('xplorioRotel') !== 'off';
   } catch (e) { return cfg; }
 }
-var ROTEL    = 'http://' + location.hostname + ':' + ((window.APP_CONFIG && window.APP_CONFIG.ROTEL_PORT) || 8765);
+/* the bridge of each amplifier (rotel/rotel-bridge.js; the Marantz one with AMP_BRAND=marantz) */
+function ampUrl(brand) {
+  var c = window.APP_CONFIG || {};
+  return 'http://' + location.hostname + ':' + (brand === 'marantz' ? (c.MARANTZ_PORT || 8766) : (c.ROTEL_PORT || 8765));
+}
+var AMP_TARGET = window.APP_CONFIG && !window.APP_CONFIG.ROTEL && window.APP_CONFIG.MARANTZ ? 'marantz' : 'rotel';
+var ROTEL    = ampUrl(AMP_TARGET);
+function ampName() { return AMP_TARGET === 'marantz' ? 'Marantz' : 'Rotel'; }
 var volWrap  = document.getElementById('volWrap');
 var vSlider  = document.getElementById('vSlider');
 var vVal     = document.getElementById('vVal');
@@ -76,12 +84,14 @@ function paintRotelPower() {
   if (!rotelReachable) cls += ' na';
   else if (rotelOn) cls += ' on';
   btnRotelPower.className = cls;
-  btnRotelPower.title = !rotelReachable ? T('controls.rotel.unreachable') : (rotelOn ? T('controls.rotel.off') : T('controls.rotel.on'));
+  var amp = {amp: ampName()};
+  btnRotelPower.title = !rotelReachable ? T('controls.rotel.unreachable', amp) : (rotelOn ? T('controls.rotel.off', amp) : T('controls.rotel.on', amp));
 }
 
 function sendRotelPower(want) {
   var cfg = window.APP_CONFIG || {};
-  var c = want ? (cfg.ROTEL_CMD_POWER_ON || 'power_on') : (cfg.ROTEL_CMD_POWER_OFF || 'power_off');
+  var c = AMP_TARGET !== 'rotel' ? (want ? 'power_on' : 'power_off')
+        : want ? (cfg.ROTEL_CMD_POWER_ON || 'power_on') : (cfg.ROTEL_CMD_POWER_OFF || 'power_off');
   rotelPowerHold = { want: want, until: Date.now() + 20000 };
   return rotel('/cmd?c=' + encodeURIComponent(c));
 }
@@ -110,7 +120,7 @@ btnRotelPower.addEventListener('click', function(){
   var want = !rotelOn;
   if (want && !rotelLinked) {
     /* The service cannot reach the amplifier (in standby usually without network): command would be dropped */
-    showToast(T('controls.rotel.notLinked'));
+    showToast(T('controls.rotel.notLinked', {amp: ampName()}));
 
     return;
   }
@@ -178,7 +188,7 @@ var rotelLockName = '';
 function rotelLockPaint() {
   rotelLockName = rotelForeignWhileStream();
   document.documentElement.classList.toggle('rotelLock', !!rotelLockName);
-  var t = rotelLockName ? T('controls.rotel.locked', {input: rotelLockName}) : '';
+  var t = rotelLockName ? T('controls.rotel.locked', {input: rotelLockName, amp: ampName()}) : '';
   volWrap.title = t;
   if (t) btnRotelPower.title = t; else paintRotelPower();
 }
@@ -186,7 +196,7 @@ function rotelLockPaint() {
 function rotelLockGuard(ev) {
   if (!rotelLockName) return;
   ev.stopPropagation(); ev.preventDefault();
-  showToast(T('controls.rotel.locked', {input: rotelLockName}));
+  showToast(T('controls.rotel.locked', {input: rotelLockName, amp: ampName()}));
 }
 volWrap.addEventListener('click', rotelLockGuard, true);
 btnRotelPower.addEventListener('click', rotelLockGuard, true);
@@ -287,12 +297,15 @@ vMute.addEventListener('click', function(){
   rotel('/cmd?c=' + (rotelMute ? 'mute_off' : 'mute_on'));
 });
 
-/* Mac with the amplifier: amplifier or MPD volume, after the chosen sound output (macaudio.js ampOutput) */
+/* Mac with an amplifier: Rotel, Marantz or MPD volume, after the chosen sound output (macaudio.js ampFor) */
 function volTargetCheck() {
   if (!ROTEL_ON || typeof PLAYER_KIND === 'undefined' || PLAYER_KIND !== 'mpd' || typeof TAGS === 'undefined' || document.hidden) return;
   tagGetJson('/mac/volume').then(function(r){
-    var p = !!(r && r.ok && r.amp === false);
-    if (p === VOL_PLAYER) return;
+    if (!r || !r.ok) return;
+    var t = r.target === 'rotel' || r.target === 'marantz' ? r.target : r.target === undefined && r.amp !== false ? 'rotel' : null;
+    var p = !t;
+    if (t && t !== AMP_TARGET) ampSwitch(t);
+    else if (p === VOL_PLAYER) return;
     VOL_PLAYER = p;
     vSlider.max = p ? 100 : ROTEL_MAX;
     volWrap.className = '';
@@ -300,6 +313,13 @@ function volTargetCheck() {
     if (p) player.state().then(showVolumio).catch(function(){});   /* MPD's volume right away */
     else { volWrap.style.display = ''; rotel('/state'); }
   }).catch(function(){});
+}
+/* another amplifier: its bridge, and nothing of the old one's state stays */
+function ampSwitch(t) {
+  AMP_TARGET = t; ROTEL = ampUrl(t);
+  rotelProf = null; rotelProfAt = 0; rotelSource = null; rotelReachable = false; rotelLinked = false;
+  rotelOn = false; rotelPowerHold = null; VOL_PLAYER = true;          /* volTargetCheck sets it right after this */
+  paintRotelPower();
 }
 /* the amplifier's controls in or out (sound into the amplifier or elsewhere) */
 function rotelUsedPaint() {

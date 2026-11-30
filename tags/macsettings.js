@@ -29,7 +29,12 @@ var FIELDS = [
   {id: 'rotelModel',   key: 'ROTEL_MODEL',   kind: 'select', options: ['RA-1572', 'RA-1592', 'RC-1592', 'RSP-1582'], def: 'RA-1572'},
   {id: 'rotelXplorio', key: 'ROTEL_XPLORIO_INPUTS', kind: 'cmds', def: []},   /* inputs Xplorio plays on; [] = PC-USB */
   {id: 'rotelTurntable', key: 'ROTEL_TURNTABLE_INPUTS', kind: 'cmds', def: []},   /* inputs the turntable is on; [] = Phono */
-  {id: 'rotelOutputs', key: 'ROTEL_OUTPUTS', kind: 'names', def: []},   /* sound outputs the amplifier hangs on; [] = automatic (macaudio.js ampOutput) */
+  {id: 'rotelOutputs', key: 'ROTEL_OUTPUTS', kind: 'names', def: []},   /* sound outputs the amplifier hangs on; [] = automatic (macaudio.js ampFor) */
+  {id: 'marantz',      key: 'MARANTZ',       kind: 'bool', def: false},   /* Marantz/Denon receiver (rotel-bridge.js with AMP_BRAND=marantz) */
+  {id: 'marantzHost',  key: 'MARANTZ_HOST',  kind: 'host', def: ''},
+  {id: 'marantzModel', key: 'MARANTZ_MODEL', kind: 'select', options: ['NR1506'], def: 'NR1506'},
+  {id: 'marantzXplorio', key: 'MARANTZ_XPLORIO_INPUTS', kind: 'cmds', def: []},   /* inputs Xplorio plays on; [] = Media Player */
+  {id: 'marantzOutputs', key: 'MARANTZ_OUTPUTS', kind: 'names', def: []},   /* [] = automatic: the Mac's HDMI outputs */
   {id: 'effects',      key: 'EFFECTS',       kind: 'select', options: ['full', 'lite'], def: 'full'},
   {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'num', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic'], def: 'fast'},
@@ -225,7 +230,8 @@ function rotelInputs(cfg) {
   var rb, out = {};
   try { rb = require('../rotel/rotel-bridge.js'); } catch (e) { return out; }
   Object.keys(rb.MODELS).forEach(function(m){
-    var p = rb.makeProfile(cfg.ROTEL_PROFILE, cfg.ROTEL_INPUTS, m);
+    var mz = (rb.MARANTZ_MODELS || []).indexOf(m) >= 0;
+    var p = mz ? rb.makeProfile(cfg.MARANTZ_PROFILE, cfg.MARANTZ_INPUTS, m) : rb.makeProfile(cfg.ROTEL_PROFILE, cfg.ROTEL_INPUTS, m);
     out[m] = {inputs: p.sources.map(function(x){ return {cmd: x.cmd, name: x.name}; }), player: p.players[0], phono: p.turntables};
   });
   return out;

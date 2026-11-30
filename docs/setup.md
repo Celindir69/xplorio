@@ -950,6 +950,10 @@ from the new folder; the settings stay. The program is compiled on the Mac itsel
   TV or surround receiver) it sets MPD's volume, and the amplifier's power button, remote control and input display
   disappear. Which outputs lead into the amplifier is set in the Rotel card under "Rotel is connected to"; "Automatic"
   takes all device outputs except HDMI, AirPlay, Bluetooth and the Mac speakers.
+  A Marantz receiver (so far the NR1506) is controlled the same way: "Marantz receiver" card in the Mac settings, enter
+  its address, and on the receiver set "Network Control" under Network to "Always On". Xplorio then controls the
+  Marantz while it plays over HDMI (or the outputs chosen under "Marantz is connected to") and the Rotel for the others.
+  The tag service runs a second bridge for it (port 8766).
   “DSD through ffmpeg” switches off MPD's own DSD decoders (`dsf`, `dsdiff`) in `mpd.conf`; ffmpeg then converts DSD
   to PCM. Needed with MPD 0.24.0 from MacPorts, whose DSD decoder only produces noise on the Mac; needs an MPD with
   ffmpeg (`sudo port upgrade --enforce-variants mpd +mad +ffmpeg`), otherwise the switch does not appear. Fixed from MPD 0.24.19 on (not yet in MacPorts; script `mpd-neu.sh` with the guides).

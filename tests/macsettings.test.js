@@ -113,6 +113,12 @@ t('interface settings: written through the link, own lines stay, values the page
   s.saveSettings({rotelTurntable: ['AUX']}, c);
   c = cfgOf(file);
   assert.strictEqual(JSON.stringify(c.ROTEL_TURNTABLE_INPUTS), '["aux"]'); assert.deepStrictEqual(s.settings(c).rotelTurntable, ['aux']);
+  assert.strictEqual(ri.NR1506.player, 'mplay');                                            /* Marantz: Media Player by default */
+  assert.deepStrictEqual([s.settings(c).marantz, s.settings(c).marantzModel], [false, 'NR1506']);
+  assert.strictEqual(s.saveSettings({marantzModel: 'RA-1572'}, c).error, 'value');
+  s.saveSettings({marantz: true, marantzHost: '192.168.1.60', marantzXplorio: ['TV'], marantzOutputs: ['DENON-AVR']}, c);
+  c = cfgOf(file);
+  assert.deepStrictEqual([c.MARANTZ, c.MARANTZ_HOST, JSON.stringify(c.MARANTZ_XPLORIO_INPUTS), JSON.stringify(c.MARANTZ_OUTPUTS)], [true, '192.168.1.60', '["tv"]', '["DENON-AVR"]']);
   assert.deepStrictEqual(s.settings(c).rotelOutputs, []);                                      /* sound outputs into the amplifier: automatic */
   assert.strictEqual(s.saveSettings({rotelOutputs: 'RME'}, c).error, 'value');
   assert.strictEqual(s.saveSettings({rotelOutputs: ['bad\nname']}, c).error, 'value');

@@ -2764,7 +2764,7 @@ function services() {
     mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, tagsStarted: TAGS_STARTED,
     runDir: process.env.XPLORIO_RUN || '', script: path.join(__dirname, '..', 'mac', 'xplorio-services.sh'),
     mpdRestart: function(cb){ macAudio.o.restart(cb); },
-    rotel: {on: function(){ return rotelWanted(); }, since: function(){ return rotelSince; }, restart: function(){ rotelKey = ''; rotelSync(); }}
+    rotel: {on: function(){ return rotelWanted(); }, since: function(){ return rotelBridge.since; }, restart: function(){ rotelBridge.restart(); }}
   });
   return macSvc;
 }
@@ -3608,8 +3608,13 @@ function doMac(req, res, route) {
   if (!playerIsMpd()) return send(res, 404, {ok: false, error: 'player is volumio'});
   if (req.method === 'GET' && route === '/mac/audio') return doMacAudio({action: 'status'}, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/mac/volume') {   /* the volume slider: amplifier or MPD (macaudio.js ampOutput) */
-    if (!onMac() || !MAC_MPD_CONF) return send(res, 200, {ok: true, amp: true});
-    return macAudio.ampOutput(appConfig().ROTEL_OUTPUTS, function(e, amp){ send(res, 200, {ok: !e, amp: e ? true : amp}); });
+    /* target: the amplifier the sound goes into ('rotel', 'marantz') or null; amp: true for any (older pages) */
+    var vc = appConfig(), amps = {};
+    if (vc.ROTEL === true) amps.rotel = vc.ROTEL_OUTPUTS || [];
+    if (vc.MARANTZ === true) amps.marantz = vc.MARANTZ_OUTPUTS || [];
+    var first = vc.ROTEL === true ? 'rotel' : vc.MARANTZ === true ? 'marantz' : null;
+    if (!onMac() || !MAC_MPD_CONF) return send(res, 200, {ok: true, amp: !!first, target: first});
+    return macAudio.ampFor(amps, function(e, t){ t = e ? first : t || null; send(res, 200, {ok: !e, amp: !!t, target: t}); });
   }
   if (route === '/mac/analysis') return doMacAnalysis(req, res);
   if (route === '/mac/rsgain') return doMacRsgain(req, res);
@@ -3906,52 +3911,63 @@ function doMacAnalysis(req, res) {
 setInterval(function(){ if (onMac()) essRunner().tick(); }, 5 * 60 * 1000).unref();
 process.on('exit', function(){ if (essRun) essRun.stop(); });   /* Ctrl-C for the run: what is done stays, the next run continues */
 
-/* ---------- Rotel bridge on the Mac (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh) ----------
+/* ---------- amplifier bridges on the Mac (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh) ----------
    On Volumio the plugin runs rotel/rotel-bridge.js as a service. On the Mac the tag service runs it as a child while
    APP_CONFIG.ROTEL is on and ROTEL_HOST is set, and starts it again when its settings change (it reads them at the start).
-   xplorio-services.sh stop ends it together with the tag service. */
+   The same script runs a second time for a Marantz receiver (AMP_BRAND=marantz) while MARANTZ is on and MARANTZ_HOST set.
+   xplorio-services.sh stop ends them together with the tag service. */
 var ROTEL_SCRIPT = path.join(__dirname, '..', 'rotel', 'rotel-bridge.js');
-var rotelChild = null, rotelKey = '', rotelTimer = null, rotelSince = null, rotelGen = 0, rotelStarting = false;
-function rotelWanted() { var c = appConfig(); return process.env.XPLORIO_ROTEL === 'manage' && c.ROTEL === true && !!c.ROTEL_HOST; }
-function rotelSync() {
-  if (process.env.XPLORIO_ROTEL !== 'manage') return;
-  var c = appConfig(), want = c.ROTEL === true && !!c.ROTEL_HOST;
-  var key = want ? JSON.stringify([c.ROTEL_HOST, c.ROTEL_MODEL, c.ROTEL_AMP_PORT, c.ROTEL_PORT, c.ROTEL_INPUTS, c.ROTEL_XPLORIO_INPUTS, c.ROTEL_TURNTABLE_INPUTS, c.ROTEL_PROFILE, c.ALLOWED_HOSTS]) : '';
-  if (key === rotelKey && (!want || rotelChild || rotelStarting)) return;
-  rotelKey = key;
-  var gen = ++rotelGen;                                  /* a newer call wins over a start still on its way */
-  clearTimeout(rotelTimer);
-  var old = rotelChild;
-  rotelChild = null; rotelSince = null;
-  if (old) { try { old.kill('SIGTERM'); } catch (e) { /* gone */ } }
-  rotelStarting = false;
-  if (!want) return;
-  rotelStarting = true;
-  rotelTimer = setTimeout(function(){ rotelFreePort(c.ROTEL_PORT || 8765, rotelStart); }, old ? 800 : 0);   /* the old one frees the port first */
-  function rotelStart(busy) {
-    if (gen !== rotelGen) return;
-    rotelStarting = false;
-    if (busy) {                                          /* another program has the port: say so once a minute, not every 10 s */
-      console.error('Rotel bridge: port ' + (c.ROTEL_PORT || 8765) + ' is used by another program (' + busy + '), trying again in 60 s');
-      rotelKey = ''; rotelTimer = setTimeout(rotelSync, 60000);
-      return;
+function ampBridge(brand, label, defPort) {
+  var P = brand === 'marantz' ? 'MARANTZ' : 'ROTEL';
+  var b = {child: null, key: '', timer: null, since: null, gen: 0, starting: false};
+  function port(c) { return c[P + '_PORT'] || defPort; }
+  b.wanted = function() { var c = appConfig(); return process.env.XPLORIO_ROTEL === 'manage' && c[P] === true && !!c[P + '_HOST']; };
+  b.sync = function sync() {
+    if (process.env.XPLORIO_ROTEL !== 'manage') return;
+    var c = appConfig(), want = c[P] === true && !!c[P + '_HOST'];
+    var key = want ? JSON.stringify([c[P + '_HOST'], c[P + '_MODEL'], c[P + '_AMP_PORT'], c[P + '_PORT'], c[P + '_INPUTS'], c[P + '_XPLORIO_INPUTS'], c[P + '_TURNTABLE_INPUTS'], c[P + '_PROFILE'], c.ALLOWED_HOSTS]) : '';
+    if (key === b.key && (!want || b.child || b.starting)) return;
+    b.key = key;
+    var gen = ++b.gen;                                   /* a newer call wins over a start still on its way */
+    clearTimeout(b.timer);
+    var old = b.child;
+    b.child = null; b.since = null;
+    if (old) { try { old.kill('SIGTERM'); } catch (e) { /* gone */ } }
+    b.starting = false;
+    if (!want) return;
+    b.starting = true;
+    b.timer = setTimeout(function(){ rotelFreePort(port(c), start); }, old ? 800 : 0);   /* the old one frees the port first */
+    function start(busy) {
+      if (gen !== b.gen) return;
+      b.starting = false;
+      if (busy) {                                        /* another program has the port: say so once a minute, not every 10 s */
+        console.error(label + ' bridge: port ' + port(c) + ' is used by another program (' + busy + '), trying again in 60 s');
+        b.key = ''; b.timer = setTimeout(sync, 60000);
+        return;
+      }
+      var env = {};
+      Object.keys(process.env).forEach(function(k){ env[k] = process.env[k]; });
+      env.APP_CONFIG_DIR = APP_CONFIG_DIR; env.HTTP_PORT = String(port(c));
+      delete env.ROTEL_HOST; delete env.ROTEL_PORT; delete env.ROTEL_MODEL;
+      if (brand === 'marantz') env.AMP_BRAND = 'marantz'; else delete env.AMP_BRAND;
+      env.XPLORIO_ROTEL_PARENT = String(process.pid);   /* ends with the tag service (rotel-bridge.js) */
+      var ch = b.child = cp.spawn(process.execPath, [ROTEL_SCRIPT], {env: env, stdio: ['ignore', 'inherit', 'inherit']});
+      b.since = Date.now();
+      console.error(label + ' bridge started (' + c[P + '_HOST'] + ')');
+      ch.on('exit', function(code){
+        if (b.child !== ch) return;                      /* stopped here */
+        b.child = null; b.key = ''; b.since = null;
+        console.error(label + ' bridge ended (' + code + '), starting again in 10 s');
+        b.timer = setTimeout(sync, 10000);
+      });
     }
-    var env = {};
-    Object.keys(process.env).forEach(function(k){ env[k] = process.env[k]; });
-    env.APP_CONFIG_DIR = APP_CONFIG_DIR; env.HTTP_PORT = String(c.ROTEL_PORT || 8765);
-    delete env.ROTEL_HOST; delete env.ROTEL_PORT; delete env.ROTEL_MODEL;
-    env.XPLORIO_ROTEL_PARENT = String(process.pid);     /* ends with the tag service (rotel-bridge.js) */
-    var ch = rotelChild = cp.spawn(process.execPath, [ROTEL_SCRIPT], {env: env, stdio: ['ignore', 'inherit', 'inherit']});
-    rotelSince = Date.now();
-    console.error('Rotel bridge started (' + c.ROTEL_HOST + ')');
-    ch.on('exit', function(code){
-      if (rotelChild !== ch) return;                       /* stopped here */
-      rotelChild = null; rotelKey = ''; rotelSince = null;
-      console.error('Rotel bridge ended (' + code + '), starting again in 10 s');
-      rotelTimer = setTimeout(rotelSync, 10000);
-    });
-  }
+  };
+  b.restart = function() { b.key = ''; b.sync(); };
+  return b;
 }
+var rotelBridge = ampBridge('rotel', 'Rotel', 8765), marantzBridge = ampBridge('marantz', 'Marantz', 8766);
+function rotelWanted() { return rotelBridge.wanted(); }
+function rotelSync() { rotelBridge.sync(); marantzBridge.sync(); }
 /* a Rotel bridge left over from before (tag service killed, update) still listening on the port: stopped, it is ours.
    cb(busy): busy = name of another program that has the port, else '' */
 function rotelFreePort(port, cb) {
@@ -3972,7 +3988,7 @@ function rotelFreePort(port, cb) {
     });
   });
 }
-process.on('exit', function(){ if (rotelChild) { try { rotelChild.kill('SIGTERM'); } catch (e) { /* gone */ } } });
+process.on('exit', function(){ [rotelBridge, marantzBridge].forEach(function(b){ if (b.child) { try { b.child.kill('SIGTERM'); } catch (e) { /* gone */ } } }); });
 if (process.env.XPLORIO_ROTEL === 'manage') { setTimeout(rotelSync, 1000); setInterval(rotelSync, 30000).unref(); }
 
 /* ---------- HTTP ---------- */
