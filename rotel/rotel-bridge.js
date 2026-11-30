@@ -19,9 +19,15 @@ function loadAppConfig() {
   return ctx.window.APP_CONFIG || {};
 }
 var CFG = loadAppConfig();
+/* AMP_BRAND=marantz (set by the tag service on the Mac): the same service for a Marantz/Denon receiver, with the settings
+   MARANTZ_HOST, MARANTZ_MODEL, MARANTZ_PORT (this service, 8766), MARANTZ_INPUTS, MARANTZ_XPLORIO_INPUTS,
+   MARANTZ_TURNTABLE_INPUTS, MARANTZ_PROFILE instead of the ROTEL_ ones */
+var BRAND = process.env.AMP_BRAND === 'marantz' ? 'marantz' : 'rotel';
+var PRE = BRAND === 'marantz' ? 'MARANTZ_' : 'ROTEL_';
+function cfgOf(k) { return CFG[PRE + k]; }
 
-var ROTEL_HOST = process.env.ROTEL_HOST || CFG.ROTEL_HOST || '';
-var HTTP_PORT  = parseInt(process.env.HTTP_PORT  || CFG.ROTEL_PORT || '8765', 10);
+var ROTEL_HOST = process.env.ROTEL_HOST || cfgOf('HOST') || '';
+var HTTP_PORT  = parseInt(process.env.HTTP_PORT  || cfgOf('PORT') || (BRAND === 'marantz' ? '8766' : '8765'), 10);
 var MAX_VOL    = 70;   /* safety limit (Rotel: 0-96) */
 
 /* Device profile: commands of the Rotel ASCII protocol V2 (RA-1572 from V2.65, RA-1572MKII; Rotel "RS232 / IP ASCII
@@ -31,6 +37,7 @@ var MAX_VOL    = 70;   /* safety limit (Rotel: 0-96) */
    bass/treble: [up, down, center]; balance: [right, left, center] (one step each, or to 0) */
 var DEFAULT_PROFILE = {
   model: 'RA-1572 / RA-1572MKII',
+  protocol: 'rotel',                                     /* 'denon': Marantz/Denon receivers (MODELS NR1506) */
   port: 9590,
   volUp: 'vol_up', volDown: 'vol_dwn', volSet: 'vol_##',   /* ## = two digits, # = as many as needed */
   queries: ['power?', 'volume?', 'mute?', 'source?'],    /* bypass?, bass? … follow from the profile */
@@ -66,6 +73,43 @@ var MODELS = {
     bypass: false, bass: false, treble: false, balance: false, speakerA: false, speakerB: false}
 };
 MODELS['RC-1592'].sources = MODELS['RA-1592'].sources;
+/* Marantz/Denon receivers: their network protocol (telnet, port 23, "PWON", "MV45", "SIMPLAY", each ended by CR).
+   The interface's commands stay the same (power_on, vol_up, the input's cmd) and are translated in denonWire.
+   Inputs: cmd = the receiver's input code in lower case without "/" (SAT/CBL -> satcbl). At the receiver
+   "Network control" must be "Always on", else it cannot be switched on from standby */
+MODELS['NR1506'] = {model: 'Marantz NR1506', protocol: 'denon', port: 23, delimiter: '\r', queries: [], powerOnSource: 'mplay', sources: [
+  {cmd: 'satcbl', name: 'CBL/SAT'}, {cmd: 'dvd', name: 'DVD'}, {cmd: 'bd', name: 'Blu-ray'}, {cmd: 'game', name: 'Game'},
+  {cmd: 'mplay', name: 'Media Player'}, {cmd: 'tv', name: 'TV Audio'}, {cmd: 'aux1', name: 'AUX'}, {cmd: 'cd', name: 'CD'},
+  {cmd: 'phono', name: 'Phono'}, {cmd: 'tuner', name: 'Tuner'}, {cmd: 'net', name: 'Online Music'}, {cmd: 'bt', name: 'Bluetooth'},
+  {cmd: 'usbipod', name: 'iPod/USB'}],
+  bypass: false, bass: false, treble: false, balance: false, speakerA: false, speakerB: false};
+var MARANTZ_MODELS = ['NR1506'];
+/* input codes with a "/" in them; the others are the cmd in upper case */
+var DENON_SOURCES = {satcbl: 'SAT/CBL', usbipod: 'USB/IPOD'};
+/* sources inside "Online Music" that the receiver reports by their own name */
+var DENON_NET = /^(net|iradio|server|favorites|spotify|pandora|siriusxm|flickr|lastfm|napster|tidal|deezer|amazonmusic|airplay|usb|ipod)$/;
+/* an interface command -> what goes to the receiver ('' = not known) */
+function denonWire(p, c) {
+  if (c === 'power_on') return 'PWON';
+  if (c === 'power_off') return 'PWSTANDBY';
+  if (c === 'vol_up') return 'MVUP';
+  if (c === 'vol_dwn') return 'MVDOWN';
+  if (c === 'mute_on') return 'MUON';
+  if (c === 'mute_off') return 'MUOFF';
+  if (p.sources.some(function(x){ return x.cmd === c; })) return 'SI' + (DENON_SOURCES[c] || c.toUpperCase());
+  return '';
+}
+/* one message from the receiver -> state (PWON, PWSTANDBY, ZMOFF, MV45, MV455, MVMAX 80, MUON, SIMPLAY) */
+function parseDenon(m, st) {
+  m = String(m).trim().toUpperCase();
+  var r;
+  if (m === 'PWON' || m === 'ZMON') return {power: true};
+  if (m === 'PWSTANDBY' || m === 'ZMOFF') return {power: false};
+  if (m === 'MUON' || m === 'MUOFF') return {mute: m === 'MUON'};
+  if ((r = /^MV(\d\d)\d?$/.exec(m))) { var n = parseInt(r[1], 10); return {volume: n >= 99 ? 0 : n}; }   /* 99 = "---" */
+  if ((r = /^SI(.+)$/.exec(m))) { var s = norm(r[1]); return {source: DENON_NET.test(s) ? 'net' : s}; }
+  return null;
+}
 /* model (ROTEL_MODEL, default RA-1572) -> its profile before ROTEL_PROFILE */
 function modelBase(name) {
   var m = Object.prototype.hasOwnProperty.call(MODELS, name) ? MODELS[name] : {}, b = {};
@@ -73,6 +117,7 @@ function modelBase(name) {
   return b;
 }
 var CMD_RE = /^[a-z0-9_+\-]{1,24}$/;
+function isDenon(p) { return p.protocol === 'denon'; }
 /* input icons in the interface (web/js/controls.js); if not given, derived from the command */
 var ICONS = ['phono', 'cd', 'tuner', 'bluetooth', 'usb', 'tv', 'digital', 'aux', 'pc'];
 function iconFor(cmd) {
@@ -122,7 +167,9 @@ function makeProfile(over, inputs, model, players, turntables) {
   ['volUp', 'volDown'].forEach(function(k){ if (!CMD_RE.test(String(p[k] || ''))) p[k] = base[k]; });
   if (!/^[a-z_]{1,20}#{1,3}$/.test(String(p.volSet || ''))) p.volSet = base.volSet;
   p.queries = (Array.isArray(p.queries) ? p.queries : base.queries).map(String).filter(function(q){ return /^[a-z0-9_]{1,30}\??$/.test(q); });
-  p.delimiter = p.delimiter === '!' ? '!' : '$';
+  p.protocol = base.protocol === 'denon' ? 'denon' : 'rotel';
+  if (isDenon(p)) p.queries = ['PW?', 'ZM?', 'MV?', 'MU?', 'SI?'];
+  p.delimiter = isDenon(p) ? '\r' : p.delimiter === '!' ? '!' : '$';
   p.port = parseInt(p.port, 10) > 0 ? parseInt(p.port, 10) : base.port;
   return p;
 }
@@ -156,6 +203,7 @@ function allowedCmds(p) {
   var a = ['vol_up', 'vol_dwn', 'mute_on', 'mute_off', 'power_on', 'power_off'];   /* vol_up/vol_dwn: the model's own (volCmd) */
   p.sources.forEach(function(x){ a.push(x.cmd); });
   ['bypass', 'speakerA', 'speakerB', 'bass', 'treble', 'balance'].forEach(function(k){ if (p[k]) a = a.concat(p[k]); });
+  if (isDenon(p)) return a;
   var cfgCmds = [CFG.ROTEL_CMD_POWER_ON, CFG.ROTEL_CMD_POWER_OFF].filter(function(c){ return CMD_RE.test(String(c || '')); });
   return a.concat(cfgCmds);
 }
@@ -177,24 +225,27 @@ function queryFor(p, c) {
     if (p[k] && p[k].indexOf(c) >= 0) q = /^speaker/.test(k) ? 'speaker?' : k + '?';
   });
   if (!q && p.sources.some(function(x){ return x.cmd === c; })) q = sourceQuery(p);
+  if (!q && isDenon(p) && /^power_/.test(c)) q = 'PW?';
   return q;
 }
-/* the model's source query ("source?" or "get_current_source") */
-function sourceQuery(p) { return p.queries.filter(function(q){ return /source/.test(q); })[0] || 'source?'; }
-/* a query as it goes to the amplifier: "power?" as it is, "get_volume" with "!" */
-function wire(q) { return /\?$/.test(q) ? q : q + '!'; }
+/* the model's source query ("source?" or "get_current_source"; Denon: "SI?") */
+function sourceQuery(p) { if (isDenon(p)) return 'SI?'; return p.queries.filter(function(q){ return /source/.test(q); })[0] || 'source?'; }
+/* a query as it goes to the amplifier: "power?" as it is, "get_volume" with "!"; Denon: "PW?" with CR */
+function wire(q) { if (/^[A-Z]{2}\?$/.test(q)) return q + '\r'; return /\?$/.test(q) ? q : q + '!'; }
 
 /* the interface always sends vol_up / vol_dwn; the model may call them differently */
 function volCmd(p, c) { return c === 'vol_up' ? p.volUp : c === 'vol_dwn' ? p.volDown : c; }
 /* volume value -> command: "vol_##" two digits (vol_05), "vol_#" as it is (vol_5) */
 function volSetCmd(p, v) {
+  if (isDenon(p)) return 'MV' + (v < 10 ? '0' : '') + v;
   var n = (p.volSet.match(/#+$/) || ['#'])[0].length, s = String(v);
   while (s.length < n) s = '0' + s;
   return p.volSet.replace(/#+$/, s);
 }
-var ROTEL_MODEL = String(process.env.ROTEL_MODEL || CFG.ROTEL_MODEL || 'RA-1572');
-var PROFILE = makeProfile(CFG.ROTEL_PROFILE, CFG.ROTEL_INPUTS, ROTEL_MODEL, CFG.ROTEL_XPLORIO_INPUTS, CFG.ROTEL_TURNTABLE_INPUTS);
-var ROTEL_PORT = parseInt(process.env.ROTEL_PORT || CFG.ROTEL_AMP_PORT || PROFILE.port, 10);
+var ROTEL_MODEL = String(process.env.ROTEL_MODEL || cfgOf('MODEL') || (BRAND === 'marantz' ? 'NR1506' : 'RA-1572'));
+if ((BRAND === 'marantz') !== (MARANTZ_MODELS.indexOf(ROTEL_MODEL) >= 0)) ROTEL_MODEL = BRAND === 'marantz' ? 'NR1506' : 'RA-1572';
+var PROFILE = makeProfile(cfgOf('PROFILE'), cfgOf('INPUTS'), ROTEL_MODEL, cfgOf('XPLORIO_INPUTS'), cfgOf('TURNTABLE_INPUTS'));
+var ROTEL_PORT = parseInt(process.env.ROTEL_PORT || cfgOf('AMP_PORT') || PROFILE.port, 10);
 var POWER_ON_SOURCE = PROFILE.powerOnSource;
 
 var state = {connected:false, power:null, volume:null, mute:null, source:null,
@@ -203,10 +254,32 @@ var sock = null, buf = '', retry = null, connectTimer = null, sourceTimer = null
 
 function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
-/* true if the command actually went to the amplifier */
+/* true if the command actually went to the amplifier. Denon: the interface's command translated, at most one every 60 ms
+   (faster ones the receiver drops) */
+var denonQueue = [], denonTimer = null;
+function denonSend(w) {
+  denonQueue.push(w);
+  if (denonTimer) return;
+  (function next() {
+    var x = denonQueue.shift();
+    if (x === undefined || !sock || !state.connected) { denonQueue = []; denonTimer = null; return; }
+    sock.write(x + '\r');
+    denonTimer = setTimeout(next, 60);
+  })();
+}
 function send(c) {
-  if (sock && state.connected) { sock.write(c + '!'); return true; }
-  return false;
+  if (!sock || !state.connected) return false;
+  if (isDenon(PROFILE)) {
+    var w = /^MV\d\d$/.test(c) ? c : denonWire(PROFILE, c);
+    if (!w) return false;
+    denonSend(w); return true;
+  }
+  sock.write(c + '!'); return true;
+}
+/* a query to the amplifier */
+function ask(q) {
+  if (!sock || !state.connected) return;
+  if (isDenon(PROFILE)) denonSend(q.replace(/\r$/, '')); else sock.write(wire(q));
 }
 
 /* Input after power-on: the amplifier needs a moment to start up and only accepts
@@ -219,12 +292,18 @@ function ensureSource(tries) {
   if (tries <= 0) return;
   send(POWER_ON_SOURCE);
   sourceTimer = setTimeout(function(){
-    if (sock && state.connected) sock.write(wire(sourceQuery(PROFILE)));
+    ask(sourceQuery(PROFILE));
     sourceTimer = setTimeout(function(){ ensureSource(tries - 1); }, 1000);
   }, 1500);
 }
 
 function parseMsg(m) {
+  if (isDenon(PROFILE)) {
+    var d = parseDenon(m, state);
+    if (!d) return;
+    if (d.power !== undefined) { m = 'power=' + (d.power ? 'on' : 'off'); }
+    else { Object.keys(d).forEach(function(k){ state[k] = d[k]; }); return; }
+  }
   m = m.trim();
   var i = m.indexOf('=');
   if (i < 0) return;
@@ -254,7 +333,7 @@ var unknownSeen = {};
 
 function connect() {
   clearTimeout(retry);
-  if (!ROTEL_HOST) { console.error('ROTEL_HOST missing (web/config.local.js or environment variable): no connection to the amplifier'); return; }
+  if (!ROTEL_HOST) { console.error(PRE + 'HOST missing (web/config.local.js or environment variable): no connection to the amplifier'); return; }
   buf = '';
   sock = net.createConnection({host:ROTEL_HOST, port:ROTEL_PORT});
   sock.setEncoding('ascii');
@@ -266,6 +345,7 @@ function connect() {
   sock.on('connect', function(){
     clearTimeout(connectTimer);
     state.connected = true;
+    if (isDenon(PROFILE)) { PROFILE.queries.forEach(ask); return; }   /* the receiver reports changes by itself */
     send('rs232_update_on');          /* Rotel reports changes by itself */
     queries(PROFILE).forEach(function(q){ sock.write(wire(q)); });
   });
@@ -273,13 +353,14 @@ function connect() {
     buf += d;
     var parts = buf.split(PROFILE.delimiter);
     buf = parts.pop();
-    if (buf.length > 4096) buf = '';                    /* no "$" (or "!") for that long: not a Rotel reply, start over */
+    if (buf.length > 4096) buf = '';                    /* no "$" (or "!", CR) for that long: not an amplifier reply, start over */
     parts.forEach(parseMsg);
   });
   sock.on('error', function(){});
   sock.on('close', function(){
     clearTimeout(connectTimer);
     clearTimeout(sourceTimer);
+    clearTimeout(denonTimer); denonTimer = null; denonQueue = [];
     state.connected = false;
     state.power = null;               /* unknown rather than a stale value */
     sock = null;
@@ -369,7 +450,7 @@ var server = http.createServer(function(req, res){
     if (!send(volCmd(PROFILE, u.query.c))) { ok = false; error = 'not connected'; }
     else {
       var q = queryFor(PROFILE, u.query.c);
-      if (q) setTimeout(function(){ if (sock && state.connected) sock.write(wire(q)); }, 300);
+      if (q) setTimeout(function(){ ask(q); }, 300);
     }
   } else if (u.pathname === '/vol') {
     var v = parseInt(u.query.v, 10);
@@ -381,7 +462,7 @@ var server = http.createServer(function(req, res){
   } else if (u.pathname === '/profile') {
     /* for the remote control: which controls exist (without commands) */
     res.writeHead(200, head);
-    return res.end(JSON.stringify({ok: true, state: state, profile: {model: PROFILE.model, maxVol: MAX_VOL,
+    return res.end(JSON.stringify({ok: true, state: state, profile: {brand: BRAND, model: PROFILE.model, maxVol: MAX_VOL,
       sources: PROFILE.sources, player: PROFILE.players[0], players: PROFILE.players, turntables: PROFILE.turntables, bypass: !!PROFILE.bypass, bass: !!PROFILE.bass, treble: !!PROFILE.treble, toneMax: PROFILE.toneMax,
       balance: !!PROFILE.balance, balanceMax: PROFILE.balanceMax, speakerA: !!PROFILE.speakerA, speakerB: !!PROFILE.speakerB,
       cmd: {bypass: PROFILE.bypass, speakerA: PROFILE.speakerA, speakerB: PROFILE.speakerB, bass: PROFILE.bass, treble: PROFILE.treble, balance: PROFILE.balance}}}));
@@ -405,5 +486,5 @@ if (require.main === module) {
     if (!alive || process.ppid === 1) process.exit(0);
   }, 5000).unref();
 }
-module.exports = {MODELS: MODELS, isPlayer: isPlayer, volCmd: volCmd, volSetCmd: volSetCmd, queryFor: queryFor, server: server, check: check, hostOk: hostOk, makeProfile: makeProfile, allowedCmds: allowedCmds, queries: queries,
+module.exports = {MODELS: MODELS, MARANTZ_MODELS: MARANTZ_MODELS, denonWire: denonWire, parseDenon: parseDenon, isPlayer: isPlayer, volCmd: volCmd, volSetCmd: volSetCmd, queryFor: queryFor, server: server, check: check, hostOk: hostOk, makeProfile: makeProfile, allowedCmds: allowedCmds, queries: queries,
   parseMsg: parseMsg, state: state};

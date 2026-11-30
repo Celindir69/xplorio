@@ -49,7 +49,34 @@ function hdmi() {
           assert.strictEqual(amp4, false);                                   /* chosen elsewhere: USB is not it */
           assert.strictEqual(asked, 1);                                      /* device kinds asked once, then kept */
           console.log('ok   HDMI receiver: not the amplifier automatically; chosen outputs decide');
-          console.log('2 tests passed');
+          both(b);
+        });
+      });
+    });
+  });
+}
+
+/* Rotel and Marantz: USB goes to the Rotel, HDMI to the Marantz; chosen outputs win; nothing switched on: none */
+function both(b) {
+  outs[0].enabled = false; outs[1].enabled = true;                         /* DENON-AVR (HDMI) plays */
+  b.ampFor({rotel: [], marantz: []}, function(e, t){
+    assert.strictEqual(t, 'marantz');
+    b.ampFor({rotel: []}, function(e2, t2){
+      assert.strictEqual(t2, false);                                       /* only the Rotel: HDMI is not it */
+      outs[1].enabled = false; outs[0].enabled = true;                     /* RME (USB) plays */
+      b.ampFor({rotel: [], marantz: []}, function(e3, t3){
+        assert.strictEqual(t3, 'rotel');
+        b.ampFor({rotel: [], marantz: ['RME']}, function(e4, t4){
+          assert.strictEqual(t4, 'marantz');                               /* chosen for the Marantz */
+          b.ampFor({}, function(e5, t5){
+            assert.strictEqual(t5, false);
+            outs[0].enabled = false;
+            b.ampFor({marantz: []}, function(e6, t6){
+              assert.strictEqual(t6, 'marantz');                           /* only the stream: the amplifier there is */
+              console.log('ok   Rotel and Marantz: USB to the Rotel, HDMI to the Marantz, chosen outputs win');
+              console.log('3 tests passed');
+            });
+          });
         });
       });
     });

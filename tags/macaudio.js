@@ -234,29 +234,44 @@ MacAudio.prototype.status = function(cb) {
   });
 };
 
-/* does the sound go into the amplifier (Rotel)? Only then do its volume, on/off, inputs and remote control make sense;
-   else the volume slider sets MPD's volume and the amplifier's controls step aside.
-   names: the sound outputs the amplifier hangs on (APP_CONFIG.ROTEL_OUTPUTS, chosen on the settings page).
-   None chosen (automatic): a device output counts, unless macOS says it is HDMI/DisplayPort (TV, surround receiver),
-   AirPlay, Bluetooth, the Mac's own speakers or a virtual device; the system output does not count.
-   No sound output on (only the stream to the phone): counts as the amplifier, as before. cb(err, amp) */
+/* which amplifier does the sound go into? Only there do its volume, on/off, inputs and remote control make sense; with
+   none the volume slider sets MPD's volume and the amplifiers' controls step aside.
+   amps: {rotel: names, marantz: names} for the amplifiers that are switched on; names: the sound outputs the amplifier
+   hangs on (APP_CONFIG.ROTEL_OUTPUTS / MARANTZ_OUTPUTS, chosen on the settings page), [] = automatic:
+   Rotel: a device output, unless macOS says it is HDMI/DisplayPort, AirPlay, Bluetooth, the Mac's own speakers or a
+   virtual device. Marantz (receiver at the Mac's HDMI): an HDMI/DisplayPort output. The system output counts for none.
+   No sound output on (only the stream to the phone): the first amplifier, as before. cb(err, 'rotel'|'marantz'|false) */
 var NOT_AMP = /^(hdmi|airplay|bluetooth|builtin|virtual)$/;
-MacAudio.prototype.ampOutput = function(names, cb) {
-  if (typeof names === 'function') { cb = names; names = []; }
-  names = (Array.isArray(names) ? names : []).map(function(n){ return String(n).trim(); }).filter(Boolean);
+var BRANDS = ['rotel', 'marantz'];
+function namesOf(v) { return (Array.isArray(v) ? v : []).map(function(n){ return String(n).trim(); }).filter(Boolean); }
+MacAudio.prototype.ampFor = function(amps, cb) {
+  var on = BRANDS.filter(function(k){ return amps && Object.prototype.hasOwnProperty.call(amps, k) && amps[k] !== null && amps[k] !== false; });
+  if (!on.length) return cb(null, false);
   var self = this, conf = blocks(this.conf());
   this.o.mpd(['outputs'], function(err, lists){
     if (err) return cb(err);
-    var on = parseOutputs(lists[0]).filter(function(o){
+    var out = parseOutputs(lists[0]).filter(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0];
       return o.enabled && (b ? b.type === 'osx' : o.plugin === 'osx');
     })[0];
-    if (!on) return cb(null, true);
-    if (names.length) return cb(null, names.indexOf(on.name.trim()) >= 0);
-    var b = conf.filter(function(x){ return x.name === on.name; })[0];
-    if (!(b && b.device)) return cb(null, false);
-    self.kinds(function(k){ cb(null, !NOT_AMP.test(k[b.device] || k[on.name.trim()] || '')); });
+    if (!out) return cb(null, on[0]);
+    var name = out.name.trim();
+    var chosen = on.filter(function(k){ return namesOf(amps[k]).indexOf(name) >= 0; })[0];
+    if (chosen) return cb(null, chosen);
+    var auto = on.filter(function(k){ return !namesOf(amps[k]).length; });
+    var b = conf.filter(function(x){ return x.name === out.name; })[0];
+    if (!auto.length || !(b && b.device)) return cb(null, false);
+    self.kinds(function(k){
+      var kind = k[b.device] || k[name] || '';
+      if (kind === 'hdmi' && auto.indexOf('marantz') >= 0) return cb(null, 'marantz');
+      cb(null, !NOT_AMP.test(kind) && auto.indexOf('rotel') >= 0 ? 'rotel' : false);
+    });
   });
+};
+/* the Rotel alone (older callers): cb(err, true/false) */
+MacAudio.prototype.ampOutput = function(names, cb) {
+  if (typeof names === 'function') { cb = names; names = []; }
+  this.ampFor({rotel: namesOf(names)}, function(e, a){ cb(e, e ? undefined : a === 'rotel'); });
 };
 /* {device name: kind} from the Core Audio helper (quick); kept a minute; {} without the helper */
 MacAudio.prototype.kinds = function(cb) {

@@ -200,8 +200,8 @@ function pbAmpPaint() {
   var card = pbAmp, p = pbAmpProf, st = pbAmpState;
   if (!card || pbAmpDrag) return;
   while (card.childNodes.length > 1) card.removeChild(card.lastChild);   /* heading stays */
-  if (!st) return card.appendChild(histEl('div', 'syNote', T('pb.ampOffline')));
-  if (!st.connected) return card.appendChild(histEl('div', 'syNote', T('controls.rotel.notLinked')));
+  if (!st) return card.appendChild(histEl('div', 'syNote', T('pb.ampOffline', {amp: ampName()})));
+  if (!st.connected) return card.appendChild(histEl('div', 'syNote', T('controls.rotel.notLinked', {amp: ampName()})));
   function line(label, el) {
     var r = histEl('div', 'pbAmpRow');
     r.appendChild(histEl('span', 'pbAmpLabel', label));
@@ -233,7 +233,7 @@ function pbAmpPaint() {
   });
   line(T('pb.ampVol'), [sl, val, chip(T('pb.ampMute'), !!st.mute, function(){ pbAmpCmd(st.mute ? 'mute_off' : 'mute_on'); })]);
 
-  if (!p) return card.appendChild(histEl('div', 'syNote', T('pb.ampOld')));
+  if (!p) return card.appendChild(histEl('div', 'syNote', T('pb.ampOld', {amp: ampName()})));
 
   /* input */
   if (p.sources && p.sources.length) {
