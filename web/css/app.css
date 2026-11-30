@@ -1573,7 +1573,11 @@ html[data-vu="blue"] { --vu-g0:#5aa4e6; --vu-g1:#2367b4; --vu-g2:#0b2a57; --vu-i
 html[data-vu="digital"] .vuBox .vuFace { display:none; }
 html[data-vu="digital"] .vuBox .vuDigi { display:block; }
 /* a record plays: a turntable in place of the instruments (vumeter.js vuDeck), the record turns at 33⅓ */
-.vuBox .vuDeck { display:none; width:100%; height:auto; aspect-ratio:420 / 144; }
+.vuBox .vuDeck { display:none; position:relative; width:100%; aspect-ratio:420 / 144; overflow:hidden; border-radius:6px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.35); }
+.vuDeck svg { position:absolute; left:0; top:0; width:100%; height:100%; }
+.vuDkLabel { position:absolute; border-radius:50%; background:var(--dk-label) center / cover no-repeat; will-change:transform; }
+.vuDkLabel i { position:absolute; left:44.6%; top:4.3%; width:10.9%; height:14%; border-radius:3px; background:rgba(255,255,255,.35); }
 /* the turntable alone: the box as a plain block, not flex. Older Safari (macOS Sonoma) sized a lone SVG in the flex row
    from the default 300 × 150 instead of its viewBox: too narrow, then too flat */
 html.vuVinyl .vuBox .vuFace, html.vuVinyl .vuBox .vuDigi { display:none; }
@@ -1641,8 +1645,15 @@ html.stage.vuOn #vuStage { display:block; flex:0 0 auto; margin:0 0 calc(var(--s
 }
 /* classic landscape: in the right column below the controls; same split as without the meters, the controls move up */
 @media (orientation:landscape) {
-  html.vuOn:not(.stage) #vuSide { display:block; flex:0 0 auto; width:min(100%, 80vh); margin-top:1vh; }
+  html.vuOn:not(.stage) #vuSide { display:block; flex:0 0 auto; width:min(100%, 80vh); margin-top:auto; }
   html.vuOn:not(.stage) #vuSide .vuBox { padding:2%; gap:2%; }
+  /* the column as high as the cover, the meters at its foot: their lower edge in line with the cover's; the rest stays
+     centered in the room above (auto margins) */
+  html.vuOn:not(.stage) #rightPane { min-height:88vh; min-height:88dvh; padding:0; }
+  html.vuOn:not(.stage) #rightPane > :first-child { margin-top:auto; }
+}
+@media (orientation:landscape) and (min-width:700px) {
+  html.vuOn:not(.stage) #rightPane { min-height:min(84vh, 46vw, calc(100vh - 80px)); min-height:min(84dvh, 46vw, calc(100dvh - 80px)); }
 }
 
 /* ===== Large monitors (classic layout): width and scale follow the window height instead of fixed pixels,
