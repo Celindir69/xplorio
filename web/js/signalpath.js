@@ -6,6 +6,8 @@
    Classic script, shared global scope; load order see xplorio.html. */
 
 var SP_LOSSY = /\.(mp3|mp2|m4a|mp4|m4b|aac|ogg|oga|opus|wma)$/i;
+/* lossy file? m4a/mp4 hold AAC or ALAC: MPD reports AAC as float ("f"), ALAC with whole bits (16, 24, 32) */
+function spLossy(file, bits) { return SP_LOSSY.test(file || '') && !(/\.(m4a|mp4|m4b)$/i.test(file || '') && bits && bits !== 'f'); }
 
 /* "96000:24:2" -> {rate: 96000, bits: '24', ch: 2}, "dsd64:2" -> {dsd: 64, ch: 2}, "48000:f:2" -> bits 'f' */
 function spAudio(a) {
@@ -26,8 +28,8 @@ function spJudge(f) {
   function step(s, k, v) { steps.push({s: s, k: k, v: v || {}}); }
 
   /* 1. the file and what the decoder makes of it */
-  var what = [ext.toUpperCase()].concat(dsd ? ['DSD' + a.dsd] : [spRate(a.rate), a.bits && a.bits !== 'f' && !SP_LOSSY.test(f.file) ? spBits(a.bits) : '']).filter(Boolean).join(' · ');
-  step('info', SP_LOSSY.test(f.file) ? 'sp.sourceLossy' : 'sp.source', {what: what});
+  var what = [ext.toUpperCase()].concat(dsd ? ['DSD' + a.dsd] : [spRate(a.rate), a.bits && a.bits !== 'f' && !spLossy(f.file, a.bits) ? spBits(a.bits) : '']).filter(Boolean).join(' · ');
+  step('info', !dsd && spLossy(f.file, a.bits) ? 'sp.sourceLossy' : 'sp.source', {what: what});
 
   /* 2. ReplayGain and normalization change the level, so every sample */
   if (f.rgMode && f.rgMode !== 'off') {
