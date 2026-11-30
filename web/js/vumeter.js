@@ -167,7 +167,7 @@ function vuDigiStep(d, faces, dt, now) {
 }
 
 /* ---------- Record: a turntable in place of the instruments while a record plays (nothing for the meter to measure) ----------
-   Same box as the digital bars. A close look from low at the side, in warm light: the record (seen flat, so a squeezed
+   Same box as the digital bars. A close look from low at the side, in the accent color's light (CSS --dk-*, from the cover): the record (seen flat, so a squeezed
    circle) turns at 33⅓ with the cover as its label, the strobe marks on the platter's edge run past, the pickup sits in
    the groove and sways a little. SMIL animations (they turn inside the squeezed group); none with "reduce motion". */
 var vuDeckN = 0, VU_DECK_SQ = 0.2;
@@ -186,11 +186,11 @@ function vuDeck() {
   vuEl('rect', {x: 0, y: 0, width: 420, height: 130, rx: 6}, clipBox);
   var clip = vuEl('clipPath', {id: 'vuLbl' + n}, defs);
   vuEl('circle', {cx: 0, cy: 0, r: 70}, clip);
-  var sky = vuGrad(defs, 'vuDkSky' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, '#f4dc78'], [.45, '#ebb56f'], [1, '#d3879a']]);
-  var side = vuGrad(defs, 'vuDkSide' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, '#2a1d52'], [.5, '#6a2f78'], [1, '#3d3aa8']]);
-  var vinyl = vuGrad(defs, 'vuDkVin' + n, {x1: 0, y1: 0, x2: 0, y2: 1}, [[0, '#2a2470'], [.6, '#1b1650'], [1, '#100c30']]);
-  var gloss = vuGrad(defs, 'vuDkGl' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, '#8a7cff', .0], [.3, '#8a7cff', .28], [.55, '#c58cff', .08], [.8, '#ff9ad0', .22], [1, '#ff9ad0', 0]]);
-  var steel = vuGrad(defs, 'vuDkSt' + n, {x1: 0, y1: 0, x2: 0, y2: 1}, [[0, '#d9d4ff'], [.5, '#7a74b8'], [1, '#2d2a5a']]);
+  var sky = vuGrad(defs, 'vuDkSky' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, 'var(--dk-sky0)'], [.45, 'var(--dk-sky1)'], [1, 'var(--dk-sky2)']]);
+  var side = vuGrad(defs, 'vuDkSide' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, 'var(--dk-side0)'], [.5, 'var(--dk-side1)'], [1, 'var(--dk-side2)']]);
+  var vinyl = vuGrad(defs, 'vuDkVin' + n, {x1: 0, y1: 0, x2: 0, y2: 1}, [[0, 'var(--dk-vin0)'], [.6, 'var(--dk-vin1)'], [1, 'var(--dk-vin2)']]);
+  var gloss = vuGrad(defs, 'vuDkGl' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, 'var(--dk-gl0)', 0], [.3, 'var(--dk-gl0)', .28], [.55, 'var(--dk-gl1)', .08], [.8, 'var(--dk-gl2)', .22], [1, 'var(--dk-gl2)', 0]]);
+  var steel = vuGrad(defs, 'vuDkSt' + n, {x1: 0, y1: 0, x2: 0, y2: 1}, [[0, 'var(--dk-st0)'], [.5, 'var(--dk-st1)'], [1, 'var(--dk-st2)']]);
   var gold = vuGrad(defs, 'vuDkGo' + n, {x1: 0, y1: 0, x2: 1, y2: 0}, [[0, '#7a5a2a'], [.5, '#ffe08a'], [1, '#8a6a30']]);
   var root = vuEl('g', {'clip-path': 'url(#vuDkBox' + n + ')'}, svg);
   vuEl('rect', {x: 0, y: 0, width: 420, height: 130, fill: sky}, root);                               /* warm light behind */
@@ -199,18 +199,18 @@ function vuDeck() {
   vuEl('path', {d: 'M' + (cx - R) + ' ' + cy + ' A' + R + ' ' + ry + ' 0 0 0 ' + (cx + R) + ' ' + cy + ' L' + (cx + R) + ' ' + (cy + H) +
                 ' A' + R + ' ' + ry + ' 0 0 1 ' + (cx - R) + ' ' + (cy + H) + ' Z', fill: side}, root);
   var marks = vuEl('path', {d: 'M' + (cx - R) + ' ' + (cy + H / 2 + 2) + ' A' + R + ' ' + ry + ' 0 0 0 ' + (cx + R) + ' ' + (cy + H / 2 + 2),
-                fill: 'none', stroke: '#ffb3d9', 'stroke-opacity': .55, 'stroke-width': 13, 'stroke-dasharray': '2.2 19'}, root);
+                fill: 'none', stroke: 'var(--dk-mark)', 'stroke-opacity': .55, 'stroke-width': 13, 'stroke-dasharray': '2.2 19'}, root);
   if (!still) vuEl('animate', {attributeName: 'stroke-dashoffset', from: '0', to: '21.2', dur: '0.9s', repeatCount: 'indefinite'}, marks);
-  vuEl('ellipse', {cx: cx, cy: cy, rx: R, ry: ry, fill: '#3a2f7a'}, root);                            /* top of the platter */
+  vuEl('ellipse', {cx: cx, cy: cy, rx: R, ry: ry, fill: 'var(--dk-top)'}, root);                       /* top of the platter */
   /* the record, drawn from above inside a squeezed group, so it turns like the real one */
   var flat = vuEl('g', {transform: 'translate(' + cx + ' ' + cy + ') scale(1 ' + sq + ')'}, root);
   vuEl('circle', {cx: 0, cy: 0, r: 238, fill: vinyl}, flat);
   var spin = vuEl('g', {}, flat);
   [228, 214, 196, 181, 163, 146, 128, 112, 98].forEach(function(r, k){                               /* grooves, gaps between tracks */
-    vuEl('circle', {cx: 0, cy: 0, r: r, fill: 'none', stroke: k % 2 ? '#0a0820' : '#5b52c9', 'stroke-opacity': k % 2 ? .9 : .5, 'stroke-width': k % 2 ? 3 : 1.6}, spin);
+    vuEl('circle', {cx: 0, cy: 0, r: r, fill: 'none', stroke: k % 2 ? 'var(--dk-groove)' : 'var(--dk-ring)', 'stroke-opacity': k % 2 ? .9 : .5, 'stroke-width': k % 2 ? 3 : 1.6}, spin);
   });
-  vuEl('circle', {cx: 0, cy: 0, r: 80, fill: '#0d0a26'}, spin);                                       /* run-out */
-  vuEl('circle', {cx: 0, cy: 0, r: 70, fill: '#d7a6e8'}, spin);                                       /* label: color, or the cover */
+  vuEl('circle', {cx: 0, cy: 0, r: 80, fill: 'var(--dk-groove)'}, spin);                                       /* run-out */
+  vuEl('circle', {cx: 0, cy: 0, r: 70, fill: 'var(--dk-label)'}, spin);                                       /* label: color, or the cover */
   var img = vuEl('image', {x: -70, y: -70, width: 140, height: 140, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#vuLbl' + n + ')'}, spin);
   vuEl('rect', {x: -8, y: -62, width: 16, height: 22, rx: 3, fill: '#fff', 'fill-opacity': .35}, spin);   /* the turning shows on a plain label */
   if (!still) vuEl('animateTransform', {attributeName: 'transform', type: 'rotate', from: '0', to: '360', dur: '1.8s', repeatCount: 'indefinite'}, spin);
@@ -222,13 +222,13 @@ function vuDeck() {
   /* pickup: arm from the right, knurled collar, headshell, cartridge with the pink stylus body in the groove */
   var arm = vuEl('g', {}, root);
   vuEl('path', {d: 'M440 44 L372 58', stroke: steel, 'stroke-width': 9, 'stroke-linecap': 'round'}, arm);
-  vuEl('rect', {x: 352, y: 50, width: 18, height: 18, rx: 4, fill: '#b9556a'}, arm);
+  vuEl('rect', {x: 352, y: 50, width: 18, height: 18, rx: 4, fill: 'var(--dk-collar)'}, arm);
   for (var i = 0; i < 6; i++) vuEl('line', {x1: 355 + i * 2.6, y1: 51, x2: 355 + i * 2.6, y2: 67, stroke: '#ffb08a', 'stroke-width': .9, 'stroke-opacity': .8}, arm);
-  vuEl('path', {d: 'M352 54 L282 55 L276 60 L283 63 L352 64 Z', fill: '#2a2560'}, arm);                 /* headshell */
-  vuEl('path', {d: 'M282 55 L352 54 L352 57 L284 58 Z', fill: '#8b84e0', 'fill-opacity': .7}, arm);
-  vuEl('path', {d: 'M296 63 L338 63 L336 76 L300 76 Z', fill: '#1f1b48'}, arm);                         /* cartridge */
-  vuEl('path', {d: 'M300 70 L326 70 L324 84 L304 85 Z', fill: '#ff5a82'}, arm);                         /* stylus body */
-  vuEl('path', {d: 'M300 70 L326 70 L325 73 L301 73 Z', fill: '#ff9db6'}, arm);
+  vuEl('path', {d: 'M352 54 L282 55 L276 60 L283 63 L352 64 Z', fill: 'var(--dk-shell)'}, arm);                 /* headshell */
+  vuEl('path', {d: 'M282 55 L352 54 L352 57 L284 58 Z', fill: 'var(--dk-ring)', 'fill-opacity': .7}, arm);
+  vuEl('path', {d: 'M296 63 L338 63 L336 76 L300 76 Z', fill: 'var(--dk-shell)'}, arm);                         /* cartridge */
+  vuEl('path', {d: 'M300 70 L326 70 L324 84 L304 85 Z', fill: 'var(--dk-stylus)'}, arm);                         /* stylus body */
+  vuEl('path', {d: 'M300 70 L326 70 L325 73 L301 73 Z', fill: 'var(--dk-mark)'}, arm);
   if (!still) vuEl('animateTransform', {attributeName: 'transform', type: 'rotate', values: '0 440 44;0.5 440 44;0 440 44', dur: '1.8s', repeatCount: 'indefinite'}, arm);
   vuEl('ellipse', {cx: 313, cy: 85.5, rx: 13, ry: 1.6, fill: '#000', 'fill-opacity': .3}, root);       /* its shadow on the record */
   vuEl('rect', {x: .5, y: .5, width: 419, height: 129, rx: 6, fill: 'none', stroke: 'rgba(0,0,0,.35)'}, svg);

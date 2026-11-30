@@ -1576,6 +1576,25 @@ html[data-vu="digital"] .vuBox .vuDigi { display:block; }
 .vuBox .vuDeck { display:none; flex:1 1 0; min-width:0; width:100%; height:auto; }
 html.vuVinyl .vuBox .vuFace, html.vuVinyl .vuBox .vuDigi { display:none; }
 html.vuVinyl .vuBox .vuDeck { display:block; }
+/* its colors: warm light and violet vinyl (as the example), with color-mix from the accent color (the cover's) */
+html { --dk-sky0:#f4dc78; --dk-sky1:#ebb56f; --dk-sky2:#d3879a; --dk-side0:#2a1d52; --dk-side1:#6a2f78; --dk-side2:#3d3aa8;
+  --dk-vin0:#2a2470; --dk-vin1:#1b1650; --dk-vin2:#100c30; --dk-gl0:#8a7cff; --dk-gl1:#c58cff; --dk-gl2:#ff9ad0; --dk-st0:#d9d4ff;
+  --dk-st1:#7a74b8; --dk-st2:#2d2a5a; --dk-mark:#ffb3d9; --dk-top:#3a2f7a; --dk-groove:#0a0820; --dk-ring:#5b52c9; --dk-label:#d7a6e8;
+  --dk-collar:#b9556a; --dk-shell:#2a2560; --dk-stylus:#ff5a82; }
+@supports (color: color-mix(in oklab, red, blue)) {
+  html { --dk-a:var(--accent-d, #e9a86a);
+    --dk-sky0:color-mix(in oklab, var(--dk-a) 35%, #fff3c8); --dk-sky1:color-mix(in oklab, var(--dk-a) 70%, #f6d9a0);
+    --dk-sky2:color-mix(in oklab, var(--dk-a) 80%, #2a1a3a); --dk-side0:color-mix(in oklab, var(--dk-a) 25%, #120c2e);
+    --dk-side1:color-mix(in oklab, var(--dk-a) 55%, #2a1440); --dk-side2:color-mix(in oklab, var(--dk-a) 35%, #20206a);
+    --dk-vin0:color-mix(in oklab, var(--dk-a) 22%, #1c1850); --dk-vin1:color-mix(in oklab, var(--dk-a) 14%, #120f38);
+    --dk-vin2:color-mix(in oklab, var(--dk-a) 8%, #08061c); --dk-gl0:color-mix(in oklab, var(--dk-a) 50%, #8a7cff);
+    --dk-gl1:color-mix(in oklab, var(--dk-a) 60%, white); --dk-gl2:var(--dk-a); --dk-st0:color-mix(in oklab, var(--dk-a) 25%, white);
+    --dk-st1:color-mix(in oklab, var(--dk-a) 35%, #6a6a8a); --dk-st2:color-mix(in oklab, var(--dk-a) 20%, #1c1a30);
+    --dk-mark:color-mix(in oklab, var(--dk-a) 45%, white); --dk-top:color-mix(in oklab, var(--dk-a) 30%, #241d58);
+    --dk-ring:color-mix(in oklab, var(--dk-a) 55%, #6a62e0); --dk-label:color-mix(in oklab, var(--dk-a) 60%, white);
+    --dk-collar:color-mix(in oklab, var(--dk-a) 70%, #803040); --dk-shell:color-mix(in oklab, var(--dk-a) 18%, #1c1a40);
+    --dk-stylus:var(--dk-a); }
+}
 .vuDgSeg { fill:#1d2a0c; }
 .vuDgSeg.on { fill:#9be22d; }
 .vuDgSeg.red { fill:#3a1212; }
