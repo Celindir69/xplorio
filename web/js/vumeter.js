@@ -2,7 +2,7 @@
    which reads MPD's "VU" fifo output while someone watches. Where: in the stage view below the lyrics or track list
    ("VU" button at the bottom right, next to "Lyrics | Track list"); in the classic landscape layout below the controls,
    on the phone side by side below a smaller cover (a tap on the cover switches them on and off, a tap on the meters
-   switches their color, the last one is a digital LED bar meter). ?vu=true (default) | false (off) | nodsd (off while DSD plays, saves the player converting it) |
+   switches their color, then a digital LED bar meter and a spectrum: 32 bars from bass to treble). ?vu=true (default) | false (off) | nodsd (off while DSD plays, saves the player converting it) |
    demo (simulated signal, without fifo); remembered per device.
    Needle fast by default; APP_CONFIG.VU_NEEDLE = 'classic': like a real VU meter, about 300 ms with a slight overshoot; the lamp in the middle
    lights while the needle is past 0 VU and stays on for a second. APP_CONFIG.VU_REF_DBFS: level (dBFS RMS) shown as 0 VU,
@@ -27,7 +27,7 @@ var VU_POS0 = vuPos(0);
 var VU_LAMP_MS = 1000, VU_SILENT_MS = 250;
 
 /* face colors, a tap on the meters switches to the next one (per device); ?vustyle=… sets it */
-var VU_STYLES = ['accent', 'amberAccent', 'amber', 'white', 'blue', 'digital'], VU_STYLE_KEY = 'xplorioVuStyle';
+var VU_STYLES = ['accent', 'amberAccent', 'amber', 'white', 'blue', 'digital', 'spectrum'], VU_STYLE_KEY = 'xplorioVuStyle';
 var vuStyle = vuStyleStored();
 function vuStyleStored() {
   try {
@@ -42,12 +42,13 @@ function vuSetStyle(s) {
   document.documentElement.setAttribute('data-vu', s);
   try { localStorage.setItem(VU_STYLE_KEY, s); } catch (e) { /* private mode */ }
   vuMeters.forEach(function(m){ m.faces.forEach(function(f){ f.shownDeg = f.shownLamp = null; }); });   /* draw the other style anew */
+  if (typeof vuUpdate === 'function') vuUpdate();                   /* the spectrum is asked for only while it is shown */
   if (typeof vuWake === 'function') vuWake();
 }
 document.documentElement.setAttribute('data-vu', vuStyle);
 
 var vuOpt = vuOption(), vuAvail = vuOpt === 'demo', vuDsd = false, vuPlaying = false;
-var vuSrc = null, vuQueue = [], vuLastAt = 0, vuRaf = 0, vuT = 0;
+var vuSrc = null, vuSrcSpec = false, vuQueue = [], vuLastAt = 0, vuRaf = 0, vuT = 0;
 var vuMeters = [];                       /* {needle:[x, v, target, el], lamp:{el, until}} per instrument set */
 var vuPane = vuPaneStored() === 'tracks' ? 'tracks' : 'lyrics';
 var vuWanted = vuStored(VU_ON_KEY) === '1';         /* instruments shown (per device) */
@@ -164,6 +165,51 @@ function vuDigiStep(d, faces, dt, now) {
     d.lit[ch] = lit; d.hl[ch] = hl;
     d.rows[ch].forEach(function(r, i){ r.classList.toggle('on', i <= lit || i === hl); });
   });
+}
+
+/* ---------- Spectrum: SPEC bars from bass (40 Hz) to treble (16 kHz), from the tag service (GET /vu?spec=1) ----------
+   Colors from the accent color (CSS --sp-*). A bar rises at once and falls 36 dB/s; a thin cap above it marks the
+   highest value, held 0.7 s, then it sinks too. Shown from SPEC_DB[0] (empty) to SPEC_DB[1] (full), with the same
+   ReplayGain offset as the needles. */
+var SPEC = 32, SPEC_DB = [-66, -6], SPEC_X0 = 14, SPEC_X1 = 406, SPEC_GAP = 3, SPEC_Y = 120, SPEC_H = 104;
+var SPEC_W = (SPEC_X1 - SPEC_X0 - SPEC_GAP * (SPEC - 1)) / SPEC;
+function vuSpectrum() {
+  var svg = vuEl('svg', {viewBox: '0 0 420 130', 'class': 'vuSpec', 'aria-hidden': 'true'});
+  var defs = vuEl('defs', {}, svg), id = 'vuSpG' + (++vuGradN);
+  var g = vuEl('linearGradient', {id: id, x1: 0, y1: 0, x2: 0, y2: 1, gradientUnits: 'userSpaceOnUse'}, defs);
+  g.setAttribute('y1', SPEC_Y - SPEC_H); g.setAttribute('y2', SPEC_Y);
+  vuEl('stop', {offset: '0', 'stop-color': 'var(--sp0)'}, g);
+  vuEl('stop', {offset: '1', 'stop-color': 'var(--sp1)'}, g);
+  vuEl('rect', {x: 0, y: 0, width: 420, height: 130, rx: 6, fill: '#0b0b0e'}, svg);
+  var bars = [], caps = [];
+  for (var i = 0; i < SPEC; i++) {
+    var x = SPEC_X0 + i * (SPEC_W + SPEC_GAP);
+    bars.push(vuEl('rect', {x: x.toFixed(2), y: SPEC_Y - 2, width: SPEC_W.toFixed(2), height: 2, rx: 1, fill: 'url(#' + id + ')'}, svg));
+    caps.push(vuEl('rect', {x: x.toFixed(2), y: SPEC_Y - 3, width: SPEC_W.toFixed(2), height: 1.6, rx: .8, 'class': 'vuSpCap'}, svg));
+  }
+  var note = vuEl('text', {x: SPEC_X1, y: 10, 'text-anchor': 'end', 'class': 'vuNote vuSpTxt'}, svg);
+  var z = []; for (i = 0; i < SPEC; i++) z.push(-99);
+  return {svg: svg, bars: bars, caps: caps, note: note, target: z.slice(), lv: z.slice(), hold: z.slice(), holdAt: z.map(function(){ return 0; }),
+          shown: z.map(function(){ return ''; })};
+}
+function vuSpecY(db) { return Math.max(0, Math.min(1, (db - SPEC_DB[0]) / (SPEC_DB[1] - SPEC_DB[0]))) * SPEC_H; }
+/* -> still moving */
+function vuSpecStep(d, dt, now, silent) {
+  var moving = false, off = vuRgOff();
+  for (var i = 0; i < SPEC; i++) {
+    var t = silent ? -99 : d.target[i] + off;
+    d.lv[i] = t >= d.lv[i] ? t : Math.max(t, d.lv[i] - 36 * dt);
+    if (d.lv[i] >= d.hold[i]) { d.hold[i] = d.lv[i]; d.holdAt[i] = now; }
+    else if (now - d.holdAt[i] > 700) d.hold[i] = Math.max(d.lv[i], d.hold[i] - 18 * dt);
+    var h = vuSpecY(d.lv[i]), c = vuSpecY(d.hold[i]), key = h.toFixed(1) + ' ' + c.toFixed(1);
+    if (h > 0 || c > 0) moving = true;
+    if (key === d.shown[i]) continue;
+    d.shown[i] = key;
+    var bh = Math.max(2, h);
+    d.bars[i].setAttribute('y', (SPEC_Y - bh).toFixed(1)); d.bars[i].setAttribute('height', bh.toFixed(1));
+    d.caps[i].setAttribute('y', (SPEC_Y - Math.max(bh, c) - 3).toFixed(1));
+  }
+  return moving;
 }
 
 /* ---------- Record: a turntable in place of the instruments while a record plays (nothing for the meter to measure) ----------
@@ -293,13 +339,13 @@ function vuBuild() {
   var box = document.createElement('div');
   box.className = 'vuBox';
   var l = vuFace('Left'), r = vuFace('Right');
-  var dg = vuDigital(), deck = vuDeck();
-  box.appendChild(l.svg); box.appendChild(r.svg); box.appendChild(dg.svg); box.appendChild(deck.svg);
+  var dg = vuDigital(), sp = vuSpectrum(), deck = vuDeck();
+  box.appendChild(l.svg); box.appendChild(r.svg); box.appendChild(dg.svg); box.appendChild(sp.svg); box.appendChild(deck.svg);
   box.addEventListener('click', function(e){
     e.stopPropagation();
     vuSetStyle(VU_STYLES[(VU_STYLES.indexOf(vuStyle) + 1) % VU_STYLES.length]);
   });
-  vuMeters.push({box: box, faces: [l, r], digi: dg, deck: deck});
+  vuMeters.push({box: box, faces: [l, r], digi: dg, spec: sp, deck: deck});
   return box;
 }
 
@@ -319,10 +365,11 @@ function vuStep(f, dt) {
 }
 function vuSilent() { return Date.now() - vuLastAt > VU_SILENT_MS; }
 
-/* one level window [rmsL, peakL, rmsR, peakR] (dBFS) */
+/* one level window [rmsL, peakL, rmsR, peakR] (dBFS), with ?spec=1 followed by the spectrum's bands (dB) */
 function vuApply(w, now) {
   vuLastAt = now;
   vuMeters.forEach(function(m){
+    if (w.length >= 4 + SPEC) for (var b = 0; b < SPEC; b++) m.spec.target[b] = w[4 + b];
     m.faces.forEach(function(f, i){
       var vu = w[i * 2] - VU_REF + vuRgOff();
       f.target = Math.max(VU_REST, Math.min(1.06, vuPos(vu)));
@@ -355,7 +402,7 @@ function vuFrame() {
       vuStep(f, dt);
       if (f.x > VU_POS0) f.until = now + VU_LAMP_MS;           /* lamp: when the needle itself is past 0 VU */
       if (Math.abs(f.v) > 0.002 || Math.abs(f.target - f.x) > 0.002 || f.until > now) moving = true;
-      if (vuStyle === 'digital' || !seen[mi]) return;          /* instruments hidden: nothing to draw */
+      if (vuStyle === 'digital' || vuStyle === 'spectrum' || !seen[mi]) return;   /* instruments hidden: nothing to draw */
       var deg = vuDeg(f.x).toFixed(1), lamp = f.until > now;
       if (deg !== f.shownDeg) { f.shownDeg = deg; f.needle.setAttribute('transform', 'rotate(' + deg + ' ' + VU_CX + ' ' + VU_CY + ')'); }
       if (lamp !== f.shownLamp) { f.shownLamp = lamp; f.lamp.setAttribute('class', 'vuLamp' + (lamp ? ' on' : '')); }
@@ -364,6 +411,7 @@ function vuFrame() {
       vuDigiStep(m.digi, m.faces, dt, now);
       if (m.digi.lit.some(function(x){ return x >= 0; }) || m.digi.hl.some(function(x){ return x >= 0; })) moving = true;
     }
+    if (vuStyle === 'spectrum' && seen[mi] && vuSpecStep(m.spec, dt, now, silent)) moving = true;
   });
   if (!moving && silent && !vuQueue.length && vuOpt !== 'demo') return;   /* at rest: vuWake() starts again */
   vuRaf = requestAnimationFrame(vuFrame);
@@ -377,8 +425,12 @@ function vuDemo(now) {
   vuDemoBase += (Math.random() - .5) * 0.8;
   vuDemoBase = Math.max(-12, Math.min(-1, vuDemoBase));
   var beat = (now % 520) < 90 ? 5 : 0;
-  var l = VU_REF + vuDemoBase + beat + (Math.random() - .5) * 3, r = l + (Math.random() - .5) * 2.5;
-  vuApply([l, l + 9, r, r + 9], now);
+  var l = VU_REF + vuDemoBase + beat + (Math.random() - .5) * 3, r = l + (Math.random() - .5) * 2.5, w = [l, l + 9, r, r + 9];
+  for (var b = 0; b < SPEC; b++) {                                 /* falling to the treble, the bass with the beat */
+    var f = b / (SPEC - 1);
+    w.push(l - 10 - 14 * f * f + (b < 6 ? beat * 1.6 : 0) + 4 * Math.sin(now / 900 + b * 0.7) + (Math.random() - .5) * 6);
+  }
+  vuApply(w, now);
 }
 
 /* ---------- Data from the tag service ---------- */
@@ -395,15 +447,18 @@ function vuUpdate() {
   document.documentElement.classList.toggle('vuOn', vuOn() && vuWanted);
   document.documentElement.classList.toggle('vuVinyl', vuVinyl);
   var shown = vuShown(), want = shown && vuOpt !== 'demo' && !vuDsdOff() && !vuVinyl && typeof TAGS !== 'undefined';
+  var spec = vuStyle === 'spectrum';
+  if (vuSrc && (!want || vuSrcSpec !== spec)) { vuSrc.close(); vuSrc = null; vuQueue = []; }   /* the spectrum only while shown */
   if (want && !vuSrc) {
-    vuSrc = new EventSource(TAGS + '/vu');
+    vuSrcSpec = spec;
+    vuSrc = new EventSource(TAGS + '/vu' + (spec ? '?spec=1' : ''));
     vuSrc.onmessage = function(e){
       var w = String(e.data).split(',').map(Number);
-      if (w.length === 4) { vuQueue.push({at: Date.now(), w: w}); vuWake(); }
+      if (w.length >= 4) { vuQueue.push({at: Date.now(), w: w}); vuWake(); }
       if (vuQueue.length > 1200) vuQueue.splice(0, vuQueue.length - 1200);   /* 30 s, enough for a long stream buffer */
     };
-  } else if (!want && vuSrc) { vuSrc.close(); vuSrc = null; vuQueue = []; }
-  vuMeters.forEach(function(m){ m.faces.concat([m.digi]).forEach(function(f){ f.note.textContent = vuDsdOff() ? T('vu.dsdOff') : ''; }); });
+  }
+  vuMeters.forEach(function(m){ m.faces.concat([m.digi, m.spec]).forEach(function(f){ f.note.textContent = vuDsdOff() ? T('vu.dsdOff') : ''; }); });
   if (shown && !vuRaf) { vuT = 0; vuRaf = requestAnimationFrame(vuFrame); }
   vuDeckRun();
 }

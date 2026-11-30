@@ -58,6 +58,32 @@ t('levels: a sine with its peak at -18 dBFS reads -18 dBFS RMS, so with 0 VU = -
   assert.ok(Math.abs(w[1][0] + 18) < 0.15 && Math.abs(w[1][1] + 18) < 0.15 && Math.abs(w[1][2] + 18) < 0.15, JSON.stringify(w[1]));
 });
 
+t('spectrum: a 1 kHz sine lights its band (about its own level), bands far from it stay dark; also at 96 kHz', function(){
+  [44100, 96000].forEach(function(rate){
+    var sp = vu.spectrum(rate), lo = vu.SPEC_LO, hi = vu.SPEC_HI, k = vu.SPEC_BANDS;
+    var band = Math.floor(Math.log(1000 / lo) / Math.log(hi / lo) * k);
+    for (var i = 0; i < 8192; i++) sp.add(0.5 * Math.sin(2 * Math.PI * 1000 * i * sp.step / rate));
+    var b = sp.bands();
+    assert.strictEqual(b.length, k);
+    assert.strictEqual(b.indexOf(Math.max.apply(null, b)), band, rate + ': ' + b.join(' '));
+    assert.ok(Math.abs(b[band] + 5) <= 2, rate + ': ' + b[band]);               /* -6 dB sine, Hann spreads +1.8 dB */
+    assert.ok(b[0] < -60 && b[k - 1] < -60, b.join(' '));
+  });
+});
+
+t('spectrum: only while asked for, after the four levels; the pacer merges windows of either length', function(){
+  var fmt = vu.parseFormat('44100:16:2'), an = vu.analyzer(fmt);
+  assert.strictEqual(an.push(sine(fmt, 1103, 0.5, 0.5))[0].length, 4);
+  an.spectrum = true;
+  var w = an.push(sine(fmt, 1103, 0.5, 0.5));
+  assert.strictEqual(w[0].length, 4 + vu.SPEC_BANDS);
+  var p = vu.pacer(12, 0);
+  p.add([[-10, -3, -10, -3], [-12, -4, -12, -4, -20, -30]]);
+  assert.deepStrictEqual(p.next(), [-10, -3, -10, -3]);
+  p.add([[-12, -4, -12, -4, -20, -30], [-10, -3, -10, -3], [-1, -1, -1, -1]]);
+  assert.deepStrictEqual(p.next(), [-10, -3, -10, -3, -20, -30]);
+});
+
 t('pacing: one window per tick, a long queue is shortened from the front', function(){
   var p = vu.pacer(3);
   p.add([[1], [2], [3], [4], [5]]);
