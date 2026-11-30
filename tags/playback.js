@@ -6,7 +6,7 @@
    opts: mpd(cmd, cb(err, fields)), files: {mpdConf, volumioMpd} (tests), rg: RgAuto, xf: XfAuto (both optional) */
 var fs = require('fs');
 
-var MODES = ['off', 'track', 'album', 'auto'], MAX_XFADE = 60;
+var MODES = ['off', 'track', 'album', 'auto', 'mix'], MAX_XFADE = 60;
 var FILES = {
   mpdConf: '/etc/mpd.conf',
   volumioMpd: '/data/configuration/music_service/mpd/config.json'
@@ -61,7 +61,7 @@ Playback.prototype.read = function(cb) {
   this.mpd('status', function(err, st){
     if (err) return cb({ok: false, error: 'mpd'});
     self.mpd('replay_gain_status', function(e2, rg){
-      var mode = self.rg && self.rg.on ? 'auto' : (!e2 && rg.replay_gain_mode || 'off');
+      var mode = self.rg && self.rg.on ? (self.rg.mix ? 'mix' : 'auto') : (!e2 && rg.replay_gain_mode || 'off');
       cb({ok: true, crossfade: parseInt(st.xfade, 10) || 0, replaygain: mode,
           crossfadeAuto: !!(self.xf && self.xf.on), crossfadeSeconds: self.xf ? self.xf.seconds : null,
           normalization: normalization(self.files)});
@@ -76,7 +76,7 @@ Playback.prototype.set = function(body, cb) {
   /* crossfade "auto" likewise: xfauto.js sets 0 or the seconds per transition */
   var xfAuto = this.xf && body.crossfadeAuto === true;
   var cmds = c.cmds.filter(function(x){
-    return !(self.rg && x === 'replay_gain_mode auto') && !(xfAuto && /^crossfade /.test(x));
+    return !(self.rg && (x === 'replay_gain_mode auto' || x === 'replay_gain_mode mix')) && !(xfAuto && /^crossfade /.test(x));
   });
   function finish() { self.read(function(r){ cb(200, r); }); }
   function rgStep() {

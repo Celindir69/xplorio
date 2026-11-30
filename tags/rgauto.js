@@ -4,6 +4,7 @@
    (and shuffle is off), otherwise track gain. The queue is Volumio's (opts.queue): Volumio 2 hands MPD only the
    current track (plus the next one shortly before the end, consume on), so MPD's own queue has no neighbours;
    without opts.queue, or if Volumio does not answer, MPD's queue is used. MPD reports every change (idle), the mode is switched at runtime.
+ "Only mixes" (mode 'mix'): the same, but no ReplayGain at all while an album plays in order, so it stays bit-perfect.
    Taken over: Volumio or MPD set to "auto" (e.g. Volumio's playback options). Ended: another mode set here or
    elsewhere (e.g. AutoDJ's automatic mode). The choice is kept in replaygain.json. Node 8, ES5 only.
    MPD does not keep the ReplayGain mode in its state file: after each start (update, restart of the Mac) it is the one
@@ -66,14 +67,16 @@ function RgAuto(opts) {
   this.idle = opts.idle;
   this.queue = opts.queue || null;
   this.on = false;
-  this.mode = '';                /* mode last chosen on the Playback page (off, track, album, auto) */
+  this.mix = false;              /* "Only mixes": off instead of album gain */
+  this.mode = '';                /* mode last chosen on the Playback page (off, track, album, auto, mix) */
   this.restoreMode = !!opts.restore;
   this.mine = null;              /* mode last set here: a different one comes from elsewhere */
   this.busy = false; this.again = false;
   try {
     var j = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     this.on = j.auto === true;
-    this.mode = this.on ? 'auto' : /^(off|track|album)$/.test(j.mode) ? j.mode : '';
+    this.mix = this.on && j.mode === 'mix';
+    this.mode = this.on ? (this.mix ? 'mix' : 'auto') : /^(off|track|album)$/.test(j.mode) ? j.mode : '';
   } catch (e) { /* not chosen yet */ }
 }
 
@@ -92,14 +95,15 @@ RgAuto.prototype.start = function() {
 RgAuto.prototype.save = function(on, mode) {
   this.on = on;
   if (!on) this.mine = null;
-  if (mode) this.mode = mode; else if (on) this.mode = 'auto'; else if (this.mode === 'auto') this.mode = '';
+  if (mode) this.mode = mode; else if (on) this.mode = this.mode === 'mix' ? 'mix' : 'auto'; else if (this.mode === 'auto' || this.mode === 'mix') this.mode = '';
+  this.mix = on && this.mode === 'mix';
   try { require('./atomic.js').writeAtomic(this.file, JSON.stringify({auto: on, mode: this.mode})); } catch (e) { console.log('replaygain.json: ' + e.message); }
 };
 
-/* Playback page: "auto" switches it on (and sets the mode right away), any other mode off */
+/* Playback page: "auto" or "mix" switches it on (and sets the mode right away), any other mode off */
 RgAuto.prototype.choose = function(mode, cb) {
-  if (mode !== 'auto') { if (this.on || this.mode !== mode) this.save(false, mode); return cb(); }
-  if (!this.on) this.save(true);
+  if (mode !== 'auto' && mode !== 'mix') { if (this.on || this.mode !== mode) this.save(false, mode); return cb(); }
+  if (!this.on || this.mode !== mode) this.save(true, mode);
   this.mine = null;
   this.check(cb);
 };
@@ -133,6 +137,7 @@ RgAuto.prototype.check = function(cb) {
     else if (self.on && self.mine && now !== self.mine) { self.save(false); return done(); }
     if (!self.on) return done();
     function apply(want) {
+      if (want === 'album' && self.mix) want = 'off';     /* "Only mixes": an album plays untouched */
       if (!want || want === now) { if (want) self.mine = want; return done(); }
       self.mpd('replay_gain_mode ' + want, function(e4){
         if (!e4) self.mine = want;

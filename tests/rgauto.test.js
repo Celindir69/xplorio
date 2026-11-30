@@ -98,6 +98,28 @@ t('Playback page: "Automatic" goes to rgauto, not to MPD; other modes switch it 
     assert.strictEqual(x.rg.on, false);
   });
 });
+t('"Only mixes": no ReplayGain while an album plays in order (bit-perfect), track gain for a mix; kept across a restart', function(){
+  reset([A, A2, B, song('Tusk', 'Fleetwood Mac')], 0, 'album');
+  var x = make('mix.json');
+  var ctl = new pb.Playback({mpd: mpd, rg: x.rg, files: {mpdConf: path.join(dir, 'none.conf'), volumioMpd: path.join(dir, 'none.json')}});
+  ctl.set({replaygain: 'mix'}, function(c, r){
+    assert.strictEqual(c, 200);
+    assert.strictEqual(r.replaygain, 'mix');
+    assert.strictEqual(mpdState.mode, 'off');
+    assert.ok(mpdState.sent.indexOf('replay_gain_mode mix') < 0);
+  });
+  mpdState.pos = 2; x.change();
+  assert.strictEqual(mpdState.mode, 'track');
+  mpdState.pos = 0; x.change();
+  assert.strictEqual(mpdState.mode, 'off');
+  var again = new rga.RgAuto({file: path.join(dir, 'mix.json'), mpd: mpd, idle: function(){ return function(){}; }});
+  assert.deepStrictEqual([again.on, again.mix, again.mode], [true, true, 'mix']);
+  ctl.set({replaygain: 'auto'}, function(c, r){
+    assert.strictEqual(r.replaygain, 'auto');
+    assert.strictEqual(mpdState.mode, 'album');
+  });
+});
+
 /* Volumio 2: MPD holds only the current track (consume on), the album is in Volumio's queue */
 function vol(album, file) { return {uri: 'mnt/USB/' + file, album: album, artist: 'X'}; }
 var V = [vol('Secret Fires', 'SF/01.flac'), vol('Secret Fires', 'SF/02.flac'), vol('Secret Fires', 'SF/03.flac'), vol('Hits', 'H/01.flac')];
