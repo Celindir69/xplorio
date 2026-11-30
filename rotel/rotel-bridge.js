@@ -20,14 +20,14 @@ function loadAppConfig() {
 }
 var CFG = loadAppConfig();
 /* AMP_BRAND=marantz (set by the tag service on the Mac): the same service for a Marantz/Denon receiver, with the settings
-   MARANTZ_HOST, MARANTZ_MODEL, MARANTZ_PORT (this service, 8766), MARANTZ_INPUTS, MARANTZ_XPLORIO_INPUTS,
+   MARANTZ_HOST, MARANTZ_MODEL, MARANTZ_PORT (this service, 8767), MARANTZ_INPUTS, MARANTZ_XPLORIO_INPUTS,
    MARANTZ_TURNTABLE_INPUTS, MARANTZ_PROFILE instead of the ROTEL_ ones */
 var BRAND = process.env.AMP_BRAND === 'marantz' ? 'marantz' : 'rotel';
 var PRE = BRAND === 'marantz' ? 'MARANTZ_' : 'ROTEL_';
 function cfgOf(k) { return CFG[PRE + k]; }
 
 var ROTEL_HOST = process.env.ROTEL_HOST || cfgOf('HOST') || '';
-var HTTP_PORT  = parseInt(process.env.HTTP_PORT  || cfgOf('PORT') || (BRAND === 'marantz' ? '8766' : '8765'), 10);
+var HTTP_PORT  = parseInt(process.env.HTTP_PORT  || cfgOf('PORT') || (BRAND === 'marantz' ? '8767' : '8765'), 10);
 var MAX_VOL    = 70;   /* safety limit (Rotel: 0-96) */
 
 /* Device profile: commands of the Rotel ASCII protocol V2 (RA-1572 from V2.65, RA-1572MKII; Rotel "RS232 / IP ASCII

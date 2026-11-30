@@ -34,6 +34,7 @@ window.APP_CONFIG = {
   ROTEL_MODEL: 'RA-1572', /* amplifier model (read by rotel-bridge.js): 'RA-1572' (also MKII), 'RA-1592', 'RC-1592', 'RSP-1582' */
   ROTEL_AMP_PORT: null, /* amplifier port (ASCII protocol); null = the model's (9590, RSP-1582: 9596) */
   ROTEL_PORT: 8765,   /* port of the Rotel service on the player */
+  MARANTZ_PORT: 8767, /* port of the Marantz service (Mac; the same bridge with AMP_BRAND=marantz) */
   ROTEL_PROFILE: null, /* remote control (playback page): commands and inputs of the amplifier. null = those of
                          ROTEL_MODEL; override individual parts, false hides an element (docs/einrichten.md) */
   TIDAL: 'auto',      /* TIDAL parts (Local/TIDAL choice in the search, similar artists on TIDAL):
