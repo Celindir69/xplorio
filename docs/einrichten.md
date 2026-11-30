@@ -1106,9 +1106,10 @@ Zwei hinterleuchtete Zeigerinstrumente zeigen den Pegel links und rechts an.
   Instrumente. Auf dem Handy stehen sie nebeneinander unter einem kleineren Cover.
 - Jedes Gerät merkt sich, ob die Instrumente an sind.
 - **Farbe:** Ein Tipp auf die Instrumente schaltet die Farbe weiter: Akzent (die Farbe des Covers), Bernstein mit
-  Akzent, Bernstein, Weiß, Blau und zuletzt **Digital**: LED-Balken für links und rechts wie an einem Studiogerät, mit
-  Spitzenwert-Halten für eine Sekunde. Jedes Gerät merkt sich die Variante, `?vustyle=accent`, `amberAccent`, `amber`,
-  `white`, `blue` oder `digital` stellt sie fest ein. Standard ist Bernstein.
+  Akzent, Bernstein, Weiß, Blau, dann **Digital**: LED-Balken für links und rechts wie an einem Studiogerät, mit
+  Spitzenwert-Halten für eine Sekunde, und zuletzt **Spektrum**: 32 Balken vom Bass (40 Hz) bis in die Höhen (16 kHz)
+  in der Akzentfarbe, mit kurz gehaltenen Spitzen. Jedes Gerät merkt sich die Variante, `?vustyle=accent`, `amberAccent`, `amber`,
+  `white`, `blue`, `digital` oder `spectrum` stellt sie fest ein. Standard ist Bernstein.
 
 Die Nadel folgt dem Pegel flink (einstellbar: klassisch träge mit etwa 300 ms bis zum Wert und leichtem Überschwingen). Die Lampe in der Mitte
 leuchtet, sobald die Nadel über 0 VU steht, und bleibt eine Sekunde an. Bei Pause sinken die Nadeln langsam ab.
@@ -1148,7 +1149,7 @@ unverändert und bitgenau.
 - `xplorio.html?vu=nodsd`: aus, solange eine DSD-Datei läuft. MPD müsste für den FIFO sonst DSD in PCM umrechnen,
   was einen schwachen Player (MX-Stream) an die Grenze bringen kann. Auf den Instrumenten steht dann „bei DSD aus“.
 - `xplorio.html?vu=demo`: Nadeln mit einem simulierten Signal, ohne FIFO, zum Ansehen
-- `xplorio.html?vustyle=blue`: Farbe der Instrumente (`accent`, `amberAccent`, `amber`, `white`, `blue`, `digital`), ebenfalls je Gerät gemerkt
+- `xplorio.html?vustyle=blue`: Farbe der Instrumente (`accent`, `amberAccent`, `amber`, `white`, `blue`, `digital`, `spectrum`), ebenfalls je Gerät gemerkt
 
 **Feineinstellung** in `web/config.local.js`:
 - `VU_REF_DBFS` (Standard `-8`, mit dem Plugin unter **VU-Meter: 0 VU entspricht** in den Einstellungen): welcher Pegel (dBFS RMS) als 0 VU gilt.

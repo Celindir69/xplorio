@@ -3164,7 +3164,8 @@ setInterval(function(){                                  /* safety: nobody liste
 }, 15000).unref();
 
 /* ---------- VU meter (web/js/vumeter.js, tags/vumeter.js) ---------- */
-/* GET /vustatus -> {ok, available, reason}; GET /vu: Server-Sent Events, one line "rmsL,peakL,rmsR,peakR" (dBFS) per 25 ms.
+/* GET /vustatus -> {ok, available, reason}; GET /vu: Server-Sent Events, one line "rmsL,peakL,rmsR,peakR" (dBFS) per 25 ms;
+   GET /vu?spec=1: the line goes on with the spectrum's bands (dB, tags/vumeter.js spectrum), computed only while such a client watches.
    The fifo output (name with "VU", fixed format) is switched on in MPD only while someone watches and off again
    VU_GRACE_MS after the last one left, so MPD does not convert for it otherwise (e.g. DSD to PCM). Paused or stopped:
    MPD writes nothing, nothing is sent, the needles sink. */
@@ -3193,8 +3194,11 @@ function vuSwitch(f, on) {
     if (e) console.log('vu meter: ' + (on ? 'enable' : 'disable') + ' output failed: ' + e.message);
   });
 }
-function vuSend(text) {
-  vuClients.forEach(function(r){ try { r.write(text); } catch (e) { /* gone, removed on close */ } });
+function vuSend(text, short) {
+  vuClients.forEach(function(r){ try { r.write(r.xplorioSpec || short == null ? text : short); } catch (e) { /* gone, removed on close */ } });
+}
+function vuSpecWanted() {
+  if (vuReader) vuReader.an.spectrum = vuClients.some(function(r){ return r.xplorioSpec; });
 }
 function vuStart(f, fmt) {
   if (vuReader) return;
@@ -3220,7 +3224,7 @@ function vuStart(f, fmt) {
   }
   rd.tick = setInterval(function(){
     var w = rd.q.next();
-    if (w) { vuSend('data: ' + w.join(',') + '\n\n'); rd.beat = 0; }
+    if (w) { vuSend('data: ' + w.join(',') + '\n\n', w.length > 4 ? 'data: ' + w.slice(0, 4).join(',') + '\n\n' : null); rd.beat = 0; }
     else if (++rd.beat >= 600) { vuSend(': \n\n'); rd.beat = 0; }   /* every 15 s, so proxies and browsers keep the line */
   }, vumeter.WINDOW_MS);
   open();
@@ -3240,13 +3244,16 @@ function doVu(req, res) {
     res.writeHead(200, h);
     res.write('retry: 3000\n\n');
     if (req.socket && req.socket.setNoDelay) req.socket.setNoDelay(true);
+    res.xplorioSpec = /[?&]spec=1(&|$)/.test(req.url || '');
     vuClients.push(res); vuLastClient = Date.now();
     clearTimeout(vuOffTimer);
     vuSwitch(f, true);
     vuStart(f, fmt);
+    vuSpecWanted();
     req.on('close', function(){
       var i = vuClients.indexOf(res);
       if (i >= 0) vuClients.splice(i, 1);
+      vuSpecWanted();
       vuLastClient = Date.now();
       if (!vuClients.length) { clearTimeout(vuOffTimer); vuOffTimer = setTimeout(vuStop, VU_GRACE_MS); }
     });

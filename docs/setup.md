@@ -790,8 +790,9 @@ Two backlit needle meters show the level of the left and right channel.
   them. On the phone they sit side by side below a smaller cover.
 - Each device remembers whether the meters are on.
 - **Color:** A tap on the meters switches to the next color: accent (the cover's color), amber with accent, amber,
-  white, blue and last **digital**: LED bars for left and right as on studio gear, holding the peak for a second. Each
-  device remembers the choice; `?vustyle=accent`, `amberAccent`, `amber`, `white`, `blue` or `digital` sets it. Amber is
+  white, blue, then **digital**: LED bars for left and right as on studio gear, holding the peak for a second, and last
+  **spectrum**: 32 bars from bass (40 Hz) to treble (16 kHz) in the accent color, with briefly held peaks. Each
+  device remembers the choice; `?vustyle=accent`, `amberAccent`, `amber`, `white`, `blue`, `digital` or `spectrum` sets it. Amber is
   the default.
 
 The needle follows the level quickly (adjustable: classic and slow, about 300 ms to the value with slight overshoot). The lamp in the
@@ -832,7 +833,7 @@ bit-perfect.
 - `xplorio.html?vu=nodsd`: off while a DSD file plays. Otherwise MPD has to convert DSD to PCM for the fifo, which can
   push a weak player (MX-Stream) to its limit. The meters then read "off for DSD".
 - `xplorio.html?vu=demo`: needles driven by a simulated signal, without a fifo, for a look
-- `xplorio.html?vustyle=blue`: color of the meters (`accent`, `amberAccent`, `amber`, `white`, `blue`, `digital`), also remembered per device
+- `xplorio.html?vustyle=blue`: color of the meters (`accent`, `amberAccent`, `amber`, `white`, `blue`, `digital`, `spectrum`), also remembered per device
 
 **Fine-tuning** in `web/config.local.js`:
 - `VU_REF_DBFS` (default `-8`; with the plugin, **VU meter: 0 VU equals** on its settings page): the level (dBFS RMS) shown as 0 VU.
