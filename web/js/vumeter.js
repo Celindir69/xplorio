@@ -173,6 +173,7 @@ function vuDigiStep(d, faces, dt, now) {
    and marks turn together at 33⅓ (vuDeckFrame, only while it is shown; still with "reduce motion"). */
 var vuDeckN = 0, VU_DECK_SQ = 0.16, VU_DECK_MS = 1800;
 var VU_DECK_H = 144;    /* with the thin frame (CSS) as high as the box with the instruments; the scene sits at the bottom */
+var VU_DECK_WARP = 1.6, VU_DECK_STYLUS = 226;   /* the record's warp: up and down where the stylus sits (x) */
 var VU_DECK = {cx: 110, cy: 56, rec: 330, plat: 342, edge: 40, marks: 30};
 function vuDeckStill() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
 function vuGrad(defs, id, attrs, stops, kind) {
@@ -211,7 +212,8 @@ function vuDeck() {
   vuEl('path', {d: band, fill: shade}, root);
   vuEl('ellipse', {cx: cx, cy: cy, rx: P, ry: pry, fill: 'var(--dk-top)'}, root);                     /* top of the platter */
   /* the record from above, squeezed: glossy black vinyl, fine grooves, darker gaps between the tracks, a smooth run-out */
-  var R = D.rec, flat = vuEl('g', {transform: 'translate(' + cx + ' ' + cy + ') scale(1 ' + sq + ')'}, root);
+  var disc = vuEl('g', {}, root);                                                                     /* tilted by its warp (vuDeckPose) */
+  var R = D.rec, flat = vuEl('g', {transform: 'translate(' + cx + ' ' + cy + ') scale(1 ' + sq + ')'}, disc);
   vuEl('circle', {cx: 0, cy: 0, r: R, fill: vinyl}, flat);
   var spin = vuEl('g', {}, flat);
   for (var r = 118; r < R - 6; r += 3.2) {
@@ -225,8 +227,9 @@ function vuDeck() {
   vuEl('circle', {cx: 0, cy: 0, r: 92, fill: 'var(--dk-label)'}, spin);                              /* label: color, or the cover */
   var img = vuEl('image', {x: -92, y: -92, width: 184, height: 184, preserveAspectRatio: 'xMidYMid slice', 'clip-path': 'url(#vuLbl' + n + ')'}, spin);
   vuEl('rect', {x: -10, y: -84, width: 20, height: 26, rx: 4, fill: '#fff', 'fill-opacity': .35}, spin);   /* the turning shows on a plain label */
-  vuEl('ellipse', {cx: cx, cy: cy, rx: R, ry: R * sq, fill: gloss}, root);                            /* the light stays where it is */
-  vuEl('ellipse', {cx: cx, cy: cy, rx: 92, ry: 92 * sq, fill: '#fff', 'fill-opacity': .1}, root);
+  vuEl('ellipse', {cx: cx, cy: cy, rx: R, ry: R * sq, fill: gloss}, disc);                            /* the light stays where it is */
+  vuEl('ellipse', {cx: cx, cy: cy, rx: 92, ry: 92 * sq, fill: '#fff', 'fill-opacity': .1}, disc);
+  vuEl('ellipse', {cx: 233, cy: 97.5, rx: 22, ry: 2.4, fill: '#000', 'fill-opacity': .35}, disc);   /* the pickup's shadow on the record */
   vuEl('rect', {x: cx - 3.5, y: cy - 15, width: 7, height: 15, fill: gold}, root);                    /* spindle */
   vuEl('ellipse', {cx: cx, cy: cy - 15, rx: 3.5, ry: 1.5, fill: '#fff3c4'}, root);
   /* pickup from the right: arm, knurled collar, headshell pointing to the left, cartridge with the stylus in the groove */
@@ -241,9 +244,8 @@ function vuDeck() {
   vuEl('path', {d: 'M212 62 L252 61 L248 78 L218 80 Z', fill: 'var(--dk-stylus)'}, up);                         /* stylus body */
   vuEl('path', {d: 'M212 62 L252 61 L251 65 L213 66 Z', fill: 'var(--dk-mark)'}, up);
   vuEl('line', {x1: 226, y1: 80, x2: 225, y2: 85, stroke: '#ccc', 'stroke-width': .9}, up);
-  vuEl('ellipse', {cx: 233, cy: 97.5, rx: 22, ry: 2.4, fill: '#000', 'fill-opacity': .35}, root);   /* its shadow on the record */
   vuEl('rect', {x: .5, y: .5, width: 419, height: VU_DECK_H - 1, rx: 6, fill: 'none', stroke: 'rgba(0,0,0,.35)'}, svg);
-  var deck = {svg: svg, img: img, src: '', spin: spin, arm: arm, lines: lines};
+  var deck = {svg: svg, img: img, src: '', spin: spin, arm: arm, disc: disc, lines: lines};
   vuDeckPose(deck, 0);
   return deck;
 }
@@ -260,7 +262,12 @@ function vuDeckPose(d, deg) {
     l.setAttribute('y1', (y + 6).toFixed(1)); l.setAttribute('y2', (y + D.edge - 6).toFixed(1));
     l.setAttribute('stroke-opacity', (0.25 + 0.55 * c).toFixed(2));
   });
-  d.arm.setAttribute('transform', 'rotate(' + (0.4 * Math.sin(deg * Math.PI / 180)).toFixed(3) + ' 440 30)');
+  /* a slightly warped record: once per turn it rises and falls where the stylus sits (tilted about its middle), and the
+     arm, resting on it, follows; the platter stays still */
+  var lift = VU_DECK_WARP * Math.sin(deg * Math.PI / 180), cx = D.cx;
+  var tilt = Math.atan(lift / (VU_DECK_STYLUS - cx)) * 180 / Math.PI;
+  d.disc.setAttribute('transform', 'translate(' + cx + ' ' + D.cy + ') skewY(' + (-tilt).toFixed(3) + ') translate(' + (-cx) + ' ' + (-D.cy) + ')');
+  d.arm.setAttribute('transform', 'rotate(' + (Math.asin(lift / (440 - VU_DECK_STYLUS)) * 180 / Math.PI).toFixed(3) + ' 440 30)');
 }
 var vuDeckRaf = 0;
 function vuDeckRun() {
