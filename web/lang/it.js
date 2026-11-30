@@ -872,7 +872,7 @@ langRegister('it', 'Italiano', {
   'mac.audioFixed': 'Controllo software del volume',
   'mac.audioFixedNote': 'Disattivato: MPD suona sempre al 100 % e non tocca i campioni (bit-perfect). Il volume si regola allora sull\'amplificatore o sul DAC (per il Rotel tramite Xplorio). Non vale per l\'uscita di sistema, AirPlay e Bluetooth.',
   'mac.audioFixedAsk': 'Senza controllo software del volume, MPD suona sempre al 100 %. Abbassa prima l\'amplificatore! Continuare?',
-  'mac.audioDop': 'DSD come DoP (DAC USB)',
+  'mac.audioDop': 'DSD come DoP (DAC USB, HDMI)',
   'mac.audioDopNote': 'I file DSD arrivano al DAC invariati (impacchettati in PCM) invece di essere convertiti prima in PCM. Attivalo solo se il DAC supporta DoP; gli altri riproducono un forte rumore.',
   'mac.audioDopAsk': 'Attivalo solo se il tuo DAC supporta DoP. Altrimenti i file DSD suonano come un forte rumore. Abbassa l\'amplificatore per provare. Continuare?',
   'mac.audioExpert': 'Impostazioni avanzate',
