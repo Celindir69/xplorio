@@ -3965,13 +3965,15 @@ function ampBridge(brand, label, defPort) {
   b.restart = function() { b.key = ''; b.sync(); };
   return b;
 }
-var rotelBridge = ampBridge('rotel', 'Rotel', 8765), marantzBridge = ampBridge('marantz', 'Marantz', 8766);
+var rotelBridge = ampBridge('rotel', 'Rotel', 8765), marantzBridge = ampBridge('marantz', 'Marantz', 8767);
 function rotelWanted() { return rotelBridge.wanted(); }
 function rotelSync() { rotelBridge.sync(); marantzBridge.sync(); }
 /* a Rotel bridge left over from before (tag service killed, update) still listening on the port: stopped, it is ours.
    cb(busy): busy = name of another program that has the port, else '' */
 function rotelFreePort(port, cb) {
-  cp.execFile('lsof', ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], {timeout: 5000}, function(e, out){
+  if (+port === HTTP_PORT) return cb('the tag service itself');      /* never the tag service's own port */
+  var lsof = fs.existsSync('/usr/sbin/lsof') ? '/usr/sbin/lsof' : 'lsof';   /* not always on the PATH the services get */
+  cp.execFile(lsof, ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], {timeout: 5000}, function(e, out){
     var pids = String(out || '').split('\n').map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x > 1 && x !== process.pid; });
     if (!pids.length) return cb('');
     var other = '', left = pids.length, killed = false;

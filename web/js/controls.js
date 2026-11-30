@@ -41,7 +41,7 @@ function rotelHere(cfg) {
 /* the bridge of each amplifier (rotel/rotel-bridge.js; the Marantz one with AMP_BRAND=marantz) */
 function ampUrl(brand) {
   var c = window.APP_CONFIG || {};
-  return 'http://' + location.hostname + ':' + (brand === 'marantz' ? (c.MARANTZ_PORT || 8766) : (c.ROTEL_PORT || 8765));
+  return 'http://' + location.hostname + ':' + (brand === 'marantz' ? (c.MARANTZ_PORT || 8767) : (c.ROTEL_PORT || 8765));
 }
 var AMP_TARGET = window.APP_CONFIG && !window.APP_CONFIG.ROTEL && window.APP_CONFIG.MARANTZ ? 'marantz' : 'rotel';
 var ROTEL    = ampUrl(AMP_TARGET);

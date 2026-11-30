@@ -1277,7 +1277,7 @@ Einstellungen bleiben. Das Programm wird auf dem Mac selbst übersetzt (swiftc a
   Ein Marantz-Receiver (bisher NR1506) lässt sich genauso steuern: Karte „Marantz-Receiver“ in den Mac-Einstellungen,
   Adresse eintragen, am Receiver unter Netzwerk die „Netzwerk-Steuerung“ auf „Immer an“ stellen. Xplorio steuert dann
   den Marantz, solange über HDMI gespielt wird (oder über die unter „Marantz hängt an“ gewählten Ausgänge), und den
-  Rotel bei den anderen. Der Tag-Dienst startet dafür eine zweite Bridge (Port 8766).
+  Rotel bei den anderen. Der Tag-Dienst startet dafür eine zweite Bridge (Port 8767).
   „DSD über ffmpeg“ schaltet MPDs eigene DSD-Decoder (`dsf`, `dsdiff`) in `mpd.conf` ab, ffmpeg wandelt DSD dann in
   PCM um. Nötig mit MPD 0.24.0 aus MacPorts, dessen DSD-Decoder auf dem Mac nur Rauschen liefert; braucht ein MPD mit
   ffmpeg (`sudo port upgrade --enforce-variants mpd +mad +ffmpeg`), sonst erscheint der Schalter nicht. Ab MPD 0.24.19 (in MacPorts noch nicht, Skript `mpd-neu.sh` in den Anleitungen) ist der Fehler behoben.
