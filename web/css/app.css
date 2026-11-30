@@ -1576,6 +1576,7 @@ html[data-vu="digital"] .vuBox .vuDigi { display:block; }
 .vuBox .vuDeck { display:none; flex:1 1 0; min-width:0; width:100%; height:auto; }
 html.vuVinyl .vuBox .vuFace, html.vuVinyl .vuBox .vuDigi { display:none; }
 html.vuVinyl .vuBox .vuDeck { display:block; }
+html.vuVinyl .vuBox { padding:1% !important; }   /* thin frame; vuDeck's height (VU_DECK_H) makes up for it */
 /* its colors: warm light and violet vinyl (as the example), with color-mix from the accent color (the cover's) */
 html { --dk-sky0:#f4dc78; --dk-sky1:#ebb56f; --dk-sky2:#d3879a; --dk-side0:#2a1d52; --dk-side1:#6a2f78; --dk-side2:#3d3aa8;
   --dk-vin0:#1c1a26; --dk-vin1:#0e0d14; --dk-vin2:#050508; --dk-gl0:#8a7cff; --dk-gl1:#c58cff; --dk-gl2:#ff9ad0; --dk-st0:#d9d4ff;
