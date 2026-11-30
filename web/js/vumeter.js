@@ -5,11 +5,13 @@
    switches their color, the last one is a digital LED bar meter). ?vu=true (default) | false (off) | nodsd (off while DSD plays, saves the player converting it) |
    demo (simulated signal, without fifo); remembered per device.
    Needle fast by default; APP_CONFIG.VU_NEEDLE = 'classic': like a real VU meter, about 300 ms with a slight overshoot; the lamp in the middle
-   lights while the needle is past 0 VU and stays on for a second. APP_CONFIG.VU_REF_DBFS: level (dBFS RMS) shown as 0 VU;
+   lights while the needle is past 0 VU and stays on for a second. APP_CONFIG.VU_REF_DBFS: level (dBFS RMS) shown as 0 VU,
+   VU_RG_OFF_DB: added while MPD's ReplayGain mode is off;
    APP_CONFIG.VU_DELAY_MS: MPD fills the fifo before the sound reaches the amplifier, the needle waits this long.
    Classic script, shared global scope; loaded after stage.js. */
 var VU_KEY = 'xplorioVu', VU_PANE_KEY = 'mxStagePane', VU_ON_KEY = 'xplorioVuOn';
 var VU_REF = vuNum((window.APP_CONFIG || {}).VU_REF_DBFS, -8);
+var VU_RG_OFF = vuNum((window.APP_CONFIG || {}).VU_RG_OFF_DB, 0);   /* dB while ReplayGain is off (poll.js: rgState.mode) */
 var VU_DELAY = vuNum((window.APP_CONFIG || {}).VU_DELAY_MS, 400);
 var VU_CLASSIC = (window.APP_CONFIG || {}).VU_NEEDLE === 'classic';   /* needle: 'fast' (default) or 'classic' (VU standard, ~300 ms) */
 var VU_SCALE = [-20, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3];
@@ -195,7 +197,7 @@ function vuApply(w, now) {
   vuLastAt = now;
   vuMeters.forEach(function(m){
     m.faces.forEach(function(f, i){
-      var vu = w[i * 2] - VU_REF;
+      var vu = w[i * 2] - VU_REF + (typeof rgState !== 'undefined' && rgState.mode === 'off' ? VU_RG_OFF : 0);
       f.target = Math.max(VU_REST, Math.min(1.06, vuPos(vu)));
     });
   });

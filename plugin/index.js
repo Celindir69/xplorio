@@ -54,6 +54,7 @@ var FIELDS = [
   {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'db', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic']},
   {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'db', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400', unit: 'ms'},
+  {id: 'vuRgOff',      key: 'VU_RG_OFF_DB',  kind: 'db', options: ['0', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-10', '-12'], def: '0', unit: 'dB'},
   {id: 'rotelModel',   key: 'ROTEL_MODEL',   kind: 'select', options: ['RA-1572', 'RA-1592', 'RC-1592', 'RSP-1582']},
   {id: 'rotelHost',    key: 'ROTEL_HOST',    kind: 'host'},
   {id: 'rotelInputs',  key: 'ROTEL_INPUTS',  kind: 'inputs'},

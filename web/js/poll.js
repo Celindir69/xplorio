@@ -4,11 +4,11 @@
 var qualityState = null;
 /* ReplayGain of the current file (tag service /replaygain): asked when the track changes and once more shortly after,
    because the "Automatic" mode may switch between album and track right at the change */
-var rgState = {uri: null, gain: null};
+var rgState = {uri: null, gain: null, mode: null};   /* mode: MPD's ReplayGain mode for this track (VU meter: VU_RG_OFF_DB) */
 var rgPicked = false;           /* label "ReplayGain (mode):" shown before the value: tap, or mouse over it (as in the history charts) */
 function rgFetch(st) {
   if (st.uri === rgState.uri) return;
-  rgState = {uri: st.uri, gain: null};
+  rgState = {uri: st.uri, gain: null, mode: null};
   rgPicked = false;
   if (typeof TAGS === 'undefined' || typeof isLocalTrack !== 'function' || !isLocalTrack(st)) return;
   var uri = st.uri;
@@ -16,6 +16,7 @@ function rgFetch(st) {
     withTimeout(fetch(TAGS + '/replaygain?uri=' + encodeURIComponent(uri)), 8000).then(function(r){ return r.json(); })
       .then(function(j){
         if (rgState.uri !== uri) return;
+        rgState.mode = j && j.ok ? j.mode || null : null;
         rgState.gain = j && j.gain && typeof j.gain.db === 'number' ? j.gain : null;
         if (qualityState && qualityState.uri === uri) paintQuality(qualityState);
       }).catch(function(){ /* no tag service: no value */ });
@@ -25,7 +26,7 @@ function rgFetch(st) {
 }
 /* mode changed on the Playback page: hide the value at once and ask again (off -> no value) */
 function rgRefresh() {
-  rgState = {uri: null, gain: null};
+  rgState = {uri: null, gain: null, mode: null};
   if (qualityState) paintQuality(qualityState);
 }
 /* MQA: only the file's tags tell (GET /mqa from the tag service); once per file */

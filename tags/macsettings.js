@@ -31,7 +31,8 @@ var FIELDS = [
   {id: 'effects',      key: 'EFFECTS',       kind: 'select', options: ['full', 'lite'], def: 'full'},
   {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'num', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic'], def: 'fast'},
-  {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'num', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400'}
+  {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'num', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400'},
+  {id: 'vuRgOff',      key: 'VU_RG_OFF_DB',  kind: 'num', options: ['0', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-10', '-12'], def: '0'}   /* needles while ReplayGain is off */
 ];
 
 function lstat(p) { try { return fs.lstatSync(p); } catch (e) { return null; } }

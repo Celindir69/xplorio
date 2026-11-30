@@ -35,6 +35,12 @@
   #mArtist.link:active, #mAlbum.link:active { opacity:1; }
   #mTech   { font-size:calc(3 * var(--vw)); opacity:.45; letter-spacing:.06em; }
   #mTech .techItem { white-space:nowrap; }
+  /* with the signal path badge: badges on their own line, format and pen on the next one (signalpath.js: .twoLines) */
+  #mTechBreak { display:none; }
+  #mTechRow.twoLines { flex-wrap:wrap !important; row-gap:calc(1.2 * var(--vw)); }
+  #mTechRow.twoLines #mTechBreak { display:block; flex-basis:100%; height:0; }
+  #mTechRow.twoLines #mTech { max-width:calc(100% - 4em); }   /* the pen stays next to the text */
+  html.stage #mTechRow.twoLines { row-gap:6px; }
   #mTech .techGain { cursor:pointer; }
   #mGenre  { font-size:calc(3 * var(--vw)); opacity:.45; margin-top:calc(1.2 * var(--vw)); min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #mGenre span { cursor:pointer; }
