@@ -109,6 +109,12 @@ Import.prototype.conflict = function() { return this.conflictName; };
 Import.prototype.log = function(t) { if (this.o.log) this.o.log(t); };
 Import.prototype.running = function() { return !!(this.job && !this.job.end); };
 Import.prototype.status = function() { return {ok: true, job: this.job}; };
+/* the finished import's result put away (button "Ausblenden"); not while it waits for tags, its resume would be lost */
+Import.prototype.dismiss = function() {
+  if (!this.job || !this.job.end || this.job.waitTags) return false;
+  this.job = null; this.resumeJob = null;
+  return true;
+};
 /* after "tags missing": rsgain and the analysis as chosen at the start (the tags are checked again first) */
 Import.prototype.resume = function(cb) {
   if (!this.job || !this.job.waitTags || !this.resumeJob) return cb('nothing');

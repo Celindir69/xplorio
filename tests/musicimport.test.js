@@ -116,13 +116,20 @@ t('tags still missing: rsgain and the analysis wait; resume() checks again and c
     waitEnd(imp, function(j){
       assert.deepStrictEqual([j.step, j.waitTags, calls], ['waitTags', true, []]);
       assert.deepStrictEqual(j.check.needTags.map(function(d){ return d.dir; }), ['USB/import/Band - Album']);
+      assert.strictEqual(imp.dismiss(), false);                    /* waiting for tags: not put away */
       imp.resume(function(e){
         assert.strictEqual(e, null);
         assert.ok(!j.end);
         waitEnd(imp, function(j2){
           assert.deepStrictEqual([j2.step, j2.waitTags, calls], ['done', false, ['rsgain', 'analysis']]);
           assert.deepStrictEqual(j2.steps.slice(-6), ['recognize', 'waitTags', 'rescan', 'check', 'rsgain', 'analysis']);
-          imp.resume(function(e2){ assert.strictEqual(e2, 'nothing'); done(); });
+          imp.resume(function(e2){
+            assert.strictEqual(e2, 'nothing');
+            assert.strictEqual(imp.dismiss(), true);                 /* done: the result put away */
+            assert.strictEqual(imp.status().job, null);
+            assert.strictEqual(imp.dismiss(), false);
+            done();
+          });
         });
       });
     });

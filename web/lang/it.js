@@ -654,6 +654,7 @@ langRegister('it', 'Italiano', {
   'mac.impAna': 'Analisi: {n} brani.',
   'mac.impEdit': 'Modifica i tag',
   'mac.impCheck': 'Vai al controllo della libreria',
+  'mac.impDismiss': 'Nascondi risultato',
   'mac.impTagsOk': 'Tag completi ({n} brani), copertine presenti.',
   'mac.impUnread': 'MPD non ha letto {n} file audio (formato o danneggiati?).',
   'mac.impMissing': 'Tag mancanti: {list}',
