@@ -184,7 +184,7 @@ function vuGrad(defs, id, attrs, stops, kind) {
 }
 function vuDeck() {
   var n = ++vuDeckN, D = VU_DECK, cx = D.cx, cy = D.cy, sq = VU_DECK_SQ;
-  var svg = vuEl('svg', {viewBox: '0 0 420 ' + VU_DECK_H, 'class': 'vuDeck', 'aria-hidden': 'true'});
+  var svg = vuEl('svg', {viewBox: '0 0 420 ' + VU_DECK_H, preserveAspectRatio: 'xMidYMid slice', 'class': 'vuDeck', 'aria-hidden': 'true'});
   var defs = vuEl('defs', {}, svg);
   var clipBox = vuEl('clipPath', {id: 'vuDkBox' + n}, defs);
   vuEl('rect', {x: 0, y: 0, width: 420, height: VU_DECK_H, rx: 6}, clipBox);
