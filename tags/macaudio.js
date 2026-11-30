@@ -234,11 +234,17 @@ MacAudio.prototype.status = function(cb) {
   });
 };
 
-/* does the sound go to a device output (USB DAC into the amplifier) or through the system output (Bluetooth, AirPlay,
-   Mac speakers)? The amplifier's volume only makes sense for the first; else the volume slider sets MPD's volume.
+/* does the sound go into the amplifier (Rotel)? Only then do its volume, on/off, inputs and remote control make sense;
+   else the volume slider sets MPD's volume and the amplifier's controls step aside.
+   names: the sound outputs the amplifier hangs on (APP_CONFIG.ROTEL_OUTPUTS, chosen on the settings page).
+   None chosen (automatic): a device output counts, unless macOS says it is HDMI/DisplayPort (TV, surround receiver),
+   AirPlay, Bluetooth, the Mac's own speakers or a virtual device; the system output does not count.
    No sound output on (only the stream to the phone): counts as the amplifier, as before. cb(err, amp) */
-MacAudio.prototype.ampOutput = function(cb) {
-  var conf = blocks(this.conf());
+var NOT_AMP = /^(hdmi|airplay|bluetooth|builtin|virtual)$/;
+MacAudio.prototype.ampOutput = function(names, cb) {
+  if (typeof names === 'function') { cb = names; names = []; }
+  names = (Array.isArray(names) ? names : []).map(function(n){ return String(n).trim(); }).filter(Boolean);
+  var self = this, conf = blocks(this.conf());
   this.o.mpd(['outputs'], function(err, lists){
     if (err) return cb(err);
     var on = parseOutputs(lists[0]).filter(function(o){
@@ -246,8 +252,22 @@ MacAudio.prototype.ampOutput = function(cb) {
       return o.enabled && (b ? b.type === 'osx' : o.plugin === 'osx');
     })[0];
     if (!on) return cb(null, true);
+    if (names.length) return cb(null, names.indexOf(on.name.trim()) >= 0);
     var b = conf.filter(function(x){ return x.name === on.name; })[0];
-    cb(null, !!(b && b.device));
+    if (!(b && b.device)) return cb(null, false);
+    self.kinds(function(k){ cb(null, !NOT_AMP.test(k[b.device] || k[on.name.trim()] || '')); });
+  });
+};
+/* {device name: kind} from the Core Audio helper (quick); kept a minute; {} without the helper */
+MacAudio.prototype.kinds = function(cb) {
+  var self = this;
+  if (this.kindsAt && Date.now() - this.kindsAt < 60000) return cb(this.kindMap || {});
+  if (!this.o.listDevices) return cb({});
+  this.o.listDevices(function(e, json){
+    var m = {};
+    if (!e) parseDevices(json).forEach(function(d){ m[d.name] = d.kind; });
+    self.kindMap = m; self.kindsAt = Date.now();
+    cb(m);
   });
 };
 

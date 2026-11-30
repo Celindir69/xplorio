@@ -44,10 +44,12 @@ var vVal     = document.getElementById('vVal');
 var vMute    = document.getElementById('vMute');
 var volDrag  = false;
 var rotelMute= false;
-/* Mac (PLAYER 'mpd') with the amplifier: while the sound goes through the system output (AirPlay, Bluetooth, Mac speakers)
-   instead of a device output into the amplifier, the slider sets MPD's volume (GET /mac/volume, every few seconds) */
+/* Mac (PLAYER 'mpd') with the amplifier: while the sound goes somewhere else than into the amplifier (AirPlay, Bluetooth,
+   Mac speakers, HDMI to a TV or surround receiver; GET /mac/volume, every few seconds), the slider sets MPD's volume and
+   the amplifier's controls step aside: no on/off, no remote control, no input display or lock (rotelUsed) */
 var VOL_PLAYER = false, ROTEL_MAX = +vSlider.max || 100;
 function volPlayer() { return !ROTEL_ON || VOL_PLAYER; }
+function rotelUsed() { return ROTEL_ON && !VOL_PLAYER; }
 
 var SVG_VOL  = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
 var SVG_MUTE = '<svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>';
@@ -153,7 +155,7 @@ function rotelProfLoad() {
 /* {name, icon} of the active foreign input, {name: "Standby", icon: 'power', off: true} with the amp in standby or off,
    or null (player input, not yet known, Rotel service unreachable, playback only on this device) */
 function rotelInput() {
-  if (!ROTEL_ON || !rotelReachable) return null;                                    /* service unreachable: do not lock anything */
+  if (!rotelUsed() || !rotelReachable) return null;                                 /* service unreachable or sound elsewhere: do not lock anything */
   if (typeof remoteMode !== 'undefined' && remoteMode === 'remote') return null;   /* only on this device (remote.js): the amplifier plays no part */
   if (!rotelOn) return {name: T('rotel.standby'), icon: 'power', off: true};      /* standby/off: the player's USB output is gone too */
   if (!rotelProf || !rotelLinked || !rotelSource) return null;
@@ -165,7 +167,7 @@ function rotelInput() {
 /* name of the amplifier's input while the stream plays here and the amplifier plays another input (someone at home
    listens to that): then volume, mute and power stay locked in the player; '' otherwise */
 function rotelForeignWhileStream() {
-  if (!ROTEL_ON || !rotelReachable || !rotelOn || !rotelProf || !rotelLinked || !rotelSource) return '';
+  if (!rotelUsed() || !rotelReachable || !rotelOn || !rotelProf || !rotelLinked || !rotelSource) return '';
   if (typeof remoteMode === 'undefined' || remoteMode === 'lokal') return '';
   var src = rotelNorm(rotelSource);
   if (rotelIsPlayer(src)) return '';
@@ -294,9 +296,20 @@ function volTargetCheck() {
     VOL_PLAYER = p;
     vSlider.max = p ? 100 : ROTEL_MAX;
     volWrap.className = '';
+    rotelUsedPaint();
     if (p) player.state().then(showVolumio).catch(function(){});   /* MPD's volume right away */
     else { volWrap.style.display = ''; rotel('/state'); }
   }).catch(function(){});
+}
+/* the amplifier's controls in or out (sound into the amplifier or elsewhere) */
+function rotelUsedPaint() {
+  if (!ROTEL_ON) return;
+  var used = rotelUsed();
+  btnRotelPower.style.display = used ? '' : 'none';
+  var rem = document.getElementById('btnRemote');
+  if (rem) rem.style.display = used ? '' : 'none';
+  rotelInputShown = '-';                                 /* the input display follows (rotelInput is null while unused) */
+  rotelInputRepaint();
 }
 setInterval(volTargetCheck, 5000);
 setTimeout(volTargetCheck, 1500);

@@ -24,7 +24,34 @@ a.ampOutput(function(e, amp){
     a.ampOutput(function(e3, amp3){
       assert.strictEqual(amp3, true);                                        /* only the stream to the phone: as before */
       console.log('ok   volume slider: amplifier for a device output, MPD for the system output, nothing on: amplifier');
-      console.log('1 tests passed');
+      hdmi();
     });
   });
 });
+
+/* HDMI to a surround receiver (a device output, but not the amplifier): automatic says no; chosen outputs win */
+function hdmi() {
+  fs.writeFileSync(conf, 'audio_output {\n  type "osx"\n  name "RME"\n  device "RME"\n}\naudio_output {\n  type "osx"\n  name "DENON-AVR"\n  device "DENON-AVR"\n}\n');
+  outs = [{id: 0, name: 'RME', plugin: 'osx', enabled: false}, {id: 1, name: 'DENON-AVR', plugin: 'osx', enabled: true}];
+  var asked = 0;
+  var b = new ma.MacAudio({mpd: mpd, confFile: conf, listDevices: function(cb){
+    asked++;
+    cb(null, JSON.stringify({devices: [{name: 'RME', transport: 'usb', outputs: 2, uid: 'u1'}, {name: 'DENON-AVR', transport: 'hdmi', outputs: 8, uid: 'u2'}]}));
+  }});
+  b.ampOutput([], function(e, amp){
+    assert.ifError(e); assert.strictEqual(amp, false);                       /* HDMI: not the amplifier */
+    b.ampOutput(['DENON-AVR'], function(e2, amp2){
+      assert.strictEqual(amp2, true);                                        /* chosen: the amplifier hangs there */
+      outs[1].enabled = false; outs[0].enabled = true;
+      b.ampOutput(function(e3, amp3){
+        assert.strictEqual(amp3, true);                                      /* USB: automatic, the amplifier */
+        b.ampOutput(['DENON-AVR'], function(e4, amp4){
+          assert.strictEqual(amp4, false);                                   /* chosen elsewhere: USB is not it */
+          assert.strictEqual(asked, 1);                                      /* device kinds asked once, then kept */
+          console.log('ok   HDMI receiver: not the amplifier automatically; chosen outputs decide');
+          console.log('2 tests passed');
+        });
+      });
+    });
+  });
+}

@@ -1038,7 +1038,7 @@ function msAdjCard() {
   return c;
 }
 
-/* ---------- Rotel amplifier (config.local.js: ROTEL, ROTEL_HOST, ROTEL_MODEL, ROTEL_XPLORIO_INPUTS, ROTEL_TURNTABLE_INPUTS; the tag service runs the Rotel bridge) ---------- */
+/* ---------- Rotel amplifier (config.local.js: ROTEL, ROTEL_HOST, ROTEL_MODEL, ROTEL_XPLORIO_INPUTS, ROTEL_TURNTABLE_INPUTS, ROTEL_OUTPUTS; the tag service runs the Rotel bridge) ---------- */
 function msRotelCard(d) {
   var c = sysCard(T('mac.rotel'), 'syWide'), s = d.settings, ch = msEdit.rotel || (msEdit.rotel = {});
   function cur(id) { return Object.prototype.hasOwnProperty.call(ch, id) ? ch[id] : s[id]; }
@@ -1088,6 +1088,27 @@ function msRotelCard(d) {
       msRender();
     }));
     c.appendChild(histEl('div', 'syNote', T('mac.rotelTurntableNote')));
+  }
+  /* sound outputs the amplifier hangs on: on any other, its controls step aside (controls.js rotelUsed); none = automatic */
+  var outs = msAudio && msAudio.outputs ? msAudio.outputs.filter(function(o){ return !o.system && !o.via; }).map(function(o){ return o.name; }) : [];
+  var picked = (cur('rotelOutputs') || []).slice();
+  picked.forEach(function(n){ if (outs.indexOf(n) < 0) outs.push(n); });      /* chosen, but not there right now */
+  if (outs.length) {
+    var ob = histEl('div', 'mxChips pbChips');
+    var auto = histEl('div', 'mxChip mxSmall' + (picked.length ? '' : ' on'), T('mac.rotelOutputsAuto'));
+    auto.addEventListener('click', function(){ ch.rotelOutputs = []; msRender(); });
+    ob.appendChild(auto);
+    outs.forEach(function(n){
+      var on = picked.indexOf(n) >= 0;
+      var chip = histEl('div', 'mxChip mxSmall' + (on ? ' on' : ''), n);
+      chip.addEventListener('click', function(){
+        ch.rotelOutputs = on ? picked.filter(function(x){ return x !== n; }) : picked.concat([n]);
+        msRender();
+      });
+      ob.appendChild(chip);
+    });
+    line(T('mac.rotelOutputs'), ob);
+    c.appendChild(histEl('div', 'syNote', T('mac.rotelOutputsNote')));
   }
   var row = histEl('div', 'pbRow msAddRow');
   row.appendChild(msButton(T('mac.saveReload'), function(){
