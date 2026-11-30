@@ -874,7 +874,7 @@ langRegister('en', 'English', {
   'mac.audioFixed': 'Software volume control',
   'mac.audioFixedNote': 'Off: MPD always plays at 100 % and leaves the samples untouched (bit-perfect). You then set the volume on the amplifier or DAC (for the Rotel through Xplorio). Does not apply to the system output, AirPlay and Bluetooth.',
   'mac.audioFixedAsk': 'Without software volume control MPD always plays at 100 %. Turn the amplifier down first! Continue?',
-  'mac.audioDop': 'DSD as DoP (USB DAC)',
+  'mac.audioDop': 'DSD as DoP (USB DAC, HDMI)',
   'mac.audioDopNote': 'DSD files go to the DAC unchanged (packed in PCM) instead of being converted to PCM first. Only switch it on if the DAC supports DoP; others play loud noise.',
   'mac.audioDopAsk': 'Only switch this on if your DAC supports DoP. Otherwise DSD files play as loud noise. Turn the amplifier down to try it. Continue?',
   'mac.audioExpert': 'Expert settings',

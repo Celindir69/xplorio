@@ -872,7 +872,7 @@ langRegister('de', 'Deutsch', {
   'mac.audioFixed': 'Software-Lautstärkeregler',
   'mac.audioFixedNote': 'Aus: MPD spielt immer mit 100 % und lässt die Samples unverändert (bitgenau). Die Lautstärke regelst du dann am Verstärker oder DAC (beim Rotel über Xplorio). Gilt nicht für Systemausgabe, AirPlay und Bluetooth.',
   'mac.audioFixedAsk': 'Ohne Software-Lautstärkeregler spielt MPD immer mit 100 %. Vorher den Verstärker leise stellen! Fortfahren?',
-  'mac.audioDop': 'DSD als DoP (USB-DAC)',
+  'mac.audioDop': 'DSD als DoP (USB-DAC, HDMI)',
   'mac.audioDopNote': 'DSD-Dateien gehen unverändert an den DAC (in PCM verpackt), statt vorher in PCM umgerechnet zu werden. Nur einschalten, wenn der DAC DoP kann; andere spielen lautes Rauschen.',
   'mac.audioDopAsk': 'Nur einschalten, wenn dein DAC DoP unterstützt. Sonst kommt bei DSD-Dateien lautes Rauschen. Zum Ausprobieren den Verstärker leise stellen. Fortfahren?',
   'mac.audioExpert': 'Experteneinstellungen',

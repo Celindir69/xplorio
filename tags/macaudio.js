@@ -5,8 +5,9 @@
    New devices: scan -> the managed part of mpd.conf is written again and MPD restarts.
    "Exclusive" (hog_device): no other program plays on the device at the same time, the sample rate follows the music.
    "Volume on the amplifier" (mixer_type "none" on the device outputs): MPD does not touch the samples (bit-perfect),
-   the volume is set on the amplifier/DAC. "DSD as DoP" (dop): DSD files go to USB DACs unchanged, packed in PCM frames
-   (only for DACs that understand DoP; others play noise).
+   the volume is set on the amplifier/DAC. "DSD as DoP" (dop): DSD files go unchanged, packed in PCM frames, to the outputs
+   that lead to an external DAC or receiver: USB, HDMI/DisplayPort and other digital devices (not the built-in speakers,
+   AirPlay, Bluetooth or virtual devices). Only for DACs/receivers that understand DoP; others play noise.
    "DSD through ffmpeg": MPD's own DSD decoders (dsf, dsdiff) switched off, ffmpeg decodes DSD to PCM instead. MPD 0.24.0
    (MacPorts) turns DSD into noise on the Mac; needs an MPD with ffmpeg (sudo port install mpd +mad +ffmpeg).
    opts also: decoders(cb(err, text)) (mpd --version)
@@ -22,6 +23,7 @@ var SYSTEM = 'Systemausgabe';
 var NO_HOG = /^(airplay|bluetooth)$/;          /* exclusive (hog_device) keeps these silent: macOS does not hand them over */
 /* MPD cannot open Bluetooth devices itself (OSStatus -10851): they play through "Systemausgabe", choosing one makes it the
    Mac's sound output (audiodevices set <uid>). Only with the helper's uid; without it they get an output like the others */
+var DOP_KINDS = /^(usb|hdmi|other)$/;      /* DoP only where the bits reach an external DAC/receiver unchanged */
 function viaSystem(d) { return d.kind === 'bluetooth' && !!d.uid; }
 
 /* devices that can play -> [{name, kind}]: from audiodevices (tools/mac/audiodevices.swift), else from system_profiler */
@@ -86,7 +88,7 @@ function writeConf(text, devices, opts) {
     names.push(name);
     lines.push('audio_output {', '  type       "osx"', '  name       ' + q(name), '  device     ' + q(d.name));
     if (exclusive && !NO_HOG.test(d.kind)) lines.push('  hog_device "yes"');
-    if (opts.dop && d.kind === 'usb') lines.push('  dop        "yes"');
+    if (opts.dop && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
     lines.push('  mixer_type ' + (opts.fixedVolume && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
   });
   lines.push(END);

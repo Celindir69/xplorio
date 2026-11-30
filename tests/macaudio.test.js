@@ -102,18 +102,25 @@ t('mpd.conf change: MPD does not come back -> the old mpd.conf is written again 
   require('fs').unlinkSync(f);
 });
 
-t('volume on the amplifier (mixer none) and DSD as DoP (USB DACs only); the system output keeps its volume', function(){
+t('volume on the amplifier (mixer none) and DSD as DoP (USB DACs and HDMI, not speakers/AirPlay); the system output keeps its volume', function(){
   var d = ma.parseDevices(PROFILER), c = ma.writeConf(CONF, d, {exclusive: true, fixedVolume: true, dop: true}), b = ma.blocks(c);
   var osx = b.filter(function(x){ return x.type === 'osx'; }).map(function(x){ return [x.name, x.mixer, x.dop]; });
   var kinds = {}; d.forEach(function(x){ kinds[x.name] = x.kind; });
   osx.forEach(function(o){
     if (o[0] === ma.SYSTEM) return assert.deepStrictEqual(o.slice(1), ['software', false]);
-    assert.strictEqual(o[2], kinds[o[0]] === 'usb', o[0]);
+    assert.strictEqual(o[2], /^(usb|hdmi|other)$/.test(kinds[o[0]]), o[0]);
     assert.strictEqual(o[1], /^(airplay|bluetooth)$/.test(kinds[o[0]]) ? 'software' : 'none', o[0]);
   });
   assert.ok(osx.some(function(o){ return o[2]; }), 'one USB DAC with DoP');
   var back = ma.blocks(ma.writeConf(c, d, {exclusive: true}));
   assert.ok(back.every(function(x){ return x.type !== 'osx' || (x.mixer === 'software' && !x.dop); }));
+});
+
+t('DSD as DoP also on HDMI (receiver on HDMI, no USB DAC): the setting stays on', function(){
+  var d = ma.parseDevices('{"devices":[{"name":"MARANTZ AVR","transport":"hdmi","outputs":8},{"name":"MacBook Pro-Lautsprecher","transport":"builtin","outputs":2}]}');
+  var b = ma.blocks(ma.writeConf(CONF, d, {dop: true})).filter(function(x){ return x.type === 'osx'; });
+  var dop = {}; b.forEach(function(x){ dop[x.name] = x.dop; });
+  assert.deepStrictEqual(dop, {Systemausgabe: false, 'MARANTZ AVR': true, 'MacBook Pro-Lautsprecher': false});
 });
 
 function fakeMpd(conf) {

@@ -873,7 +873,7 @@ langRegister('fr', 'Français', {
   'mac.audioFixed': 'Réglage logiciel du volume',
   'mac.audioFixedNote': 'Désactivé : MPD joue toujours à 100 % et ne touche pas aux échantillons (bit-perfect). Le volume se règle alors sur l\'amplificateur ou le DAC (pour le Rotel via Xplorio). Ne s\'applique pas à la sortie système, à AirPlay ni au Bluetooth.',
   'mac.audioFixedAsk': 'Sans réglage logiciel du volume, MPD joue toujours à 100 %. Baissez d\'abord l\'amplificateur ! Continuer ?',
-  'mac.audioDop': 'DSD en DoP (DAC USB)',
+  'mac.audioDop': 'DSD en DoP (DAC USB, HDMI)',
   'mac.audioDopNote': 'Les fichiers DSD arrivent au DAC sans modification (emballés en PCM) au lieu d\'être convertis en PCM. À n\'activer que si le DAC gère le DoP ; les autres produisent un bruit fort.',
   'mac.audioDopAsk': 'N\'activez ceci que si votre DAC gère le DoP. Sinon les fichiers DSD produisent un bruit fort. Baissez l\'amplificateur pour essayer. Continuer ?',
   'mac.audioExpert': 'Réglages avancés',
