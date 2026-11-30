@@ -1573,7 +1573,8 @@ html[data-vu="blue"] { --vu-g0:#5aa4e6; --vu-g1:#2367b4; --vu-g2:#0b2a57; --vu-i
 html[data-vu="digital"] .vuBox .vuFace { display:none; }
 html[data-vu="digital"] .vuBox .vuDigi { display:block; }
 /* a record plays: a turntable in place of the instruments (vumeter.js vuDeck), the record turns at 33⅓ */
-.vuBox .vuDeck { display:none; flex:1 1 0; min-width:0; width:100%; height:auto; }
+.vuBox .vuDeck { display:none; flex:1 1 auto; min-width:0; width:100%; height:auto; aspect-ratio:420 / 144; }
+/* older Safari (macOS Sonoma) sized a lone SVG with flex-basis 0 from its default 300 px width: hence auto and aspect-ratio */
 html.vuVinyl .vuBox .vuFace, html.vuVinyl .vuBox .vuDigi { display:none; }
 html.vuVinyl .vuBox .vuDeck { display:block; }
 html.vuVinyl .vuBox { padding:1% !important; }   /* thin frame; vuDeck's height (VU_DECK_H) makes up for it */
