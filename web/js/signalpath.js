@@ -18,6 +18,7 @@ function spAudio(a) {
 }
 function spRate(hz) { return (Math.round(hz / 100) / 10) + ' kHz'; }
 function spBits(b) { return b === 'f' ? '32 bit float' : b + ' bit'; }
+function spCh(n) { return typeof qChannels === 'function' ? qChannels(n) : n + 'ch'; }
 
 /* facts -> {verdict: 'bitperfect' | 'altered' | 'open', steps: [{s: 'ok'|'bad'|'open'|'info', k: key, v: vars}]}, null = nothing to judge */
 function spJudge(f) {
@@ -28,7 +29,8 @@ function spJudge(f) {
   function step(s, k, v) { steps.push({s: s, k: k, v: v || {}}); }
 
   /* 1. the file and what the decoder makes of it */
-  var what = [ext.toUpperCase()].concat(dsd ? ['DSD' + a.dsd] : [spRate(a.rate), a.bits && a.bits !== 'f' && !spLossy(f.file, a.bits) ? spBits(a.bits) : '']).filter(Boolean).join(' · ');
+  var what = [ext.toUpperCase()].concat(dsd ? ['DSD' + a.dsd] : [spRate(a.rate), a.bits && a.bits !== 'f' && !spLossy(f.file, a.bits) ? spBits(a.bits) : ''])
+    .concat([a.ch && a.ch !== 2 ? spCh(a.ch) : '']).filter(Boolean).join(' · ');
   step('info', !dsd && spLossy(f.file, a.bits) ? 'sp.sourceLossy' : 'sp.source', {what: what});
 
   /* 2. ReplayGain and normalization change the level, so every sample */
@@ -46,7 +48,7 @@ function spJudge(f) {
       if (o.dop) step('ok', 'sp.dop', {name: o.name});
       else step('bad', 'sp.dsdPcm', {name: o.name});
     } else if (fmt[0]) {
-      var r = fmt[0], b = fmt[1] || '*';
+      var r = fmt[0], b = fmt[1] || '*', c = fmt[2] || '*';
       if (r !== '*' && +r !== a.rate) step('bad', 'sp.resample', {from: spRate(a.rate), to: spRate(+r)});
       if (b !== '*' && b !== a.bits) {
         if (b === 'f' || a.bits === 'f') step('open', 'sp.float', {to: spBits(b)});
@@ -54,6 +56,7 @@ function spJudge(f) {
         else step('ok', 'sp.pad', {from: spBits(a.bits), to: spBits(b)});
       }
       if ((r === '*' || +r === a.rate) && (b === '*' || b === a.bits)) step('ok', 'sp.noResample');
+      if (c !== '*' && a.ch && +c !== a.ch) step('bad', 'sp.channels', {from: spCh(a.ch), to: spCh(+c)});   /* e.g. 5.1 mixed down to 2.0 */
     } else if (o.allowed) step('open', 'sp.allowed', {name: o.name});
     else if (o.device !== null || f.confRead) step('ok', 'sp.noResample');
 

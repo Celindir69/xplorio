@@ -23,6 +23,7 @@ langRegister('en', 'English', {
   'sp.float': 'Converted to {to}',
   'sp.truncate': 'Word length reduced: {from} → {to}',
   'sp.pad': 'Word length {from} → {to} (padded only, lossless)',
+  'sp.channels': 'Channels remixed: {from} → {to}',
   'sp.noResample': 'No conversion: sample rate and word length stay',
   'sp.allowed': '“{name}” only accepts certain formats, may convert',
   'sp.softVol': 'Software volume at {v} %',
