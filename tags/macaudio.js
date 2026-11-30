@@ -8,6 +8,8 @@
    the volume is set on the amplifier/DAC. "DSD as DoP" (dop): DSD files go unchanged, packed in PCM frames, to the outputs
    that lead to an external DAC or receiver: USB, HDMI/DisplayPort and other digital devices (not the built-in speakers,
    AirPlay, Bluetooth or virtual devices). Only for DACs/receivers that understand DoP; others play noise.
+   Exclusive, volume on the amplifier and DoP are remembered per device (in its block of mpd.conf): switching one changes
+   only the output playing (opts.device), every other scan keeps what each device had (a new device starts with all off).
    "DSD through ffmpeg": MPD's own DSD decoders (dsf, dsdiff) switched off, ffmpeg decodes DSD to PCM instead. MPD 0.24.0
    (MacPorts) turns DSD into noise on the Mac; needs an MPD with ffmpeg (sudo port install mpd +mad +ffmpeg).
    opts also: decoders(cb(err, text)) (mpd --version)
@@ -68,10 +70,21 @@ function blocks(text) {
 function q(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]/g, ' ') + '"'; }
 
 /* mpd.conf with all "osx" outputs replaced by the managed part: Systemausgabe and one per device.
-   opts: {exclusive, fixedVolume, dop} (or just exclusive as a boolean) */
+   opts: {exclusive, fixedVolume, dop, device} (or just exclusive as a boolean). Each of exclusive, fixedVolume, dop:
+   true/false -> set (only for the device named in device, else for all), left out -> every device keeps its own */
+var PER_DEVICE = ['exclusive', 'fixedVolume', 'dop'];
 function writeConf(text, devices, opts) {
   if (typeof opts !== 'object' || !opts) opts = {exclusive: !!opts};
-  var exclusive = !!opts.exclusive;
+  var had = {};
+  blocks(text).forEach(function(b){
+    if (b.type !== 'osx' || !b.device || had[b.device]) return;
+    had[b.device] = {exclusive: b.hog, fixedVolume: b.mixer === 'none', dop: b.dop};
+  });
+  function on(key, name) {
+    var own = !!(had[name] && had[name][key]);
+    if (typeof opts.device === 'string' && name !== opts.device) return own;
+    return typeof opts[key] === 'boolean' ? opts[key] : own;
+  }
   var keep = '', pos = 0, i0 = text.indexOf(BEGIN), i1 = text.indexOf(END);
   if (i0 >= 0 && i1 > i0) text = text.slice(0, i0) + text.slice(i1 + END.length).replace(/^\n/, '');
   blocks(text).forEach(function(b){
@@ -87,9 +100,9 @@ function writeConf(text, devices, opts) {
     while (names.indexOf(name) >= 0) name += ' ';
     names.push(name);
     lines.push('audio_output {', '  type       "osx"', '  name       ' + q(name), '  device     ' + q(d.name));
-    if (exclusive && !NO_HOG.test(d.kind)) lines.push('  hog_device "yes"');
-    if (opts.dop && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
-    lines.push('  mixer_type ' + (opts.fixedVolume && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
+    if (on('exclusive', d.name) && !NO_HOG.test(d.kind)) lines.push('  hog_device "yes"');
+    if (on('dop', d.name) && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
+    lines.push('  mixer_type ' + (on('fixedVolume', d.name) && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
   });
   lines.push(END);
   return keep.replace(/\n*$/, '\n') + lines.join('\n') + '\n';
@@ -215,14 +228,16 @@ MacAudio.prototype.status = function(cb) {
       return b ? b.type === 'osx' : o.plugin === 'osx';
     }).map(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0] || {};
-      return {id: o.id, name: o.name.trim(), enabled: o.enabled, system: !b.device, hog: !!b.hog, fixed: b.mixer === 'none', dop: !!b.dop};
+      return {id: o.id, name: o.name.trim(), device: b.device || '', enabled: o.enabled, system: !b.device, hog: !!b.hog, fixed: b.mixer === 'none', dop: !!b.dop};
     });
     var managed = self.conf().indexOf(BEGIN) >= 0;
     var confText = self.conf();
     function done(list) {
+      /* the expert settings per device: those of the device playing now (none: the system output plays) */
+      var cur = list.filter(function(o){ return o.enabled && !o.system && !o.via && o.device; })[0];
       self.ffmpegOk(function(ff){
-      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS, exclusive: list.some(function(o){ return o.hog; }), fixedVolume: list.some(function(o){ return o.fixed; }),
-                dop: list.some(function(o){ return o.dop; }), managed: managed, busy: self.busy});
+      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS, exclusive: !!(cur && cur.hog), fixedVolume: !!(cur && cur.fixed),
+                dop: !!(cur && cur.dop), current: cur ? cur.device : '', managed: managed, busy: self.busy});
       });
     }
     var sys = outs.filter(function(o){ return o.system; })[0];
@@ -385,7 +400,8 @@ MacAudio.prototype.select = function(id, cb) {
 };
 
 /* look for devices, write mpd.conf, restart MPD, the output playing before plays again (by name).
-   opts: {exclusive, fixedVolume, dop} or just exclusive */
+   opts: {exclusive, fixedVolume, dop, device} or just exclusive (see writeConf). Switched on for a device that cannot take
+   it (DoP: not USB/HDMI; exclusive, amplifier volume: AirPlay, Bluetooth) or that is gone: error 'kind', nothing written */
 MacAudio.prototype.scan = function(opts, cb) {
   var self = this;
   if (this.busy) return cb(new Error('busy'));
@@ -397,6 +413,10 @@ MacAudio.prototype.scan = function(opts, cb) {
       if (err) return done(err);
       var devices = parseDevices(json), text = self.conf();
       if (!text) return done(new Error('conf'));
+      if (opts && typeof opts.device === 'string') {
+        var dev = devices.filter(function(d){ return d.name === opts.device && !viaSystem(d); })[0];
+        if (!dev || (opts.dop && !DOP_KINDS.test(dev.kind)) || ((opts.exclusive || opts.fixedVolume) && NO_HOG.test(dev.kind))) return done(new Error('kind'));
+      }
       var neu = writeConf(text, devices, opts);
       if (neu !== text) {
         try { fs.writeFileSync(self.o.confFile + '.neu', neu); fs.renameSync(self.o.confFile + '.neu', self.o.confFile); }
@@ -417,4 +437,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {MacAudio: MacAudio, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};

@@ -18,7 +18,7 @@ var msImp = null, msImpForm = null, msImpMsg = '', msImpBad = false, msImpTimer 
 var msData = null, msSeq = 0, msMsg = '', msMsgBad = false, msSlot = 'USB', msEdit = {}, msChooseCb = null;
 var MS_ERRORS = ['slot', 'path', 'inside', 'exists', 'notlink', 'lastfm', 'listenbrainz', 'discogs', 'auth', 'pwneeded', 'value', 'fs', 'short', 'locked'];
 function msErrKey(e) { return 'mac.err.' + (e === 'auth' || e === 'pwneeded' ? e : 'fs'); }
-var MS_AUDIO_ERRORS = ['audio.busy', 'audio.nodevices', 'audio.output', 'audio.conf', 'audio.mpd', 'audio.restart'];
+var MS_AUDIO_ERRORS = ['audio.busy', 'audio.nodevices', 'audio.output', 'audio.conf', 'audio.mpd', 'audio.restart', 'audio.kind'];
 var MS_BOOLS = ['history', 'releaseDates', 'artistNames', 'moodTags', 'colorMood', 'm4aProbe', 'm4aLossless'];
 
 function msToken() { return (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem !== 'undefined' && sysSvcMem) || ''; }
@@ -112,15 +112,16 @@ function msAudioCard() {
     });
     if (!a.outputs.length) c.appendChild(histEl('div', 'syNote syWarn', T('mac.audioNone')));
     if (a.canScan) {
-      /* every change writes all three into mpd.conf (MPD restarts) */
+      /* every change writes mpd.conf again (MPD restarts). Exclusive, amplifier volume and DoP are kept per device:
+         a change goes to the device playing now (a.current), a plain scan keeps every device's own */
       var scan = function(change){
         if (msAudioBusy) return;
-        var b = {action: 'audioScan', exclusive: !!a.exclusive, fixedVolume: !!a.fixedVolume, dop: !!a.dop};
-        Object.keys(change || {}).forEach(function(k){ b[k] = change[k]; });
+        var b = {action: 'audioScan'};
+        if (change) { b.device = a.current; Object.keys(change).forEach(function(k){ b[k] = change[k]; }); }
         msAudioSend(b, 'mac.audioScanned');
       };
       var row = histEl('div', 'pbRow msAddRow');
-      row.appendChild(msButton(T('mac.audioScan'), function(){ scan({}); }, 'on'));
+      row.appendChild(msButton(T('mac.audioScan'), function(){ scan(); }, 'on'));
       c.appendChild(row);
       /* expert settings: folded away; folded, a line says what is on */
       var on = [a.exclusive ? T('mac.audioExclusiveOn') : '', a.fixedVolume ? T('mac.audioFixedOn') : '', a.dsdFfmpeg ? T('mac.audioDsdFf') : '',
@@ -143,8 +144,15 @@ function msAudioCard() {
         c.appendChild(r);
         c.appendChild(histEl('div', 'syNote', T(note)));
       };
-      sw('mac.audioExclusive', 'exclusive', 'mac.audioExclusiveNote');
-      sw('mac.audioFixed', 'fixedVolume', 'mac.audioFixedNote', 'mac.audioFixedAsk', true);
+      /* per device: for the one playing now; the system output has none of them */
+      c.appendChild(histEl('div', 'msItemName', a.current ? T('mac.audioForDevice', {name: a.current.trim()}) : T('mac.audioPerDevice')));
+      c.appendChild(histEl('div', 'syNote', a.current ? T('mac.audioForDeviceNote') : T('mac.audioNoDevice')));
+      if (a.current) {
+        sw('mac.audioExclusive', 'exclusive', 'mac.audioExclusiveNote');
+        sw('mac.audioFixed', 'fixedVolume', 'mac.audioFixedNote', 'mac.audioFixedAsk', true);
+        if (!a.dsdFfmpeg) sw('mac.audioDop', 'dop', 'mac.audioDopNote', 'mac.audioDopAsk');
+      }
+      c.appendChild(histEl('div', 'msItemName', T('mac.audioForAll')));
       if (a.ffmpegDecoder || a.dsdFfmpeg) {                /* MPD's own DSD decoder off, ffmpeg decodes DSD (MPD 0.24.0 on the Mac: noise) */
         var dr = histEl('div', 'msSetRow');
         dr.appendChild(histEl('div', 'msSetLabel', T('mac.audioDsdFf')));
@@ -154,7 +162,6 @@ function msAudioCard() {
         c.appendChild(dr);
         c.appendChild(histEl('div', 'syNote', T('mac.audioDsdFfNote')));
       }
-      if (!a.dsdFfmpeg) sw('mac.audioDop', 'dop', 'mac.audioDopNote', 'mac.audioDopAsk');
       if (!a.ffmpegDecoder && !a.dsdFfmpeg) c.appendChild(histEl('div', 'syNote', T('mac.audioDsdFfMissing')));
       var br = histEl('div', 'msSetRow');
       br.appendChild(histEl('div', 'msSetLabel', T('mac.audioBuffer')));

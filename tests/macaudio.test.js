@@ -112,7 +112,7 @@ t('volume on the amplifier (mixer none) and DSD as DoP (USB DACs and HDMI, not s
     assert.strictEqual(o[1], /^(airplay|bluetooth)$/.test(kinds[o[0]]) ? 'software' : 'none', o[0]);
   });
   assert.ok(osx.some(function(o){ return o[2]; }), 'one USB DAC with DoP');
-  var back = ma.blocks(ma.writeConf(c, d, {exclusive: true}));
+  var back = ma.blocks(ma.writeConf(c, d, {exclusive: true, fixedVolume: false, dop: false}));
   assert.ok(back.every(function(x){ return x.type !== 'osx' || (x.mixer === 'software' && !x.dop); }));
 });
 
@@ -121,6 +121,20 @@ t('DSD as DoP also on HDMI (receiver on HDMI, no USB DAC): the setting stays on'
   var b = ma.blocks(ma.writeConf(CONF, d, {dop: true})).filter(function(x){ return x.type === 'osx'; });
   var dop = {}; b.forEach(function(x){ dop[x.name] = x.dop; });
   assert.deepStrictEqual(dop, {Systemausgabe: false, 'MARANTZ AVR': true, 'MacBook Pro-Lautsprecher': false});
+});
+
+t('expert settings per device: a change goes to the device named, the others and a plain scan keep their own', function(){
+  var d = ma.parseDevices('{"devices":[{"name":"MARANTZ AVR","transport":"hdmi","outputs":8},{"name":"ROTEL USB","transport":"usb","outputs":2}]}');
+  function st(text) {
+    var o = {}; ma.blocks(text).forEach(function(x){ if (x.device) o[x.device] = [x.hog, x.mixer, x.dop]; }); return o;
+  }
+  var c = ma.writeConf(CONF, d, {device: 'MARANTZ AVR', dop: true});
+  assert.deepStrictEqual(st(c), {'MARANTZ AVR': [false, 'software', true], 'ROTEL USB': [false, 'software', false]});
+  c = ma.writeConf(c, d, {device: 'ROTEL USB', exclusive: true, fixedVolume: true});
+  assert.deepStrictEqual(st(c), {'MARANTZ AVR': [false, 'software', true], 'ROTEL USB': [true, 'none', false]});
+  assert.strictEqual(ma.writeConf(c, d, {}), c);                                          /* device scan: all kept */
+  d.push({name: 'Neu', kind: 'usb'});
+  assert.deepStrictEqual(st(ma.writeConf(c, d, {}))['Neu'], [false, 'software', false]);  /* a new device starts with all off */
 });
 
 function fakeMpd(conf) {
@@ -175,6 +189,32 @@ ta('switch: one sound output plays, the VU fifo stays; scan keeps the choice acr
               assert.deepStrictEqual(st6.outputs.filter(function(o){ return o.enabled; }).map(function(o){ return o.name; }), ['RME ADI-2 DAC']);
               a.select(99, function(e7){ assert.strictEqual(e7.message, 'output'); done(); });
             });
+          });
+        });
+      });
+    });
+  });
+});
+
+ta('scan with a device: only that device changes; DoP on a speaker is refused, nothing written', function(done){
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-audio-')), conf = path.join(dir, 'mpd.conf');
+  fs.writeFileSync(conf, CONF);
+  var mpd = fakeMpd(conf);
+  var a = new ma.MacAudio({mpd: mpd, confFile: conf, devices: function(cb){ cb(null, JSON.stringify(PROFILER)); }, restart: function(cb){ mpd.sync(); cb(); }});
+  a.scan({}, function(e){
+    assert.ifError(e);
+    var before = fs.readFileSync(conf, 'utf8');
+    a.scan({device: 'MacBook Pro-Lautsprecher', dop: true}, function(e2){
+      assert.strictEqual(e2.message, 'kind');
+      assert.strictEqual(fs.readFileSync(conf, 'utf8'), before);
+      a.scan({device: 'RME ADI-2 DAC', dop: true}, function(e3){
+        assert.ifError(e3);
+        var rme = mpd.outs().filter(function(o){ return o.name === 'RME ADI-2 DAC'; })[0];
+        a.select(rme.id, function(){
+          a.status(function(e4, st){
+            assert.deepStrictEqual([st.current, st.dop, st.exclusive], ['RME ADI-2 DAC', true, false]);
+            assert.deepStrictEqual(ma.blocks(fs.readFileSync(conf, 'utf8')).filter(function(x){ return x.dop; }).map(function(x){ return x.name; }), ['RME ADI-2 DAC']);
+            done();
           });
         });
       });
