@@ -3661,6 +3661,32 @@ function essRunner() {
   });
   return essRun;
 }
+/* MPD's state on the Mac: {status: play|pause|stop} */
+function doPlayState(cb) {
+  mpdPlayer.mpd(['status'], function(err, lists){
+    if (err) return cb(503, {ok: false, error: 'mpd'});
+    var m = /^state: (\w+)/m.exec((lists[0] || []).join('\n'));
+    cb(200, {status: m ? m[1] : 'stop'});
+  });
+}
+/* while music plays, the Mac does not go to sleep (caffeinate: idle and system sleep; the display may still sleep).
+   Ends when playback stops or the tag service ends (-w) */
+var macAwake = null;
+setInterval(function(){
+  if (!onMac()) return;
+  doPlayState(function(code, o){
+    var play = code === 200 && o.status === 'play';
+    if (play && !macAwake) {
+      try {
+        macAwake = cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
+        macAwake.on('error', function(){ macAwake = null; });
+        macAwake.on('exit', function(){ macAwake = null; });
+      } catch (e) { macAwake = null; }
+    } else if (!play && macAwake) { try { macAwake.kill(); } catch (e) { /* gone */ } macAwake = null; }
+  });
+}, 10000).unref();
+process.on('exit', function(){ if (macAwake) { try { macAwake.kill(); } catch (e) { /* gone */ } } });
+
 /* ReplayGain tags with rsgain (rsgainrun.js): GET /mac/rsgain = state, POST {action: start|stop} or {nightly}. Folders: the
    music folders' targets; the analysis entries of the files it writes are carried along; MPD reads the library afterwards */
 var rsgainrun = require('./rsgainrun.js'), rgRun = null;

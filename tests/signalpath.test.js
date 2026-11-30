@@ -89,6 +89,13 @@ t('lossy file: decoded unchanged, no bit depth in the line', function(){
   assert.strictEqual(j.steps[0].v.what, 'MP3 · 44.1 kHz');
 });
 
+t('m4a: ALAC (whole bits) is lossless, AAC (float) lossy', function(){
+  var alac = spJudge(facts({audio: '48000:32:2', file: 'USB/A/01.m4a'}));
+  assert.strictEqual(alac.steps[0].k, 'sp.source');
+  assert.strictEqual(alac.steps[0].v.what, 'M4A · 48 kHz · 32 bit');
+  assert.strictEqual(spJudge(facts({audio: '44100:f:2', file: 'USB/A/01.m4a'})).steps[0].k, 'sp.sourceLossy');
+});
+
 t('plughw or a sound server: not checkable', function(){
   assert.strictEqual(spJudge(facts({conf: VOLUMIO.replace('hw:1,0', 'plughw:1,0')})).verdict, 'open');
   assert.strictEqual(spJudge(facts({conf: VOLUMIO.replace('hw:1,0', 'volumio')})).verdict, 'open');
