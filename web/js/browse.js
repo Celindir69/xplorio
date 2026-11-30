@@ -657,7 +657,7 @@ function albumTrackNums(nums, seq) {
 
 /* ---------- Album versions ---------- */
 /* The same album in several folders (tag service GET /versions, tags/versions.js) -> [{dir, al, ext, bits, rate, codec,
-   tracks, seconds, best, y}], best quality first, in {name (without additions), versions}; null if there is only one or the tag service does not answer.
+   ch, tracks, seconds, best, y}], best quality first, in {name (without additions), versions}; null if there is only one or the tag service does not answer.
    e.version: opened from the versions list, then the album itself. */
 function albumVersions(e, uri) {
   if (e.version || typeof TAGS === 'undefined' || streamOf(uri) || (e.stream && !e.uri)) return Promise.resolve(null);
@@ -677,11 +677,12 @@ function versionStack(n) {
   return el;
 }
 
-/* quality of a version like in the player (quality.js): badge (Hi-Res, Lossless, DSD64, Lossy) and tech line */
+/* quality of a version like in the player (quality.js): badge (Hi-Res, Lossless, DSD64, Lossy) and tech line, with the
+   channels first (2.0, 5.1 …) when the tag service knows them */
 function versionQuality(v) {
   var r = v.rate || 0;
   var st = {fileFormat: v.ext || '', samplerate: r >= 1e6 ? (Math.round(r / 1e4) / 100) + ' MHz' : r ? (Math.round(r / 100) / 10) + ' kHz' : '',
-            bitdepth: v.bits > 1 ? v.bits + ' bit' : ''};
+            bitdepth: v.bits > 1 ? v.bits + ' bit' : '', channels: v.ch || ''};
   if (v.ext === 'm4a' || v.ext === 'mp4') st.fileCodec = v.codec ? {codec: v.codec, bits: v.bits || 0} : false;
   return classifyQuality(st, window.APP_CONFIG);
 }

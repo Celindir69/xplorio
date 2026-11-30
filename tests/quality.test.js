@@ -55,6 +55,8 @@ var cases = [
     'lossless', 'Lossless', ['7.1', '48 kHz', '16 bit', 'WAV']],
   ['web radio: no channels', {trackType:'webradio', bitrate:'128 Kbps', channels:2, service:'webradio'},
     'radio', 'Radio', ['128 kbps']],
+  ['DSD 5.1 version in a list (browse.js versionQuality)', {fileFormat:'dsf', samplerate:'', bitdepth:'', channels:6},
+    'dsd', 'DSD64', ['5.1', 'DSF']],
   ['empty', {}, '', '', []]
 ];
 var fail = 0;

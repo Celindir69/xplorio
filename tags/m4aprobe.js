@@ -68,7 +68,8 @@ function fixFormats(songs, dirs, root, cb) {
       if (r && (r.codec === 'alac' || r.codec === 'aac')) {
         byDir[d].forEach(function(s){
           var old = String(s.format || '').split(':'), rate = r.rate || parseInt(old[0], 10) || 44100;
-          s.format = r.codec === 'alac' ? rate + ':' + (r.bits || 16) + ':2' : rate + ':f:2';
+          var ch = /^\d+$/.test(old[2] || '') ? old[2] : '2';      /* channels as MPD reported them */
+          s.format = r.codec === 'alac' ? rate + ':' + (r.bits || 16) + ':' + ch : rate + ':f:' + ch;
         });
       }
       setImmediate(next);

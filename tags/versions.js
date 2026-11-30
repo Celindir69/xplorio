@@ -5,13 +5,13 @@
 var duplicates = require('./duplicates.js');
 var albums = require('./albums.js');
 
-/* songs as from libcheck.mpdWalk -> [{n: album name without additions, a, v: [{dir, dirs, al, ext, bits, rate, codec, tracks, seconds}]}], best version first;
+/* songs as from libcheck.mpdWalk -> [{n: album name without additions, a, v: [{dir, dirs, al, ext, bits, rate, codec, ch, tracks, seconds}]}], best version first;
    dir: the album folder (disc folders: their parent, as in albums.albumDir) */
 function build(songs, artistKey) {
   return duplicates.find(songs, artistKey).map(function(g){
     return {n: duplicates.bareName(g.name), a: g.artist, v: g.versions.map(function(v){
       var dir = albums.albumDir(v.dirs[0] + '/x');
-      return {dir: dir, dirs: v.dirs, al: v.name, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, tracks: v.tracks, seconds: v.seconds};
+      return {dir: dir, dirs: v.dirs, al: v.name, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, ch: v.ch, tracks: v.tracks, seconds: v.seconds};
     })};
   });
 }
@@ -40,7 +40,7 @@ function index(groups, artistKey) {
 /* group -> answer for the album page; year from the album list (dirIndex of albums.js: {u} -> dir) */
 function answer(g, yearOf) {
   return {name: g.n, artist: g.a, versions: g.v.map(function(v, i){
-    var o = {dir: v.dir, al: v.al, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, tracks: v.tracks, seconds: v.seconds, best: i === 0};
+    var o = {dir: v.dir, al: v.al, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, ch: v.ch, tracks: v.tracks, seconds: v.seconds, best: i === 0};
     var y = yearOf ? yearOf(v.dir) : 0;
     if (y) o.y = y;
     return o;
