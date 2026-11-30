@@ -913,6 +913,7 @@ var duplicates = require('./duplicates.js');
 var drives = require('./drives.js');                    /* which folders are drives: USB/<x>, or USB as one on the Mac */
 drives.setup(MUSIC_ROOT, function(){ return onMac(); });
 var m4aprobe = require('./m4aprobe.js');
+var dsdprobe = require('./dsdprobe.js');
 var trash = require('./trash.js');
 /* journal of what went into "Xplorio Trash" (trash.js): from where, when, why; for the Papierkorb view */
 var TRASH_FILE = path.join(DATA_DIR, 'trash.json');
@@ -1658,7 +1659,7 @@ var ALBUMS_CHECK_MS = 60000;                             /* ask MPD at most this
 var ALBUMS_QUIET_MS = parseInt(process.env.ALBUMS_QUIET_MS || '300000', 10);   /* database changed: rebuild only after it stayed unchanged this long */
 var albumQuiet = null, albumQuietTimer = null;
 var ALBUMS_AFTER_SCAN_MS = 90000;                        /* after our own scan: update the album list once MPD and Volumio are done */
-var ALBUMS_VERSION = 14;                                 /* 2: with genre, 3: plus library-tracks.json, 4: with duration and album, 5: tracks with genre, 6: albums with year, 7: with modification date, 8: with full date, 9: with album versions, 10: more additions ignored, 11: version name without additions, 12: MQA as addition, 13: file info (fi) per album, 14: channels (ch) in file info and versions */
+var ALBUMS_VERSION = 15;                                 /* 2: with genre, 3: plus library-tracks.json, 4: with duration and album, 5: tracks with genre, 6: albums with year, 7: with modification date, 8: with full date, 9: with album versions, 10: more additions ignored, 11: version name without additions, 12: MQA as addition, 13: file info (fi) per album, 14: channels (ch) in file info and versions, 15: DSD channels from the file header */
 var TRACKS_FILE = path.join(DATA_DIR, 'library-tracks.json');   /* [[artist, title, file, seconds, album, album genre], …] */
 
 function albumsEnsure(cb, now) {
@@ -1683,8 +1684,9 @@ function albumsEnsure(cb, now) {
     albumBuilding = true;
     if (albumIdx) cb(albumIdx.list);                     /* old list until the new one is ready */
     libcheck.mpdWalk({host: MPD_HOST, port: MPD_PORT}, function(e2, songs){
-      albumBuilding = false;
-      if (!e2 && songs.length) {
+      if (e2 || !songs.length) { albumBuilding = false; return; }
+      dsdprobe.fixChannels(songs, MUSIC_ROOT, function(){         /* DSD: channels from the file, MPD often has no format */
+        albumBuilding = false;
         albumIdx = {v: ALBUMS_VERSION, db: stamp || null, at: Date.now(), list: albums.fromSongs(songs), versions: versions.build(songs, libcheck.artistKey)};
         try { writeAtomic(ALBUMS_FILE, JSON.stringify(albumIdx)); } catch (x) { /* next time */ }
         var ge = {};                                     /* album genre (most common in the folder) for each track */
@@ -1693,7 +1695,7 @@ function albumsEnsure(cb, now) {
           return [s.artist, s.title, s.file, parseInt(s.time, 10) || 0, s.album, ge[albums.albumDir(s.file)] || ''];
         });
         try { fs.writeFileSync(TRACKS_FILE + '.neu', JSON.stringify(tl)); fs.renameSync(TRACKS_FILE + '.neu', TRACKS_FILE); } catch (x) { /* next time */ }
-      }
+      });
     });
     if (!albumIdx) cb(null);
   });
