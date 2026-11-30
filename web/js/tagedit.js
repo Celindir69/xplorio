@@ -866,7 +866,8 @@ function tagThumb(caption) {
   return box;
 }
 
-/* area at the top of the editor: show embedded cover and folder.jpg, choose a new image, create folder.jpg */
+/* area at the top of the editor: show embedded cover and folder.jpg, choose a new image, create folder.jpg,
+   embed folder.jpg */
 function tagCoverSection(good) {
   var uris = good.map(function(f){ return f.uri; }), first = uris[0], n = uris.length;
   var wrap = document.createElement('div');
@@ -891,10 +892,11 @@ function tagCoverSection(good) {
   file.type = 'file'; file.accept = 'image/*'; file.style.display = 'none';
   var pick = document.createElement('button'); pick.textContent = T('tag.cover.pick');
   var toFolder = document.createElement('button'); toFolder.textContent = T('tag.cover.toFolder');
+  var fromFolder = document.createElement('button'); fromFolder.textContent = T('tag.cover.fromFolder'); fromFolder.title = T('tag.cover.fromFolderHint');
   var online = document.createElement('button'); online.textContent = T('tag.cover.online');
   var make = document.createElement('button'); make.textContent = T('tag.cover.generate'); make.title = T('tag.cover.generateHint');
   var strip = document.createElement('button'); strip.textContent = T('tag.cover.strip'); strip.title = T('tag.cover.stripHint');
-  btns.appendChild(pick); btns.appendChild(online); btns.appendChild(make); btns.appendChild(toFolder); btns.appendChild(strip); btns.appendChild(file);
+  btns.appendChild(pick); btns.appendChild(online); btns.appendChild(make); btns.appendChild(toFolder); btns.appendChild(fromFolder); btns.appendChild(strip); btns.appendChild(file);
   wrap.appendChild(btns);
   var found = document.createElement('div');               /* suggestions from the online search */
   found.className = 'tagOnline'; found.style.display = 'none';
@@ -920,7 +922,15 @@ function tagCoverSection(good) {
     emb.show(tagImageUrl(first, 'embedded'));
     fol.show(tagImageUrl(first, 'folder'));
   }
+  /* the files by folder, in their order: folder.jpg of each folder goes into its own files (album over CD1/CD2) */
+  var byDir = {}, dirOrder = [];
+  uris.forEach(function(u){
+    var d = u.replace(/\/[^\/]*$/, '');
+    if (!byDir[d]) { byDir[d] = []; dirOrder.push(d); }
+    byDir[d].push(u);
+  });
   emb.onEmpty = function(){ toFolder.disabled = true; };
+  fol.onEmpty = function(){ if (dirOrder.length === 1) fromFolder.disabled = true; };
   refresh();
 
   pick.addEventListener('click', function(){ file.click(); });
@@ -1023,9 +1033,10 @@ function tagCoverSection(good) {
   }
   /* more than TAG_PART_FIRST files: in parts under one batch (one Undo), sized by tagParts; folder.jpg once, with one
      file per folder */
+  /* body.jobs [{uris, image}]: embed a different image per group of files (folder.jpg per folder), one Undo for all */
   function send(body, done) {
     tagStatus.textContent = T('tag.cover.writing');
-    pick.disabled = toFolder.disabled = apply.disabled = true;
+    pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = true;
     var files = 0, dirs = 0, errs = [], batch = null;
     function handle(res) {
       if (!res) return;                                      /* folder.jpg kept: go on with embedding */
@@ -1035,22 +1046,27 @@ function tagCoverSection(good) {
       errs = errs.concat((res.items || []).filter(function(r){ return !r.ok; }), (res.folders || []).filter(function(f){ return !f.ok; }));
       if (res.batch) batch = batch || res.batch;
     }
-    var work;
-    if (body.uris.length <= TAG_PART_FIRST) work = post(body).then(handle);
+    var work, jobs = body.jobs || [{uris: body.uris, image: body.image}];
+    if (body.uris.length <= TAG_PART_FIRST && jobs.length === 1) work = post({uris: body.uris, image: jobs[0].image, embed: body.embed, folder: body.folder}).then(handle);
     else {
       batch = Date.now().toString(36);
       var seen = {}, perDir = body.uris.filter(function(u){ var d = u.replace(/\/[^\/]*$/, ''); return seen[d] ? false : (seen[d] = 1); });
       work = (body.folder ? post({uris: perDir, image: body.image, embed: false, folder: true, batch: batch}).then(handle) : Promise.resolve())
         .then(function(){
           if (!body.embed) return;
-          return tagParts(body.uris, function(part, before, total){
-            tagStatus.textContent = T('tag.cover.writingFiles', {done: langNum(before), total: langNum(total)});
-            return post({uris: part, image: body.image, embed: true, folder: false, batch: batch}).then(handle);
-          });
+          var offset = 0, all = body.uris.length;
+          return jobs.reduce(function(prev, job){
+            return prev.then(function(){
+              return tagParts(job.uris, function(part, before){
+                tagStatus.textContent = T('tag.cover.writingFiles', {done: langNum(offset + before), total: langNum(all)});
+                return post({uris: part, image: job.image, embed: true, folder: false, batch: batch}).then(handle);
+              }).then(function(){ offset += job.uris.length; });
+            });
+          }, Promise.resolve());
         });
     }
     function end() {
-      pick.disabled = toFolder.disabled = apply.disabled = false;
+      pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = false;
       var parts2 = [];
       if (files) parts2.push(T('tag.cover.partFiles', {n: files}));
       if (dirs) parts2.push(T('tag.cover.partFolders', {n: dirs}));
@@ -1089,12 +1105,39 @@ function tagCoverSection(good) {
     }).catch(function(e){ tagStatus.textContent = e.message; });
   });
 
+  /* the other way round: folder.jpg as embedded cover into the files; each folder's image into its own files,
+     files in a folder without folder.jpg stay as they are. Large images are scaled down like a chosen image */
+  fromFolder.addEventListener('click', function(){
+    tagStatus.textContent = T('tag.cover.reading');
+    fromFolder.disabled = true;
+    dirOrder.reduce(function(prev, d){
+      return prev.then(function(jobs){
+        return fetch(tagImageUrl(byDir[d][0], 'folder')).then(function(r){
+          if (!r.ok) return jobs;                                /* no folder.jpg here */
+          return r.blob().then(tagPrepareImage).then(function(img){ jobs.push({uris: byDir[d], image: img.b64}); return jobs; });
+        });
+      });
+    }, Promise.resolve([])).then(function(jobs){
+      fromFolder.disabled = false;
+      if (!jobs.length) { tagStatus.textContent = T('tag.cover.noFolder'); return; }
+      var list = [];
+      jobs.forEach(function(j){ list = list.concat(j.uris); });
+      if (list.length < n && !window.confirm(T('tag.cover.fromFolderSome', {n: list.length, k: n - list.length}))) {
+        tagStatus.textContent = ''; return;
+      }
+      send({uris: list, embed: true, folder: false, jobs: jobs});
+    }).catch(function(e){
+      fromFolder.disabled = false;
+      tagStatus.textContent = e instanceof TypeError ? T('tag.serviceDown') : e.message;
+    });
+  });
+
   /* all embedded images out of the files; the tag service saves each into the folder first (folder.jpg, back.jpg, …).
      DSF: MPD 0.20 drops all tags of a file whose tag block is larger than 1 MB, which big covers cause */
   strip.addEventListener('click', function(){
     if (!window.confirm(T('tag.cover.stripConfirm', {n: n}))) return;
     var batch = Date.now().toString(36), files = 0, saved = 0, errs = [];
-    pick.disabled = toFolder.disabled = apply.disabled = strip.disabled = true;
+    pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = strip.disabled = true;
     tagStatus.textContent = T('tag.cover.stripping');
     function next() {
       return tagParts(uris, function(part, before, total){
@@ -1108,7 +1151,7 @@ function tagCoverSection(good) {
       });
     }
     function end() {
-      pick.disabled = toFolder.disabled = apply.disabled = strip.disabled = false;
+      pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = strip.disabled = false;
       tagBatch = files ? batch : null;
       tagUndo.style.display = tagBatch ? '' : 'none';
       if (files) { refresh(); tagRefreshView(); }
