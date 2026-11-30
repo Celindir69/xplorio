@@ -654,6 +654,7 @@ langRegister('es', 'Español', {
   'mac.impAna': 'Análisis: {n} pistas.',
   'mac.impEdit': 'Editar etiquetas',
   'mac.impCheck': 'Ir a la revisión de la biblioteca',
+  'mac.impDismiss': 'Ocultar resultado',
   'mac.impTagsOk': 'Etiquetas completas ({n} pistas), carátulas presentes.',
   'mac.impUnread': 'MPD no leyó {n} archivos de audio (¿formato o dañados?).',
   'mac.impMissing': 'Faltan etiquetas: {list}',

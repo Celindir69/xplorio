@@ -448,7 +448,14 @@ function msImpPart(c, d) {
       r2.appendChild(msButton(T('mac.impNext'), function(){ var p = String(ip.value || '').trim(); if (p) form(p); }, 'on'));
     }
     c.appendChild(r2);
-    if (j && j.end) msImpResult(c, j);
+    if (j && j.end) {
+      msImpResult(c, j);
+      if (!j.waitTags) {                                 /* the result stays until the next import, unless put away here */
+        var r3 = histEl('div', 'pbRow msAddRow');
+        r3.appendChild(msButton(T('mac.impDismiss'), function(){ msImpSend({action: 'dismiss'}); }));
+        c.appendChild(r3);
+      }
+    }
   }
   if (msImpMsg) c.appendChild(histEl('div', 'syNote' + (msImpBad ? ' syWarn' : ''), msImpMsg));
 }

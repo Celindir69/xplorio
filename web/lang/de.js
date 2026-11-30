@@ -654,6 +654,7 @@ langRegister('de', 'Deutsch', {
   'mac.impAna': 'Analyse: {n} Titel.',
   'mac.impEdit': 'Tags bearbeiten',
   'mac.impCheck': 'Zur Bibliotheksprüfung',
+  'mac.impDismiss': 'Ergebnis ausblenden',
   'mac.impTagsOk': 'Tags vollständig ({n} Titel), Cover vorhanden.',
   'mac.impUnread': '{n} Audiodateien hat MPD nicht eingelesen (Format oder beschädigt?).',
   'mac.impMissing': 'Fehlende Tags: {list}',
