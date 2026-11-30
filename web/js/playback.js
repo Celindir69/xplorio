@@ -7,7 +7,7 @@ var overlayPlayback = document.getElementById('overlayPlayback');
 var pbBody = document.getElementById('pbBody');
 var pbData = null, pbSeq = 0, pbMsg = '', pbOffline = false, pbPreampBusy = false;
 var pbAmp = null, pbAmpProf = null, pbAmpState = null, pbAmpTimer = null, pbAmpDrag = false;
-var PB_RG = ['off', 'track', 'album', 'auto'];
+var PB_RG = ['off', 'track', 'album', 'auto', 'mix'];
 
 function pbLastXfade(v) {                                  /* last selected seconds, for "On" */
   try {
