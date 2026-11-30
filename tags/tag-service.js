@@ -3545,7 +3545,7 @@ setInterval(function(){
 }, 5000).unref();
 function doMacAudio(body, cb) {
   function answer(e, extra) {
-    if (e) return cb(200, {ok: false, error: /^(busy|nodevices|output|conf|value|restart)$/.test(e.message) ? 'audio.' + e.message : 'audio.mpd'});
+    if (e) return cb(200, {ok: false, error: /^(busy|nodevices|output|conf|value|restart|kind)$/.test(e.message) ? 'audio.' + e.message : 'audio.mpd'});
     macAudio.status(function(e2, st){
       if (e2) return cb(200, {ok: false, error: 'audio.mpd'});
       st.ok = true; st.done = body.action; st.canScan = !!MAC_MPD_CONF; if (extra) st.devices = extra.devices;
@@ -3555,7 +3555,10 @@ function doMacAudio(body, cb) {
   if (body.action === 'audioSelect') return macAudio.select(/^via:/.test(String(body.id)) ? String(body.id) : +body.id, answer);
   if (body.action === 'audioScan') {
     if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
-    return macAudio.scan({exclusive: !!body.exclusive, fixedVolume: !!body.fixedVolume, dop: !!body.dop}, answer);
+    var so = {};                                       /* expert settings per device: only those sent, for the device named */
+    if (typeof body.device === 'string' && body.device) so.device = body.device;
+    ['exclusive', 'fixedVolume', 'dop'].forEach(function(k){ if (typeof body[k] === 'boolean') so[k] = body[k]; });
+    return macAudio.scan(so, answer);
   }
   if (body.action === 'audioDsd') {
     if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
