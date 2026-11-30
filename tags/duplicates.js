@@ -66,9 +66,11 @@ function quality(songs) {
   }
   return q;
 }
-/* most common channel count from MPD's format ("44100:16:6", "dsd64:2") -> 6, 2; 0 if unknown */
+/* most common channel count from MPD's format ("44100:16:6", "dsd64:2") or, for DSD files without one, from the file
+   header (s.channels, dsdprobe.js) -> 6, 2; 0 if unknown */
 function channels(songs) {
   var c = most(songs.map(function(s){
+    if (s.channels > 0) return String(s.channels);
     var f = String(s.format || '').split(':');
     var n = f.length >= 3 ? f[2] : f.length === 2 && /^dsd\d+$/i.test(f[0]) ? f[1] : '';
     return /^\d+$/.test(n) && +n > 0 ? n : '';
