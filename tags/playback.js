@@ -107,13 +107,17 @@ function applied(mode, random, rg) {
   return null;
 }
 
-/* player view: gain for the current file; readFile(cb(err, {track, album})) reads the tags */
-Playback.prototype.gain = function(readFile, cb) {
+/* player view: gain for the current file; readFile(cb(err, {track, album})) reads the tags. unused: while off, also the
+   gain "Automatic" would apply (album in order, track in shuffle), so the VU meter can take it off */
+Playback.prototype.gain = function(readFile, cb, unused) {
   var self = this;
   this.mpd('replay_gain_status', function(err, rg){
     if (err) return cb({ok: false, error: 'mpd'});
     var mode = rg.replay_gain_mode || 'off';
-    if (mode === 'off') return cb({ok: true, mode: 'off', gain: null});
+    if (mode === 'off' && !unused) return cb({ok: true, mode: 'off', gain: null});
+    if (mode === 'off') return self.mpd('status', function(e2, st){      /* unused: what "Automatic" would apply (VU meter) */
+      readFile(function(e3, tags){ cb({ok: true, mode: 'off', gain: null, unused: e3 ? null : applied('auto', !e2 && st.random, tags)}); });
+    });
     self.mpd('status', function(e2, st){
       readFile(function(e3, tags){
         cb({ok: true, mode: mode, gain: e3 ? null : applied(mode, !e2 && st.random, tags)});

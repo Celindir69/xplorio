@@ -17,6 +17,7 @@ function rgFetch(st) {
       .then(function(j){
         if (rgState.uri !== uri) return;
         rgState.mode = j && j.ok ? j.mode || null : null;
+        rgState.unused = j && j.unused && typeof j.unused.db === 'number' ? j.unused.db : null;
         rgState.gain = j && j.gain && typeof j.gain.db === 'number' ? j.gain : null;
         if (qualityState && qualityState.uri === uri) paintQuality(qualityState);
       }).catch(function(){ /* no tag service: no value */ });

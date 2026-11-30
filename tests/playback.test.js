@@ -70,5 +70,8 @@ t('gain for the player view: mode from MPD, values from the file', function(){
   ctl.gain(function(cb){ cb(null, {track: -6.5, album: -4}); }, function(r){ assert.deepStrictEqual(r, {ok: true, mode: 'album', gain: {mode: 'album', db: -4}}); });
   state.mode = 'off';
   ctl.gain(function(){ throw new Error('not read when off'); }, function(r){ assert.strictEqual(r.gain, null); });
+  ctl.gain(function(cb){ cb(null, {track: -6.5, album: -4}); }, function(r){                  /* VU meter: what it would be */
+    assert.deepStrictEqual([r.mode, r.gain, r.unused], ['off', null, {mode: 'album', db: -4}]);
+  }, true);
 });
 console.log(n + ' checks');

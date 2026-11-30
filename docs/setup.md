@@ -842,7 +842,8 @@ bit-perfect.
   needles often hit the stop, raise it; if quiet recordings (classical, older CDs) barely move them, lower it.
 - `VU_RG_OFF_DB` (default `0`; with the plugin, **VU meter: without ReplayGain**): if `VU_REF_DBFS` is set for
   ReplayGain (about `-18`), the needles swing much further without it. While MPD's ReplayGain mode is off (also with
-  "Mixes only" while an album plays in order), this value is added, e.g. `-6`. Applies to tracks from the own library.
+  "Mixes only" while an album plays in order), this value is added, e.g. `-6`. With `'auto'` (**Automatic**) it is the track's ReplayGain value
+  (album in order, track in shuffle), so the needles stand as with ReplayGain. Applies to tracks from the own library.
 - `VU_NEEDLE` (default `'fast'`; with the plugin, **VU meter: needle**): `'fast'` follows the level almost at once,
   `'classic'` is slow like a real VU meter (about 300 ms to the value, slight overshoot).
 - `VU_DELAY_MS` (default `400`; with the plugin, **VU meter: delay**): MPD fills the fifo before the sound goes through the buffer to the DAC. The needles
