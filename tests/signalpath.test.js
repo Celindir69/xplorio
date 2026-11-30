@@ -110,6 +110,16 @@ t('Mac: exclusive device bit-perfect, system output and shared device not checka
   assert.strictEqual(spJudge(sys).verdict, 'open');
 });
 
+t('5.1: channels named in the source line, a fixed stereo output format mixes them down', function(){
+  var j = spJudge(facts({audio: '48000:24:6', conf: MAC, outs: MAC_OUTS}));
+  assert.strictEqual(j.steps[0].v.what, 'FLAC · 48 kHz · 24 bit · 5.1');
+  assert.strictEqual(j.verdict, 'bitperfect');
+  var d = spJudge(facts({audio: '48000:24:6', conf: VOLUMIO.replace('#audio_output_format "192000:24:2"', 'audio_output_format "48000:24:2"')}));
+  assert.ok(keys(d).indexOf('bad:sp.channels') >= 0, keys(d).join(' '));
+  assert.deepStrictEqual(d.steps.filter(function(x){ return x.k === 'sp.channels'; })[0].v, {from: '5.1', to: '2.0'});
+  assert.strictEqual(spJudge(facts()).steps[0].v.what, 'FLAC · 96 kHz · 24 bit');   /* stereo: not named */
+});
+
 t('normalization, crossfade, nothing playing', function(){
   assert.strictEqual(spJudge(facts({norm: true})).verdict, 'altered');
   var x = spJudge(facts({xfade: '5'}));

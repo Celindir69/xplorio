@@ -47,6 +47,14 @@ var cases = [
     'lossy', 'Lossy', ['44.1 kHz', 'AAC', '256 kbps']],
   ['[assumed] FLAC ignores a bitrate', {trackType:'flac', samplerate:'44.1 kHz', bitdepth:'16 bit', bitrate:'900 Kbps', service:'mpd', fileKbps:{kbps:900, vbr:false}},
     'lossless', 'Lossless', ['44.1 kHz', '16 bit', 'FLAC']],
+  ['FLAC 5.1 (6 channels) from MPD', {trackType:'flac', samplerate:'48 kHz', bitdepth:'24 bit', channels:6, service:'mpd'},
+    'hires', 'Hi-Res', ['5.1', '48 kHz', '24 bit', 'FLAC']],
+  ['stereo and mono', {trackType:'flac', samplerate:'44.1 kHz', bitdepth:'16 bit', channels:2, service:'mpd'},
+    'lossless', 'Lossless', ['2.0', '44.1 kHz', '16 bit', 'FLAC']],
+  ['7.1 (8 channels)', {trackType:'wav', samplerate:'48 kHz', bitdepth:'16 bit', channels:'8', service:'mpd'},
+    'lossless', 'Lossless', ['7.1', '48 kHz', '16 bit', 'WAV']],
+  ['web radio: no channels', {trackType:'webradio', bitrate:'128 Kbps', channels:2, service:'webradio'},
+    'radio', 'Radio', ['128 kbps']],
   ['empty', {}, '', '', []]
 ];
 var fail = 0;

@@ -21,6 +21,7 @@ langRegister('de', 'Deutsch', {
   'sp.float': 'Wird in {to} umgewandelt',
   'sp.truncate': 'Wortbreite wird gekürzt: {from} → {to}',
   'sp.pad': 'Wortbreite {from} → {to} (nur aufgefüllt, verlustfrei)',
+  'sp.channels': 'Kanäle werden umgerechnet: {from} → {to}',
   'sp.noResample': 'Keine Umrechnung: Abtastrate und Wortbreite bleiben',
   'sp.allowed': '„{name}“ nimmt nur bestimmte Formate an, ggf. wird umgerechnet',
   'sp.softVol': 'Lautstärke per Software auf {v} %',

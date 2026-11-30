@@ -22,6 +22,7 @@ langRegister('fr', 'Français', {
   'sp.float': 'Converti en {to}',
   'sp.truncate': 'Résolution réduite : {from} → {to}',
   'sp.pad': 'Résolution {from} → {to} (simplement complétée, sans perte)',
+  'sp.channels': 'Canaux remixés : {from} → {to}',
   'sp.noResample': 'Aucune conversion : fréquence et résolution inchangées',
   'sp.allowed': '« {name} » n’accepte que certains formats, conversion possible',
   'sp.softVol': 'Volume logiciel à {v} %',

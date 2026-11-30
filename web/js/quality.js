@@ -67,7 +67,9 @@ function classifyQuality(st, cfg) {
     else if (lossless === false) { kind = 'lossy'; label = 'Lossy'; }
   }
 
-  /* tech line: no bit depth for lossy tracks (MPD reports the decoder depth there, e.g. 24 bit for MP3) */
+  /* tech line: channels first (2.0, 5.1 …), no bit depth for lossy tracks (MPD reports the decoder depth there, e.g. 24 bit for MP3) */
+  var chText = qChannels(st.channels);
+  if (chText) tech.push(chText);
   if (st.samplerate) tech.push(st.samplerate);
   if (bits && kind !== 'lossy' && kind !== 'dsd' && bits !== qParseBits(st.bitdepth)) tech.push(bits + ' bit');
   else if (st.bitdepth && kind !== 'lossy') tech.push(st.bitdepth);
@@ -80,6 +82,14 @@ function classifyQuality(st, cfg) {
   }
   if (kind === 'mqa' && st.fileMqa.orig) tech.push('Original ' + qRateText(st.fileMqa.orig));
   return { kind: kind, label: label, tech: tech };
+}
+
+/* channel count -> layout as files carry it without a channel mask (FLAC, WAV): 1 Mono, 2 2.0, 3 3.0, 4 4.0, 5 5.0,
+   6 5.1, 7 6.1, 8 7.1; '' when unknown */
+function qChannels(n) {
+  n = parseInt(n, 10);
+  if (!(n > 0)) return '';
+  return {1: 'Mono', 2: '2.0', 3: '3.0', 4: '4.0', 5: '5.0', 6: '5.1', 7: '6.1', 8: '7.1'}[n] || n + 'ch';
 }
 
 /* Album of the own collection in a lossy format? uris: the addresses of its local tracks.

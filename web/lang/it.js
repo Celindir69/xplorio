@@ -21,6 +21,7 @@ langRegister('it', 'Italiano', {
   'sp.float': 'Convertito in {to}',
   'sp.truncate': 'Risoluzione ridotta: {from} → {to}',
   'sp.pad': 'Risoluzione {from} → {to} (solo riempita, senza perdita)',
+  'sp.channels': 'Canali rimixati: {from} → {to}',
   'sp.noResample': 'Nessuna conversione: frequenza e risoluzione restano',
   'sp.allowed': '«{name}» accetta solo certi formati, può convertire',
   'sp.softVol': 'Volume software al {v} %',
