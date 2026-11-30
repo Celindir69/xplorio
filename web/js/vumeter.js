@@ -173,7 +173,7 @@ function vuDigiStep(d, faces, dt, now) {
    and marks turn together at 33⅓ (vuDeckFrame, only while it is shown; still with "reduce motion"). */
 var vuDeckN = 0, VU_DECK_SQ = 0.16, VU_DECK_MS = 1800;
 var VU_DECK_H = 144;    /* with the thin frame (CSS) as high as the box with the instruments; the scene sits at the bottom */
-var VU_DECK_WARP = 1.6, VU_DECK_STYLUS = 226;   /* the record's warp: up and down where the stylus sits (x) */
+var VU_DECK_WARP = 0.5, VU_DECK_STYLUS = 226;   /* the record's warp: up and down where the stylus sits (x) */
 var VU_DECK = {cx: 110, cy: 56, rec: 330, plat: 342, edge: 40, marks: 30};
 function vuDeckStill() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
 function vuGrad(defs, id, attrs, stops, kind) {
@@ -212,7 +212,7 @@ function vuDeck() {
   vuEl('path', {d: band, fill: shade}, root);
   vuEl('ellipse', {cx: cx, cy: cy, rx: P, ry: pry, fill: 'var(--dk-top)'}, root);                     /* top of the platter */
   /* the record from above, squeezed: glossy black vinyl, fine grooves, darker gaps between the tracks, a smooth run-out */
-  var disc = vuEl('g', {}, root);                                                                     /* tilted by its warp (vuDeckPose) */
+  var disc = vuEl('g', {}, root);                                                                     /* the record with its light and the pickup's shadow */
   var R = D.rec, flat = vuEl('g', {transform: 'translate(' + cx + ' ' + cy + ') scale(1 ' + sq + ')'}, disc);
   vuEl('circle', {cx: 0, cy: 0, r: R, fill: vinyl}, flat);
   var spin = vuEl('g', {}, flat);
@@ -262,11 +262,9 @@ function vuDeckPose(d, deg) {
     l.setAttribute('y1', (y + 6).toFixed(1)); l.setAttribute('y2', (y + D.edge - 6).toFixed(1));
     l.setAttribute('stroke-opacity', (0.25 + 0.55 * c).toFixed(2));
   });
-  /* a slightly warped record: once per turn it rises and falls where the stylus sits (tilted about its middle), and the
-     arm, resting on it, follows; the platter stays still */
-  var lift = VU_DECK_WARP * Math.sin(deg * Math.PI / 180), cx = D.cx;
-  var tilt = Math.atan(lift / (VU_DECK_STYLUS - cx)) * 180 / Math.PI;
-  d.disc.setAttribute('transform', 'translate(' + cx + ' ' + D.cy + ') skewY(' + (-tilt).toFixed(3) + ') translate(' + (-cx) + ' ' + (-D.cy) + ')');
+  /* a slightly warped record: once per turn it rises and falls a little where the stylus sits, and the arm follows. The
+     record itself is not tilted: as a whole it would part from the platter at its far edge */
+  var lift = VU_DECK_WARP * Math.sin(deg * Math.PI / 180);
   d.arm.setAttribute('transform', 'rotate(' + (Math.asin(lift / (440 - VU_DECK_STYLUS)) * 180 / Math.PI).toFixed(3) + ' 440 30)');
 }
 var vuDeckRaf = 0;
