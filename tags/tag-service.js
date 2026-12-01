@@ -280,6 +280,10 @@ function scanRun() {
         return;
       }
       var d = list.shift();
+      if (process.platform === 'win32') {                /* Windows has no mpc: the same command over MPD's protocol */
+        return libcheck.mpdCommand({host: MPD_HOST, port: MPD_PORT, timeout: 15000},
+          d ? 'update "' + d.replace(/[\\"]/g, '\\$&') + '"' : 'update', function(e){ scanOk = !e; step(); });
+      }
       cp.execFile(MPC, d ? ['update', d] : ['update'], {timeout: 15000}, function(e){ scanOk = !e; step(); });
     })();
   });
