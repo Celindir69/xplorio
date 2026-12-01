@@ -53,6 +53,12 @@ function langDate(d, opts) {
   try { return d.toLocaleDateString(LANG_LOCALE, opts || {day: 'numeric', month: 'numeric', year: 'numeric'}); }
   catch (e) { return d.getDate() + '.' + (d.getMonth() + 1) + '.' + d.getFullYear(); }
 }
+/* time of day (hours and minutes) in the language's format */
+function langTime(d) {
+  d = d instanceof Date ? d : new Date(d);
+  try { return d.toLocaleTimeString(LANG_LOCALE, {hour: '2-digit', minute: '2-digit'}); }
+  catch (e) { return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+}
 /* month and weekday names (Monday first); width: 'long', 'short' or 'narrow' */
 function langMonths(width) {
   var out = [];

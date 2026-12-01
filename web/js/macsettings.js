@@ -343,7 +343,7 @@ function msMusicCard(d) {
     kv.appendChild(histEl('span', 'syV', T('mac.libraryInfo', {ar: histNum(lb.artists), al: histNum(lb.albums), ti: histNum(lb.songs),
       time: days ? T('mac.libraryDays', {d: days, h: h % 24}) : T('mac.libraryHours', {h: h, m: Math.floor(lb.playtime % 3600 / 60)})})));
     c.appendChild(kv);
-    if (lb.updated) c.appendChild(histEl('div', 'msItemSub', T('mac.libraryUpdated', {date: langDate(lb.updated)})));
+    if (lb.updated) c.appendChild(histEl('div', 'msItemSub', T('mac.libraryUpdated', {date: langDate(lb.updated), time: langTime(lb.updated)})));
   }
   if (d.library) {
     var lr = histEl('div', 'pbRow msAddRow');

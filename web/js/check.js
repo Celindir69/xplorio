@@ -198,14 +198,29 @@ function checkRender(res) {
 
 /* Update the library (whole MPD database); changes already collected are included.
    Shared state for the button in the check and the row in the menu (menu.js): '' | running | done | failed */
-var libUpd = {state: '', timer: null, watch: {}};
+var libUpd = {state: '', timer: null, watch: {}, updated: 0};   /* updated: when MPD last read in the library (ms, from GET /scan) */
 function libUpdSet(st) {
   libUpd.state = st;
   Object.keys(libUpd.watch).forEach(function(k){ libUpd.watch[k](st); });
 }
-function libUpdWatch(key, fn) { libUpd.watch[key] = fn; fn(libUpd.state); }
-function libUpdText(st) {
-  return st === 'running' ? T('check.db.running') : st === 'done' ? T('check.db.done') : st === 'failed' ? T('check.db.failed') : T('check.db.hint');
+function libUpdWatch(key, fn) { libUpd.watch[key] = fn; fn(libUpd.state); libUpdStamp(); }
+/* remember the time of the last read-in; shows it in the menu and the check once known or changed */
+function libUpdUpdated(r) {
+  if (!r || !r.ok || !r.updated || r.updated === libUpd.updated) return;
+  libUpd.updated = r.updated;
+  libUpdSet(libUpd.state);
+}
+function libUpdStamp() { tagGetJson('/scan').then(libUpdUpdated).catch(function(){}); }
+function libUpdLast() {
+  return libUpd.updated ? T('check.db.last', {date: langDate(libUpd.updated), time: langTime(libUpd.updated)}) : '';
+}
+/* short: only the last read-in when known (menu row) */
+function libUpdText(st, short) {
+  if (st === 'running') return T('check.db.running');
+  if (st === 'done') return T('check.db.done');
+  if (st === 'failed') return T('check.db.failed');
+  var last = libUpdLast();
+  return short && last ? last : T('check.db.hint') + (last ? ' ' + last : '');
 }
 function libUpdStart() {
   if (libUpd.state === 'running' || !confirm(T('check.db.confirm'))) return;
@@ -221,6 +236,7 @@ function libUpdPoll() {
   libUpd.timer = setTimeout(function(){
     tagGetJson('/scan').then(function(r){
       if (r && r.ok && r.updating) return libUpdPoll();
+      libUpdUpdated(r);
       if (r && r.ok && r.building) { libUpdSet('done'); return libUpdPoll(); }   /* read in, album list still being built */
       libUpdSet(r && r.ok ? '' : 'failed');                                     /* all done: back to the normal hint */
     }).catch(libUpdPoll);
@@ -242,6 +258,7 @@ function scanBusyPoll(ms) {
     if (scanBusy.asking) return;
     scanBusy.asking = true;
     tagGetJson('/scan').then(function(r){
+      libUpdUpdated(r);
       scanBusyShow(r && r.ok && r.updating ? 'updating' : r && r.ok && r.building ? 'building' : '');
     }).catch(function(){ scanBusyShow(''); }).then(function(){
       scanBusy.asking = false;

@@ -61,7 +61,7 @@ function menuRender() {
     if (it.id === 'system' && typeof sysWarnUnread === 'function' && sysWarnUnread().length) {
       sub.textContent = T('warn.menu', {n: sysWarnUnread().length}); row.classList.add('warn');
     }
-    if (it.id === 'update') libUpdWatch('menu', function(st){ sub.textContent = libUpdText(st); row.classList.toggle('busy', st === 'running'); });
+    if (it.id === 'update') libUpdWatch('menu', function(st){ sub.textContent = libUpdText(st, true); row.classList.toggle('busy', st === 'running'); });
     listEl.appendChild(row);
   });
   menuBody.appendChild(menuAbout());
