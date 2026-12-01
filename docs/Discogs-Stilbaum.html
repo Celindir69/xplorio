@@ -1,0 +1,153 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Discogs-Stilbaum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: Kopf, radialer Baum (Plattenteller: Mitte = Discogs, Ring = 15 Genres, außen 400 Stile), darunter durchsuchbare Liste je Genre */
+:root {
+  --bg: #f2f3f5; --surface: #ffffff; --ink: #17191e; --muted: #5d6270; --line: #d6d9e0; --accent: #2b4fd8;
+  --sat: 62%; --lum: 42%; --chipbg: #eceef3;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121419; --surface: #1b1e25; --ink: #e9ebf0; --muted: #9aa0ae; --line: #2e323c; --accent: #8ea6ff;
+  --sat: 70%; --lum: 68%; --chipbg: #242833; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121419; --surface: #1b1e25; --ink: #e9ebf0; --muted: #9aa0ae; --line: #2e323c; --accent: #8ea6ff;
+  --sat: 70%; --lum: 68%; --chipbg: #242833; color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; padding: 24px 16px 48px; }
+.wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 28px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 5vw, 44px); line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+.lede { color: var(--muted); max-width: 64ch; margin: 8px 0 0; }
+.lede code { font-family: var(--mono); font-size: 0.9em; color: var(--ink); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 20px; font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 12px; }
+.stats b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.wheel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+.wheel svg { display: block; width: 100%; min-width: 900px; height: auto; }
+.wheel text { font-family: var(--body); fill: var(--ink); }
+.wheel .leaf { font-size: 6.4px; fill: var(--muted); transition: fill .15s, opacity .15s; }
+.wheel .glabel { font-family: var(--display); font-weight: 700; font-size: 12.5px; }
+.wheel .link { fill: none; stroke-width: 1; opacity: .55; transition: opacity .15s; }
+.wheel.dim .g:not(.on) { opacity: .18; }
+.wheel .g.on .leaf { fill: var(--ink); }
+.wheel .g { cursor: pointer; }
+.hint { font-size: 13px; color: var(--muted); padding: 10px 16px 14px; margin: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.tools label { font-size: 13px; color: var(--muted); }
+#q { font: inherit; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; width: min(360px, 100%); }
+#q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#count { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+section.gen { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; min-width: 0; }
+section.gen h2 { font-family: var(--display); font-weight: 700; font-size: 18px; margin: 0; display: flex; align-items: baseline; gap: 10px; }
+section.gen h2 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; align-self: center; }
+section.gen h2 .n { font-family: var(--mono); font-weight: 400; font-size: 12px; color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font-size: 13px; padding: 2px 9px; border-radius: 999px; background: var(--chipbg); color: var(--ink); white-space: nowrap; }
+.chip mark { background: none; color: var(--accent); font-weight: 500; }
+.empty { color: var(--muted); }
+footer { font-size: 12.5px; color: var(--muted); max-width: 72ch; }
+footer a { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Discogs-Stilbaum</h1>
+    <p class="lede">Die 15 Oberkategorien und ihre Unterstile, so wie die Essentia-Analyse sie vergibt (<code>Electronic---Trip Hop</code>). In die Dateien kommt nur die Oberkategorie, die Unterstile nutzt der Tag-Dienst für die Kacheln auf der Genre-Seite.</p>
+    <div class="stats"><span><b>15</b> Oberkategorien</span><span><b>400</b> Unterstile</span><span>größte: <b>Electronic</b> (106)</span><span>kleinste: <b>Children’s</b>, <b>Brass &amp; Military</b> (je 3)</span></div>
+  </header>
+
+  <div class="wheel" id="wheel" aria-label="Radialer Baum aller Genres und Unterstile">
+    <svg id="svg" viewBox="-610 -610 1220 1220" role="img"></svg>
+    <p class="hint">Tippe auf ein Genre, um seine Unterstile hervorzuheben; noch einmal tippen hebt es wieder auf. Auf dem Handy lässt sich der Baum seitlich verschieben.</p>
+  </div>
+
+  <div class="tools">
+    <label for="q">Stil suchen</label>
+    <input id="q" type="search" placeholder="z. B. Krautrock, Bossa, Ambient" autocomplete="off">
+    <span id="count"></span>
+  </div>
+  <div class="list" id="list"></div>
+
+  <footer>Quelle: Klassenliste des Essentia-Modells genre_discogs400 (Music Technology Group, Universitat Pompeu Fabra), entnommen aus dem öffentlichen Repository <a href="https://github.com/MTG/essentia-replicate-demos">MTG/essentia-replicate-demos</a>. Die Namen folgen der Discogs-Taxonomie.</footer>
+</div>
+
+<script>
+var DATA = [["Electronic", ["Abstract", "Acid", "Acid House", "Acid Jazz", "Ambient", "Bassline", "Beatdown", "Berlin-School", "Big Beat", "Bleep", "Breakbeat", "Breakcore", "Breaks", "Broken Beat", "Chillwave", "Chiptune", "Dance-pop", "Dark Ambient", "Darkwave", "Deep House", "Deep Techno", "Disco", "Disco Polo", "Donk", "Downtempo", "Drone", "Drum n Bass", "Dub", "Dub Techno", "Dubstep", "Dungeon Synth", "EBM", "Electro", "Electro House", "Electroclash", "Euro House", "Euro-Disco", "Eurobeat", "Eurodance", "Experimental", "Freestyle", "Future Jazz", "Gabber", "Garage House", "Ghetto", "Ghetto House", "Glitch", "Goa Trance", "Grime", "Halftime", "Hands Up", "Happy Hardcore", "Hard House", "Hard Techno", "Hard Trance", "Hardcore", "Hardstyle", "Hi NRG", "Hip Hop", "Hip-House", "House", "IDM", "Illbient", "Industrial", "Italo House", "Italo-Disco", "Italodance", "Jazzdance", "Juke", "Jumpstyle", "Jungle", "Latin", "Leftfield", "Makina", "Minimal", "Minimal Techno", "Modern Classical", "Musique Concrète", "Neofolk", "New Age", "New Beat", "New Wave", "Noise", "Nu-Disco", "Power Electronics", "Progressive Breaks", "Progressive House", "Progressive Trance", "Psy-Trance", "Rhythmic Noise", "Schranz", "Sound Collage", "Speed Garage", "Speedcore", "Synth-pop", "Synthwave", "Tech House", "Tech Trance", "Techno", "Trance", "Tribal", "Tribal House", "Trip Hop", "Tropical House", "UK Garage", "Vaporwave"]], ["Rock", ["AOR", "Acid Rock", "Acoustic", "Alternative Rock", "Arena Rock", "Art Rock", "Atmospheric Black Metal", "Avantgarde", "Beat", "Black Metal", "Blues Rock", "Brit Pop", "Classic Rock", "Coldwave", "Country Rock", "Crust", "Death Metal", "Deathcore", "Deathrock", "Depressive Black Metal", "Doo Wop", "Doom Metal", "Dream Pop", "Emo", "Ethereal", "Experimental", "Folk Metal", "Folk Rock", "Funeral Doom Metal", "Funk Metal", "Garage Rock", "Glam", "Goregrind", "Goth Rock", "Gothic Metal", "Grindcore", "Grunge", "Hard Rock", "Hardcore", "Heavy Metal", "Indie Rock", "Industrial", "Krautrock", "Lo-Fi", "Lounge", "Math Rock", "Melodic Death Metal", "Melodic Hardcore", "Metalcore", "Mod", "Neofolk", "New Wave", "No Wave", "Noise", "Noisecore", "Nu Metal", "Oi", "Parody", "Pop Punk", "Pop Rock", "Pornogrind", "Post Rock", "Post-Hardcore", "Post-Metal", "Post-Punk", "Power Metal", "Power Pop", "Power Violence", "Prog Rock", "Progressive Metal", "Psychedelic Rock", "Psychobilly", "Pub Rock", "Punk", "Rock & Roll", "Rockabilly", "Shoegaze", "Ska", "Sludge Metal", "Soft Rock", "Southern Rock", "Space Rock", "Speed Metal", "Stoner Rock", "Surf", "Symphonic Rock", "Technical Death Metal", "Thrash", "Twist", "Viking Metal", "Yé-Yé"]], ["Latin", ["Afro-Cuban", "Baião", "Batucada", "Beguine", "Bolero", "Boogaloo", "Bossanova", "Cha-Cha", "Charanga", "Compas", "Cubano", "Cumbia", "Descarga", "Forró", "Guaguancó", "Guajira", "Guaracha", "MPB", "Mambo", "Mariachi", "Merengue", "Norteño", "Nueva Cancion", "Pachanga", "Porro", "Ranchera", "Reggaeton", "Rumba", "Salsa", "Samba", "Son", "Son Montuno", "Tango", "Tejano", "Vallenato"]], ["Folk, World, & Country", ["African", "Bluegrass", "Cajun", "Canzone Napoletana", "Catalan Music", "Celtic", "Country", "Fado", "Flamenco", "Folk", "Gospel", "Highlife", "Hillbilly", "Hindustani", "Honky Tonk", "Indian Classical", "Laïkó", "Nordic", "Pacific", "Polka", "Raï", "Romani", "Soukous", "Séga", "Volksmusik", "Zouk", "Éntekhno"]], ["Hip Hop", ["Bass Music", "Boom Bap", "Bounce", "Britcore", "Cloud Rap", "Conscious", "Crunk", "Cut-up/DJ", "DJ Battle Tool", "Electro", "G-Funk", "Gangsta", "Grime", "Hardcore Hip-Hop", "Horrorcore", "Instrumental", "Jazzy Hip-Hop", "Miami Bass", "Pop Rap", "Ragga HipHop", "RnB/Swing", "Screw", "Thug Rap", "Trap", "Trip Hop", "Turntablism"]], ["Jazz", ["Afro-Cuban Jazz", "Afrobeat", "Avant-garde Jazz", "Big Band", "Bop", "Bossa Nova", "Contemporary Jazz", "Cool Jazz", "Dixieland", "Easy Listening", "Free Improvisation", "Free Jazz", "Fusion", "Gypsy Jazz", "Hard Bop", "Jazz-Funk", "Jazz-Rock", "Latin Jazz", "Modal", "Post Bop", "Ragtime", "Smooth Jazz", "Soul-Jazz", "Space-Age", "Swing"]], ["Pop", ["Ballad", "Bollywood", "Bubblegum", "Chanson", "City Pop", "Europop", "Indie Pop", "J-pop", "K-pop", "Kayōkyoku", "Light Music", "Music Hall", "Novelty", "Parody", "Schlager", "Vocal"]], ["Funk / Soul", ["Afrobeat", "Boogie", "Contemporary R&B", "Disco", "Free Funk", "Funk", "Gospel", "Neo Soul", "New Jack Swing", "P.Funk", "Psychedelic", "Rhythm & Blues", "Soul", "Swingbeat", "UK Street Soul"]], ["Classical", ["Baroque", "Choral", "Classical", "Contemporary", "Impressionist", "Medieval", "Modern", "Neo-Classical", "Neo-Romantic", "Opera", "Post-Modern", "Renaissance", "Romantic"]], ["Non-Music", ["Audiobook", "Comedy", "Dialogue", "Education", "Field Recording", "Interview", "Monolog", "Poetry", "Political", "Promotional", "Radioplay", "Religious", "Spoken Word"]], ["Blues", ["Boogie Woogie", "Chicago Blues", "Country Blues", "Delta Blues", "Electric Blues", "Harmonica Blues", "Jump Blues", "Louisiana Blues", "Modern Electric Blues", "Piano Blues", "Rhythm & Blues", "Texas Blues"]], ["Reggae", ["Calypso", "Dancehall", "Dub", "Lovers Rock", "Ragga", "Reggae", "Reggae-Pop", "Rocksteady", "Roots Reggae", "Ska", "Soca"]], ["Stage & Screen", ["Musical", "Score", "Soundtrack", "Theme"]], ["Brass & Military", ["Brass Band", "Marches", "Military"]], ["Children's", ["Educational", "Nursery Rhymes", "Story"]]];
+var TOTAL = DATA.reduce(function(s, g){ return s + g[1].length; }, 0);
+function hue(i) { return Math.round(i * 360 / DATA.length + 220) % 360; }
+function col(i) { return 'hsl(' + hue(i) + ' var(--sat) var(--lum))'; }
+var NS = 'http://www.w3.org/2000/svg';
+function el(n, a, p) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+
+/* Radialer Baum: Blätter gleichmäßig auf dem Kreis, zwischen den Genres eine Lücke */
+var svg = document.getElementById('svg'), wheel = document.getElementById('wheel');
+var R0 = 150, R1 = 470, GAP = 5, slots = TOTAL + GAP * DATA.length, step = 2 * Math.PI / slots;
+var pos = 0, groups = [];
+el('circle', {r: 26, fill: 'var(--ink)'}, svg);
+var c = el('text', {'text-anchor': 'middle', dy: '0.35em', 'font-size': 10.5, style: 'fill: var(--bg); font-family: var(--display); font-weight: 700'}, svg);
+c.textContent = 'Discogs';
+DATA.forEach(function(g, gi){
+  var n = g[1].length, a0 = pos * step, mid = (pos + (n - 1) / 2) * step;
+  var grp = el('g', {class: 'g', tabindex: 0, role: 'button', 'aria-label': g[0] + ', ' + n + ' Unterstile'}, svg);
+  var gx = R0 * Math.sin(mid), gy = -R0 * Math.cos(mid);
+  el('path', {class: 'link', stroke: col(gi), d: 'M0,0 Q' + (gx * 0.5) + ',' + (gy * 0.5) + ' ' + gx + ',' + gy, 'stroke-width': 2}, grp);
+  g[1].forEach(function(s, k){
+    var a = (pos + k) * step, x = R1 * Math.sin(a), y = -R1 * Math.cos(a);
+    var cx = (R0 + 110) * Math.sin(a), cy = -(R0 + 110) * Math.cos(a);
+    el('path', {class: 'link', stroke: col(gi), d: 'M' + gx + ',' + gy + ' Q' + cx + ',' + cy + ' ' + x + ',' + y}, grp);
+    el('circle', {cx: x, cy: y, r: 1.8, fill: col(gi)}, grp);
+    var deg = a * 180 / Math.PI - 90, flip = deg > 90 && deg < 270;
+    var t = el('text', {class: 'leaf', dy: '0.32em', transform: 'rotate(' + deg + ') translate(' + (R1 + 6) + ',0)' + (flip ? ' rotate(180)' : ''),
+      'text-anchor': flip ? 'end' : 'start'}, grp);
+    t.textContent = s;
+  });
+  el('circle', {cx: gx, cy: gy, r: 5, fill: col(gi), stroke: 'var(--surface)', 'stroke-width': 1.5}, grp);
+  var ldeg = mid * 180 / Math.PI - 90, lflip = ldeg > 90 && ldeg < 270;
+  var lt = el('text', {class: 'glabel', dy: '0.35em', transform: 'rotate(' + ldeg + ') translate(' + (R0 + 10) + ',0)' + (lflip ? ' rotate(180)' : ''),
+    'text-anchor': lflip ? 'end' : 'start', style: 'fill: ' + col(gi)}, grp);
+  lt.textContent = g[0].length > 14 ? g[0].replace(', & ', ' & ') : g[0];
+  function toggle() {
+    var on = !grp.classList.contains('on');
+    groups.forEach(function(x){ x.classList.remove('on'); });
+    grp.classList.toggle('on', on);
+    wheel.classList.toggle('dim', on);
+  }
+  grp.addEventListener('click', toggle);
+  grp.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  groups.push(grp);
+  pos += n + GAP;
+});
+
+/* Liste mit Suche */
+var list = document.getElementById('list'), q = document.getElementById('q'), count = document.getElementById('count');
+function esc(s) { return s.replace(/[&<>"]/g, function(c){ return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+function render() {
+  var term = q.value.trim().toLowerCase(), hits = 0;
+  list.innerHTML = '';
+  DATA.forEach(function(g, gi){
+    var subs = g[1].filter(function(s){ return !term || s.toLowerCase().indexOf(term) >= 0 || g[0].toLowerCase().indexOf(term) >= 0; });
+    if (term && !subs.length) return;
+    hits += subs.length;
+    var sec = document.createElement('section'); sec.className = 'gen';
+    sec.innerHTML = '<h2><span class="dot" style="background:' + col(gi) + '"></span>' + esc(g[0]) + '<span class="n">' + (term ? subs.length + ' / ' : '') + g[1].length + '</span></h2>';
+    var chips = document.createElement('div'); chips.className = 'chips';
+    subs.forEach(function(s){
+      var h = esc(s);
+      if (term) { var i = s.toLowerCase().indexOf(term); if (i >= 0) h = esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + term.length)) + '</mark>' + esc(s.slice(i + term.length)); }
+      var c = document.createElement('span'); c.className = 'chip'; c.innerHTML = h; chips.appendChild(c);
+    });
+    sec.appendChild(chips);
+    list.appendChild(sec);
+  });
+  if (!list.firstChild) list.innerHTML = '<p class="empty">Kein Stil passt zu „' + esc(q.value) + '“.</p>';
+  count.textContent = term ? hits + ' Treffer' : TOTAL + ' Stile';
+}
+q.addEventListener('input', render);
+render();
+</script>
+
+</body></html>
