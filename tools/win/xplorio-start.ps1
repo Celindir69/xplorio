@@ -17,6 +17,7 @@ param(
   [switch]$Update
 )
 $ErrorActionPreference = 'Stop'
+trap { Write-Host "Fehler: $_ (Zeile $($_.InvocationInfo.ScriptLineNumber))" -ForegroundColor Red; Read-Host 'Enter zum Beenden'; exit 1 }
 $App  = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path          # die Xplorio-Dateien (xplorio.html, web, server, tags)
 $Base = Join-Path $env:LOCALAPPDATA 'Xplorio'
 $Data = Join-Path $Base 'daten'; $Logs = Join-Path $Base 'logs'; $Root = Join-Path $Base 'musik'; $Run = Join-Path $Base 'run'
@@ -25,6 +26,15 @@ foreach ($d in @($Base, $Data, $Logs, $Root, $Run, (Join-Path $Data 'playlists')
   if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
 }
 function Say($t) { Write-Host $t }
+function RunFor($exe, $argList, $secs) {                                # kurzes Hilfsprogramm, haengt es, wird es beendet
+  $o = Join-Path $Run 'kurz-out.txt'; $e = Join-Path $Run 'kurz-err.txt'
+  try {
+    $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+    if (-not $p.WaitForExit($secs * 1000)) { try { $p.Kill() } catch {}; return $null }
+    return ((Get-Content $o -Raw -ErrorAction SilentlyContinue) + (Get-Content $e -Raw -ErrorAction SilentlyContinue))
+  } catch { return $null }
+}
+Say 'Xplorio startet ...'
 function Fwd($p) { return ($p -replace '\\', '/') }                    # MPD liest Pfade mit / auch unter Windows
 function Up($port) {
   $c = New-Object Net.Sockets.TcpClient
@@ -57,7 +67,8 @@ foreach ($n in @('python', 'python3')) {
   if ($c) { $Py = $c.Source; break }
 }
 if (-not $Py -and (Get-Command py -ErrorAction SilentlyContinue)) {
-  try { $Py = (& py -3 -c 'import sys; print(sys.executable)' 2>$null | Select-Object -First 1).Trim() } catch { $Py = '' }
+  $t = RunFor 'py' '-3 -c "import sys; print(sys.executable)"' 10
+  if ($t -and $t.Trim() -match '^[A-Za-z]:\\.*python[^\\]*\.exe') { $Py = $Matches[0] }
 }
 if ($Py) { $env:PYTHON = $Py; $env:XPLORIO_PYTHON = $Py }
 else { Say 'Hinweis: Python fehlt (Tag-Editor und Cover aus FLAC-Dateien gehen dann nicht). Installieren von https://www.python.org/downloads/ mit Haken bei "Add python.exe to PATH".' }
@@ -66,7 +77,11 @@ else { Say 'Hinweis: Python fehlt (Tag-Editor und Cover aus FLAC-Dateien gehen d
 if (-not $Mpd) { $Mpd = Join-Path $Base 'mpd\mpd.exe' }
 if (-not (Test-Path $Mpd)) { Say "mpd.exe nicht gefunden: $Mpd`nBitte mpd.exe dorthin kopieren oder mit -Mpd angeben."; Read-Host 'Enter zum Beenden'; exit 1 }
 
-& $Mpd --version 2>&1 | Out-File -FilePath (Join-Path $Logs 'mpd-version.txt') -Encoding UTF8   # welche Formate diese mpd.exe kann
+$t = RunFor $Mpd '--version' 10                                         # welche Formate diese mpd.exe kann
+if ($t) {
+  [IO.File]::WriteAllText((Join-Path $Logs 'mpd-version.txt'), $t)
+  if ($t -notmatch '\bflac\b') { Say 'Hinweis: Diese mpd.exe kann kein FLAC (siehe logs\mpd-version.txt).' }
+} else { Say 'Hinweis: mpd.exe --version antwortet nicht.' }
 
 # --- Musikordner: unter musik\USB verknuepft (Xplorio erwartet USB, INTERNAL oder NAS) ---
 $MusicFile = Join-Path $Base 'musikordner.txt'
