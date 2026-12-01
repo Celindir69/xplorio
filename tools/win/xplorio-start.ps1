@@ -8,13 +8,15 @@
 #   -Device <Name>      Ausgabegeraet fuer MPD (Standard: Windows-Standardausgabe). Die Namen stehen nach dem ersten
 #                       Abspielen in %LOCALAPPDATA%\Xplorio\logs\mpd.log ("enumerate")
 #   -Update             Musik neu einlesen
+#   -Desktop            Verknuepfung "Xplorio" mit Symbol auf dem Desktop neu anlegen (beim ersten Start automatisch)
 # Daten, Einstellungen und Protokolle: %LOCALAPPDATA%\Xplorio. Nur Windows PowerShell 5.1 und Node.js noetig.
 param(
   [string]$Music = '',
   [string]$Mpd = '',
   [switch]$Exclusive,
   [string]$Device = '',
-  [switch]$Update
+  [switch]$Update,
+  [switch]$Desktop
 )
 $ErrorActionPreference = 'Stop'
 trap { Write-Host "Fehler: $_ (Zeile $($_.InvocationInfo.ScriptLineNumber))" -ForegroundColor Red; Read-Host 'Enter zum Beenden'; exit 1 }
@@ -52,6 +54,22 @@ function MpdSay($cmd) {                                                 # ein Be
     $out = @(); while ($true) { $l = $r.ReadLine(); if ($l -eq $null -or $l -eq 'OK' -or $l -like 'ACK*') { $out += $l; break }; $out += $l }
     return ($out -join "`n")
   } finally { $c.Close() }
+}
+
+# --- Desktop-Verknuepfung (einmal automatisch, mit -Desktop erneut) ---
+$LinkDone = Join-Path $Base 'desktop-verknuepfung.txt'
+if ($Desktop -or -not (Test-Path $LinkDone)) {
+  try {
+    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Xplorio.lnk'
+    $sh = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+    $sh.TargetPath = Join-Path $PSScriptRoot 'xplorio-start.bat'
+    $sh.WorkingDirectory = $PSScriptRoot
+    $sh.IconLocation = (Join-Path $PSScriptRoot 'xplorio.ico') + ',0'
+    $sh.Description = 'Xplorio starten'
+    $sh.Save()
+    Set-Content -Path $LinkDone -Value $lnk -Encoding UTF8
+    Say "Verknuepfung auf dem Desktop angelegt: $lnk"
+  } catch { Say "Hinweis: Desktop-Verknuepfung ging nicht ($_)" }
 }
 
 # --- Node.js ---
