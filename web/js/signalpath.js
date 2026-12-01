@@ -71,6 +71,9 @@ function spJudge(f) {
       if (!o.device) step('open', 'sp.macSystem', {name: o.name});
       else if (o.hog) step('ok', 'sp.macHog', {name: o.name});
       else step('open', 'sp.macShared', {name: o.name});
+    } else if (o.type === 'wasapi') {                    /* Windows: exclusive bypasses the mixer, shared goes through it */
+      if (o.exclusive) step('ok', 'sp.winExcl', {name: o.name});
+      else step('open', 'sp.winShared', {name: o.name});
     } else if (o.type === 'alsa') {
       if (/^hw:/.test(o.device || '')) step('ok', 'sp.alsaHw', {name: o.name, dev: o.device});
       else step('open', 'sp.alsaPlug', {name: o.name, dev: o.device || '?'});

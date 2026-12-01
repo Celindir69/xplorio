@@ -34,6 +34,8 @@ langRegister('en', 'English', {
   'sp.macSystem': 'Playing through the Mac’s system output: macOS may mix and convert',
   'sp.macHog': 'Exclusive on “{name}”, sample rate follows the music',
   'sp.macShared': '“{name}” is not exclusive: macOS may mix and convert',
+  'sp.winExcl': 'Exclusive (WASAPI) on “{name}”, bypassing the Windows mixer',
+  'sp.winShared': '“{name}” is not exclusive: Windows mixes and converts to its configured sample rate',
   'sp.alsaHw': 'Directly to “{name}” ({dev})',
   'sp.alsaPlug': 'Output “{name}” via {dev}: may convert',
   'sp.mixed': 'Output “{name}” via a sound server: may mix and convert',

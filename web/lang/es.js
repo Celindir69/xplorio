@@ -32,6 +32,8 @@ langRegister('es', 'Español', {
   'sp.macSystem': 'Salida del sistema del Mac: macOS puede mezclar y convertir',
   'sp.macHog': 'Exclusivo en «{name}», la frecuencia sigue a la música',
   'sp.macShared': '«{name}» no es exclusivo: macOS puede mezclar y convertir',
+  'sp.winExcl': 'Exclusivo (WASAPI) en «{name}», sin pasar por el mezclador de Windows',
+  'sp.winShared': '«{name}» no es exclusivo: Windows mezcla y convierte a su frecuencia configurada',
   'sp.alsaHw': 'Directo a «{name}» ({dev})',
   'sp.alsaPlug': 'Salida «{name}» por {dev}: puede convertir',
   'sp.mixed': 'Salida «{name}» por un servidor de sonido: puede mezclar y convertir',

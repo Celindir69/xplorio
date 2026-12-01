@@ -20,13 +20,13 @@ function pairs(body) {
 }
 
 /* mpd.conf -> {global: {audio_output_format, samplerate_converter, replaygain_missing_preamp, ...},
-                outputs: [{type, name, device, mixer, format, dop, hog, integer, allowed}]} */
+                outputs: [{type, name, device, mixer, format, dop, hog, integer, exclusive, allowed}]} */
 function parseConf(text) {
   var t = uncomment(text), outputs = [], m, re = /audio_output\s*\{([^}]*)\}/g;
   while ((m = re.exec(t))) {
     var o = pairs(m[1]);
     outputs.push({type: o.type || '', name: o.name || '', device: o.device || '', mixer: o.mixer_type || '', format: o.format || '',
-                  dop: o.dop === 'yes', hog: o.hog_device === 'yes', integer: o.integer_mode === 'yes', allowed: o.allowed_formats || ''});
+                  dop: o.dop === 'yes', hog: o.hog_device === 'yes', integer: o.integer_mode === 'yes', exclusive: o.exclusive === 'yes', allowed: o.allowed_formats || ''});
   }
   var top = t.replace(/[a-z_]+\s*\{[^}]*\}/gi, '');          /* blocks out: what is left are the global settings */
   return {global: pairs(top), outputs: outputs};
@@ -63,7 +63,7 @@ function facts(st, song, outs, conf, rgMode, gain, normalization) {
     var type = o.plugin || (c && c.type) || '';
     if (!SOUND.test(type)) return;
     sound.push({name: o.name, type: type, device: c ? c.device : null, mixer: c ? (c.mixer || g.mixer_type || 'hardware') : null,
-                format: c ? c.format : '', dop: !!(c && c.dop), hog: !!(c && c.hog), integer: !!(c && c.integer), allowed: c ? c.allowed : ''});
+                format: c ? c.format : '', dop: !!(c && c.dop), hog: !!(c && c.hog), integer: !!(c && c.integer), exclusive: !!(c && c.exclusive), allowed: c ? c.allowed : ''});
   });
   return {
     state: st.state || 'stop',

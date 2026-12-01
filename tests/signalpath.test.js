@@ -145,3 +145,15 @@ t('collect: MPD and file together', function(){
 });
 
 console.log(n + ' tests passed');
+
+t('Windows: WASAPI exclusive bit-perfect, shared not checkable', function(){
+  var WIN = 'audio_output {\n  type            "wasapi"\n  name            "Windows"\n  exclusive       "yes"\n  enumerate       "yes"\n  mixer_type      "software"\n}\n';
+  var outs = ['outputid: 0', 'outputname: Windows', 'plugin: wasapi', 'outputenabled: 1'];
+  var f = facts({conf: WIN, outs: outs, audio: '44100:16:2'});
+  assert.strictEqual(spJudge(f).verdict, 'bitperfect');
+  assert.ok(keys(spJudge(f)).indexOf('ok:sp.winExcl') >= 0);
+  var sh = spJudge(facts({conf: WIN.replace('"yes"\n  enumerate', '"no"\n  enumerate'), outs: outs, audio: '44100:16:2'}));
+  assert.strictEqual(sh.verdict, 'open');
+  assert.ok(keys(sh).indexOf('open:sp.winShared') >= 0);
+});
+
