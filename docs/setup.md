@@ -1041,6 +1041,13 @@ bit-perfect to a USB DAC), `-Device <name>` (output device; the names are in `mp
 applications to take exclusive control of this device”. WASAPI is built into Windows, nothing to install. In a virtual
 machine exclusive mode usually does not work.
 
+**Updating:** gear → Settings → “Update Xplorio” shows the installed and the newest version on GitHub (branch `main`).
+“Update now” downloads the zip, stops Xplorio, replaces the files in the Xplorio folder (`config.local.js`, music and
+data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By hand:
+`powershell -ExecutionPolicy Bypass -File tools\win\xplorio-update.ps1 -Branch main`.
+**Music folders** can be added there too (a path like `C:\Users\<name>\Music` or “Choose …”); on Windows one folder
+per place (INTERNAL, USB, NAS), USB holds the folder from `-Music`.
+
 **Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Not yet on
-Windows: device list in the settings (use `-Device`), VU meter and spectrum, import, ReplayGain run, backup and update
-from the settings.
+Windows: device list in the settings (use `-Device`), VU meter and spectrum, import, ReplayGain run and backup from the
+settings.

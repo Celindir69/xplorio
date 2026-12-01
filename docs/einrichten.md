@@ -1371,6 +1371,13 @@ geschrieben), `logs\` (`mpd.log`, `mpd-version.txt`, `tags-fehler.log`, `web-feh
 „Anwendungen haben alleinige Kontrolle über dieses Gerät“. WASAPI ist in Windows eingebaut, nichts zu installieren.
 In einer virtuellen Maschine geht exklusiv meist nicht.
 
+**Aktualisieren:** Zahnrad → Einstellungen → „Xplorio aktualisieren“ zeigt die installierte und die neueste Fassung auf
+GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio, ersetzt die Dateien im Xplorio-Ordner
+(`config.local.js`, Musik und Daten bleiben) und startet Xplorio in einem neuen Fenster wieder. Protokoll:
+`logs\update.log`. Von Hand: `powershell -ExecutionPolicy Bypass -File tools\win\xplorio-update.ps1 -Branch main`.
+Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Name>\Music` oder „Auswählen …“);
+unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS), USB belegt der Ordner aus `-Music`.
+
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
 speichern. Noch nicht unter Windows: Geräteliste in den Einstellungen (dafür `-Device`), VU-Meter und Spektrum, Import,
-ReplayGain-Lauf, Datensicherung und Update aus den Einstellungen.
+ReplayGain-Lauf und Datensicherung aus den Einstellungen.
