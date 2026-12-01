@@ -7,6 +7,9 @@
 Xplorio ist eine eigene Weboberfläche für Volumio, als Volumio-Plugin, und läuft ohne Build-Schritt direkt im Browser.
 Gebaut für einen Musical Fidelity MX-Stream (Volumio 2, Raspberry-Pi-CM3), erprobt auch auf Volumio 4 (Unterschiede siehe
 [Einrichtung](docs/einrichten.md#volumio-2)). Auf Volumio 3 vermutlich auch, wurde aber nicht getestet.
+Ohne Volumio steuert Xplorio auch einen MPD direkt: als **Xplorio4Mac**, ein eigenes Mac-Programm mit Einstellungsseite
+([Als Mac-Programm](docs/einrichten.md#als-mac-programm)), und als **Xplorio4Win** für Windows 10 und 11, noch in der Testphase
+([Unter Windows](docs/einrichten.md#unter-windows-testphase)).
 Zusätzlich zu den Dateien, die auf dem Player laufen, enthält dieses Repository nur Tests (`tests/`) und die Einrichtungs-Doku.
 
 <p align="center">
@@ -43,13 +46,21 @@ ein Reiter „Titel“.
 ### Display-Layout für iPad, Desktop und Fernseher
 Auf großen Bildschirmen stehen Cover, Infos und Steuerung links und die Lyrics rechts; die Infos blättern von selbst
 weiter. Umschalten oben rechts oder mit `?layout=stage`. Unten rechts wählt man Liedtext oder Titelliste und schaltet
-das VU-Meter dazu (zwei hinterleuchtete Zeigerinstrumente; den nötigen FIFO-Ausgang in MPD legt das Plugin an, siehe
+das VU-Meter dazu (zwei hinterleuchtete Zeigerinstrumente, wahlweise auch ein Spektrum mit 32 Frequenzbändern; den nötigen FIFO-Ausgang in MPD legt das Plugin an, siehe
 [VU-Meter](docs/einrichten.md#vu-meter)). In der klassischen Ansicht und auf dem Handy blendet ein Tipp aufs Cover die
 Instrumente ein.
 
 <p>
   <img src="docs/bilder/display-desktop.jpg" width="49%" alt="Display-Layout am Desktop">
 </p>
+
+### Klang: Qualität, Kanäle und Signalweg
+Unter dem Titel steht, was gerade spielt: Kanäle (2.0, 5.1, 7.1 …), Abtastrate, Bittiefe und Format, dazu das Abzeichen
+LOSSLESS oder HI-RES. Ein zweites Abzeichen prüft den **Signalweg** von der Datei bis zum Ausgang: **BIT-PERFECT**, wenn
+kein Schritt die Musik verändert, **VERÄNDERT**, wenn etwas umrechnet (Abtastrate, Wortbreite, Kanäle abgemischt,
+ReplayGain, Software-Lautstärke unter 100 %), und **SIGNALWEG**, wenn sich ein Schritt nicht prüfen lässt (etwa die
+Systemausgabe von macOS oder Windows, die mischen kann). Ein Tipp darauf zeigt jeden Schritt mit Begründung
+([Signalweg](docs/einrichten.md#signalweg)).
 
 ### Auf dem Handy hören
 Mit einem Stream-Ausgang in MPD (unter Volumio 4 das Plugin „MPD HTTP & Icecast output“) schaltet der Kopfhörer-Knopf
@@ -142,9 +153,13 @@ Fortschritt der Stimmungs-Tags.
 | `tools/make-plugin.sh`, `tools/xplorio-deploy.sh`, `tools/plugin-install.js` | stellt das Plugin zusammen; installiert und aktualisiert es ohne Plugin-Store (Volumio 2, Test-Branches) | `xplorio-deploy` in `/usr/local/bin/` |
 | `tools/tidal-watchdog.sh`, `tools/tidal-reconnect.js` | optional, nicht Teil des Plugins: startet Volumio neu bzw. verbindet TIDAL neu, wenn das TIDAL-Plugin hängt (nur unter Volumio 2 erprobt) | `/data/xplorio/tools/` |
 | `tools/essentia/` | optionale Audio-Analyse auf Mac oder Windows-PC, Ergebnis wird zum Tag-Dienst hochgeladen | nicht auf dem Player |
+| `tools/mac/` | Xplorio4Mac: baut Xplorio.app (Fenster, Dienste, Audiogeräte, Update), siehe [Als Mac-Programm](docs/einrichten.md#als-mac-programm) | auf dem Mac |
+| `tools/win/` | Xplorio4Win (Testphase): Startskript für mpd.exe, Tag-Dienst und Webserver, Desktop-Verknüpfung, siehe [Unter Windows](docs/einrichten.md#unter-windows-testphase) | auf dem Windows-PC |
 
 Voraussetzungen: Volumio 2 (Node 8, Python 2.7, `mpc`) oder Volumio 4 (Node und Python 3 sind dabei). Installieren über den
 Plugin-Store von Volumio oder mit `sudo xplorio-deploy`, siehe [docs/einrichten.md](docs/einrichten.md#installieren).
+Ohne Volumio: auf dem Mac MPD, mpc und Node.js aus Homebrew oder MacPorts; unter Windows Node.js, Python 3 und mpd.exe
+(MPD 0.23.9 von musicpd.org).
 
 Rotel-Verstärker und TIDAL-Wächter sind optional (siehe Einrichtung). 
 Einstellungen (Sprache, Rotel, Dienste ein/aus) stehen auf der Einstellungsseite des Plugins; was dort fehlt, gehört nach

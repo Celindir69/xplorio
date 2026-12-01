@@ -62,7 +62,7 @@ the next album that grabs you. And if you can't decide: for artists, genres, moo
 tracks from them.
 
 Meanwhile the **lyrics** scroll along in sync, the colours adapt to the cover, and a badge shows you the quality of
-what's playing.
+what's playing, whether 2.0 or 5.1, and whether the music reaches your DAC bit for bit unchanged.
 
 <p align="center">
   <img src="bilder/en/wiedergabe.jpg" width="200" alt="Now playing">
@@ -106,7 +106,8 @@ lyrics. Light or dark, in English or German. And the familiar Volumio interface 
 ## Try it
 
 Xplorio runs on Volumio, was developed on a Musical Fidelity MX-Stream, and is free and open source.
-How to get it onto your player is described in the [setup guide](setup.md).
+Without Volumio it is also available as a program of its own for the Mac (Xplorio4Mac) and, still being tested, for
+Windows (Xplorio4Win). How to get it onto your player or computer is described in the [setup guide](setup.md).
 
 **Your collection is waiting. Start exploring.**
 

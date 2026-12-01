@@ -5,7 +5,7 @@
 [Deutsche Fassung](README.md) · [What is Xplorio?](docs/xplorio_en.md)
 
 Xplorio is a custom web interface for Volumio, as a Volumio plugin, running directly in the browser without a build step.
-Built for a Musical Fidelity MX-Stream (Volumio 2, Raspberry Pi CM3), also tested on Volumio 4 (for differences, see [Setup](docs/setup.md#volumio-2)). It probably runs on Volumio 3 as well, but this has not been tested. In addition to the files that run on the player, the repository only contains tests (`tests/`) and the setup documentation.
+Built for a Musical Fidelity MX-Stream (Volumio 2, Raspberry Pi CM3), also tested on Volumio 4 (for differences, see [Setup](docs/setup.md#volumio-2)). It probably runs on Volumio 3 as well, but this has not been tested. Without Volumio, Xplorio also drives MPD directly: as **Xplorio4Mac**, a Mac program of its own with a settings page ([As a Mac program](docs/setup.md#as-a-mac-program)), and as **Xplorio4Win** for Windows 10 and 11, still being tested ([On Windows](docs/setup.md#on-windows-test-phase)). In addition to the files that run on the player, the repository only contains tests (`tests/`) and the setup documentation.
 
 <p align="center">
   <img src="docs/bilder/en/display-ipad.jpg" width="820" alt="display-layout on iPad: cover, albuminfo and synced Lyrics">
@@ -42,12 +42,19 @@ singles), an extra "Track" tab appears.
 
 On large screens, cover art, information, and controls are displayed on the left, with lyrics on the right; the information
 automatically cycles through the available pages. Switch using the control at the top right or with `?layout=stage`.
-At the bottom right you choose lyrics or track list and add the VU meter (two backlit needle meters; the plugin adds the fifo
+At the bottom right you choose lyrics or track list and add the VU meter (two backlit needle meters, or a spectrum with 32 frequency bands; the plugin adds the fifo
 output to MPD, see [VU meter](docs/setup.md#vu-meter)). In the classic layout and on the phone, a tap on the cover shows the meters.
 
 <p>
   <img src="docs/bilder/en/display-desktop.jpg" width="49%" alt="Display-Layout on Desktop">
 </p>
+
+### Sound: quality, channels and signal path
+Below the title you see what is playing: channels (2.0, 5.1, 7.1 …), sample rate, bit depth and format, plus the
+LOSSLESS or HI-RES badge. A second badge checks the **signal path** from the file to the output: **BIT-PERFECT** when no
+step changes the music, **ALTERED** when something converts it (sample rate, word length, channels mixed down,
+ReplayGain, software volume below 100 %), and **SIGNAL PATH** when a step cannot be checked (such as the macOS or
+Windows system output, which may mix). Tapping it shows every step with the reason ([Signal path](docs/setup.md#signal-path)).
 
 ### Listening on the phone
 With a stream output in MPD (on Volumio 4 the "MPD HTTP & Icecast output" plugin), the headphones button at the top
@@ -146,9 +153,13 @@ progress of the mood tags.
 | `tools/make-plugin.sh`, `tools/xplorio-deploy.sh`, `tools/plugin-install.js` | put the plugin together; install and update it without the plugin store (Volumio 2, test branches) | `xplorio-deploy` in `/usr/local/bin/` |
 | `tools/tidal-watchdog.sh`, `tools/tidal-reconnect.js` | optional, not part of the plugin: restarts Volumio or reconnects TIDAL if the TIDAL plugin hangs (only tested on Volumio 2) | `/data/xplorio/tools/` |
 | `tools/essentia/` | optional audio analysis on a Mac or Windows PC; results are uploaded to the Tag Service | not on the player |
+| `tools/mac/` | Xplorio4Mac: builds Xplorio.app (window, services, audio devices, update), see [As a Mac program](docs/setup.md#as-a-mac-program) | on the Mac |
+| `tools/win/` | Xplorio4Win (test phase): start script for mpd.exe, tag service and web server, desktop shortcut, see [On Windows](docs/setup.md#on-windows-test-phase) | on the Windows PC |
 
 Requirements: Volumio 2 (Node 8, Python 2.7, `mpc`) or Volumio 4 (Node and Python 3 are included). Install from Volumio's plugin
 store or with `sudo xplorio-deploy`, see [docs/setup.md](docs/setup.md#installing).
+Without Volumio: on the Mac MPD, mpc and Node.js from Homebrew or MacPorts; on Windows Node.js, Python 3 and mpd.exe
+(MPD 0.23.9 from musicpd.org).
 
 The Rotel amplifier integration and the TIDAL watchdog are optional (see setup). Settings (language, Rotel, services on/off) are on the plugin's settings page; anything not there goes in
 `/data/xplorio/config.local.js` (template `web/config.local.js.example`). The Last.fm credentials (for similar artists,
