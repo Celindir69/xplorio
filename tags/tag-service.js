@@ -282,7 +282,7 @@ function scanRun() {
       var d = list.shift();
       if (process.platform === 'win32') {                /* Windows has no mpc: the same command over MPD's protocol */
         return libcheck.mpdCommand({host: MPD_HOST, port: MPD_PORT, timeout: 15000},
-          d ? 'update "' + d.replace(/[\\"]/g, '\\$&') + '"' : 'update', function(e){ scanOk = !e; step(); });
+          d ? 'update ' + libcheck.mpdQuote(d) : 'update', function(e){ scanOk = !e; step(); });
       }
       cp.execFile(MPC, d ? ['update', d] : ['update'], {timeout: 15000}, function(e){ scanOk = !e; step(); });
     })();
@@ -531,7 +531,7 @@ function doArtist(query, cb) {
   if (!name) return cb(400, {ok: false, error: 'name missing'});
   var me = name.toLowerCase(), seen = {}, files = [], tracks = [], withTracks = query.tracks === '1';
   function search(tag, done) {
-    cp.execFile(MPC, ['-f', '%file%\t[%artist%]\t[%albumartist%]\t[%title%]\t[%album%]', 'search', tag, name], {timeout: 30000, maxBuffer: 32 * 1024 * 1024}, function(e, out){
+    mpcList(['-f', '%file%\t[%artist%]\t[%albumartist%]\t[%title%]\t[%album%]', 'search', tag, name], {timeout: 30000, maxBuffer: 32 * 1024 * 1024}, function(e, out){
       if (e) return done(e);
       String(out).split('\n').forEach(function(line){
         var f = line.split('\t');
@@ -563,6 +563,19 @@ function doArtist(query, cb) {
 /* POST /check starts the check in the background, GET /check returns progress and the last result.
    The result stays in check.json next to the change log until the next check. */
 var libcheck = require('./libcheck.js');
+/* "mpc -f FORMAT search|find TAG VALUE ...": Windows has no mpc, there the same over MPD's protocol, the output
+   rendered like mpc does (%tag% and [%tag%] -> value or empty) */
+function mpcList(args, opts, cb) {
+  if (process.platform !== 'win32') return cp.execFile(MPC, args, opts, cb);
+  var fmt = args[0] === '-f' ? args[1] : '%file%', rest = args[0] === '-f' ? args.slice(2) : args;
+  var cmd = rest[0] + ' ' + rest.slice(1).map(libcheck.mpdQuote).join(' ');
+  libcheck.mpdSongs({host: MPD_HOST, port: MPD_PORT, timeout: opts.timeout}, cmd, function(e, songs){
+    if (e) return cb(e, '');
+    cb(null, songs.map(function(s){
+      return fmt.replace(/\[%(\w+)%\]|%(\w+)%/g, function(m, a, b){ return s[(a || b).toLowerCase()] || ''; });
+    }).join('\n') + '\n');
+  });
+}
 var batchSeq = 0;
 function newBatch() { return Date.now().toString(36) + (++batchSeq % 1296).toString(36); }   /* two jobs in the same ms: different IDs */
 var CHECK_FILE = path.join(DATA_DIR, 'check.json');
@@ -988,7 +1001,7 @@ function dupMigrate() {
   /* "._*" new in a drive folder: MPD drops the files it already knows only when it reads that folder again (the whole drive,
      MPD only compares dates there). Only for drives where MPD knows such files */
   console.log('.mpdignore: "._*" added in ' + macNew.join(', '));
-  cp.execFile(MPC, ['-f', '%file%', 'search', 'filename', '/._'], {timeout: 60000, maxBuffer: 32 * 1024 * 1024}, function(e, out){
+  mpcList(['-f', '%file%', 'search', 'filename', '/._'], {timeout: 60000, maxBuffer: 32 * 1024 * 1024}, function(e, out){
     if (!e) String(out).split('\n').forEach(function(f){
       if (!mpdignore.isMacJunk(f)) return;
       var d = duplicates.driveOf(path.dirname(f));
@@ -2500,7 +2513,7 @@ function doResolve(query, cb) {
   var artist = String(query.artist || '').trim(), title = String(query.title || '').trim();
   if (!artist || !title) return cb(400, {ok: false, error: 'artist and title required'});
   function find(how, done) {
-    cp.execFile(MPC, ['-f', '%file%', how, 'artist', artist, 'title', title], {timeout: 15000, maxBuffer: 4 * 1024 * 1024}, function(e, out){
+    mpcList(['-f', '%file%', how, 'artist', artist, 'title', title], {timeout: 15000, maxBuffer: 4 * 1024 * 1024}, function(e, out){
       done(e ? [] : String(out).split('\n').filter(Boolean));
     });
   }
