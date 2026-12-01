@@ -3,7 +3,8 @@
    itself: the script runs on its own (detached), quits Xplorio, builds the app again and starts it.
    Node 8, ES5 only.
    opts: repo ("owner/name"), branch() -> branch from the environment, settingsFile (branch chosen on the card), defaultBranch, stateFile (update.json), script (xplorio-update.sh in the app),
-         logFile, env (extra environment for the script), spawn, get(url, cb(err, json)), now(), tmpDir */
+         logFile, env (extra environment for the script), spawn, get(url, cb(err, json)), now(), tmpDir,
+         windows (the script is xplorio-update.ps1 for Windows PowerShell instead of bash) */
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), https = require('https');
 
 var CHECK_MS = 10 * 60 * 1000;
@@ -75,7 +76,7 @@ Updater.prototype.status = function(force, cb) {
   this.latest(force, function(l){
     var inst = self.installed();
     var running = !!self.started && self.now() - self.started < 15 * 60 * 1000;
-    cb({ok: true, branch: self.branch(), installed: inst, latest: l, running: running, script: fs.existsSync(self.o.script),
+    cb({ok: true, branch: self.branch(), defaultBranch: self.o.defaultBranch || 'main', installed: inst, latest: l, running: running, script: fs.existsSync(self.o.script),
         newer: !!l.sha && l.sha !== inst.sha, log: inst.ok === false ? self.tail() : []});
   });
 };
@@ -92,7 +93,8 @@ Updater.prototype.tail = function() {
 Updater.prototype.install = function(cb) {
   if (this.started && this.now() - this.started < 15 * 60 * 1000) return cb('running');
   if (!fs.existsSync(this.o.script)) return cb('script');
-  var tmp = path.join(this.o.tmpDir || os.tmpdir(), 'xplorio-update-' + process.pid + '.sh'), fd;
+  var win = !!this.o.windows;
+  var tmp = path.join(this.o.tmpDir || os.tmpdir(), 'xplorio-update-' + process.pid + (win ? '.ps1' : '.sh')), fd;
   try {
     fs.writeFileSync(tmp, fs.readFileSync(this.o.script));   /* a copy: the build replaces the app the script is in */
     fs.mkdirSync(path.dirname(this.o.logFile));
@@ -103,7 +105,10 @@ Updater.prototype.install = function(cb) {
   Object.keys(this.o.env || {}).forEach(function(k){ env[k] = this.o.env[k]; }, this);
   env.XPLORIO_UPDATE_STATE = this.o.stateFile;
   try {
-    var ch = this.spawn('/bin/bash', [tmp, this.branch()], {detached: true, stdio: ['ignore', fd, fd], env: env});
+    var ch = win
+      ? this.spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tmp, '-Branch', this.branch()],
+                   {detached: true, stdio: ['ignore', fd, fd], env: env, windowsHide: true})
+      : this.spawn('/bin/bash', [tmp, this.branch()], {detached: true, stdio: ['ignore', fd, fd], env: env});
     if (ch.unref) ch.unref();
   } catch (e) { try { fs.closeSync(fd); } catch (e2) { /* closed */ } return cb('start'); }
   try { fs.closeSync(fd); } catch (e) { /* the child has its own */ }

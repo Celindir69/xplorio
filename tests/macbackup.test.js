@@ -170,6 +170,23 @@ t('update script: download, commit from the zip, quit, build, update.json, start
   assert.ok(/open -a Xplorio$/.test(fs.readFileSync(calls, 'utf8').trim()));   /* Xplorio is started again anyway */
 });
 
+t('update on Windows: PowerShell runs a copy of xplorio-update.ps1 with the branch, default branch main', function(){
+  var d = tmp(), script = path.join(d, 'xplorio-update.ps1'), spawned = [];
+  fs.writeFileSync(script, 'Write-Output hallo\n');
+  var u = new mu.Updater({repo: 'o/r', windows: true, defaultBranch: 'main', stateFile: path.join(d, 'update.json'), script: script,
+    logFile: path.join(d, 'logs', 'update.log'), tmpDir: d, get: function(url, cb){ cb(null, {sha: 'ccc'}); },
+    spawn: function(bin, args, o){ spawned.push([bin, args, o.detached]); return {unref: function(){}}; }});
+  assert.strictEqual(u.branch(), 'main');
+  return new Promise(function(res){ u.install(res); }).then(function(e){
+    assert.strictEqual(e, null);
+    assert.strictEqual(spawned[0][0], 'powershell');
+    var a = spawned[0][1];
+    assert.ok(/xplorio-update-\d+\.ps1$/.test(a[a.indexOf('-File') + 1]));
+    assert.deepStrictEqual(a.slice(-2), ['-Branch', 'main']);
+    assert.strictEqual(spawned[0][2], true);
+  });
+});
+
 (function next(i){
   if (i >= queue.length) { console.log(n + ' tests passed'); return; }
   Promise.resolve().then(function(){ return queue[i][1](); }).then(function(){ n++; console.log('ok   ' + queue[i][0]); next(i + 1); },

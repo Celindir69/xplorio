@@ -817,7 +817,7 @@ function msUpdCard() {
   function short(sha) { return String(sha || '').slice(0, 7); }
   function kv(k, v) { var e = histEl('div', 'syKv'); e.appendChild(histEl('span', 'syK', k)); e.appendChild(histEl('span', 'syV', v)); c.appendChild(e); }
   c.appendChild(histEl('div', 'syK msLabel', T('mac.updBranch')));
-  var br = msInput(a.branch, 'claude/project-thread-6k5f1h'), r0 = histEl('div', 'pbRow msAddRow');
+  var br = msInput(a.branch, a.defaultBranch || 'main'), r0 = histEl('div', 'pbRow msAddRow');
   r0.appendChild(br);
   r0.appendChild(msButton(T('mac.bakSave'), function(){ msUpdSend({branch: br.value}, 'mac.tidalSaved'); }));
   c.appendChild(r0);
