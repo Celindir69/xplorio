@@ -32,6 +32,8 @@ langRegister('de', 'Deutsch', {
   'sp.macSystem': 'Ausgabe über die Systemausgabe des Mac: macOS kann mischen und umrechnen',
   'sp.macHog': 'Exklusiv auf „{name}“, Abtastrate folgt der Musik',
   'sp.macShared': '„{name}“ ist nicht exklusiv: macOS kann mischen und umrechnen',
+  'sp.winExcl': 'Exklusiv (WASAPI) auf „{name}“, an Windows’ Mischer vorbei',
+  'sp.winShared': '„{name}“ ist nicht exklusiv: Windows mischt und rechnet auf seine eingestellte Abtastrate um',
   'sp.alsaHw': 'Direkt an „{name}“ ({dev})',
   'sp.alsaPlug': 'Ausgabe „{name}“ über {dev}: kann umrechnen',
   'sp.mixed': 'Ausgabe „{name}“ über einen Sound-Server: kann mischen und umrechnen',
