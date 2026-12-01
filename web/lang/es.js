@@ -1696,6 +1696,7 @@ langRegister('es', 'Español', {
   'tag.noFiles': 'No hay archivos',
   'tag.noLocalTracks': 'No se encontraron canciones locales',
   'tag.noTagsReadable': 'No hay etiquetas legibles',
+  'tag.unsupported': 'El editor de etiquetas no puede editar archivos {ext} (solo FLAC, MP3, M4A/MP4 y DSF)',
   'tag.nothingChanged': 'No se ha cambiado nada',
   'tag.readFailed': 'Error de lectura',
   'tag.readingProgress': 'Leyendo etiquetas… {done} de {total}',

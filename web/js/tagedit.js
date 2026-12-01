@@ -295,6 +295,14 @@ function openTagEditor(files, heading, opts) {
   });
 }
 
+/* text for a file that could not be read; a format the tag service does not edit (TAG_EDIT_RE) named as such */
+var TAG_EDIT_RE = /\.(m4a|mp4|m4b|flac|mp3|dsf)$/i;      /* EXT_RE in the tag service */
+function tagReadError(f) {
+  var m = /\.([^.\/]+)$/.exec(f.uri || '');
+  if (f.error === 'path not allowed' && m && !TAG_EDIT_RE.test(f.uri)) return T('tag.unsupported', {ext: m[1].toUpperCase()});
+  return f.error || T('tag.noTagsReadable');
+}
+
 function tagRender(files, items) {
   tagBusy('');
   tagFiles = items.map(function(it, i){
@@ -302,7 +310,12 @@ function tagRender(files, items) {
   });
   var good = tagFiles.filter(function(f){ return f.ok; });
   while (tagBody.firstChild) tagBody.removeChild(tagBody.firstChild);
-  if (!good.length) { tagMsg(tagFiles.length ? tagFiles[0].error || T('tag.noTagsReadable') : T('tag.noFiles')); return; }
+  if (!good.length) {
+    tagMsg(tagFiles.length ? tagReadError(tagFiles[0]) : T('tag.noFiles'));
+    var bad = tagFilesDir(tagFiles);                    /* the file manager all the same, e.g. to remove files of another format */
+    if (bad) tagBody.insertBefore(tagPathBar(bad), tagBody.firstChild);
+    return;
+  }
 
   var dir = tagFilesDir(good);
   if (dir) tagBody.appendChild(tagPathBar(dir));
