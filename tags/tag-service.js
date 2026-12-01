@@ -510,8 +510,12 @@ function doScan(body, cb) {
 function doScanGet(cb) {
   libcheck.mpdCommand({host: MPD_HOST, port: MPD_PORT}, 'status', function(err, st){
     if (err) return cb(200, {ok: false, error: 'MPD: ' + err.message});
-    cb(200, {ok: true, updating: !!st.updating_db || scanRunning || scanAll, pending: scanWaiting(),
-             building: albumBuilding || Date.now() < albumSoonUntil});
+    var out = {ok: true, updating: !!st.updating_db || scanRunning || scanAll, pending: scanWaiting(),
+               building: albumBuilding || Date.now() < albumSoonUntil};
+    libcheck.mpdCommand({host: MPD_HOST, port: MPD_PORT}, 'stats', function(e2, s2){   /* when the library was last read in (ms) */
+      if (!e2 && s2 && +s2.db_update) out.updated = +s2.db_update * 1000;
+      cb(200, out);
+    });
   });
 }
 
