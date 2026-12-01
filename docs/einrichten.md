@@ -412,6 +412,10 @@ Ein Gerät, das schon unter System angemeldet ist, kommt direkt hinein, sonst fr
   („Ausgeblendet durch …“). Eine Übersicht „Ausgeblendet“ mit allen `.mpdignore` und ihren Zeilen steht unter System →
   Laufwerke, auf dem Mac unter Einstellungen → Musikordner; dort lässt sich jede Zeile einzeln entfernen, nur die des
   Papierkorbs nicht.
+- **Mac-Begleitdateien („._*“):** Der Mac legt auf exFAT-, FAT- und Netzlaufwerken neben jeder Datei eine versteckte
+  „._Name“ an, bei Musik mit derselben Endung (z. B. `._01 Titel.flac`). Der Tag Service trägt beim Start `._*` in die
+  `.mpdignore` jedes Laufwerks ein; kennt die Bibliothek schon solche Dateien, liest sie das Laufwerk einmal neu ein. Die
+  Zeile erscheint nicht in der Übersicht „Ausgeblendet“, der Tageditor übergeht solche Dateien ohnehin.
 
 Regeln: Es wird nichts überschrieben; gibt es einen Namen im Ziel schon, bekommt die Kopie „(2)“, „(3)“ usw. Verschieben
 innerhalb eines Laufwerks ist ein Umbenennen und sofort fertig. Zwischen Laufwerken (z. B. USB → NAS) wird zuerst kopiert,

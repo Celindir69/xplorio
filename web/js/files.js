@@ -730,8 +730,8 @@ function filesIgnoredBox(back, backTitle) {
       if (!r || !r.ok) { list.appendChild(histEl('div', 'syNote syWarn', filesError(r))); return; }
       var any = false;
       r.files.forEach(function(f){
-        var lines = f.lines.filter(function(l){ return !l.trash; });
-        if (!lines.length) return;                          /* only the trash's line: nothing the user hid */
+        var lines = f.lines.filter(function(l){ return !l.trash && !l.mac; });
+        if (!lines.length) return;                          /* only the trash's line or "._*": nothing the user hid */
         any = true;
         var head = histEl('div', 'msItem fmIgnDir');
         var tx = histEl('div', 'msItemText');
