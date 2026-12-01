@@ -141,7 +141,7 @@ Say 'Webserver startet ...'
 $procs += Start-Process -FilePath $Node -ArgumentList 'server/xplorio-server.js' -WorkingDirectory $App -WindowStyle Hidden -PassThru `
   -RedirectStandardOutput (Join-Path $Logs 'web.log') -RedirectStandardError (Join-Path $Logs 'web-fehler.log')
 $ok = (WaitUp $TagsPort 30) -and (WaitUp $WebPort 30)
-if ($Update -or -not (Test-Path (Join-Path $Data 'db'))) { Say 'Musik wird eingelesen (laeuft im Hintergrund) ...'; [void](MpdSay 'update') }
+if ($Update -or -not (Test-Path (Join-Path $Data 'db'))) { Say 'Musik wird eingelesen (laeuft im Hintergrund) ...'; try { [void](MpdSay 'update') } catch { Say "MPD hat das Einlesen abgebrochen oder ist beendet. Den Grund zeigt $Logs\mpd.log" } }
 if ($ok) {
   Say "Xplorio laeuft: http://localhost:$WebPort"
   Start-Process "http://localhost:$WebPort"
