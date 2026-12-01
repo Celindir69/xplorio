@@ -1,0 +1,124 @@
+# Xplorio unter Windows (Test-Stand): startet MPD (mpd.exe, WASAPI), den Tag-Dienst und den Webserver und oeffnet
+# Xplorio im Browser. Enter im Fenster beendet alles wieder.
+#   powershell -ExecutionPolicy Bypass -File xplorio-start.ps1 -Music "C:\Users\Name\Music"
+# Optionen:
+#   -Music <Ordner>     Musikordner (wird beim ersten Mal gemerkt)
+#   -Mpd <mpd.exe>      Pfad zu mpd.exe (Standard: %LOCALAPPDATA%\Xplorio\mpd\mpd.exe)
+#   -Exclusive          WASAPI exklusiv (bit-perfect am USB-DAC; in einer virtuellen Maschine meist nicht moeglich)
+#   -Device <Name>      Ausgabegeraet fuer MPD (Standard: Windows-Standardausgabe). Die Namen stehen nach dem ersten
+#                       Abspielen in %LOCALAPPDATA%\Xplorio\logs\mpd.log ("enumerate")
+#   -Update             Musik neu einlesen
+# Daten, Einstellungen und Protokolle: %LOCALAPPDATA%\Xplorio. Nur Windows PowerShell 5.1 und Node.js noetig.
+param(
+  [string]$Music = '',
+  [string]$Mpd = '',
+  [switch]$Exclusive,
+  [string]$Device = '',
+  [switch]$Update
+)
+$ErrorActionPreference = 'Stop'
+$App  = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path          # die Xplorio-Dateien (xplorio.html, web, server, tags)
+$Base = Join-Path $env:LOCALAPPDATA 'Xplorio'
+$Data = Join-Path $Base 'daten'; $Logs = Join-Path $Base 'logs'; $Root = Join-Path $Base 'musik'; $Run = Join-Path $Base 'run'
+$MpdPort = 6600; $TagsPort = 8766; $WebPort = 4040
+foreach ($d in @($Base, $Data, $Logs, $Root, $Run, (Join-Path $Data 'playlists'), (Join-Path $Base 'xplorio-daten'))) {
+  if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d | Out-Null }
+}
+function Say($t) { Write-Host $t }
+function Fwd($p) { return ($p -replace '\\', '/') }                    # MPD liest Pfade mit / auch unter Windows
+function Up($port) {
+  $c = New-Object Net.Sockets.TcpClient
+  try { $c.Connect('127.0.0.1', $port); return $true } catch { return $false } finally { $c.Close() }
+}
+function WaitUp($port, $secs) {
+  for ($i = 0; $i -lt $secs * 2; $i++) { if (Up $port) { return $true }; Start-Sleep -Milliseconds 500 }
+  return $false
+}
+function MpdSay($cmd) {                                                 # ein Befehl an MPD, die Antwort als Text
+  $c = New-Object Net.Sockets.TcpClient('127.0.0.1', $MpdPort)
+  try {
+    $s = $c.GetStream(); $r = New-Object IO.StreamReader($s); $w = New-Object IO.StreamWriter($s)
+    [void]$r.ReadLine(); $w.Write("$cmd`n"); $w.Flush()
+    $out = @(); while ($true) { $l = $r.ReadLine(); if ($l -eq $null -or $l -eq 'OK' -or $l -like 'ACK*') { $out += $l; break }; $out += $l }
+    return ($out -join "`n")
+  } finally { $c.Close() }
+}
+
+# --- Node.js ---
+$Node = (Get-Command node -ErrorAction SilentlyContinue)
+if (-not $Node) { Say 'Node.js fehlt. Bitte von https://nodejs.org die LTS-Version installieren und dieses Fenster neu starten.'; Read-Host 'Enter zum Beenden'; exit 1 }
+$Node = $Node.Source
+
+# --- mpd.exe ---
+if (-not $Mpd) { $Mpd = Join-Path $Base 'mpd\mpd.exe' }
+if (-not (Test-Path $Mpd)) { Say "mpd.exe nicht gefunden: $Mpd`nBitte mpd.exe dorthin kopieren oder mit -Mpd angeben."; Read-Host 'Enter zum Beenden'; exit 1 }
+
+# --- Musikordner: unter musik\USB verknuepft (Xplorio erwartet USB, INTERNAL oder NAS) ---
+$MusicFile = Join-Path $Base 'musikordner.txt'
+if ($Music) { Set-Content -Path $MusicFile -Value $Music -Encoding UTF8 } elseif (Test-Path $MusicFile) { $Music = (Get-Content $MusicFile -Encoding UTF8 | Select-Object -First 1).Trim() }
+if (-not $Music -or -not (Test-Path $Music)) { Say 'Bitte den Musikordner angeben, z. B.:  -Music "C:\Users\Name\Music"'; Read-Host 'Enter zum Beenden'; exit 1 }
+$Usb = Join-Path $Root 'USB'
+$item = Get-Item $Usb -ErrorAction SilentlyContinue
+if ($item -and $item.LinkType -eq 'Junction' -and $item.Target -and ($item.Target | Select-Object -First 1) -ne (Resolve-Path $Music).Path) {
+  cmd /c rmdir "$Usb" | Out-Null; $item = $null                          # anderer Ordner gewaehlt: nur die Verknuepfung weg
+}
+if (-not $item) { New-Item -ItemType Junction -Path $Usb -Target (Resolve-Path $Music).Path | Out-Null; $Update = $true }
+
+# --- mpd.conf (bei jedem Start neu, damit -Exclusive und -Device wirken) ---
+$Conf = Join-Path $Base 'mpd.conf'
+$dev = ''; if ($Device) { $dev = "  device          `"$Device`"`n" }
+$excl = 'no'; if ($Exclusive) { $excl = 'yes' }
+$text = @"
+music_directory    "$(Fwd $Root)"
+db_file            "$(Fwd (Join-Path $Data 'db'))"
+state_file         "$(Fwd (Join-Path $Data 'state'))"
+sticker_file       "$(Fwd (Join-Path $Data 'sticker.sql'))"
+playlist_directory "$(Fwd (Join-Path $Data 'playlists'))"
+log_file           "$(Fwd (Join-Path $Logs 'mpd.log'))"
+bind_to_address    "127.0.0.1"
+port               "$MpdPort"
+follow_outside_symlinks "yes"
+follow_inside_symlinks  "yes"
+audio_output {
+  type            "wasapi"
+  name            "Windows"
+$dev  exclusive       "$excl"
+  enumerate       "yes"
+  mixer_type      "software"
+}
+"@
+[IO.File]::WriteAllText($Conf, $text, (New-Object Text.UTF8Encoding($false)))
+
+# --- Xplorio als MPD-Player (wie Xplorio4Mac) ---
+$Local = Join-Path $App 'web\config.local.js'
+if (-not (Test-Path $Local)) { [IO.File]::WriteAllText($Local, "window.APP_CONFIG.PLAYER = 'mpd';`n", (New-Object Text.UTF8Encoding($false))) }
+
+# --- starten ---
+$procs = @()
+if (Up $MpdPort) { Say "Port $MpdPort ist schon belegt (laeuft noch ein anderes MPD?)."; Read-Host 'Enter zum Beenden'; exit 1 }
+Say 'MPD startet ...'
+$procs += Start-Process -FilePath $Mpd -ArgumentList "`"$Conf`"" -WindowStyle Hidden -PassThru `
+  -RedirectStandardError (Join-Path $Logs 'mpd-start.log') -RedirectStandardOutput (Join-Path $Logs 'mpd-out.log')
+if (-not (WaitUp $MpdPort 20)) { Say "MPD startet nicht. Den Grund zeigen $Logs\mpd.log und mpd-start.log"; Read-Host 'Enter zum Beenden'; exit 1 }
+$env:XPLORIO_PLAYER = 'mpd'; $env:MPD_HOST = '127.0.0.1'; $env:MPD_PORT = "$MpdPort"; $env:MPD_CONF = $Conf; $env:MPD_BIN = $Mpd
+$env:MUSIC_ROOT = $Root; $env:TAGS_DATA = (Join-Path $Base 'xplorio-daten'); $env:XPLORIO_RUN = $Run; $env:XPLORIO_SUPPORT = $Base
+$env:XPLORIO_WEB_PORT = "$WebPort"; $env:HTTP_PORT = "$TagsPort"
+Say 'Tag-Dienst startet ...'
+$procs += Start-Process -FilePath $Node -ArgumentList 'tags/tag-service.js' -WorkingDirectory $App -WindowStyle Hidden -PassThru `
+  -RedirectStandardOutput (Join-Path $Logs 'tags.log') -RedirectStandardError (Join-Path $Logs 'tags-fehler.log')
+$env:HTTP_PORT = "$WebPort"
+Say 'Webserver startet ...'
+$procs += Start-Process -FilePath $Node -ArgumentList 'server/xplorio-server.js' -WorkingDirectory $App -WindowStyle Hidden -PassThru `
+  -RedirectStandardOutput (Join-Path $Logs 'web.log') -RedirectStandardError (Join-Path $Logs 'web-fehler.log')
+$ok = (WaitUp $TagsPort 30) -and (WaitUp $WebPort 30)
+if ($Update -or -not (Test-Path (Join-Path $Data 'db'))) { Say 'Musik wird eingelesen (laeuft im Hintergrund) ...'; [void](MpdSay 'update') }
+if ($ok) {
+  Say "Xplorio laeuft: http://localhost:$WebPort"
+  Start-Process "http://localhost:$WebPort"
+} else {
+  Say "Tag-Dienst oder Webserver antworten nicht. Den Grund zeigen die Dateien in $Logs (tags-fehler.log, web-fehler.log)."
+}
+Say ''
+Read-Host 'Enter beendet Xplorio'
+foreach ($p in $procs) { try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {} }
+Say 'Beendet.'
