@@ -1670,6 +1670,7 @@ langRegister('fr', 'Français', {
   'tag.errSuffix': {one: ' – {n} erreur : {error}', other: ' – {n} erreurs : {error}'},
   'tag.error': 'Erreur : {error}',
   'tag.noWrite': '{error}. Volumio ne peut pas modifier le fichier, souvent parce qu\'il a été copié via le partage réseau et appartient à l\'invité. Solution par ssh : sudo chown -R volumio:volumio /mnt/INTERNAL (pour un NAS, connecter le partage en écriture)',
+  'tag.noWriteWin': '{error}. Windows n’autorise pas la modification du fichier. En général MPD est en train de le lire (Windows verrouille les fichiers ouverts) : arrêtez ou lisez un autre titre, puis enregistrez à nouveau. Sinon il est en lecture seule (Propriétés → décocher « Lecture seule »).',
   'tag.errorShort': 'Erreur',
   'tag.field.album': 'Album',
   'tag.field.albumartist': 'Artiste de l\'album',

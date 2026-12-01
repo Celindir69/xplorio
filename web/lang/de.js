@@ -1669,6 +1669,7 @@ langRegister('de', 'Deutsch', {
   'tag.errSuffix': {one: ' – {n} Fehler: {error}', other: ' – {n} Fehler: {error}'},
   'tag.error': 'Fehler: {error}',
   'tag.noWrite': '{error}. Volumio darf die Datei nicht ändern, oft weil sie über die Netzwerkfreigabe kopiert wurde und dem Gast gehört. Abhilfe per ssh: sudo chown -R volumio:volumio /mnt/INTERNAL (bei einem NAS die Freigabe mit Schreibrechten verbinden)',
+  'tag.noWriteWin': '{error}. Windows lässt die Datei nicht ändern. Meist spielt MPD sie gerade ab (Windows sperrt offene Dateien): erst anhalten oder einen anderen Titel spielen, dann erneut speichern. Sonst ist sie schreibgeschützt (Eigenschaften → Haken bei „Schreibgeschützt“ entfernen).',
   'tag.errorShort': 'Fehler',
   'tag.field.album': 'Album',
   'tag.field.albumartist': 'Album-Künstler',

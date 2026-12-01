@@ -158,3 +158,17 @@ s.report(true, function(r){
     console.log('ok   Mac: load, memory, drives, version and MPD version without /proc');
   });
 })();
+
+(function(){
+  var j = JSON.stringify([
+    {DeviceID: 'C:', DriveType: 3, Size: 107374182400, FreeSpace: 53687091200, VolumeName: '', FileSystem: 'NTFS'},
+    {DeviceID: 'E:', DriveType: 2, Size: 64000000000, FreeSpace: 32000000000, VolumeName: 'MUSIK', FileSystem: 'exFAT'},
+    {DeviceID: 'Z:', DriveType: 4, Size: 1000000000, FreeSpace: 500000000, VolumeName: 'nas', FileSystem: 'NTFS'},
+    {DeviceID: 'D:', DriveType: 5, Size: null, FreeSpace: null}]);
+  var d = si.parseWinDisks(j, 'C:');
+  assert.strictEqual(d.length, 3);
+  var single = si.parseWinDisks(JSON.stringify({DeviceID: 'C:', DriveType: 3, Size: 2048, FreeSpace: 1024}), 'C:');
+  assert.strictEqual(single.length, 1);
+  assert.deepStrictEqual(si.parseWinDisks('', 'C:'), []);
+  console.log('ok   Windows: drives from Win32_LogicalDisk', JSON.stringify(d.map(function(x){ return x.kind || x.type; })));
+})();

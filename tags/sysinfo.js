@@ -3,6 +3,7 @@
    Reads only /proc, /sys and df; samples every 2 s (one small file), aggregates per minute and keeps 24 h in
    memory (saved to sysinfo.json every 10 min so a service restart does not erase the history).
    On the Mac (no /proc): load from os.cpus(), memory from vm_stat, drives from mount and df, macOS version from sw_vers.
+   On Windows (test of Xplorio4Win): load from os.cpus(), memory from os.freemem(), drives from Win32_LogicalDisk (PowerShell).
    Node 8, ES5 only. root: prefix for /proc etc. (tests) */
 var fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 
@@ -188,6 +189,7 @@ function Sysinfo(opts) {
   this.file = opts.file || '';
   this.df = opts.df || dfRun;
   this.mac = (opts.platform || process.platform) === 'darwin';
+  this.win = (opts.platform || process.platform) === 'win32';
   this.run = opts.run || runText;    /* Mac: vm_stat, mount, sw_vers */
   this.vm = null;                    /* Mac: last memory reading */
   this.macOs = '';
@@ -215,6 +217,7 @@ Sysinfo.prototype.temp = function() {
 };
 
 Sysinfo.prototype.mem = function() {
+  if (this.win) return {total: Math.round(os.totalmem() / 1024), avail: Math.round(os.freemem() / 1024), swapTotal: 0, swapFree: 0};
   if (!this.mac) return parseMeminfo(this.read('/proc/meminfo'));
   return this.vm || {total: Math.round(os.totalmem() / 1024), avail: Math.round(os.freemem() / 1024), swapTotal: 0, swapFree: 0};
 };
@@ -222,7 +225,7 @@ Sysinfo.prototype.mem = function() {
 /* one sample (every 2 s); now for tests */
 Sysinfo.prototype.sample = function(now) {
   now = now || Date.now();
-  var s = this.mac ? statFromCpus(os.cpus()) : parseStat(this.read('/proc/stat'));
+  var s = this.mac || this.win ? statFromCpus(os.cpus()) : parseStat(this.read('/proc/stat'));
   if (!s.all) return;
   if (this.mac) {                                        /* memory for the next report, without waiting */
     var self = this, total = Math.round(os.totalmem() / 1024);
@@ -314,14 +317,16 @@ Sysinfo.prototype.diskList = function(cb) {
   if (this.disksWait) return this.disksWait.push(cb);
   this.disksWait = [cb];
   if (this.mac) return this.run('mount', [], function(t){ go(parseMacMounts(t)); });
+  if (this.win) return this.run('powershell', ['-NoProfile', '-Command', WIN_DISKS], function(t){ done(parseWinDisks(t, process.env.SystemDrive)); });
   go(parseMounts(this.read('/proc/mounts')));
-  function go(list) {
-  var left = list.length, res = [];
-  function fin() {
-    self.disks = res.filter(Boolean); self.disksAt = Date.now();
+  function done(list) {
+    self.disks = list; self.disksAt = Date.now();
     var w = self.disksWait; self.disksWait = null;
     w.forEach(function(f){ f(self.disks); });
   }
+  function go(list) {
+  var left = list.length, res = [];
+  function fin() { done(res.filter(Boolean)); }
   if (!left) return fin();
   list.forEach(function(d, i){
     var label = d.kind === 'card' ? self.cardLabel(d) : '';
@@ -346,7 +351,7 @@ Sysinfo.prototype.cardLabel = function(d) {
 /* response for GET /sysinfo; full: with history, drives and static details */
 Sysinfo.prototype.report = function(full, cb) {
   this.watch();
-  var self = this, up = this.mac ? os.uptime() : parseFloat(this.read('/proc/uptime'));
+  var self = this, up = this.mac || this.win ? os.uptime() : parseFloat(this.read('/proc/uptime'));
   var r = {ok: true, now: Date.now(), cpu: this.cpu, cores: this.cores, live: this.live, load: os.loadavg().map(function(x){ return Math.round(x * 100) / 100; }),
            mem: this.mem(), temp: this.temp(), uptime: isFinite(up) ? Math.round(up) : null};
   if (!full) return cb(r);
@@ -365,9 +370,28 @@ Sysinfo.prototype.report = function(full, cb) {
       });
     }
     if (self.mac) r.sys.os = self.macOs;
+    if (self.win) r.sys.os = typeof os.version === 'function' ? os.version() : 'Windows ' + os.release();
     self.diskList(function(d){ r.disks = d; cb(r); });
   });
 };
+
+/* Windows: the drives with letters (Win32_LogicalDisk) as JSON -> drives like parseMounts, sizes already known.
+   DriveType 2 removable (USB stick), 3 local disk, 4 network; the system drive (%SystemDrive%) is the "internal" one */
+var WIN_DISKS = 'Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID,DriveType,Size,FreeSpace,VolumeName,FileSystem | ConvertTo-Json -Compress';
+function parseWinDisks(text, sysDrive) {
+  var list;
+  try { list = JSON.parse(String(text || '').trim() || '[]'); } catch (e) { return []; }
+  if (!Array.isArray(list)) list = [list];
+  var sys = String(sysDrive || 'C:').toUpperCase(), order = {card: 0, usb: 1, net: 2};
+  return list.filter(function(d){ return d && /^(2|3|4)$/.test(String(d.DriveType)) && +d.Size > 0; }).map(function(d){
+    var id = String(d.DeviceID || '').toUpperCase(), net = +d.DriveType === 4;
+    var size = Math.round(+d.Size / 1024), avail = Math.round(+d.FreeSpace / 1024);
+    var o = {mount: id, type: String(d.FileSystem || ''), net: net, kind: net ? 'net' : id === sys ? 'card' : 'usb', ok: true,
+             size: size, used: size - avail, avail: avail};
+    if (d.VolumeName) o.label = String(d.VolumeName);
+    return o;
+  }).sort(function(a, b){ return order[a.kind] - order[b.kind] || (a.mount < b.mount ? -1 : 1); });
+}
 
 /* MPD version and whether it decodes through ffmpeg, from mpd --version -> {version, ffmpeg} or null */
 function parseMpdVersion(text) {
@@ -386,4 +410,5 @@ Sysinfo.prototype.mpd = function(cb) {
 };
 
 module.exports = {Sysinfo: Sysinfo, parseStat: parseStat, pct: pct, parseMeminfo: parseMeminfo, parseMounts: parseMounts, driveLabel: driveLabel, macRootName: macRootName,
-                  parseDf: parseDf, parseOsRelease: parseOsRelease, statFromCpus: statFromCpus, parseVmStat: parseVmStat, parseMacMounts: parseMacMounts, parseMpdVersion: parseMpdVersion};
+                  parseDf: parseDf, parseOsRelease: parseOsRelease, statFromCpus: statFromCpus, parseVmStat: parseVmStat, parseMacMounts: parseMacMounts, parseMpdVersion: parseMpdVersion,
+                  parseWinDisks: parseWinDisks};

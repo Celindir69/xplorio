@@ -72,6 +72,41 @@ function mpdWalk(opts, cb, onProgress) {
   sock.on('close', function(){ if (!finished) finish(queue.length || !greeted ? new Error('MPD connection closed') : null); });
 }
 
+/* a command that lists songs (search, find) -> cb(err, [{file, artist, ...}]), per song the first value of each tag */
+function mpdSongs(opts, cmd, cb) {
+  if (/[\r\n]/.test(String(cmd))) return setImmediate(function(){ cb(new Error('invalid command'), []); });
+  var sock = net.createConnection({host: opts.host || 'localhost', port: opts.port || 6600});
+  var buf = '', greeted = false, songs = [], song = null, finished = false;
+  function finish(err) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    try { sock.end('close\n'); } catch (e) { /* already closed */ }
+    cb(err, songs);
+  }
+  var timer = setTimeout(function(){ finish(new Error('MPD not responding')); sock.destroy(); }, opts.timeout || 30000);
+  sock.setEncoding('utf8');
+  sock.on('data', function(d){
+    buf += d;
+    var n;
+    while ((n = buf.indexOf('\n')) >= 0) {
+      var l = buf.slice(0, n); buf = buf.slice(n + 1);
+      if (finished) return;
+      if (!greeted) { greeted = true; if (l.indexOf('OK MPD') !== 0) return finish(new Error('not MPD: ' + l)); sock.write(cmd + '\n'); continue; }
+      if (l === 'OK') return finish(null);
+      if (l.indexOf('ACK') === 0) return finish(new Error(l));
+      var i = l.indexOf(': ');
+      if (i < 0) continue;
+      var k = l.slice(0, i).toLowerCase(), v = l.slice(i + 2);
+      if (k === 'file') { song = {file: v}; songs.push(song); }
+      else if (k === 'directory' || k === 'playlist') song = null;
+      else if (song && !song.hasOwnProperty(k)) song[k] = v;
+    }
+  });
+  sock.on('error', function(e){ finish(e); });
+  sock.on('close', function(){ finish(greeted ? null : new Error('MPD connection closed')); });
+}
+
 /* a single MPD command (e.g. "stats") -> cb(err, {key: value}) */
 function mpdCommand(opts, cmd, cb) {
   if (/[\r\n]/.test(String(cmd))) return setImmediate(function(){ cb(new Error('invalid command'), {}); });   /* one command, one line */
@@ -721,4 +756,4 @@ function dirsWithoutImage(songs, musicRoot, cb) {
   next();
 }
 
-module.exports = {mpdWalk: mpdWalk, mpdCommand: mpdCommand, analyze: analyze, artistKey: artistKey, trackGaps: trackGaps, trackDups: trackDups, titleKey: titleKey, missingTracks: missingTracks, splitAlbum: splitAlbum, missingTags: missingTags, tagText: tagText, unmangle: unmangle, mixedQuality: mixedQuality, dupTrackSongs: dupTrackSongs, dupTrackSongsAsync: dupTrackSongsAsync, bareAlbum: bareAlbum, discOfName: discOfName, dirsWithoutImage: dirsWithoutImage};
+module.exports = {mpdSongs: mpdSongs, mpdQuote: mpdQuote, mpdWalk: mpdWalk, mpdCommand: mpdCommand, analyze: analyze, artistKey: artistKey, trackGaps: trackGaps, trackDups: trackDups, titleKey: titleKey, missingTracks: missingTracks, splitAlbum: splitAlbum, missingTags: missingTags, tagText: tagText, unmangle: unmangle, mixedQuality: mixedQuality, dupTrackSongs: dupTrackSongs, dupTrackSongsAsync: dupTrackSongsAsync, bareAlbum: bareAlbum, discOfName: discOfName, dirsWithoutImage: dirsWithoutImage};

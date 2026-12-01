@@ -132,7 +132,7 @@ function tagJson(r) {
 /* missing write permission: say how to fix it (files copied over Volumio's network share belong to the guest user) */
 var TAG_NOWRITE = /permission denied|read-only|no write permission|EACCES|EPERM/i;
 function tagNoWrite(res) {
-  function fix(o) { if (o && o.error && TAG_NOWRITE.test(o.error)) o.error = T('tag.noWrite', {error: o.error}); }
+  function fix(o) { if (o && o.error && TAG_NOWRITE.test(o.error)) o.error = T(/[A-Za-z]:\\/.test(o.error) ? 'tag.noWriteWin' : 'tag.noWrite', {error: o.error}); }
   if (res) { fix(res); (res.items || []).forEach(fix); (res.folders || []).forEach(fix); }
   return res;
 }

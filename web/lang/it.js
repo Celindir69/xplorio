@@ -1669,6 +1669,7 @@ langRegister('it', 'Italiano', {
   'tag.errSuffix': {one: ' – {n} errore: {error}', other: ' – {n} errori: {error}'},
   'tag.error': 'Errore: {error}',
   'tag.noWrite': '{error}. Volumio non può modificare il file, spesso perché è stato copiato tramite la condivisione di rete e appartiene all\'ospite. Soluzione via ssh: sudo chown -R volumio:volumio /mnt/INTERNAL (con un NAS, collegare la condivisione con permesso di scrittura)',
+  'tag.noWriteWin': '{error}. Windows non consente di modificare il file. Di solito MPD lo sta riproducendo (Windows blocca i file aperti): ferma o riproduci un altro brano, poi salva di nuovo. Altrimenti è di sola lettura (Proprietà → togli «Sola lettura»).',
   'tag.errorShort': 'Errore',
   'tag.field.album': 'Album',
   'tag.field.albumartist': 'Artista dell\'album',

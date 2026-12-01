@@ -508,6 +508,12 @@ def save(audio, kind):
         before = os.path.getsize(path)
     except OSError:
         before = None
+    if os.name == 'nt':                                         # Windows: the read-only attribute blocks writing
+        try:
+            if not os.access(path, os.W_OK):
+                os.chmod(path, 0o666)
+        except OSError:
+            pass
     if kind == 'mp3':
         ver = audio.tags.version[1] if audio.tags.version[1] in (3, 4) else 4
         audio.save(v2_version=ver)
