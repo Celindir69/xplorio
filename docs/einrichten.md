@@ -560,6 +560,25 @@ Unter Windows die ZIP-Datei von der [Release-Seite](https://github.com/complexlo
 - rsgain ändert die Dateien. Wer auch die [Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)
   nutzt, lässt rsgain am besten vorher laufen; sonst analysiert `analyse.py` die geänderten Dateien beim nächsten Lauf neu.
 
+### Signalweg
+Neben dem Qualitäts-Abzeichen in der Wiedergabe steht ein zweites: **Bit-perfect**, **Verändert** oder **Signalweg**.
+Ein Tipp darauf zeigt jeden Schritt von der Datei bis zum Ausgang, mit ✓ (unverändert), ✕ (verändert) oder ? (lässt sich
+nicht prüfen). Der Tag-Dienst liest dafür MPDs Status, `mpd.conf` und die Ausgänge (`GET /signalpath`):
+- **Datei:** Format, Abtastrate, Bittiefe und Kanäle (bei mehr oder weniger als 2 Kanälen mit Layout, z. B. 5.1).
+- **ReplayGain und Normalisierung:** ändern die Lautstärke, also die Samples.
+- **Format des Ausgangs:** ein festes `format` rechnet um (Abtastrate, Wortbreite) oder mischt Kanäle ab (z. B. 5.1 auf
+  2.0); nur aufgefüllte Wortbreite (16 → 24 bit) gilt als verlustfrei. DSD geht als DoP unverändert raus oder wird in PCM
+  umgerechnet.
+- **Lautstärke:** per Software nur bei 100 % unverändert; Hardware oder feste Lautstärke (`mixer_type "none"`) sind
+  bitgenau.
+- **Ausgang:** ALSA direkt auf `hw:` ✓, über `plughw` oder Sound-Server ?. Am Mac „Exklusiv“ (`hog_device`) ✓,
+  Systemausgabe oder nicht exklusiv ?. Unter Windows WASAPI mit `-Exclusive` ✓, sonst ? (Windows mischt und rechnet auf
+  die in den Soundeinstellungen gewählte Rate um).
+- **Crossfade** mischt an Titelgrenzen und steht als Hinweis da.
+
+Bit-perfect heißt: Xplorio sieht keinen Schritt, der die Musik verändert. Was DAC oder Verstärker danach tun, sieht es
+nicht.
+
 ### Verlauf und Statistik
 Im Menü (Zahnrad oben rechts) unter „Verlauf und Statistik“: **Zuletzt** gespielt (nach Tagen), **Meistgespielt** (Titel, Alben, Künstler oder Genres;
 30 Tage, 12 Monate oder gesamt), **Statistik** (Wiedergaben, Hörzeit, Verlauf, Tageszeit, Wochentag, Top-8-Genres; ein Genre antippen öffnet seine Alben) und **Rückblick**
@@ -1196,6 +1215,7 @@ ebenfalls; installiert und aktualisiert wird es dort mit [`xplorio-deploy`](#ins
 ## Ohne Volumio: nur MPD
 Xplorio kann statt Volumio auch einen MPD allein steuern. Für den Mac gibt es dafür ein fertiges Programm
 ([Als Mac-Programm](#als-mac-programm), der empfohlene Weg): es startet alles selbst und bringt eine Einstellungsseite mit.
+Für Windows gibt es ein Startskript, noch in der Testphase ([Unter Windows](#unter-windows-testphase)).
 Dieser Abschnitt beschreibt den Betriebsmodus darunter, für eigene Systeme, die man von Hand einrichtet, etwa einen
 Linux-Rechner oder Raspberry Pi mit MPD ohne Volumio, oder zum Entwickeln.
 
@@ -1322,3 +1342,35 @@ Ohne Volumio übernimmt Xplorio außerdem selbst:
   sobald ein Titel ganz geladen ist. Qualität (Max/Hi-Res, HiFi, AAC 320) und Zahl der Suchtreffer (10/20/50) auf der
   Karte. Braucht Node 18 oder neuer und ffmpeg (`brew install ffmpeg` bzw. `sudo port install ffmpeg`), ohne ffmpeg
   nur AAC. Von der Anmeldung speichert Xplorio nur den Refresh-Token, in `tidal.json` im Datenordner (nur für den Benutzer lesbar); Access-Token, Konto-ID und Land bleiben nur im Speicher.
+
+### Unter Windows (Testphase)
+Xplorio4Win startet unter Windows 10 und 11 dasselbe wie das Mac-Programm: MPD (`mpd.exe`), Tag-Dienst und Webserver,
+und öffnet Xplorio im Browser. Erprobt bisher in Windows 11 (ARM) in einer virtuellen Maschine.
+
+**Einmal einrichten:**
+1. **Node.js** (LTS) von [nodejs.org](https://nodejs.org) installieren.
+2. **Python 3** von [python.org](https://www.python.org/downloads/windows/) installieren, mit Haken bei „Add python.exe
+   to PATH“ (für Tag-Editor und Cover aus den Dateien; mutagen bringt Xplorio mit).
+3. **MPD:** die ZIP-Datei von [musicpd.org/download/win32/0.23.9](https://www.musicpd.org/download/win32/0.23.9/) laden
+   und `mpd.exe` nach `%LOCALAPPDATA%\Xplorio\mpd\mpd.exe` kopieren. Nicht 0.25: Dem Windows-Build fehlt FLAC, und M4A
+   mit eingebettetem Cover bringt ihn zum Absturz.
+4. **Xplorio** als ZIP von GitHub laden und entpacken, z. B. nach `%LOCALAPPDATA%\Xplorio\xplorio-main`.
+5. Im Ordner `tools\win` einmal `xplorio-start.bat -Music "C:\Users\<Name>\Music"` aufrufen. Der Musikordner wird
+   gemerkt, auf dem Desktop erscheint die Verknüpfung „Xplorio“ mit Symbol; danach genügt ein Doppelklick.
+   Fragt Windows nach der Firewall für Node.js: Zulassen.
+
+**Optionen** von `xplorio-start.bat`: `-Music <Ordner>`, `-Update` (Musik neu einlesen), `-Exclusive` (WASAPI exklusiv,
+bit-perfect am USB-DAC), `-Device <Name>` (Ausgabegerät; die Namen stehen nach dem ersten Abspielen in `mpd.log`),
+`-Mpd <Pfad>` (andere mpd.exe), `-Desktop` (Verknüpfung neu anlegen). Enter im Fenster beendet alles.
+
+**Wo was liegt:** alles unter `%LOCALAPPDATA%\Xplorio`: `daten\` (MPD-Datenbank, Playlists), `xplorio-daten\`
+(Verlauf, Bewertungen, Analyse), `musik\USB` (Verknüpfung zum Musikordner), `mpd.conf` (bei jedem Start neu
+geschrieben), `logs\` (`mpd.log`, `mpd-version.txt`, `tags-fehler.log`, `web-fehler.log`).
+
+**Bit-perfect:** mit `-Exclusive` und in den Windows-Soundeinstellungen beim DAC unter „Erweitert“ der Haken bei
+„Anwendungen haben alleinige Kontrolle über dieses Gerät“. WASAPI ist in Windows eingebaut, nichts zu installieren.
+In einer virtuellen Maschine geht exklusiv meist nicht.
+
+**Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
+speichern. Noch nicht unter Windows: Geräteliste in den Einstellungen (dafür `-Device`), VU-Meter und Spektrum, Import,
+ReplayGain-Lauf, Datensicherung und Update aus den Einstellungen.

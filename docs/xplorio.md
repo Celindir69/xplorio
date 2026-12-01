@@ -63,7 +63,7 @@ eigenen Pfad durch die Sammlung, bis zum nächsten Album, das dich packt. Und we
 Bei Künstlern, Genres, Stimmungen und Jahrzehnten spielt der Würfel 25 zufällige Titel daraus.
 
 Dazu laufen die **Lyrics** synchron mit, die Farben passen sich dem Cover an, und ein Abzeichen zeigt dir, in welcher
-Qualität gerade gespielt wird.
+Qualität gerade gespielt wird, ob 2.0 oder 5.1, und ob die Musik Bit für Bit unverändert bei deinem DAC ankommt.
 
 <p align="center">
   <img src="bilder/wiedergabe.jpg" width="200" alt="Wiedergabe">
@@ -109,7 +109,8 @@ entfernt.
 ## Ausprobieren
 
 Xplorio läuft auf Volumio, entwickelt auf einem Musical Fidelity MX-Stream, und ist kostenlos und quelloffen.
-Wie du es auf deinen Player bringst, steht in der [Einrichtung](einrichten.md).
+Ohne Volumio gibt es Xplorio auch als eigenes Programm für den Mac (Xplorio4Mac) und, noch im Test, für Windows
+(Xplorio4Win). Wie du es auf deinen Player oder Rechner bringst, steht in der [Einrichtung](einrichten.md).
 
 **Deine Sammlung wartet. Fang an, sie zu entdecken.**
 
