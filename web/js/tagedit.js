@@ -18,8 +18,10 @@ var tagMode     = 'album';  /* 'album': editor for selected files; 'artist': bul
 
 /* only local files on the player can be edited (not TIDAL, Qobuz, radio) */
 function isLocalTrack(t) {
-  return !!t && (t.service || 'mpd') === 'mpd' && TAG_LOCAL_RE.test(t.uri || '');
+  return !!t && (t.service || 'mpd') === 'mpd' && TAG_LOCAL_RE.test(t.uri || '') && !tagMacJunk(t.uri);
 }
+/* "._01 Title.flac": AppleDouble file of the Mac, no music (the tag service leaves it out of the library with .mpdignore) */
+function tagMacJunk(uri) { return /(^|\/)\._[^\/]*$/.test(String(uri || '')); }
 
 var TAG_PEN_SVG = '<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
 
@@ -261,6 +263,7 @@ if (typeof MutationObserver !== 'undefined' && overlayTags) new MutationObserver
   setTimeout(f, 0);
 }).observe(overlayTags, {attributes: true, attributeFilter: ['class']});
 function openTagEditor(files, heading, opts) {
+  files = files.filter(function(f){ return !tagMacJunk(f.uri); });
   tagOnClose = opts && opts.onClose || null;
   tagMode = 'album';
   tagLastOpen = [files, heading, opts];                   /* back from the file manager */
@@ -292,6 +295,14 @@ function openTagEditor(files, heading, opts) {
   });
 }
 
+/* text for a file that could not be read; a format the tag service does not edit (TAG_EDIT_RE) named as such */
+var TAG_EDIT_RE = /\.(m4a|mp4|m4b|flac|mp3|dsf)$/i;      /* EXT_RE in the tag service */
+function tagReadError(f) {
+  var m = /\.([^.\/]+)$/.exec(f.uri || '');
+  if (f.error === 'path not allowed' && m && !TAG_EDIT_RE.test(f.uri)) return T('tag.unsupported', {ext: m[1].toUpperCase()});
+  return f.error || T('tag.noTagsReadable');
+}
+
 function tagRender(files, items) {
   tagBusy('');
   tagFiles = items.map(function(it, i){
@@ -299,7 +310,12 @@ function tagRender(files, items) {
   });
   var good = tagFiles.filter(function(f){ return f.ok; });
   while (tagBody.firstChild) tagBody.removeChild(tagBody.firstChild);
-  if (!good.length) { tagMsg(tagFiles.length ? tagFiles[0].error || T('tag.noTagsReadable') : T('tag.noFiles')); return; }
+  if (!good.length) {
+    tagMsg(tagFiles.length ? tagReadError(tagFiles[0]) : T('tag.noFiles'));
+    var bad = tagFilesDir(tagFiles);                    /* the file manager all the same, e.g. to remove files of another format */
+    if (bad) tagBody.insertBefore(tagPathBar(bad), tagBody.firstChild);
+    return;
+  }
 
   var dir = tagFilesDir(good);
   if (dir) tagBody.appendChild(tagPathBar(dir));

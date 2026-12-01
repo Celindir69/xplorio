@@ -312,6 +312,10 @@ A device already logged in under System goes straight in, otherwise the file man
   to all subfolders: whatever lies in a hidden folder is hidden too; patterns not written by Xplorio (e.g. `*.wav`) are
   named ("Hidden by …"). An overview "Hidden" with every `.mpdignore` and its lines is under System → Drives, on the Mac
   under Settings → Music folders; each line can be removed there, except the trash's.
+- **Mac companion files ("._*"):** on exFAT, FAT and network drives the Mac puts a hidden "._name" next to every file, for
+  music with the same ending (e.g. `._01 Title.flac`). At start the Tag Service adds `._*` to the `.mpdignore` of every
+  drive; if the library already knows such files, it reads that drive once again. The line is not shown in the "Hidden"
+  overview, and the tag editor skips such files anyway.
 
 Rules: nothing is overwritten; if a name already exists in the target, the copy gets "(2)", "(3)" and so on. Moving within
 a drive is a rename and done at once. Between drives (e.g. USB → NAS) everything is copied first, each file checked for its

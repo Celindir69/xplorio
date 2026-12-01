@@ -1696,6 +1696,7 @@ langRegister('de', 'Deutsch', {
   'tag.noFiles': 'Keine Dateien',
   'tag.noLocalTracks': 'Keine lokalen Titel gefunden',
   'tag.noTagsReadable': 'Keine Tags lesbar',
+  'tag.unsupported': 'Der Tageditor kann {ext}-Dateien nicht bearbeiten (nur FLAC, MP3, M4A/MP4 und DSF)',
   'tag.nothingChanged': 'Nichts geändert',
   'tag.readFailed': 'Lesen fehlgeschlagen',
   'tag.readingProgress': 'Tags lesen… {done} von {total}',

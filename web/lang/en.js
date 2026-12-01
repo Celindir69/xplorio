@@ -1698,6 +1698,7 @@ langRegister('en', 'English', {
   'tag.noFiles': 'No files',
   'tag.noLocalTracks': 'No local tracks found',
   'tag.noTagsReadable': 'No readable tags',
+  'tag.unsupported': 'The tag editor cannot edit {ext} files (only FLAC, MP3, M4A/MP4 and DSF)',
   'tag.nothingChanged': 'Nothing changed',
   'tag.readFailed': 'Read failed',
   'tag.readingProgress': 'Reading tags… {done} of {total}',

@@ -15,6 +15,10 @@ var duplicates = require('./duplicates.js');
 var writeAtomic = require('./atomic.js').writeAtomic;
 
 var NAME = '.mpdignore';
+/* the Mac's AppleDouble files ("._01 Title.flac", written next to every file on exFAT/FAT/SMB drives): no music, but with
+   the ending of one, so MPD lists them and reading their tags fails. Xplorio puts this line into the .mpdignore of every
+   drive folder (tag service at the start); it applies to all folders below */
+var MAC_LINE = '._*';
 
 /* the line for an entry: its name, with *, ?, [, ], \ and a leading # or space (and a trailing space) as "?" */
 function lineFor(name) {
@@ -101,6 +105,15 @@ function hiddenBy(root, rel) {
   return null;
 }
 
+/* text of a .mpdignore -> with MAC_LINE added, or null if it is already there */
+function macLine(text) {
+  text = String(text || '');
+  if (patterns(text).indexOf(MAC_LINE) >= 0) return null;
+  return text + (text && !/\n$/.test(text) ? '\n' : '') + MAC_LINE + '\n';
+}
+/* "USB/x/._01.flac" -> true: an AppleDouble file of the Mac */
+function isMacJunk(rel) { return path.basename(String(rel)).slice(0, 2) === '._'; }
+
 /* a folder listing of fileops.list: every entry hidden from the library gets hidden: {dir, pattern, own}; the folder itself,
    if it lies inside a hidden folder (or is one): l.hidden = {path, dir, pattern, own} */
 function mark(root, l) {
@@ -163,10 +176,11 @@ function unhide(root, items) {
   return {ok: true, done: done, still: still};
 }
 
-/* one line of the .mpdignore in folder dir removed (overview). Never the trash's line (also its names of earlier versions) -> {ok, dir} */
+/* one line of the .mpdignore in folder dir removed (overview). Never the trash's line (also its names of earlier versions)
+   nor MAC_LINE -> {ok, dir} */
 function removeLine(root, dir, pattern) {
   dir = String(dir || ''); pattern = String(pattern || '').trim();
-  if (!pattern || duplicates.isTrash(pattern)) return {ok: false, error: 'bad pattern'};
+  if (!pattern || duplicates.isTrash(pattern) || pattern === MAC_LINE) return {ok: false, error: 'bad pattern'};
   var p = fileops.check(root, dir, false, false);
   if (!p) return {ok: false, error: 'not found'};
   var changed = edit(p.full, function(lines){
@@ -177,7 +191,7 @@ function removeLine(root, dir, pattern) {
 }
 
 /* all .mpdignore files below the drives (not in hidden folders, not in the trash), with find (fast, reads no file).
-   cb({ok, files: [{dir, lines: [{pattern, trash}]}], partial}) ; partial: the search took too long and stopped */
+   cb({ok, files: [{dir, lines: [{pattern, trash, mac}]}], partial}) ; mac: MAC_LINE, not shown either; partial: the search took too long and stopped */
 function findAll(root, opts, cb) {
   if (typeof opts === 'function') { cb = opts; opts = {}; }
   var starts = ['INTERNAL', 'USB', 'NAS'].filter(function(r){ try { return fs.statSync(path.join(root, r)).isDirectory(); } catch (e) { return false; } });
@@ -190,7 +204,7 @@ function findAll(root, opts, cb) {
     var rootReal = path.resolve(root);
     var files = String(out || '').split('\n').filter(Boolean).map(function(f){
       var dir = path.relative(rootReal, path.dirname(f)).split(path.sep).join('/');
-      var lines = readPatterns(path.dirname(f)).map(function(pt){ return {pattern: pt, trash: duplicates.isTrash(pt)}; });
+      var lines = readPatterns(path.dirname(f)).map(function(pt){ return {pattern: pt, trash: duplicates.isTrash(pt), mac: pt === MAC_LINE}; });
       return {dir: dir, lines: lines};
     }).filter(function(x){ return x.lines.length && x.dir && !x.dir.split('/').some(function(part){ return part.charAt(0) === '.' || duplicates.isTrash(part); }); });
     files.sort(function(a, b){ return a.dir.localeCompare(b.dir, undefined, {numeric: true, sensitivity: 'base'}); });
@@ -207,5 +221,5 @@ function scanAfterUnhide(done) {
   return done.map(function(d){ return d.path; }).filter(function(d, i, all){ return all.indexOf(d) === i; });
 }
 
-module.exports = {NAME: NAME, lineFor: lineFor, match: match, patterns: patterns, hiddenBy: hiddenBy, mark: mark, hide: hide,
+module.exports = {NAME: NAME, MAC_LINE: MAC_LINE, macLine: macLine, isMacJunk: isMacJunk, lineFor: lineFor, match: match, patterns: patterns, hiddenBy: hiddenBy, mark: mark, hide: hide,
   unhide: unhide, removeLine: removeLine, findAll: findAll, scanAfterHide: scanAfterHide, scanAfterUnhide: scanAfterUnhide};

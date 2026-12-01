@@ -75,7 +75,7 @@ function libPath(rel, minParts, noTrash) {
 function resolveUri(uri, extRe) {
   if (typeof uri !== 'string') return null;
   var rel = uri.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, '');
-  if (!(extRe || EXT_RE).test(rel)) return null;
+  if (!(extRe || EXT_RE).test(rel) || /(^|\/)\._[^\/]*$/.test(rel)) return null;   /* "._x.flac": the Mac's AppleDouble file */
   var p = libPath(rel, 2, false);
   return p && (p.missing ? {rel: rel, full: p.full, missing: true} : {rel: rel, full: p.full});
 }
@@ -943,12 +943,22 @@ function dupIgnore(drive) {
   try { writeAtomic(f, neu); ignoredCache = null; return true; }
   catch (e) { console.error('cannot write ' + f + ': ' + e.message); return false; }
 }
+/* .mpdignore in the drive folder gets "._*" (mpdignore.MAC_LINE): MPD leaves the Mac's AppleDouble files out. true if written now */
+function macIgnore(drive) {
+  var dir = path.join(MUSIC_ROOT, drive), f = path.join(dir, '.mpdignore'), text = '';
+  try { if (!fs.statSync(dir).isDirectory()) return false; } catch (e) { return false; }
+  try { text = fs.readFileSync(f, 'utf8'); } catch (e) { /* none yet */ }
+  var neu = mpdignore.macLine(text);
+  if (neu === null) return false;
+  try { writeAtomic(f, neu); ignoredCache = null; return true; }
+  catch (e) { console.error('cannot write ' + f + ': ' + e.message); return false; }
+}
 /* at the start: the folder of earlier versions (".duplicates", hidden on the Mac, then "Xplorio Duplicates") gets its
    current name ("Xplorio Trash"), and every such folder its .mpdignore line. MPD forgets the old path when exactly it is updated.
    On a place that is one drive (Mac, drives.js) the trash folders of its folders are gathered into the one of the drive */
 function dupMigrate() {
   function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
-  var forget = [];
+  var forget = [], macNew = [];
   drives.reset();
   try {
     var g = trash.gatherWhole(MUSIC_ROOT);
@@ -968,8 +978,20 @@ function dupMigrate() {
       catch (e) { console.error('cannot rename ' + old + ': ' + e.message); }
     });
     if (isDir(neu) && dupIgnore(d)) forget.push(d + '/' + duplicates.TRASH);
+    if (macIgnore(d)) macNew.push(d);
   });
-  if (forget.length) mpdForget(forget, function(){});
+  if (!macNew.length) { if (forget.length) mpdForget(forget, function(){}); return; }
+  /* "._*" new in a drive folder: MPD drops the files it already knows only when it reads that folder again (the whole drive,
+     MPD only compares dates there). Only for drives where MPD knows such files */
+  console.log('.mpdignore: "._*" added in ' + macNew.join(', '));
+  cp.execFile(MPC, ['-f', '%file%', 'search', 'filename', '/._'], {timeout: 60000, maxBuffer: 32 * 1024 * 1024}, function(e, out){
+    if (!e) String(out).split('\n').forEach(function(f){
+      if (!mpdignore.isMacJunk(f)) return;
+      var d = duplicates.driveOf(path.dirname(f));
+      if (macNew.indexOf(d) >= 0 && forget.indexOf(d) < 0) forget.push(d);
+    });
+    if (forget.length) mpdForget(forget, function(){});
+  });
 }
 function doDupMove(body, cb) {
   if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});

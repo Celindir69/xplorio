@@ -119,15 +119,29 @@ t('findAll: every .mpdignore below the drives, not in hidden folders or the tras
   mk(root, 'USB/S/Xplorio Trash/Old/.mpdignore', 'y\n');
   mk(root, 'USB/S/Mix/.mpdignore', '# only a comment\n');
   mk(root, 'INTERNAL/A/.mpdignore', '*.cue\n');
-  mk(root, 'USB/S/.mpdignore', 'Xplorio Trash\nXplorio Duplicates\n');
+  mk(root, 'USB/S/.mpdignore', 'Xplorio Trash\nXplorio Duplicates\n._*\n');
   ig.findAll(root, function(r){
     assert.ok(r.ok && !r.partial);
     assert.deepStrictEqual(r.files, [
-      {dir: 'INTERNAL/A', lines: [{pattern: '*.cue', trash: false}]},
-      {dir: 'USB/S', lines: [{pattern: 'Xplorio Trash', trash: true}, {pattern: 'Xplorio Duplicates', trash: true}]},
-      {dir: 'USB/S/Beatles', lines: [{pattern: 'Live', trash: false}]}]);
+      {dir: 'INTERNAL/A', lines: [{pattern: '*.cue', trash: false, mac: false}]},
+      {dir: 'USB/S', lines: [{pattern: 'Xplorio Trash', trash: true, mac: false}, {pattern: 'Xplorio Duplicates', trash: true, mac: false},
+        {pattern: '._*', trash: false, mac: true}]},
+      {dir: 'USB/S/Beatles', lines: [{pattern: 'Live', trash: false, mac: false}]}]);
     done();
   });
+});
+
+t('macLine: "._*" added once; it hides the Mac\'s AppleDouble files in all folders below, not the music', function(){
+  assert.strictEqual(ig.macLine(''), '._*\n');
+  assert.strictEqual(ig.macLine('Xplorio Trash'), 'Xplorio Trash\n._*\n');
+  assert.strictEqual(ig.macLine('Xplorio Trash\n  ._*  \n'), null);
+  var root = setup();
+  mk(root, 'USB/S/.mpdignore', ig.macLine('Xplorio Trash\n'));
+  mk(root, 'USB/S/Beatles/Help/._01 Help.flac');
+  assert.strictEqual(ig.hiddenBy(root, 'USB/S/Beatles/Help/._01 Help.flac').pattern, '._*');
+  assert.strictEqual(ig.hiddenBy(root, 'USB/S/Beatles/Help/01 Help.flac'), null);
+  assert.ok(ig.isMacJunk('USB/S/x/._01.flac') && !ig.isMacJunk('USB/S/x/01._a.flac') && !ig.isMacJunk('USB/S/._x/01.flac'));
+  assert.strictEqual(ig.removeLine(root, 'USB/S', '._*').ok, false, 'not removable in the overview');
 });
 
 (function next() {
