@@ -3411,9 +3411,19 @@ function doMpd(req, res, route) {
   if (req.method === 'GET' && (route === '/mpd/art' || route === '/mpd/albumart')) {
     var which = route === '/mpd/art' ? function(cb){ cb(null, String(query.file || '')); } : function(cb){ mpdlibrary.artFile(mpdPlayer.mpd, query, cb); };
     return which(function(e0, file){ if (e0) file = ''; mpdPlayer.art(file, function(e, img){
-      if (e) { res.writeHead(404, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=60'}); return res.end(); }
-      res.writeHead(200, {'Content-Type': img.mime, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=600'});
-      res.end(img.body);
+      function show(mime, body) {
+        res.writeHead(200, {'Content-Type': mime, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=600'});
+        res.end(body);
+      }
+      function none() { res.writeHead(404, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=60'}); res.end(); }
+      if (!e) return show(img.mime, img.body);
+      /* MPD has none (its build reads no pictures from this format, e.g. FLAC with the Windows mpd.exe): from the file via tags.py */
+      var p = file ? resolveUri(file) : null;
+      if (!p || p.missing) return none();
+      runPy({op: 'cover_get', path: p.full}, function(r){
+        if (!r.ok || !r.data) return none();
+        show(r.mime || 'image/jpeg', Buffer.from(r.data, 'base64'));
+      });
     }); });
   }
   if (req.method === 'GET' && route === '/mpd/events') {

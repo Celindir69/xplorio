@@ -49,9 +49,24 @@ $Node = (Get-Command node -ErrorAction SilentlyContinue)
 if (-not $Node) { Say 'Node.js fehlt. Bitte von https://nodejs.org die LTS-Version installieren und dieses Fenster neu starten.'; Read-Host 'Enter zum Beenden'; exit 1 }
 $Node = $Node.Source
 
+# --- Python (Tag-Editor, Cover aus den Dateien; tags.py bringt mutagen selbst mit) ---
+# Der Platzhalter von Windows (WindowsApps\python.exe) oeffnet nur den Microsoft Store und zaehlt nicht.
+$Py = ''
+foreach ($n in @('python', 'python3')) {
+  $c = Get-Command $n -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch '\\WindowsApps\\' } | Select-Object -First 1
+  if ($c) { $Py = $c.Source; break }
+}
+if (-not $Py -and (Get-Command py -ErrorAction SilentlyContinue)) {
+  try { $Py = (& py -3 -c 'import sys; print(sys.executable)' 2>$null | Select-Object -First 1).Trim() } catch { $Py = '' }
+}
+if ($Py) { $env:PYTHON = $Py; $env:XPLORIO_PYTHON = $Py }
+else { Say 'Hinweis: Python fehlt (Tag-Editor und Cover aus FLAC-Dateien gehen dann nicht). Installieren von https://www.python.org/downloads/ mit Haken bei "Add python.exe to PATH".' }
+
 # --- mpd.exe ---
 if (-not $Mpd) { $Mpd = Join-Path $Base 'mpd\mpd.exe' }
 if (-not (Test-Path $Mpd)) { Say "mpd.exe nicht gefunden: $Mpd`nBitte mpd.exe dorthin kopieren oder mit -Mpd angeben."; Read-Host 'Enter zum Beenden'; exit 1 }
+
+& $Mpd --version 2>&1 | Out-File -FilePath (Join-Path $Logs 'mpd-version.txt') -Encoding UTF8   # welche Formate diese mpd.exe kann
 
 # --- Musikordner: unter musik\USB verknuepft (Xplorio erwartet USB, INTERNAL oder NAS) ---
 $MusicFile = Join-Path $Base 'musikordner.txt'
