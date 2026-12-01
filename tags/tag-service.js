@@ -3512,6 +3512,17 @@ var macSettings = new macsettings.MacSettings({
   musicRoot: MUSIC_ROOT, configFile: path.join(APP_CONFIG_DIR, 'config.local.js'), keys: keys, essentiaFile: ESSENTIA_FILE,
   scan: function(cb){ drives.reset(); mpdPlayer.mpd(['update'], function(e){ if (!e) albumsAfterScan(0); cb(e); }); },
   choose: function(kind, cb){
+    if (process.platform === 'win32') {                   /* Windows: the system's folder or file dialog, in front of the browser */
+      var dlg = kind === 'file'
+        ? '$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = "essentia.jsonl|*.jsonl"; $ok = $d.ShowDialog($f); $r = $d.FileName'
+        : '$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "Musikordner"; $ok = $d.ShowDialog($f); $r = $d.SelectedPath';
+      var ps = 'Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding = [Text.Encoding]::UTF8; ' +
+        '$f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false}; ' + dlg +
+        '; if ($ok -eq [System.Windows.Forms.DialogResult]::OK) { $r }';
+      return cp.execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], {timeout: 300000}, function(e, out){
+        cb(e, e ? '' : String(out).trim());
+      });
+    }
     var what = kind === 'file' ? 'choose file with prompt "essentia.jsonl"' : 'choose folder with prompt "Musikordner"';
     cp.execFile('osascript', ['-e', 'POSIX path of (' + what + ')'], {timeout: 300000}, function(e, out){
       cb(e, e ? '' : String(out).trim().replace(/\/$/, '') || '');

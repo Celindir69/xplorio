@@ -43,6 +43,18 @@ var FIELDS = [
 ];
 
 function lstat(p) { try { return fs.lstatSync(p); } catch (e) { return null; } }
+var WIN = process.platform === 'win32';
+/* an absolute path of this system ("/Users/…" on the Mac, "C:\\Users\\…" on Windows), without trailing separators */
+function absPath(p) {
+  p = String(p || '').trim();
+  if (WIN) { p = p.replace(/^"(.*)"$/, '$1').replace(/[\\/]+$/, ''); if (/^[A-Za-z]:$/.test(p)) p += '\\'; }
+  else p = p.replace(/\/+$/, '');
+  return p && p.indexOf('\0') < 0 && path.isAbsolute(p) && (WIN || p.charAt(0) === '/') ? p : '';
+}
+/* same folder? (Windows ignores case) */
+function samePath(a, b) { a = path.resolve(a); b = path.resolve(b); return WIN ? a.toLowerCase() === b.toLowerCase() : a === b; }
+/* link to a folder: on Windows a junction (needs no administrator rights) */
+function linkDir(target, p) { fs.symlinkSync(target, p, WIN ? 'junction' : undefined); }
 function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
 function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
 function readText(p) { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return ''; } }
@@ -81,28 +93,30 @@ MacSettings.prototype.music = function() {
 MacSettings.prototype.musicAdd = function(slot, dir) {
   var root = this.o.musicRoot;
   if (SLOTS.indexOf(slot) < 0) return {error: 'slot'};
-  dir = String(dir || '').trim().replace(/\/+$/, '');
-  if (!dir || dir.charAt(0) !== '/' || dir.indexOf('\0') >= 0 || !isDir(dir)) return {error: 'path'};
+  dir = absPath(dir);
+  if (!dir || !isDir(dir)) return {error: 'path'};
   var real = fs.realpathSync(dir), rootReal = isDir(root) ? fs.realpathSync(root) : root;
-  if (real === rootReal || rootReal.indexOf(real + '/') === 0 || real.indexOf(rootReal + '/') === 0) return {error: 'inside'};
-  if (this.music().some(function(m){ return m.link && m.target === dir; })) return {error: 'exists'};
+  if (WIN) { real = real.toLowerCase(); rootReal = rootReal.toLowerCase(); }
+  if (real === rootReal || rootReal.indexOf(real.replace(/[\\/]$/, '') + path.sep) === 0 || real.indexOf(rootReal + path.sep) === 0) return {error: 'inside'};
+  if (this.music().some(function(m){ return m.link && samePath(m.target, dir); })) return {error: 'exists'};
   try { fs.mkdirSync(root, {recursive: true}); } catch (e) { /* exists */ }
   var p = path.join(root, slot), st = lstat(p);
-  if (!st) { fs.symlinkSync(dir, p); return {ok: true, rel: slot}; }
+  if (!st) { linkDir(dir, p); return {ok: true, rel: slot}; }
+  if (WIN) return {error: 'taken'};                        /* Windows: one folder per place (the tag service only follows the place itself) */
   if (st.isSymbolicLink()) {                               /* the place is one folder already: make it a folder of links */
     var old = fs.readlinkSync(p), oldName = linkName(p, path.basename(old));
     fs.unlinkSync(p);
     fs.mkdirSync(p);
-    fs.symlinkSync(old, path.join(p, oldName));
+    linkDir(old, path.join(p, oldName));
     st = lstat(p);
   }
   if (!st.isDirectory()) return {error: 'slot'};
-  var name = linkName(p, path.basename(dir) || 'Musik');
-  fs.symlinkSync(dir, path.join(p, name));
+  var name = linkName(p, path.basename(dir) || (WIN ? dir.charAt(0) : '') || 'Musik');
+  linkDir(dir, path.join(p, name));
   return {ok: true, rel: slot + '/' + name};
 };
 function linkName(dir, base) {
-  base = String(base).replace(/[\/\0]/g, '_') || 'Musik';
+  base = String(base).replace(/[\/\\:*?"<>|\0]/g, '_') || 'Musik';
   var n = base, i = 2;
   while (lstat(path.join(dir, n))) n = base + ' ' + i++;
   return n;
@@ -132,7 +146,8 @@ MacSettings.prototype.essentia = function() {
 MacSettings.prototype.essentiaLink = function(file) {
   file = String(file || '').trim();
   var f = this.o.essentiaFile;
-  if (!file || file.charAt(0) !== '/' || !/\.jsonl$/i.test(file) || !isFile(file)) return {error: 'path'};
+  file = absPath(file);
+  if (!file || !/\.jsonl$/i.test(file) || !isFile(file)) return {error: 'path'};
   if (fs.realpathSync(file) === (lstat(f) && isFile(f) ? fs.realpathSync(f) : '')) return {ok: true};
   try { fs.mkdirSync(path.dirname(f), {recursive: true}); } catch (e) { /* exists */ }
   var st = lstat(f);
@@ -218,7 +233,7 @@ MacSettings.prototype.read = function(cfg) {
   var k = this.o.keys.lastfm();
   var es = this.essentia();
   if (this.o.essentiaStatus) { try { es.tracks = this.o.essentiaStatus().tracks || 0; } catch (e) { es.tracks = 0; } }
-  return {ok: true, mac: process.platform === 'darwin', musicRoot: this.o.musicRoot, music: this.music(), essentia: es,
+  return {ok: true, mac: process.platform === 'darwin', choose: process.platform === 'darwin' || WIN, musicRoot: this.o.musicRoot, music: this.music(), essentia: es,
           lastfm: {key: !!k.key, secret: !!k.secret, rejected: !!(this.o.lastfmRejected && this.o.lastfmRejected())},
           listenbrainz: !!(this.o.keys.listenbrainz && this.o.keys.listenbrainz()), discogs: !!(this.o.keys.discogs && this.o.keys.discogs()), settings: this.settings(cfg),
           rotelInputs: rotelInputs(cfg || {})};
