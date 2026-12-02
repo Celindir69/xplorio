@@ -18,6 +18,19 @@ t('fifo output with "VU" in its name, never another fifo (Snapcast)', function()
   assert.strictEqual(vu.find(newer, []).id, 0);                     /* newer MPD reports the plugin itself */
 });
 
+t('Windows: httpd output "VU" with the wave encoder, read over HTTP; not taken as the phone stream', function(){
+  var conf = 'audio_output {\n  type "wasapi"\n  name "Systemausgabe"\n}\n' +
+             'audio_output {\n  type "httpd"\n  name "VU"\n  encoder "wave"\n  bind_to_address "127.0.0.1"\n  port "8001"\n  format "44100:16:2"\n  enabled "no"\n}\n';
+  var lines = ['outputid: 0', 'outputname: Systemausgabe', 'outputenabled: 1', 'outputid: 1', 'outputname: VU', 'outputenabled: 0'];
+  var f = vu.find(remote.parseOutputs(lines), remote.confOutputs(conf));
+  assert.deepStrictEqual(f, {id: 1, enabled: false, name: 'VU', path: '', http: 8001, format: '44100:16:2'});
+  assert.strictEqual(vu.find(remote.parseOutputs(lines), remote.confOutputs(conf.replace('"wave"', '"lame"'))), null);   /* a real stream */
+  assert.strictEqual(remote.find(remote.parseOutputs(lines), remote.confOutputs(conf)), null);
+  var hdr = Buffer.concat([Buffer.from('RIFF\xff\xff\xff\xffWAVEfmt '), Buffer.alloc(20), Buffer.from('data'), Buffer.alloc(4), Buffer.from([1, 2, 3, 4])]);
+  assert.strictEqual(vu.wavData(hdr.slice(0, 20)), null);
+  assert.deepStrictEqual(hdr.slice(vu.wavData(hdr).skip), Buffer.from([1, 2, 3, 4]));
+});
+
 t('format: fixed rate, 16/24/32 bit, mono or stereo; otherwise not readable', function(){
   assert.deepStrictEqual(vu.parseFormat('44100:16:2'), {rate: 44100, bits: 16, channels: 2, bytes: 2});
   assert.deepStrictEqual(vu.parseFormat('48000:24:1'), {rate: 48000, bits: 24, channels: 1, bytes: 4});

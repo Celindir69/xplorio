@@ -300,3 +300,25 @@ t('stream to the phone: format read, rewritten in its block, offered by MPD\'s e
   assert.deepStrictEqual(ma.streamsOf('Encoder plugins:\n null lame\nArchive plugins: zzip'), ['mp3', 'mp3hq']);
   assert.deepStrictEqual(ma.streamsOf(''), []);
 });
+
+t('Windows: devices from the registry with their kind, wasapi outputs with "exclusive"', function(){
+  var j = JSON.stringify([
+    {name: 'Lautsprecher (Realtek(R) Audio)', hw: '{1}.HDAUDIO\\FUNC_01&VEN_10EC', ff: 1},
+    {name: null, desc: 'Lautsprecher', iface: 'FiiO K11', hw: '{1}.USB\\VID_2972&PID_0047', ff: 1},
+    {name: 'LG TV (NVIDIA High Definition Audio)', hw: '{1}.HDAUDIO\\FUNC_01&VEN_10DE', ff: 9},
+    {name: 'Kopfhörer (AirPods)', hw: '{2}.\\\\?\\BTHENUM#x'}]);
+  var devs = ma.parseDevices(ma.parseWinDevices(j));
+  assert.deepStrictEqual(devs.map(function(d){ return d.kind; }), ['builtin', 'usb', 'hdmi', 'bluetooth']);
+  assert.strictEqual(devs[1].name, 'Lautsprecher (FiiO K11)');
+  assert.deepStrictEqual(ma.parseWinDevices('').devices, []);
+  assert.strictEqual(ma.parseWinDevices(JSON.stringify({name: 'Einzeln (USB DAC)', hw: '{1}.USB\\x'})).devices.length, 1);
+  var conf = ma.writeConf('music_directory "x"\naudio_output {\n  type "wasapi"\n  name "Windows"\n  exclusive "no"\n}\n', devs,
+    {exclusive: true, device: 'Lautsprecher (FiiO K11)'}, 'wasapi');
+  var b = ma.blocks(conf);
+  assert.deepStrictEqual(b.map(function(x){ return x.type; }), ['wasapi', 'wasapi', 'wasapi', 'wasapi', 'wasapi']);
+  assert.ok(!b.some(function(x){ return x.name === 'Windows'; }));               /* the start script's output is replaced */
+  assert.deepStrictEqual(b.filter(function(x){ return x.hog; }).map(function(x){ return x.device; }), ['Lautsprecher (FiiO K11)']);
+  assert.ok(/\n  exclusive  "yes"\n/.test(conf) && !/hog_device/.test(conf));
+  var again = ma.writeConf(conf, devs, {}, 'wasapi');                            /* a new scan keeps exclusive per device */
+  assert.deepStrictEqual(ma.blocks(again).filter(function(x){ return x.hog; }).map(function(x){ return x.device; }), ['Lautsprecher (FiiO K11)']);
+});

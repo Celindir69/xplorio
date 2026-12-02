@@ -175,4 +175,30 @@ t('track: offline or empty gives null', function(){
   ]).then(function(r){ assert.deepStrictEqual(r, [null, null]); });
 });
 
+t('own Wikipedia link: desktop, mobile and index.php links are understood, other sites not', function(){
+  assert.deepStrictEqual(it.infoWikiParse('https://de.wikipedia.org/wiki/Airbag_(norwegische_Band)'),
+    {lang: 'de', title: 'Airbag_(norwegische_Band)', url: 'https://de.wikipedia.org/wiki/Airbag_(norwegische_Band)'});
+  assert.strictEqual(it.infoWikiParse(' de.m.wikipedia.org/wiki/Airbag_%28norwegische_Band%29#Geschichte').url, 'https://de.wikipedia.org/wiki/Airbag_(norwegische_Band)');
+  assert.strictEqual(it.infoWikiParse('https://en.wikipedia.org/w/index.php?title=Airbag+(Norwegian+band)&oldid=1').title, 'Airbag_(Norwegian_band)');
+  assert.strictEqual(it.infoWikiParse('https://de.wikipedia.org/wiki/AC/DC').title, 'AC/DC');
+  assert.strictEqual(it.infoWikiParse('https://example.com/wiki/Airbag'), null);
+  assert.strictEqual(it.infoWikiParse('Airbag'), null);
+  return Promise.resolve();
+});
+
+t('own Wikipedia link: exactly this article, even if it does not sound like music', function(){
+  var urls = [];
+  return it.infoWikiArticle(function(u){
+    urls.push(u);
+    if (/rest_v1\/page\/summary/.test(u)) return res({type: 'standard', title: 'Airbag (norwegische Band)', extract: 'Kurz.'});
+    return res({query: {pages: [{extract: 'Airbag ist eine Progressive-Rock-Band aus Oslo, gegründet 1994.\n== Diskografie ==\nAlben'}]}});
+  }, 'https://de.wikipedia.org/wiki/Airbag_(norwegische_Band)').then(function(r){
+    assert.ok(/^https:\/\/de\.wikipedia\.org\/api\/rest_v1\/page\/summary\/Airbag_\(norwegische_Band\)$/.test(urls[0]));
+    assert.ok(/titles=Airbag_\(norwegische_Band\)/.test(decodeURIComponent(urls[1])));
+    assert.strictEqual(r.own, true);
+    assert.strictEqual(r.value, 'Airbag ist eine Progressive-Rock-Band aus Oslo, gegründet 1994.\n\nQuelle: Wikipedia');
+    return it.infoWikiArticle(function(){ return res(null, false); }, 'https://de.wikipedia.org/wiki/Gibts_nicht');
+  }).then(function(r){ assert.strictEqual(r, null); });
+});
+
 Promise.all(pending).then(function(){ console.log(n + ' checks passed'); }, function(e){ console.error(e); process.exit(1); });

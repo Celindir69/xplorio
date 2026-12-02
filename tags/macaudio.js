@@ -22,6 +22,10 @@ var fs = require('fs');
 var BEGIN = '# ---- Xplorio: audio outputs (settings page; replaced on every device scan) ----';
 var END = '# ---- Xplorio: end of audio outputs ----';
 var SYSTEM = 'Systemausgabe';
+/* the sound output plugin: "osx" on the Mac, "wasapi" on Windows (Xplorio4Win; opts.type). Same idea on both: one output
+   per device plus the system output; "exclusive" is hog_device there and exclusive here */
+var SOUND_TYPES = /^(osx|wasapi)$/;
+function hogKey(type) { return type === 'wasapi' ? 'exclusive' : 'hog_device'; }
 var NO_HOG = /^(airplay|bluetooth)$/;          /* exclusive (hog_device) keeps these silent: macOS does not hand them over */
 /* MPD cannot open Bluetooth devices itself (OSStatus -10851): they play through "Systemausgabe", choosing one makes it the
    Mac's sound output (audiodevices set <uid>). Only with the helper's uid; without it they get an output like the others */
@@ -56,13 +60,42 @@ function parseDevices(json) {
   return out;
 }
 
+/* Windows: the active playback devices from the registry (MMDevices\Audio\Render), as PowerShell prints them
+   ([{name, desc, iface, hw, ff}] or one object) -> the same shape as audiodevices ({devices: [{name, transport, outputs}]}).
+   name: the friendly name WASAPI and MPD know ("Lautsprecher (FiiO K11)"); hw: the hardware behind it ("{1}.USB\VID_…",
+   "{1}.HDAUDIO\FUNC_01&VEN_10EC…", Bluetooth "…BTHENUM…"); ff: form factor (9 = HDMI/DisplayPort display) */
+var WIN_DEVICES = "$r = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render'; " +
+  "@(Get-ChildItem $r | ForEach-Object { if ((Get-ItemProperty $_.PSPath).DeviceState -ne 1) { return }; " +
+  "$p = Get-ItemProperty (Join-Path $_.PSPath 'Properties'); [pscustomobject]@{ " +
+  "name = $p.'{a45c254e-df1c-4efd-8020-67d146a850e0},14'; desc = $p.'{a45c254e-df1c-4efd-8020-67d146a850e0},2'; " +
+  "iface = $p.'{b3f8fa53-0004-438e-9003-51a46e139bfc},6'; hw = $p.'{b3f8fa53-0004-438e-9003-51a46e139bfc},2'; " +
+  "ff = $p.'{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},0' } }) | ConvertTo-Json -Compress";
+function parseWinDevices(json) {
+  var data = json;
+  if (typeof data === 'string') { try { data = JSON.parse(data || '[]'); } catch (e) { return {devices: []}; } }
+  if (data && !Array.isArray(data)) data = [data];
+  var out = [];
+  (data || []).forEach(function(d){
+    if (!d) return;
+    var name = String(d.name || '').trim() || (d.desc ? String(d.desc).trim() + (d.iface ? ' (' + String(d.iface).trim() + ')' : '') : '');
+    if (!name || out.some(function(o){ return o.name === name; })) return;
+    var hw = String(d.hw || ''), t = 'other';
+    if (/BTHENUM|BTHHFENUM|BTHLEDEVICE|bluetooth/i.test(hw)) t = 'bluetooth';
+    else if (+d.ff === 9 || /hdmi|displayport/i.test(name)) t = 'hdmi';
+    else if (/\bUSB\\/i.test(hw)) t = 'usb';
+    else if (/HDAUDIO\\|INTELAUDIO\\|ACPI\\/i.test(hw)) t = 'builtin';
+    out.push({name: name, transport: t, outputs: 1});
+  });
+  return {devices: out};
+}
+
 /* audio_output blocks of mpd.conf -> [{start, end, type, name, device}] (start/end: character positions) */
 function blocks(text) {
   var re = /^[ \t]*audio_output[ \t]*\{[^}]*\}[ \t]*\n?/gm, m, out = [];
   while ((m = re.exec(text))) {
     var b = m[0];
     function val(k) { var x = new RegExp('^\\s*' + k + '\\s+"((?:[^"\\\\]|\\\\.)*)"', 'm').exec(b); return x ? x[1].replace(/\\(.)/g, '$1') : ''; }
-    out.push({start: m.index, end: m.index + b.length, type: val('type'), name: val('name'), device: val('device'), hog: val('hog_device') === 'yes',
+    out.push({start: m.index, end: m.index + b.length, type: val('type'), name: val('name'), device: val('device'), hog: val('hog_device') === 'yes' || val('exclusive') === 'yes',
               mixer: val('mixer_type'), dop: val('dop') === 'yes'});
   }
   return out;
@@ -73,11 +106,13 @@ function q(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]
    opts: {exclusive, fixedVolume, dop, device} (or just exclusive as a boolean). Each of exclusive, fixedVolume, dop:
    true/false -> set (only for the device named in device, else for all), left out -> every device keeps its own */
 var PER_DEVICE = ['exclusive', 'fixedVolume', 'dop'];
-function writeConf(text, devices, opts) {
+function writeConf(text, devices, opts, type) {
   if (typeof opts !== 'object' || !opts) opts = {exclusive: !!opts};
+  type = type || 'osx';
+  var hk = hogKey(type), pad = '           '.slice(hk.length);
   var had = {};
   blocks(text).forEach(function(b){
-    if (b.type !== 'osx' || !b.device || had[b.device]) return;
+    if (!SOUND_TYPES.test(b.type) || !b.device || had[b.device]) return;
     had[b.device] = {exclusive: b.hog, fixedVolume: b.mixer === 'none', dop: b.dop};
   });
   function on(key, name) {
@@ -88,19 +123,19 @@ function writeConf(text, devices, opts) {
   var keep = '', pos = 0, i0 = text.indexOf(BEGIN), i1 = text.indexOf(END);
   if (i0 >= 0 && i1 > i0) text = text.slice(0, i0) + text.slice(i1 + END.length).replace(/^\n/, '');
   blocks(text).forEach(function(b){
-    if (b.type !== 'osx') return;
+    if (!SOUND_TYPES.test(b.type)) return;
     keep += text.slice(pos, b.start); pos = b.end;
   });
   keep += text.slice(pos);
   var names = [SYSTEM], lines = [BEGIN];
-  lines.push('audio_output {', '  type       "osx"', '  name       ' + q(SYSTEM), '  mixer_type "software"', '}');
+  lines.push('audio_output {', '  type       ' + q(type), '  name       ' + q(SYSTEM), '  mixer_type "software"', '}');
   (devices || []).forEach(function(d){
     if (viaSystem(d)) return;
     var name = d.name;
     while (names.indexOf(name) >= 0) name += ' ';
     names.push(name);
-    lines.push('audio_output {', '  type       "osx"', '  name       ' + q(name), '  device     ' + q(d.name));
-    if (on('exclusive', d.name) && !NO_HOG.test(d.kind)) lines.push('  hog_device "yes"');
+    lines.push('audio_output {', '  type       ' + q(type), '  name       ' + q(name), '  device     ' + q(d.name));
+    if (on('exclusive', d.name) && !NO_HOG.test(d.kind)) lines.push('  ' + hk + pad + '"yes"');
     if (on('dop', d.name) && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
     lines.push('  mixer_type ' + (on('fixedVolume', d.name) && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
   });
@@ -158,7 +193,7 @@ var STREAMS = {
 };
 var STREAM_KEYS = ['mp3', 'mp3hq', 'opus', 'flac'];
 var STREAM_SET = /^[ \t]*(encoder|bitrate|quality|compression|format)[ \t]+[^\n]*\n?/gm;
-function streamBlock(text) { return blocks(text).filter(function(b){ return b.type === 'httpd'; })[0] || null; }
+function streamBlock(text) { return blocks(text).filter(function(b){ return b.type === 'httpd' && !/vu/i.test(b.name); })[0] || null; }   /* not the VU feed (Windows) */
 /* the stream's format as one of STREAM_KEYS, '' = something else (set by hand), null = no stream output */
 function streamFormat(text) {
   var b = streamBlock(text);
@@ -225,7 +260,7 @@ MacAudio.prototype.status = function(cb) {
     if (err) return cb(err);
     var outs = parseOutputs(lists[0]).filter(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0];
-      return b ? b.type === 'osx' : o.plugin === 'osx';
+      return b ? SOUND_TYPES.test(b.type) : SOUND_TYPES.test(o.plugin);
     }).map(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0] || {};
       return {id: o.id, name: o.name.trim(), device: b.device || '', enabled: o.enabled, system: !b.device, hog: !!b.hog, fixed: b.mixer === 'none', dop: !!b.dop};
@@ -269,7 +304,7 @@ MacAudio.prototype.ampFor = function(amps, cb) {
     if (err) return cb(err);
     var out = parseOutputs(lists[0]).filter(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0];
-      return o.enabled && (b ? b.type === 'osx' : o.plugin === 'osx');
+      return o.enabled && (b ? SOUND_TYPES.test(b.type) : SOUND_TYPES.test(o.plugin));
     })[0];
     if (!out) return cb(null, on[0]);
     var name = out.name.trim();
@@ -355,7 +390,7 @@ MacAudio.prototype.watch = function(cb) {
   var self = this;
   cb = cb || function(){};
   if (this.busy || !this.o.listDevices) return cb(null, []);
-  var conf = blocks(this.conf()).filter(function(b){ return b.type === 'osx' && b.device; });
+  var conf = blocks(this.conf()).filter(function(b){ return SOUND_TYPES.test(b.type) && b.device; });
   if (!conf.length) return cb(null, []);
   this.o.listDevices(function(e, json){
     if (e) return cb(e);
@@ -417,7 +452,7 @@ MacAudio.prototype.scan = function(opts, cb) {
         var dev = devices.filter(function(d){ return d.name === opts.device && !viaSystem(d); })[0];
         if (!dev || (opts.dop && !DOP_KINDS.test(dev.kind)) || ((opts.exclusive || opts.fixedVolume) && NO_HOG.test(dev.kind))) return done(new Error('kind'));
       }
-      var neu = writeConf(text, devices, opts);
+      var neu = writeConf(text, devices, opts, self.o.type);
       if (neu !== text) {
         try { fs.writeFileSync(self.o.confFile + '.neu', neu); fs.renameSync(self.o.confFile + '.neu', self.o.confFile); }
         catch (e) { return done(e); }
@@ -437,4 +472,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};

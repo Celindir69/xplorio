@@ -360,7 +360,67 @@ function askTrack(artist, title) {
   }, function(){ return null; });                              /* timeout: do not cache, retry next time */
 }
 
+/* Wikipedia article chosen by hand per artist (tag service, wiki-links.json): the search sometimes finds the wrong one
+   ("Airbag": the Argentine instead of the Norwegian band). Remembered per artist while the page is open. */
+var wikiLinkCache = {};
+function wikiTags() { return typeof TAGS !== 'undefined' ? TAGS : ''; }
+function wikiLinkGet(artist) {
+  var k = String(artist || '').trim().toLowerCase();
+  if (!k || !wikiTags() || typeof infoWikiArticle !== 'function') return Promise.resolve('');
+  if (k in wikiLinkCache) return Promise.resolve(wikiLinkCache[k]);
+  return withTimeout(fetch(wikiTags() + '/wikilink?artist=' + encodeURIComponent(artist)).then(function(r){ return r.json(); }), 3000)
+    .then(function(j){ return (wikiLinkCache[k] = (j && j.ok && j.url) || ''); }, function(){ return ''; });
+}
+function wikiLinkSet(artist, u) {
+  return fetch(wikiTags() + '/wikilink', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'},
+                                          body: JSON.stringify({artist: artist, url: u})})
+    .then(function(r){ return r.json(); }).then(function(j){
+      if (j && j.ok) wikiLinkCache[String(artist).trim().toLowerCase()] = j.url || '';
+      return !!(j && j.ok);
+    }).catch(function(){ return false; });
+}
+
+/* small line under an artist text: "Wrong article?" (set a Wikipedia link) or, with an own link, "Reset";
+   done(res) gets the new text after a change. Nothing without the tag service. */
+function wikiFixLine(artist, res, done) {
+  if (!artist || !wikiTags() || typeof infoWikiParse !== 'function') return null;
+  var line = document.createElement('div');
+  line.className = 'wikiFix';
+  line.style.cssText = 'font-size:.8em;opacity:.6;padding:0 0 2vh;';
+  function act(label, fn) {
+    var a = document.createElement('a');
+    a.href = '#'; a.textContent = label; a.style.cssText = 'color:inherit;text-decoration:underline;margin-right:1em;';
+    a.addEventListener('click', function(ev){ ev.preventDefault(); ev.stopPropagation(); fn(); });
+    line.appendChild(a);
+  }
+  function reload() {
+    ask({mode: 'storyArtist', artist: artist}).then(function(r){ done(r); });
+  }
+  function choose() {
+    var cur = (res && res.own && wikiLinkCache[String(artist).trim().toLowerCase()]) || '';
+    var u = prompt(T('info.wikiAsk', {artist: artist}), cur);
+    if (u === null || !String(u).trim()) return;
+    var l = infoWikiParse(u);
+    if (!l) { alert(T('info.wikiBad')); return; }
+    wikiLinkSet(artist, l.url).then(function(ok){ if (ok) reload(); else alert(T('info.wikiFail')); });
+  }
+  if (res && res.own) {
+    act(T('info.wikiChange'), choose);
+    act(T('info.wikiReset'), function(){ wikiLinkSet(artist, '').then(function(ok){ if (ok) reload(); }); });
+  } else act(T('info.wikiWrong'), choose);
+  return line;
+}
+
 function ask(payload) {
+  if (payload.mode === 'storyArtist' && payload.artist && typeof infoWikiArticle === 'function')
+    return wikiLinkGet(payload.artist).then(function(u){
+      if (!u) return askAuto(payload);
+      return withTimeout(lastfmAccess().then(function(lf){ return infoWikiArticle(lf.fetch, u); }), 10000)
+        .catch(function(){ return null; }).then(function(res){ return res || askAuto(payload); });
+    });
+  return askAuto(payload);
+}
+function askAuto(payload) {
   var own = /^story/.test(payload.mode) && typeof infoFallback === 'function';
   if (own && volumioLang && volumioLang !== LANG)      /* Volumio delivers another language: fetch ourselves first */
     return askOwn(payload).then(function(res){ return res || askVolumio(payload); });

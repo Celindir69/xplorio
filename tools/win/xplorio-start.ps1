@@ -112,10 +112,27 @@ if ($item -and $item.LinkType -eq 'Junction' -and $item.Target -and ($item.Targe
 }
 if (-not $item) { New-Item -ItemType Junction -Path $Usb -Target (Resolve-Path $Music).Path | Out-Null; $Update = $true }
 
-# --- mpd.conf (bei jedem Start neu, damit -Exclusive und -Device wirken) ---
+# --- mpd.conf: bei jedem Start neu, damit -Exclusive und -Device wirken. Hat die Einstellungsseite die Ausgaenge
+#     uebernommen ("Geraete suchen", Markierung "Xplorio: audio outputs"), bleibt die Datei, wie sie ist ---
 $Conf = Join-Path $Base 'mpd.conf'
+$Managed = (Test-Path $Conf) -and ((Get-Content $Conf -Raw -Encoding UTF8) -match 'Xplorio: audio outputs')
+if ($Managed -and ($Device -or $Exclusive)) { Say 'Hinweis: Die Ausgaenge stellt jetzt die Einstellungsseite ein (Audio-Ausgabe); -Device und -Exclusive gelten nicht mehr.' }
 $dev = ''; if ($Device) { $dev = "  device          `"$Device`"`n" }
 $excl = 'no'; if ($Exclusive) { $excl = 'yes' }
+# VU-Meter und Spektrum: Windows kennt keinen fifo-Ausgang. Ein httpd-Ausgang mit dem wave-Encoder nur auf 127.0.0.1
+# liefert dieselben PCM-Daten; der Tag-Dienst schaltet ihn nur ein, solange jemand die Anzeige sieht
+$Vu = @"
+audio_output {
+  type            "httpd"
+  name            "VU"
+  encoder         "wave"
+  bind_to_address "127.0.0.1"
+  port            "8001"
+  format          "44100:16:2"
+  enabled         "no"
+  max_clients     "2"
+}
+"@
 $text = @"
 music_directory    "$(Fwd $Root)"
 db_file            "$(Fwd (Join-Path $Data 'db'))"
@@ -134,8 +151,12 @@ $dev  exclusive       "$excl"
   enumerate       "yes"
   mixer_type      "software"
 }
+$Vu
 "@
-[IO.File]::WriteAllText($Conf, $text, (New-Object Text.UTF8Encoding($false)))
+if (-not $Managed) { [IO.File]::WriteAllText($Conf, $text, (New-Object Text.UTF8Encoding($false))) }
+elseif ((Get-Content $Conf -Raw -Encoding UTF8) -notmatch 'name\s+"VU"') {     # aeltere Datei der Einstellungsseite: VU-Ausgang ergaenzen
+  [IO.File]::AppendAllText($Conf, "`n$Vu`n", (New-Object Text.UTF8Encoding($false)))
+}
 
 # --- Xplorio als MPD-Player (wie Xplorio4Mac) ---
 $Local = Join-Path $App 'web\config.local.js'
@@ -171,4 +192,8 @@ if ($ok) {
 Say ''
 Read-Host 'Enter beendet Xplorio'
 foreach ($p in $procs) { try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {} }
+$PidFile = Join-Path $Run 'pids.txt'                                     # dazu ein MPD, den die Einstellungen neu gestartet haben
+if (Test-Path $PidFile) {
+  foreach ($id in (Get-Content $PidFile)) { if ($id -match '^\d+$' -and [int]$id -ne $PID) { Stop-Process -Id ([int]$id) -Force -ErrorAction SilentlyContinue } }
+}
 Say 'Beendet.'

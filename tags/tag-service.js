@@ -254,7 +254,7 @@ function albumsAfterScan(n) {
     if (!err && st.updating_db && n < 1440) {          /* still reading (at most 2 hours) */
       albumAfterTimer = setTimeout(function(){ albumsAfterScan(n + 1); }, 5000);
     } else {
-      var wait = onMac() ? 3000 : ALBUMS_AFTER_SCAN_MS;            /* on the Mac there is no Volumio list to wait for */
+      var wait = onLocal() ? 3000 : ALBUMS_AFTER_SCAN_MS;            /* on the Mac there is no Volumio list to wait for */
       albumSoonUntil = Date.now() + wait + 5000;                   /* meanwhile Volumio rebuilds its own album list */
       albumAfterTimer = setTimeout(function(){ albumChecked = 0; albumsEnsure(null, true); }, wait);
     }
@@ -453,7 +453,7 @@ function fromWhere(body, req) {
 /* '' = allowed, 'auth' = wrong or missing password, 'pwneeded' = Mac without password, request from another device */
 function authFail(body) {
   if (adminAuth.isSet()) return adminAuth.check(body && body.token) ? '' : 'auth';
-  return onMac() && body && body._local === false ? 'pwneeded' : '';
+  return onLocal() && body && body._local === false ? 'pwneeded' : '';
 }
 
 var BATCH_RE = /^[a-z0-9]{6,16}$/;
@@ -2638,7 +2638,7 @@ function volumioPlugin(data, ms, cb) {
   req.end(body);
 }
 function withPreamp(r, cb) {
-  if (r && r.ok && onMac() && MAC_MPD_CONF) { r.missingPreamp = macaudio.missingPreamp(macAudio.conf()); r.missingPreamps = macaudio.PREAMPS; }
+  if (r && r.ok && (onMac() || onWin()) && MAC_MPD_CONF) { r.missingPreamp = macaudio.missingPreamp(macAudio.conf()); r.missingPreamps = macaudio.PREAMPS; }
   if (!r || !r.ok || !preampViaPlugin()) return cb(r);
   volumioPlugin({action: 'preamp'}, 5000, function(e, p){
     if (!e && p.ok && p.hook) { r.missingPreamp = p.missingPreamp; r.missingPreamps = p.missingPreamps; r.preampByHand = !!p.byHand; }
@@ -2650,7 +2650,7 @@ function doPlaybackGet(query, cb) {
 }
 function doPlaybackSet(body, cb) {
   if (!body || body.missingPreamp === undefined) return playCtl.set(body, function(c, r){ withPreamp(r, function(r2){ cb(c, r2); }); });
-  var mac = onMac() && MAC_MPD_CONF;
+  var mac = (onMac() || onWin()) && MAC_MPD_CONF;
   if (!mac && !preampViaPlugin()) return cb(400, {ok: false, error: 'conf'});
   var bad = authFail(body);
   if (bad) return cb(200, {ok: false, error: bad});
@@ -2804,6 +2804,7 @@ var adminpass = require('./adminpass.js'), adminAuth = new adminpass.Auth(DATA_D
 var macservices = require('./macservices.js'), macSvc = null, TAGS_STARTED = Date.now();
 function onMac() { return process.platform === 'darwin' && playerIsMpd(); }
 function onWin() { return process.platform === 'win32' && playerIsMpd(); }   /* Xplorio4Win (tools/win/xplorio-start.ps1) */
+function onLocal() { return onMac() || onWin(); }   /* Xplorio as a program on this computer, without Volumio */
 function services() {
   if (!onMac()) return svc;
   if (!macSvc) macSvc = new macservices.MacServices({
@@ -2826,7 +2827,7 @@ function doService(body, cb) {
 }
 /* POST /power {action: reboot|poweroff, token}: password only if one is set (Volumio itself never asks) */
 function doPower(body, cb) {
-  if (onMac()) return cb(400, {ok: false, error: 'not allowed'});   /* the Mac is not switched off from here */
+  if (onLocal()) return cb(400, {ok: false, error: 'not allowed'});   /* the Mac is not switched off from here */
   if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
   svc.power(String(body.action || ''), cb);
 }
@@ -2876,6 +2877,32 @@ function doOffsetSet(body, cb) {
   try { mkdirs(DATA_DIR); fs.writeFileSync(OFFSET_FILE + '.neu', JSON.stringify(all)); fs.renameSync(OFFSET_FILE + '.neu', OFFSET_FILE); }
   catch (e) { return cb(500, {ok: false, error: e.message}); }
   cb(200, {ok: true, ms: ms});
+}
+
+/* GET /wikilink?artist=… -> {ok, url}; POST /wikilink {artist, url}: the Wikipedia article chosen by hand for an artist
+   (when the search finds the wrong one, e.g. the Argentine instead of the Norwegian band "Airbag"); url '' removes it.
+   Shared by all devices in wiki-links.json, key: the artist name in lower case */
+var WIKILINK_FILE = path.join(DATA_DIR, 'wiki-links.json');
+var WIKILINK_MAX = 5000;
+var WIKILINK_RE = /^https:\/\/[a-z]{2,3}(-[a-z0-9]+)*\.wikipedia\.org\/wiki\/[^\s?#<>]+$/;
+function readWikiLinks() { try { return JSON.parse(fs.readFileSync(WIKILINK_FILE, 'utf8')) || {}; } catch (e) { return {}; } }
+function wikiKey(a) { return String(a || '').trim().toLowerCase(); }
+function doWikiLinkGet(query, cb) {
+  var key = wikiKey(query.artist);
+  if (!key || key.length > 300) return cb(400, {ok: false, error: 'artist missing'});
+  var all = readWikiLinks();
+  cb(200, {ok: true, url: Object.prototype.hasOwnProperty.call(all, key) ? String(all[key]) : ''});
+}
+function doWikiLinkSet(body, cb) {
+  var key = wikiKey(body.artist), u = String(body.url || '').trim();
+  if (!key || key.length > 300) return cb(400, {ok: false, error: 'artist missing'});
+  if (u && (u.length > 600 || !WIKILINK_RE.test(u))) return cb(400, {ok: false, error: 'no wikipedia link'});
+  var all = readWikiLinks();
+  if (u && !Object.prototype.hasOwnProperty.call(all, key) && Object.keys(all).length >= WIKILINK_MAX) return cb(400, {ok: false, error: 'too many links'});
+  if (u) all[key] = u; else delete all[key];
+  try { mkdirs(DATA_DIR); fs.writeFileSync(WIKILINK_FILE + '.neu', JSON.stringify(all)); fs.renameSync(WIKILINK_FILE + '.neu', WIKILINK_FILE); }
+  catch (e) { return cb(500, {ok: false, error: e.message}); }
+  cb(200, {ok: true, url: u});
 }
 
 /* ---------- Cover ---------- */
@@ -3232,7 +3259,7 @@ function vuState(cb) {
 function doVuStatus(cb) {
   vuState(function(err, f, fmt){
     if (err) return cb(200, {ok: false, error: err.message});
-    cb(200, {ok: true, available: !!(f && fmt && f.path), reason: !f ? 'none' : !fmt ? 'format' : !f.path ? 'path' : '', format: f ? f.format : ''});
+    cb(200, {ok: true, available: !!(f && fmt && (f.path || f.http)), reason: !f ? 'none' : !fmt ? 'format' : !(f.path || f.http) ? 'path' : '', format: f ? f.format : ''});
   });
 }
 function vuSwitch(f, on) {
@@ -3250,7 +3277,33 @@ function vuStart(f, fmt) {
   if (vuReader) return;
   var net = require('net');
   var rd = vuReader = {an: vumeter.analyzer(fmt), q: vumeter.pacer(VU_QUEUE), sock: null, retry: null, beat: 0};
+  function openHttp() {                                 /* Windows: MPD's httpd output with the wave encoder */
+    rd.retry = null;
+    if (vuReader !== rd) return;
+    var head = Buffer.alloc(0), found = false;
+    var req = require('http').get({host: '127.0.0.1', port: f.http, path: '/'}, function(res){
+      res.on('data', function(d){
+        if (!found) {
+          head = Buffer.concat([head, d]);
+          var w = vumeter.wavData(head);
+          if (!w) return;
+          found = true; d = head.slice(w.skip);
+        }
+        if (d.length) rd.q.add(rd.an.push(d));
+      });
+      res.on('end', again); res.on('error', again);
+    });
+    rd.sock = {destroy: function(){ try { req.abort(); } catch (e) { /* closed */ } }};
+    var done = false;
+    function again() {
+      if (done) return;
+      done = true;
+      if (vuReader === rd) rd.retry = setTimeout(openHttp, 1000);
+    }
+    req.on('error', again);
+  }
   function open() {
+    if (f.http) return openHttp();
     rd.retry = null;
     if (vuReader !== rd) return;
     var fd;
@@ -3284,7 +3337,7 @@ function vuStop() {
 }
 function doVu(req, res) {
   vuState(function(err, f, fmt){
-    if (err || !f || !fmt || !f.path) return send(res, 404, {ok: false, error: err ? err.message : 'no VU output in MPD'});
+    if (err || !f || !fmt || !(f.path || f.http)) return send(res, 404, {ok: false, error: err ? err.message : 'no VU output in MPD'});
     var h = guard.corsHeaders(res.xplorioOrigin);
     h['Content-Type'] = 'text/event-stream'; h['Cache-Control'] = 'no-cache, no-store'; h['X-Accel-Buffering'] = 'no';
     res.writeHead(200, h);
@@ -3307,7 +3360,7 @@ function doVu(req, res) {
 }
 setInterval(function(){                                  /* nobody watching, but the output is on (mpd.conf, MPD restarted): off */
   if (vuClients.length || Date.now() - vuLastClient < VU_GRACE_MS * 2) return;
-  if (!vuConf().some(function(c){ return c.type === 'fifo' && /vu/i.test(c.name); })) return;   /* no MPD connection otherwise */
+  if (!vuConf().some(function(c){ return (c.type === 'fifo' || c.type === 'httpd') && /vu/i.test(c.name); })) return;   /* no MPD connection otherwise */
   vuState(function(err, f){ if (!err && f && f.enabled) vuSwitch(f, false); });
 }, 60000).unref();
 
@@ -3543,9 +3596,13 @@ function mpdPing(tries, cb) {
   mpdPlayer.mpd(['ping'], function(e){ if (!e || tries <= 0) return cb(e); setTimeout(function(){ mpdPing(tries - 1, cb); }, 500); });
 }
 var macAudio = new macaudio.MacAudio({
-  mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF,
+  mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF, type: process.platform === 'win32' ? 'wasapi' : 'osx',
   devices: function(cb){
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
+    if (process.platform === 'win32') {                   /* Windows: active playback devices from the registry (WASAPI names) */
+      return cp.execFile('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ' + macaudio.WIN_DEVICES],
+        {timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true}, function(e, out){ cb(e, e ? '' : macaudio.parseWinDevices(String(out))); });
+    }
     if (process.platform !== 'darwin') return cb(new Error('nodevices'));
     var helper = path.join(__dirname, '..', 'mac', 'audiodevices');     /* Core Audio's own names: the ones MPD looks for */
     if (fs.existsSync(helper)) return cp.execFile(helper, [], {timeout: 15000}, function(e, out){ cb(e, out); });
@@ -3574,7 +3631,34 @@ var macAudio = new macaudio.MacAudio({
 function mpdDown(tries, cb) {
   mpdPlayer.mpd(['ping'], function(e){ if (e) return cb(true); if (tries <= 0) return cb(false); setTimeout(function(){ mpdDown(tries - 1, cb); }, 250); });
 }
+/* Windows (Xplorio4Win): MPD's "kill" command, if need be taskkill; start again hidden. The new PID goes into
+   run/pids.txt, which the start script stops on Enter and the update stops before replacing files */
+function mpdRestartWin(cb) {
+  var bin = process.env.MPD_BIN || 'mpd.exe', pids = process.env.XPLORIO_RUN ? path.join(process.env.XPLORIO_RUN, 'pids.txt') : '';
+  function start() {
+    try {
+      var ch = cp.spawn(bin, [MAC_MPD_CONF], {detached: true, stdio: 'ignore', windowsHide: true});
+      ch.on('error', function(e){ console.error('MPD restart failed: ' + e.message); });
+      ch.unref();
+      if (pids && ch.pid) { try { fs.appendFileSync(pids, ch.pid + '\r\n'); } catch (e) { /* the update then misses it */ } }
+    } catch (e) { console.error('MPD restart failed: ' + e.message); }
+    mpdPing(40, cb);
+  }
+  console.error('MPD: restarting for the changed mpd.conf');
+  mpdPlayer.mpd(['kill'], function(){
+    mpdDown(20, function(down){
+      if (down) return setTimeout(start, 500);
+      cp.execFile('taskkill', ['/IM', path.basename(bin), '/F'], {timeout: 10000, windowsHide: true}, function(){
+        mpdDown(20, function(down2){
+          if (!down2) { console.error('MPD restart failed: the running MPD did not stop'); return cb(new Error('restart')); }
+          setTimeout(start, 500);
+        });
+      });
+    });
+  });
+}
 function mpdRestart(cb) {
+  if (process.platform === 'win32') return mpdRestartWin(cb);
   var bin = process.env.MPD_BIN || 'mpd', pidFile = process.env.XPLORIO_RUN ? path.join(process.env.XPLORIO_RUN, 'mpd.pid') : '';
   function killByPid(done) {
     var pid = 0;
@@ -3617,7 +3701,7 @@ function doMacAudio(body, cb) {
     if (e) return cb(200, {ok: false, error: /^(busy|nodevices|output|conf|value|restart|kind)$/.test(e.message) ? 'audio.' + e.message : 'audio.mpd'});
     macAudio.status(function(e2, st){
       if (e2) return cb(200, {ok: false, error: 'audio.mpd'});
-      st.ok = true; st.done = body.action; st.canScan = !!MAC_MPD_CONF; if (extra) st.devices = extra.devices;
+      st.ok = true; st.done = body.action; st.canScan = !!MAC_MPD_CONF; st.win = process.platform === 'win32'; if (extra) st.devices = extra.devices;
       cb(200, st);
     });
   }
@@ -3650,7 +3734,7 @@ function doMacPassword(body, cb) {
   var pw = String(body.password || '').slice(0, 200);
   if (pw.length < adminpass.MIN_LEN) return cb(200, {ok: false, error: 'short'});
   // the first password can only be set on the Mac itself, or anyone on the network could take over
-  if (onMac() && !adminAuth.isSet() && body._local === false) return cb(200, {ok: false, error: 'pwneeded'});
+  if (onLocal() && !adminAuth.isSet() && body._local === false) return cb(200, {ok: false, error: 'pwneeded'});
   function set() {
     try { adminAuth.setPassword(pw); } catch (e) { return cb(200, {ok: false, error: 'fs'}); }
     adminAuth.login(pw, Date.now(), function(r){
@@ -3685,7 +3769,7 @@ function doMac(req, res, route) {
     if (vc.ROTEL === true) amps.rotel = vc.ROTEL_OUTPUTS || [];
     if (vc.MARANTZ === true) amps.marantz = vc.MARANTZ_OUTPUTS || [];
     var first = vc.ROTEL === true ? 'rotel' : vc.MARANTZ === true ? 'marantz' : null;
-    if (!onMac() || !MAC_MPD_CONF) return send(res, 200, {ok: true, amp: !!first, target: first});
+    if ((!onMac() && !onWin()) || !MAC_MPD_CONF) return send(res, 200, {ok: true, amp: !!first, target: first});
     return macAudio.ampFor(amps, function(e, t){ t = e ? first : t || null; send(res, 200, {ok: !e, amp: !!t, target: t}); });
   }
   if (route === '/mac/analysis') return doMacAnalysis(req, res);
@@ -3785,8 +3869,8 @@ function rgRunner() {
   return rgRun;
 }
 function doMacRsgain(req, res) {
-  if (!onMac()) return send(res, 200, {ok: false, available: false});
-  function state(extra) { var st = rgRunner().status(); st.available = true; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
+  if (!onLocal()) return send(res, 200, {ok: false, available: false});
+  function state(extra) { var st = rgRunner().status(); st.available = true; st.win = process.platform === 'win32'; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
   if (req.method === 'GET') return state();
   var data = '';
   req.setEncoding('utf8');
@@ -3815,7 +3899,7 @@ function doMacRsgain(req, res) {
     send(res, 400, {ok: false, error: 'unknown action'});
   });
 }
-setInterval(function(){ if (onMac()) rgRunner().tick(); }, 5 * 60 * 1000).unref();
+setInterval(function(){ if (onLocal()) rgRunner().tick(); }, 5 * 60 * 1000).unref();
 
 /* importing new music (musicimport.js): GET /mac/import = state of the current or last import;
    POST {action: 'start', source, rel (a music folder from the settings page), move, rsgain, analysis}, {action: 'dismiss'} */
@@ -3826,7 +3910,7 @@ function musicImport() {
   return musicImp;
 }
 function doMacImport(req, res) {
-  if (!onMac()) return send(res, 200, {ok: false, available: false});
+  if (!onLocal()) return send(res, 200, {ok: false, available: false});
   if (req.method === 'GET') return send(res, 200, musicImport().status());
   var data = '';
   req.setEncoding('utf8');
@@ -3890,7 +3974,7 @@ function macBody(req, res, cb) {
   });
 }
 function doMacBackup(req, res) {
-  if (!onMac()) return send(res, 200, {ok: false, available: false});
+  if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra) { var st = macBackup().status(); st.available = true; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
   if (req.method === 'GET') return state();
   macBody(req, res, function(body){
@@ -3903,7 +3987,7 @@ function doMacBackup(req, res) {
     send(res, 400, {ok: false, error: 'unknown action'});
   });
 }
-setInterval(function(){ if (onMac()) macBackup().tick(); }, 5 * 60 * 1000).unref();
+setInterval(function(){ if (onLocal()) macBackup().tick(); }, 5 * 60 * 1000).unref();
 
 /* updating Xplorio (macupdate.js, tools/mac/xplorio-update.sh): GET /mac/update = installed and newest version;
    POST {action: 'check'} asks GitHub again, {branch} chooses the branch ('' = default), {action: 'install'} starts the update (Xplorio quits and starts again) */
@@ -4135,6 +4219,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/services') return doServices(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/artistimage') return doArtistImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/lyricsoffset') return doOffsetGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/wikilink') return doWikiLinkGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodalbums') return doMoodAlbums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodmix')  return doMoodmix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodtags') return doMoodtags(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
@@ -4154,7 +4239,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
   if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
-  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
+  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;
   req.setEncoding('utf8');
   req.on('data', function(d){ data += d; if (data.length > MAX_BODY) { tooBig = true; req.destroy(); } });
@@ -4163,7 +4248,7 @@ function handle(req, res) {
     var body;
     try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
+    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
     try { fn(body || {}, function(c, o){ send(res, c, o); }); }
     catch (e) { console.error('request ' + route + ' failed: ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'}); }
   });

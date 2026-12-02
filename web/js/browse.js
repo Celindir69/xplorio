@@ -297,8 +297,19 @@ function backgroundFill(pane, e, seq, artist, album) {
     if (seq !== browseSeq) return;
     pane.removeChild(wait);
     var story = res[0] && res[0].kind === 'story' && res[0].value, credits = res[1] && res[1].kind === 'credits' && res[1].value;
-    if (!story && !credits) return pane.appendChild(browseNote(T('info.noContent')));
-    if (story) pane.appendChild(histEl('div', 'bgStory', story));
+    if (!story && !credits && album) return pane.appendChild(browseNote(T('info.noContent')));
+    var storyEl = (story || !album) ? pane.appendChild(histEl('div', 'bgStory', story || T('info.noContent'))) : null;
+    if (!album && typeof wikiFixLine === 'function') {          /* wrong Wikipedia article: choose the right one */
+      var fixDone = function(r){
+        if (seq !== browseSeq) return;
+        var txt = r && r.kind === 'story' && r.value;
+        if (storyEl) storyEl.textContent = txt || T('info.noContent');
+        var nf = wikiFixLine(artist, r, fixDone);
+        if (nf) pane.replaceChild(nf, fix); fix = nf;
+      };
+      var fix = wikiFixLine(artist, res[0], fixDone);
+      if (fix) pane.appendChild(fix);
+    }
     if (credits) {
       pane.appendChild(browseHeading(T('info.credits')));
       creditsRender(pane, credits);

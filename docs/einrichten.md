@@ -1367,9 +1367,22 @@ bit-perfect am USB-DAC), `-Device <Name>` (Ausgabegerät; die Namen stehen nach 
 (Verlauf, Bewertungen, Analyse), `musik\USB` (Verknüpfung zum Musikordner), `mpd.conf` (bei jedem Start neu
 geschrieben), `logs\` (`mpd.log`, `mpd-version.txt`, `tags-fehler.log`, `web-fehler.log`).
 
-**Bit-perfect:** mit `-Exclusive` und in den Windows-Soundeinstellungen beim DAC unter „Erweitert“ der Haken bei
-„Anwendungen haben alleinige Kontrolle über dieses Gerät“. WASAPI ist in Windows eingebaut, nichts zu installieren.
-In einer virtuellen Maschine geht exklusiv meist nicht.
+**Audio-Ausgabe:** Zahnrad → Einstellungen → „Audio-Ausgabe“ → „Geräte suchen“ trägt jedes aktive Wiedergabegerät von
+Windows (aus der Registry, mit dem Namen, den WASAPI kennt) als MPD-Ausgang ein, dazu „Systemausgabe“ (Windows-
+Standardgerät, geteilt). Exklusiv, Lautstärke am Verstärker und DoP pro Gerät wie auf dem Mac. Ab dann gehört die
+Ausgabe der Einstellungsseite: `mpd.conf` bleibt beim Start, wie sie ist, `-Device` und `-Exclusive` gelten nicht mehr.
+
+**Bit-perfect:** einen USB-DAC wählen und „Exklusiv“ einschalten (vorher: `-Exclusive`), dazu in den Windows-
+Soundeinstellungen beim DAC unter „Erweitert“ der Haken bei „Anwendungen haben alleinige Kontrolle über dieses Gerät“.
+WASAPI ist in Windows eingebaut, nichts zu installieren. In einer virtuellen Maschine geht exklusiv meist nicht.
+
+**VU-Meter und Spektrum:** Windows kennt keinen fifo-Ausgang. Das Startskript legt stattdessen einen httpd-Ausgang
+„VU“ mit dem wave-Encoder nur auf `127.0.0.1:8001` an; der Tag-Dienst liest dort dieselben PCM-Daten und schaltet ihn
+nur ein, solange jemand die Anzeige sieht. Er taucht nicht als Stream fürs Handy auf.
+
+**ReplayGain (rsgain), Import und Datensicherung** gehen wie auf dem Mac. rsgain: die Windows-ZIP von der
+[Release-Seite](https://github.com/complexlogic/rsgain/releases) nach `%LOCALAPPDATA%\Xplorio\rsgain\` entpacken (oder
+`rsgain.exe` im PATH).
 
 **Aktualisieren:** Zahnrad → Einstellungen → „Xplorio aktualisieren“ zeigt die installierte und die neueste Fassung auf
 GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio, ersetzt die Dateien im Xplorio-Ordner
@@ -1379,5 +1392,5 @@ Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Na
 unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS), USB belegt der Ordner aus `-Music`.
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
-speichern. Noch nicht unter Windows: Geräteliste in den Einstellungen (dafür `-Device`), VU-Meter und Spektrum, Import,
-ReplayGain-Lauf und Datensicherung aus den Einstellungen.
+speichern. Noch nicht unter Windows: Audio-Analyse (Essentia gibt es für Windows nicht, siehe
+[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)) und der Neustart der Dienste auf der Seite System.
