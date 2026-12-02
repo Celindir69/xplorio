@@ -1,7 +1,7 @@
 /* Who plays: Volumio (default) or MPD alone (APP_CONFIG.PLAYER = 'mpd', e.g. on a Mac with "brew install mpd").
    Playback and queue go only through `player`, so the rest of the app does not care which one it is:
      player.state() / player.queue()        -> Promise of Volumio's getState / getQueue answer ({queue: […]})
-     player.cmd('play'|'pause'|'toggle'|'stop'|'next'|'prev'), player.seek(sec), player.playAt(i)
+     player.cmd('play'|'pause'|'toggle'|'stop'|'next'|'prev'), player.seek(sec), player.playAt(i[, sec])
      player.add(items), player.clear(), player.replaceAndPlay(item[, viaSocket]) -> Promise
      player.remove(i), player.move(from, to), player.random(on), player.repeat({value, repeatSingle})
      player.volume(v), player.mute(on), player.connected(), player.on('state'|'connect', fn)
@@ -25,7 +25,10 @@ var playerVolumio = {
   queue: function(){ return fetch('/api/v1/getQueue').then(volumioJson); },
   cmd: function(c){ fetch('/api/v1/commands/?cmd=' + c).catch(function(){}); },
   seek: function(sec){ fetch('/api/v1/commands/?cmd=seek&position=' + sec).catch(function(){}); },
-  playAt: function(i){ socket.emit('play', {value: i}); },
+  playAt: function(i, sec){
+    socket.emit('play', {value: i});
+    if (sec > 0) setTimeout(function(){ fetch('/api/v1/commands/?cmd=seek&position=' + sec).catch(function(){}); }, 800);
+  },
   add: function(items){ socket.emit('addToQueue', items); },
   clear: function(){ socket.emit('clearQueue'); },
   replaceAndPlay: function(item, viaSocket){
@@ -95,7 +98,7 @@ function playerMpdMake() {
     queue: function(){ return get('/mpd/queue').then(function(j){ (j && j.queue || []).forEach(arts); return j; }); },
     cmd: function(c){ quiet({action: c}); },
     seek: function(sec){ quiet({action: 'seek', sec: Math.max(0, Math.floor(sec))}); },
-    playAt: function(i){ quiet({action: 'play', pos: i}); },
+    playAt: function(i, sec){ quiet(sec > 0 ? {action: 'play', pos: i, sec: sec} : {action: 'play', pos: i}); },
     add: function(items){ quiet({action: 'add', items: items || []}); },
     clear: function(){ quiet({action: 'clear'}); },
     replaceAndPlay: function(item){ return post({action: 'replace', items: [item]}); },

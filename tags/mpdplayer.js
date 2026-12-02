@@ -267,6 +267,8 @@ Player.prototype.command = function(body, cb) {
     case 'play': {
       var p = body.pos === undefined ? null : int(body.pos);
       if (p === -1) return cb(400, {ok: false, error: 'pos'});
+      var sec = body.sec === undefined ? 0 : int(body.sec);          /* with pos: start there at this second (one command) */
+      if (sec > 0 && p !== null) return run(['play ' + p, 'seek ' + p + ' ' + sec]);
       return run([p === null ? 'play' : 'play ' + p]);
     }
     case 'pause': return run(['pause 1']);
