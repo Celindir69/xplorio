@@ -64,7 +64,7 @@ function remoteApply(mode) {
   remoteIcon.style.display = '';
   remoteIcon.className = 'topBtn remoteIcon ' + mode + (away ? ' away' : '');
   remoteIcon.title = away ? T('remote.away') + ' · ' + T('remote.join') : T('remote.mode.' + mode) + ' · ' + T('remote.next');
-  if (mode === 'lokal' || !remoteListen) remoteStop();
+  if (mode === 'lokal' || !remoteListen) { remoteStop(); if (typeof tripStop === 'function') tripStop(); }
   else if (remoteWant) remoteStart();
   if (typeof rotelInputRepaint === 'function') rotelInputRepaint();   /* other input on the amplifier: matters only with the amplifier */
   /* only on the devices: the player's volume works on the amplifier output, which is off; the device's own buttons set it */
@@ -81,12 +81,15 @@ document.addEventListener('click', function(ev){              /* volume dimmed: 
 var REMOTE_FORMATS = {lame: 'MP3', shine: 'MP3', vorbis: 'Ogg Vorbis', opus: 'Opus', flac: 'FLAC', wave: 'WAV'};
 function remoteQuality() {
   if (!remotePlaying()) return null;
+  var tq = typeof tripQuality === 'function' && tripQuality();   /* whole tracks (trip.js) */
+  if (tq) return tq;
   var tech = [REMOTE_FORMATS[remoteEnc.encoder] || String(remoteEnc.encoder || 'MP3').toUpperCase()];
   if (remoteEnc.bitrate) tech.push(remoteEnc.bitrate + ' kbps');
   return {kind: 'stream', label: 'Stream', tech: tech};
 }
 function remoteQualityRepaint() { if (typeof qualityState !== 'undefined' && qualityState && typeof paintQuality === 'function') paintQuality(qualityState); }
 function remoteEncoder(r) {
+  if (r && typeof tripFf !== 'undefined') tripFf = r.ffmpeg !== false;   /* whole tracks converted only with ffmpeg (trip.js) */
   if (r && r.encoder && (r.encoder !== remoteEnc.encoder || (r.bitrate || 0) !== remoteEnc.bitrate)) {
     remoteEnc = {encoder: r.encoder, bitrate: r.bitrate || 0};
     remoteQualityRepaint();
@@ -160,6 +163,7 @@ window.addEventListener('online', function(){ remoteNetChange(); if (remotePlayi
 if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', remoteNetChange);
 
 function remoteStart(retry) {
+  if (typeof tripWants === 'function' && tripWants()) return;   /* whole tracks instead of the live stream (trip.js) */
   if (!remoteAudio) {
     remoteAudio = new Audio();
     remoteAudio.preload = 'auto';
@@ -208,6 +212,7 @@ function remoteCheck(now) {
 function remoteSync(st) {
   remoteWant = st.status === 'play' && Date.now() > remoteHold;
   remoteCheck(false);
+  if (typeof tripSync === 'function' && tripSync(st)) { remoteStop(); return; }   /* a track of the library as a whole (trip.js) */
   if (!remotePlaying()) return;
   if (remoteWant) remoteStart(); else remoteStop();
 }

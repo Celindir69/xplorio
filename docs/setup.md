@@ -797,6 +797,16 @@ Good to know:
 - The stream carries everything MPD plays: library, web radio, Qobuz and TIDAL through Volumio. Spotify Connect, AirPlay and Bluetooth bypass MPD and are missing.
 - The button switches MPD's outputs, not the plugin; its settings stay as they are.
 
+### On the go: whole tracks instead of the live stream
+The live stream only holds a few seconds, so a dead spot or a network change is soon heard. Under **Playback** (gear) → "Headphones button on the go" each device can choose **whole tracks**: original, or converted to 320, 192 or 128 kbit/s (MP3, needs ffmpeg on the player; saves mobile data). With "this device only" the device then fetches each track of the library from the tag service (`GET /track`) and loads it whole into memory, the next one in the queue ahead of time. A dead spot of a minute or two passes without a pause.
+
+- Everything is operated in Xplorio as usual: search, queue, mixes, play, pause, next and previous. MPD keeps running silently (only the stream output is on); the device follows its track, pause and time. If the device starts a track later (loading, dead spot), it sets MPD's time to its own, so the display and lyrics match. When a track ends, it plays the next from memory and tells the player.
+- Lock screen: title, artist, cover, and play, pause, next and previous.
+- Tracks from streaming services and web radio are not files; they stay on the live stream.
+- Formats the browser does not play itself (DSD, Ogg, APE, WavPack) are converted to MP3 320 kbit/s even with "original". At most three conversions run at once.
+- A short pause remains between tracks (no gapless playback in the browser). Loading whole albums onto the phone in advance is not reliable in the browser.
+- While a device plays like this, it checks in with the tag service every 30 s; the "three minutes without listeners → back to the system" safety then waits up to ten minutes.
+
 ## VU meter
 Two backlit needle meters show the level of the left and right channel.
 

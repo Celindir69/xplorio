@@ -1,0 +1,171 @@
+/* "On the go": whole tracks for the device (tags/trip.js, GET /track in the tag service, web/js/trip.js) */
+var assert = require('assert'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
+var trip = require('../tags/trip.js');
+var n = 0, pending = [];
+function t(name, fn) { var r = fn(); if (r && r.then) pending.push(r.then(function(){ n++; console.log('ok   ' + name); })); else { n++; console.log('ok   ' + name); } }
+
+t('plan: files the browser plays go as they are, others and bitrates through ffmpeg', function(){
+  assert.deepStrictEqual(trip.plan('/m/USB/a.flac', 'orig', 0), {direct: true});
+  assert.deepStrictEqual(trip.plan('/m/USB/a.m4a', 'orig', 0), {direct: true});
+  assert.deepStrictEqual(trip.plan('/m/USB/a.dsf', 'orig', 0), {kbps: 320});
+  assert.deepStrictEqual(trip.plan('/m/USB/a.flac', '192', 0), {kbps: 192});
+  assert.deepStrictEqual(trip.plan('/m/USB/a.flac', 'orig', 61), {kbps: 320});      /* from a second on: converted */
+  assert.deepStrictEqual(trip.plan('/m/USB/a.mp3', '999', 0), {direct: true});       /* unknown bitrate: original */
+  assert.strictEqual(trip.plan('/m/USB/cover.jpg', 'orig', 0), null);
+});
+
+t('ffmpeg arguments: start time, audio only, MP3 at 44.1 kHz to stdout', function(){
+  var a = trip.ffArgs('/m/x.flac', 192, 61.7);
+  assert.deepStrictEqual(a.slice(a.indexOf('-ss'), a.indexOf('-ss') + 4), ['-ss', '61', '-i', '/m/x.flac']);
+  assert.ok(a.join(' ').indexOf('-map 0:a:0 -vn -c:a libmp3lame -b:a 192k -ar 44100 -f mp3 pipe:1') >= 0);
+  assert.strictEqual(trip.ffArgs('/m/x.flac', 128, 0).indexOf('-ss'), -1);
+});
+
+t('ranges for files: whole, part, open end, suffix, beyond the end', function(){
+  assert.strictEqual(trip.fileRange(100, '', 'audio/flac').status, 200);
+  assert.strictEqual(trip.fileRange(100, '', 'audio/flac').headers['Content-Length'], '100');
+  var r = trip.fileRange(100, 'bytes=0-1', 'audio/flac');
+  assert.deepStrictEqual([r.status, r.start, r.end, r.headers['Content-Range']], [206, 0, 1, 'bytes 0-1/100']);
+  r = trip.fileRange(100, 'bytes=90-', 'audio/flac');
+  assert.deepStrictEqual([r.start, r.end, r.headers['Content-Length']], [90, 99, '10']);
+  r = trip.fileRange(100, 'bytes=-30', 'audio/flac');
+  assert.deepStrictEqual([r.start, r.end], [70, 99]);
+  assert.strictEqual(trip.fileRange(100, 'bytes=100-', 'audio/flac').status, 416);
+});
+
+/* ---------- GET /track in the tag service ---------- */
+var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trip-'));
+var music = path.join(dir, 'music');
+fs.mkdirSync(music); fs.mkdirSync(path.join(music, 'USB')); fs.mkdirSync(path.join(music, 'USB', 'Album'));
+var FLAC = Buffer.from('fLaC0123456789');
+fs.writeFileSync(path.join(music, 'USB', 'Album', '01 A.flac'), FLAC);
+fs.writeFileSync(path.join(music, 'USB', 'Album', 'notes.txt'), 'x');
+var ff = path.join(dir, 'ffmpeg');                           /* stand-in for ffmpeg: names its arguments as "MP3" */
+fs.writeFileSync(ff, '#!/bin/sh\nprintf "MP3 %s" "$*"\n'); fs.chmodSync(ff, 493);
+process.env.MUSIC_ROOT = music; process.env.FFMPEG = ff;
+process.env.APP_CONFIG_DIR = dir; process.env.TAGS_LOG = path.join(dir, 'data', 'changes.jsonl');
+var svc = require('../tags/tag-service.js').server;
+pending.push(new Promise(function(done){
+  svc.listen(0, function(){
+    function get(p, headers, cb) {
+      http.get({port: svc.address().port, path: p, headers: headers || {}}, function(res){
+        var d = []; res.on('data', function(c){ d.push(c); }); res.on('end', function(){ cb(res.statusCode, Buffer.concat(d), res.headers); });
+      });
+    }
+    var U = '/track?uri=' + encodeURIComponent('music-library/USB/Album/01 A.flac');
+    get(U + '&q=orig', null, function(c1, b1, h1){
+      t('/track: the file itself, as FLAC, with ranges', function(){
+        assert.strictEqual(c1, 200); assert.ok(b1.equals(FLAC));
+        assert.strictEqual(h1['content-type'], 'audio/flac'); assert.strictEqual(h1['accept-ranges'], 'bytes');
+      });
+      get(U + '&q=orig', {Range: 'bytes=4-7'}, function(c2, b2, h2){
+        t('/track: Safari\'s range requests', function(){
+          assert.strictEqual(c2, 206); assert.strictEqual(b2.toString(), '0123'); assert.strictEqual(h2['content-range'], 'bytes 4-7/14');
+        });
+        get(U + '&q=192&t=30', null, function(c3, b3, h3){
+          t('/track: converted by ffmpeg from the given second', function(){
+            assert.strictEqual(c3, 200); assert.strictEqual(h3['content-type'], 'audio/mpeg');
+            var s = b3.toString();
+            assert.ok(/^MP3 /.test(s) && s.indexOf('-ss 30 -i ' + path.join(music, 'USB', 'Album', '01 A.flac')) >= 0 && s.indexOf('-b:a 192k') >= 0, s);
+          });
+          get('/track?uri=' + encodeURIComponent('USB/../../etc/passwd.flac'), null, function(c4){
+            get('/track?uri=' + encodeURIComponent('USB/Album/notes.txt'), null, function(c5){
+              get('/track?uri=' + encodeURIComponent('USB/Album/02 B.flac'), null, function(c6){
+                t('/track: nothing outside the library, no other files, 404 for missing ones', function(){
+                  assert.strictEqual(c4, 400); assert.strictEqual(c5, 400); assert.strictEqual(c6, 404);
+                });
+                svc.close(); done();
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+}));
+
+/* ---------- web/js/trip.js in a browser stand-in ---------- */
+var SRC = fs.readFileSync(path.join(__dirname, '..', 'web', 'js', 'trip.js'), 'utf8');
+function load(q) {
+  var log = {cmd: [], seek: [], fetch: [], audios: []};
+  function Audio() {
+    var a = this, ls = {};
+    a.paused = true; a.currentTime = 0; a.duration = NaN; a.readyState = 4; a.src = '';
+    a.addEventListener = function(e, f){ (ls[e] = ls[e] || []).push(f); };
+    a.removeEventListener = function(){};
+    a.fire = function(e){ (ls[e] || []).forEach(function(f){ f(); }); };
+    a.play = function(){ a.paused = false; return Promise.resolve(); };
+    a.pause = function(){ a.paused = true; };
+    a.removeAttribute = function(){ a.src = ''; };
+    a.load = function(){};
+    log.audios.push(a);
+  }
+  var queue = [{uri: 'music-library/USB/A/1.flac', title: 'Eins'}, {uri: 'music-library/USB/A/2.flac', title: 'Zwei'}, {uri: 'tidal://song/9'}];
+  var ctx = {
+    TAGS: 'http://p:3002', remoteMode: 'remote', remoteListen: true, remoteHold: 0, remoteWant: false, curUri: '',
+    localStorage: {getItem: function(){ return q; }, setItem: function(){}, removeItem: function(){}},
+    Audio: Audio, navigator: {}, console: console, Promise: Promise, Math: Math, Date: Date, isFinite: isFinite,
+    URL: {createObjectURL: function(b){ return 'blob:' + b; }, revokeObjectURL: function(){}},
+    fetch: function(u){ log.fetch.push(u); return Promise.resolve({ok: true, blob: function(){ return Promise.resolve(u.replace(/.*uri=/, '')); }}); },
+    player: {cmd: function(c){ log.cmd.push(c); }, seek: function(s){ log.seek.push(s); }, queue: function(){ return Promise.resolve({queue: queue}); }},
+    withTimeout: function(p){ return p; }, setInterval: function(){}, setTimeout: function(){},
+    document: {hidden: false, addEventListener: function(){}}, showToast: function(){}, T: function(k){ return k; }, artUrl: function(a){ return a; }
+  };
+  vm.runInNewContext(SRC, ctx);
+  return {ctx: ctx, log: log};
+}
+function tick() { return new Promise(function(r){ setImmediate(r); }); }
+
+t('trip: off (live stream) or a streaming track: nothing here', function(){
+  var r = load('');
+  assert.strictEqual(r.ctx.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 0}), false);
+  r = load('192');
+  assert.strictEqual(r.ctx.tripSync({uri: 'tidal://song/9', status: 'play', position: 2, seek: 0}), false);
+  r.ctx.remoteMode = 'both';
+  assert.strictEqual(r.ctx.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 0}), false);
+});
+
+t('trip: plays the player\'s track from its time, fetches it whole, then the next; the player follows a late start', function(){
+  var r = load('192'), c = r.ctx;
+  assert.strictEqual(c.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 42000}), true);
+  var a = r.log.audios[0];
+  assert.strictEqual(a.src, 'http://p:3002/track?uri=USB%2FA%2F1.flac&q=192&t=42');
+  assert.strictEqual(a.paused, false);
+  return tick().then(tick).then(tick).then(function(){
+    assert.deepStrictEqual(r.log.fetch, ['http://p:3002/track?uri=USB%2FA%2F1.flac&q=192', 'http://p:3002/track?uri=USB%2FA%2F2.flac&q=192']);
+    /* sound only 10 s later: the player's time goes back to this device's */
+    c.tripMpd.at -= 10000;
+    a.currentTime = 1; a.fire('playing');
+    assert.deepStrictEqual(r.log.seek, [43]);
+    /* track over: the next from memory, the player is told */
+    c.tripMpd = {uri: 'music-library/USB/A/1.flac', pos: 0, seek: 200, status: 'play', at: Date.now()};
+    a.fire('ended');
+    assert.strictEqual(a.src, 'blob:USB%2FA%2F2.flac&q=192');
+    a.currentTime = 0; a.fire('playing');
+    assert.deepStrictEqual(r.log.cmd, ['next']);
+    /* the next state says so: nothing changes; the following one is no file -> stop here */
+    assert.strictEqual(c.tripSync({uri: 'music-library/USB/A/2.flac', status: 'play', position: 1, seek: 0}), true);
+    assert.strictEqual(a.src, 'blob:USB%2FA%2F2.flac&q=192');
+    assert.strictEqual(c.tripSync({uri: 'tidal://song/9', status: 'play', position: 2, seek: 0}), false);
+    assert.strictEqual(a.src, '');
+  });
+});
+
+t('trip: pause and play follow the player; original files are seekable without ffmpeg', function(){
+  var r = load('orig'), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 30000});
+  var a = r.log.audios[0];
+  assert.strictEqual(a.src, 'http://p:3002/track?uri=USB%2FA%2F1.flac&q=orig');
+  assert.strictEqual(a.currentTime, 30);
+  c.tripSync({uri: 'USB/A/1.flac', status: 'pause', position: 0, seek: 31000});
+  assert.strictEqual(a.paused, true);
+  assert.deepStrictEqual(r.log.cmd, []);                       /* own pause: not sent back to the player */
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 31000});
+  assert.strictEqual(a.paused, false);
+  /* someone moves the slider: this device follows */
+  c.tripSeekAt = 0;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 120000});
+  assert.strictEqual(a.currentTime, 120);
+});
+
+Promise.all(pending).then(function(){ console.log(n + ' tests'); }, function(e){ console.error(e); process.exit(1); });

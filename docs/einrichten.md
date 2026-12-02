@@ -1116,6 +1116,26 @@ Gut zu wissen:
   AirPlay und Bluetooth laufen an MPD vorbei und fehlen.
 - Der Knopf schaltet MPDs Ausgänge, nicht das Plugin; dessen Einstellungen bleiben unverändert.
 
+### Unterwegs: ganze Titel statt Live-Strom
+Der Live-Strom hält nur wenige Sekunden vor; ein Funkloch oder ein Netzwechsel ist deshalb schnell zu hören. Unter
+**Wiedergabe** (Zahnrad) → „Kopfhörer-Knopf unterwegs“ lässt sich pro Gerät **Ganze Titel** wählen: Original oder
+umgerechnet auf 320, 192 oder 128 kbit/s (MP3, braucht ffmpeg auf dem Player; spart mobile Daten). Bei „nur dieses
+Gerät“ holt das Gerät dann jeden Titel der Sammlung beim Tag-Dienst (`GET /track`) und lädt ihn ganz in den Speicher,
+den nächsten in der Warteschlange schon vorab. Ein Funkloch von ein, zwei Minuten überbrückt es so ohne Pause.
+
+- Bedient wird wie gewohnt in Xplorio: Suche, Warteschlange, Mixe, Abspielen, Pause, Weiter und Zurück. MPD läuft
+  dabei still weiter (nur der Stream-Ausgang ist an); das Gerät folgt dessen Titel, Pause und Zeit. Startet das Gerät
+  einen Titel später (Laden, Funkloch), stellt es MPDs Zeit auf seine eigene, damit Anzeige und Liedtext passen. Ist
+  ein Titel zu Ende, spielt es den nächsten aus dem Speicher und meldet das dem Player.
+- Sperrbildschirm: Titel, Interpret, Cover sowie Abspielen, Pause, Weiter und Zurück.
+- Titel von Streaming-Diensten und Webradio sind keine Dateien; für sie bleibt es beim Live-Strom.
+- Formate, die der Browser nicht selbst spielt (DSD, Ogg, APE, WavPack), rechnet der Player auch bei „Original“ in MP3
+  320 kbit/s um. Höchstens drei Umrechnungen laufen gleichzeitig.
+- Zwischen zwei Titeln bleibt eine kurze Pause (kein lückenloses Abspielen im Browser). Alben vorab ganz aufs Handy
+  laden geht im Browser nicht zuverlässig.
+- Solange ein Gerät so spielt, meldet es sich alle 30 s beim Tag-Dienst; der Schutz „drei Minuten ohne Zuhörer → zurück
+  auf die Anlage“ wartet dann bis zu zehn Minuten.
+
 ## VU-Meter
 Zwei hinterleuchtete Zeigerinstrumente zeigen den Pegel links und rechts an.
 
