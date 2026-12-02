@@ -1,6 +1,15 @@
-# Setting Up Xplorio on the Player
+# Setting Up Xplorio
 
-Xplorio is a Volumio plugin. It puts nothing under `/volumio`, so Volumio's check before a system update stays intact.
+Xplorio was first developed as a plugin for Volumio and has since become a standalone frontend for MPD. There are three
+ways to run it:
+- **Mac:** as a program of its own, Xplorio4Mac ([As a Mac program](#as-a-mac-program)).
+- **Windows 10 and 11:** Xplorio4Win, still being tested ([On Windows](#on-windows-test-phase)).
+- **Volumio:** as a plugin, described below.
+
+Linux without Volumio can be set up by hand ([Without Volumio: MPD only](#without-volumio-mpd-only)). Most sections
+below apply to all of them; what only applies with or without Volumio is noted there.
+
+As a plugin, Xplorio puts nothing under `/volumio`, so Volumio's check before a system update stays intact.
 The plugin serves the interface from its own web server on port 4040. The web server, Tag Service and Rotel bridge run as
 systemd services of their own (`xplorio-web`, `xplorio-tags`, `xplorio-rotel`), as Volumio asks of plugins: `install.sh`
 sets them up, the plugin starts them when it is switched on and stops them when it is switched off. What differs on
@@ -919,7 +928,7 @@ counting. Search, artist, album, genre and folder views and MPD playlists come f
 (`/mpd/browse`, `/mpd/search`, shaped like Volumio's answers). Own lists (favourite tracks, "My stations", smart
 playlists) live in the data folder, TIDAL signs in on its own.
 
-Only with the Mac program: the settings page (music folders, audio output, backup, update, audio analysis and so on);
+Only with the Mac program and on Windows: the settings page (music folders, audio output, backup, update, audio analysis and so on);
 set up by hand, these are set directly in `mpd.conf` and `config.local.js`. Not included: streaming services other than
 TIDAL (Qobuz, HIGHRESAUDIO, Spotify). With Volumio (the default) nothing changes.
 

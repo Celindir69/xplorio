@@ -33,10 +33,17 @@ function langStored() {
   try { return (typeof localStorage !== 'undefined' && localStorage.getItem('volumioLang')) || ''; } catch (e) { return ''; }
 }
 
+/* without Volumio (PLAYER 'mpd': Xplorio4Mac, Xplorio4Win) a text "<key>Mpd" replaces "<key>" where there is one */
+function langMpd() {
+  return typeof window !== 'undefined' && !!window.APP_CONFIG && String(window.APP_CONFIG.PLAYER || '').toLowerCase() === 'mpd';
+}
+
 /* text for the key; {name} is replaced from vars. If the entry is {one, other}, vars.n picks the form */
 function T(key, vars) {
-  var s;
-  [LANG, 'en', 'de'].some(function(c){ var x = LANG_TEXTS[c]; return x && (s = x[key]) !== undefined; });
+  var s, keys = langMpd() ? [key + 'Mpd', key] : [key];
+  keys.some(function(k){
+    return [LANG, 'en', 'de'].some(function(c){ var x = LANG_TEXTS[c]; return x && (s = x[k]) !== undefined; });
+  });
   if (s === undefined) return key;
   if (s && typeof s === 'object') s = vars && vars.n === 1 ? s.one : s.other;
   return !vars ? s : String(s).replace(/\{(\w+)\}/g, function(all, k){

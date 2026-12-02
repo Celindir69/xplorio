@@ -1,6 +1,15 @@
-# Xplorio auf dem Player einrichten
+# Xplorio einrichten
 
-Xplorio ist ein Volumio-Plugin. Es legt nichts unter `/volumio` ab, Volumios Prüfung vor einem System-Update bleibt also
+Xplorio wurde ursprünglich als Plugin für Volumio entwickelt und ist inzwischen ein eigenständiges Frontend für MPD.
+Es gibt drei Wege:
+- **Mac:** als eigenes Programm, Xplorio4Mac ([Als Mac-Programm](#als-mac-programm)).
+- **Windows 10 und 11:** Xplorio4Win, noch in der Testphase ([Unter Windows](#unter-windows-testphase)).
+- **Volumio:** als Plugin, wie im Folgenden beschrieben.
+
+Linux ohne Volumio lässt sich von Hand einrichten ([Ohne Volumio: nur MPD](#ohne-volumio-nur-mpd)). Die meisten
+Abschnitte unten gelten für alle Wege; was nur mit Volumio oder nur ohne gilt, steht jeweils dabei.
+
+Als Plugin legt Xplorio nichts unter `/volumio` ab, Volumios Prüfung vor einem System-Update bleibt also
 intakt. Das Plugin liefert die Oberfläche über einen eigenen Webserver auf Port 4040 aus. Webserver, Tag-Dienst und
 Rotel-Bridge laufen als eigene systemd-Dienste (`xplorio-web`, `xplorio-tags`, `xplorio-rotel`), wie Volumio es für Plugins
 vorgibt: `install.sh` richtet sie ein, das Plugin startet sie beim Einschalten und stoppt sie beim Ausschalten. Was unter
@@ -1258,7 +1267,7 @@ der Datei), der Verlauf zählt mit. Suche, Künstler-, Album-, Genre- und Ordner
 Tag-Dienst aus MPD (`/mpd/browse`, `/mpd/search`, in der Form von Volumios Antworten). Eigene Listen (Lieblingstitel,
 „Meine Sender“, Smart Playlists) liegen im Datenordner, TIDAL meldet sich selbst an.
 
-Nur mit dem Mac-Programm: die Einstellungsseite (Musikordner, Audio-Ausgabe, Sicherung, Update, Audioanalyse usw.); von
+Nur mit dem Mac-Programm und unter Windows: die Einstellungsseite (Musikordner, Audio-Ausgabe, Sicherung, Update, Audioanalyse usw.); von
 Hand eingerichtet stellt man diese Dinge direkt in `mpd.conf` und `config.local.js` ein. Nicht dabei sind
 Streamingdienste außer TIDAL (Qobuz, HIGHRESAUDIO, Spotify). Mit Volumio (Voreinstellung) ändert sich nichts.
 

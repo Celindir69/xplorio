@@ -1,15 +1,21 @@
 # Xplorio
 
-**Explorer für Volumio**: die eigene Musiksammlung (wieder) entdecken.
+**Explorer für MPD**: die eigene Musiksammlung (wieder) entdecken. Auf dem Mac, unter Windows und auf Volumio.
 
 [English version](README_EN.md) · [Was ist Xplorio?](docs/xplorio.md)
 
-Xplorio ist eine eigene Weboberfläche für Volumio, als Volumio-Plugin, und läuft ohne Build-Schritt direkt im Browser.
-Gebaut für einen Musical Fidelity MX-Stream (Volumio 2, Raspberry-Pi-CM3), erprobt auch auf Volumio 4 (Unterschiede siehe
-[Einrichtung](docs/einrichten.md#volumio-2)). Auf Volumio 3 vermutlich auch, wurde aber nicht getestet.
-Ohne Volumio steuert Xplorio auch einen MPD direkt: als **Xplorio4Mac**, ein eigenes Mac-Programm mit Einstellungsseite
-([Als Mac-Programm](docs/einrichten.md#als-mac-programm)), und als **Xplorio4Win** für Windows 10 und 11, noch in der Testphase
-([Unter Windows](docs/einrichten.md#unter-windows-testphase)).
+Xplorio ist eine eigene Weboberfläche für den Musikplayer MPD und läuft ohne Build-Schritt direkt im Browser.
+
+**Herkunft:** Xplorio wurde ursprünglich als Plugin für Volumio entwickelt, gebaut für einen Musical Fidelity MX-Stream
+(Volumio 2, Raspberry-Pi-CM3). Daraus ist inzwischen ein eigenständiges Frontend für MPD entstanden, das ohne Volumio auf
+dem Mac und unter Windows läuft:
+- **Xplorio4Mac:** ein eigenes Mac-Programm mit Einstellungsseite ([Als Mac-Programm](docs/einrichten.md#als-mac-programm)).
+- **Xplorio4Win:** für Windows 10 und 11, noch in der Testphase ([Unter Windows](docs/einrichten.md#unter-windows-testphase)).
+- **Volumio-Plugin:** weiterhin erhältlich, erprobt auf Volumio 2 und 4 (Unterschiede siehe
+  [Einrichtung](docs/einrichten.md#volumio-2)); auf Volumio 3 vermutlich auch, aber nicht getestet.
+- **Linux ohne Volumio:** geht von Hand, mit MPD, Node.js und Python, aber ohne fertiges Paket und ohne Einstellungsseite
+  ([Ohne Volumio: nur MPD](docs/einrichten.md#ohne-volumio-nur-mpd)).
+
 Zusätzlich zu den Dateien, die auf dem Player laufen, enthält dieses Repository nur Tests (`tests/`) und die Einrichtungs-Doku.
 
 <p align="center">

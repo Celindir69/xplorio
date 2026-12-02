@@ -2872,7 +2872,8 @@ var logs = require('./logs.js'), CRASH_LOG = path.join(DATA_DIR, 'crash.log'), l
    own log (log_file in its mpd.conf); mpd.log there only holds what MPD prints while starting */
 function macLogFiles() {
   if (!process.env.XPLORIO_RUN) return null;
-  var dir = process.env.XPLORIO_LOG || path.join(process.env.HOME || require('os').homedir(), 'Library', 'Logs', 'Xplorio');
+  var win = process.platform === 'win32' && process.env.XPLORIO_SUPPORT;   /* Xplorio4Win: logs\ next to its data */
+  var dir = process.env.XPLORIO_LOG || (win ? path.join(process.env.XPLORIO_SUPPORT, 'logs') : path.join(process.env.HOME || require('os').homedir(), 'Library', 'Logs', 'Xplorio'));
   var conf = process.env.MPD_CONF || '', own = '';
   if (conf) {
     try {
@@ -2880,7 +2881,7 @@ function macLogFiles() {
       if (m && m[1] !== 'syslog') own = m[1].replace(/^~(?=\/)/, process.env.HOME || '');
     } catch (e) { /* no mpd.conf: only the start output */ }
   }
-  return {web: path.join(dir, 'web.log'), mpd: own || path.join(dir, 'mpd.log'), mpdstart: own ? path.join(dir, 'mpd.log') : '', 'tag-service': path.join(dir, 'tags.log')};
+  return {web: path.join(dir, 'web.log'), mpd: own || path.join(dir, 'mpd.log'), mpdstart: win ? path.join(dir, 'mpd-start.log') : own ? path.join(dir, 'mpd.log') : '', 'tag-service': path.join(dir, 'tags.log')};
 }
 function doLogs(body, cb) {
   if (body.source && authFail(body)) return cb(200, {ok: false, error: authFail(body), sources: logReader.sources()});

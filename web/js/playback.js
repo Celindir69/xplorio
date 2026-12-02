@@ -136,19 +136,21 @@ function pbRender() {
   }
 
   /* Volumio's normalization: display only, change it in Volumio */
-  var nm = sysCard(T('pb.norm'), 'syWide');
-  var kv = histEl('div', 'syKv');
-  kv.appendChild(histEl('span', 'syK', T('pb.normState')));
-  kv.appendChild(histEl('span', 'syV', d.normalization === true ? T('pb.on') : d.normalization === false ? T('pb.off') : T('sys.none')));
-  nm.appendChild(kv);
-  nm.appendChild(histEl('div', 'syNote', T('pb.normNote')));
-  var link = histEl('div', 'sHint listLink pbLink', T('pb.normLink'));
-  link.addEventListener('click', function(){ openVolumio(); showVolumioPage(2); });
-  nm.appendChild(link);
-  grid.appendChild(nm);
+  if (player.kind !== 'mpd') {
+    var nm = sysCard(T('pb.norm'), 'syWide');
+    var kv = histEl('div', 'syKv');
+    kv.appendChild(histEl('span', 'syK', T('pb.normState')));
+    kv.appendChild(histEl('span', 'syV', d.normalization === true ? T('pb.on') : d.normalization === false ? T('pb.off') : T('sys.none')));
+    nm.appendChild(kv);
+    nm.appendChild(histEl('div', 'syNote', T('pb.normNote')));
+    var link = histEl('div', 'sHint listLink pbLink', T('pb.normLink'));
+    link.addEventListener('click', function(){ openVolumio(); showVolumioPage(2); });
+    nm.appendChild(link);
+    grid.appendChild(nm);
+  }
 
-  /* AutoDJ (state from its endpoint, autodj.js): better turn off the plugin's automatic mode when set here */
-  if (autodj.avail) {
+  /* AutoDJ plugin (state from its endpoint, autodj.js): better turn off its automatic mode when set here; the tag service's has none */
+  if (autodj.avail && player.kind !== 'mpd') {
     var ad = sysCard(T('pb.autodj'), 'syWide'), auto = [], known = autodj.replayGain !== null && autodj.crossfade !== null;
     if (autodj.replayGain) auto.push(T('pb.autodjRg'));
     if (autodj.crossfade) auto.push(T('pb.autodjXf', {s: autodj.crossfade}));

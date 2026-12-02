@@ -6,7 +6,7 @@ At some point it's there: a collection of thousands of albums, lovingly gathered
 coming back to the same twenty records. Not because the rest is worse, but because long lists from A to Z don't make
 you curious.
 
-**Xplorio** is a new interface for your Volumio player, made for exactly these collections. Instead of making you
+**Xplorio** is a new interface for your music player, made for exactly these collections. Instead of making you
 scroll through endless lists, it takes you on a journey of discovery through your own music.
 
 <p align="center">
@@ -97,7 +97,7 @@ detects energy, tempo and mood straight from the sound and makes the Mood Mix an
 ## At home everywhere
 
 On your phone in your hand, on the iPad as a stage next to the hi-fi, on the TV as a pure display with cover and
-lyrics. Light or dark, in English or German. And the familiar Volumio interface is always just a tap away.
+lyrics. Light or dark, in English or German. And if you use Volumio, its familiar interface is always just a tap away.
 
 <p align="center">
   <img src="bilder/en/display-desktop.jpg" width="720" alt="Display layout on the desktop">
@@ -105,9 +105,9 @@ lyrics. Light or dark, in English or German. And the familiar Volumio interface 
 
 ## Try it
 
-Xplorio runs on Volumio, was developed on a Musical Fidelity MX-Stream, and is free and open source.
-Without Volumio it is also available as a program of its own for the Mac (Xplorio4Mac) and, still being tested, for
-Windows (Xplorio4Win). How to get it onto your player or computer is described in the [setup guide](setup.md).
+Xplorio is free and open source. It started as a plugin for Volumio, developed on a Musical Fidelity MX-Stream, and
+has since grown into a standalone frontend for MPD: a program of its own for the Mac (Xplorio4Mac) and, still being
+tested, for Windows (Xplorio4Win). The Volumio plugin is still available. How to get it onto your player or computer is described in the [setup guide](setup.md).
 
 **Your collection is waiting. Start exploring.**
 

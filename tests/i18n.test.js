@@ -33,6 +33,23 @@ t('T: fallback language -> English -> German -> key, placeholders, singular/plur
   assert.strictEqual(i18n.T('p', {}), 'Hallo {name}');
 });
 
+t('T without Volumio (PLAYER mpd): "<key>Mpd" replaces "<key>" where there is one, in any language of the chain', function(){
+  i18n.langRegister('de', 'Deutsch', {'q': 'Ist Volumio erreichbar?', 'qMpd': 'Läuft MPD?', 'r': 'R-de'});
+  i18n.langRegister('en', 'English', {'q': 'Is Volumio reachable?', 'qMpd': 'Is MPD running?', 'r': 'R-en'});
+  i18n.setLang('en');
+  assert.strictEqual(i18n.T('q'), 'Is Volumio reachable?');
+  global.window = {APP_CONFIG: {PLAYER: 'mpd'}};
+  try {
+    assert.strictEqual(i18n.T('q'), 'Is MPD running?'); assert.strictEqual(i18n.T('r'), 'R-en');
+    i18n.setLang('fr'); assert.strictEqual(i18n.T('q'), 'Is MPD running?');
+  } finally { delete global.window; i18n.setLang('de', 'de-DE'); }
+});
+
+t('every "<key>Mpd" text has its "<key>"', function(){
+  var de = files.de.texts;
+  assert.deepStrictEqual(Object.keys(de).filter(function(k){ return /Mpd$/.test(k) && !(k.slice(0, -3) in de); }), []);
+});
+
 t('language files: de and en present, same keys, same placeholders and forms', function(){
   assert.ok(files.de && files.en, 'de.js and en.js');
   assert.strictEqual(files.de.c, 'de'); assert.strictEqual(files.en.c, 'en');

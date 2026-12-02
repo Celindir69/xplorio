@@ -88,7 +88,7 @@ function menuAbout() {
   lic.target = '_blank'; lic.rel = 'noopener'; lic.textContent = T('about.license');
   var more = document.createElement('div'); more.className = 'menuFine menuLink'; more.textContent = T('about.thirdParty');
   var list = document.createElement('div'); list.className = 'menuThird';
-  MENU_THIRD.forEach(function(x){
+  MENU_THIRD.map(function(x){ return x[1] === 'about.3.volumio' && player.kind === 'mpd' ? ['MPD', 'about.3.mpd'] : x; }).forEach(function(x){
     var row = document.createElement('div');
     var b = document.createElement('b'); b.textContent = x[0];
     row.appendChild(b); row.appendChild(document.createTextNode(' · ' + T(x[1])));
