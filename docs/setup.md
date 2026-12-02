@@ -1044,11 +1044,12 @@ Xplorio in the browser. Tested so far on Windows 11 (ARM) in a virtual machine.
    and copy to `%LOCALAPPDATA%\Xplorio\mpd\mpd.exe`. Not 0.25: that Windows build lacks FLAC and crashes on
    M4A files with an embedded cover.
 4. Download **Xplorio** as a ZIP from GitHub and unpack it, e.g. to `%LOCALAPPDATA%\Xplorio\xplorio-main`.
-5. In the `tools\win` folder run `xplorio-start.bat -Music "C:\Users\<name>\Music"` once. The music folder is
-   remembered and a desktop shortcut “Xplorio” with its icon appears; after that a double-click is enough.
-   If Windows asks about the firewall for Node.js: allow.
+5. In the `tools\win` folder double-click `xplorio-start.bat` once. A desktop shortcut “Xplorio” with its icon
+   appears; after that a double-click on it is enough. If Windows asks about the firewall for Node.js: allow.
+6. In Xplorio, add the music folder under gear → Settings → Music folders (e.g. `C:\Users\<name>\Music`).
 
-**Options** of `xplorio-start.bat`: `-Music <folder>`, `-Update` (rescan the music), `-Exclusive` (WASAPI exclusive,
+**Options** of `xplorio-start.bat`: `-Music <folder>` (link a music folder under USB right away, only needed without
+the settings page), `-Update` (rescan the music), `-Exclusive` (WASAPI exclusive,
 bit-perfect to a USB DAC), `-Device <name>` (output device; the names are in `mpd.log` after the first playback),
 `-Mpd <path>` (another mpd.exe), `-Desktop` (create the shortcut again). Enter in the window stops everything.
 
@@ -1082,7 +1083,7 @@ It does not show up as a stream for the phone.
 data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By hand:
 `powershell -ExecutionPolicy Bypass -File tools\win\xplorio-update.ps1 -Branch main`.
 **Music folders** can be added there too (a path like `C:\Users\<name>\Music` or “Choose …”); on Windows one folder
-per place (INTERNAL, USB, NAS), USB holds the folder from `-Music`.
+per place (INTERNAL, USB, NAS).
 
 **Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Audio analysis runs through WSL:
 there is no Essentia for Windows, but the Linux one runs in WSL. Install it once as described under audio analysis
