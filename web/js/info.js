@@ -231,6 +231,13 @@ if (!it.data || it.data.kind === 'story') {
   p.style.cssText = 'font-size:calc(4 * var(--vw));line-height:1.65;white-space:pre-wrap;padding-bottom:2vh;';
   p.textContent = it.data ? it.data.value : T('info.noContent');
   infoContent.appendChild(p);
+  if (img.className === 'infoImg artist' && typeof wikiFixLine === 'function') {   /* wrong Wikipedia article: choose the right one */
+    var fix = wikiFixLine(it.title, it.data, function(r){
+      it.data = r;
+      if (infoItems[infoIdx] === it) renderInfo(false);
+    });
+    if (fix) infoContent.appendChild(fix);
+  }
   return;
 }
 

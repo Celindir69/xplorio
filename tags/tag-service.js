@@ -2879,6 +2879,32 @@ function doOffsetSet(body, cb) {
   cb(200, {ok: true, ms: ms});
 }
 
+/* GET /wikilink?artist=… -> {ok, url}; POST /wikilink {artist, url}: the Wikipedia article chosen by hand for an artist
+   (when the search finds the wrong one, e.g. the Argentine instead of the Norwegian band "Airbag"); url '' removes it.
+   Shared by all devices in wiki-links.json, key: the artist name in lower case */
+var WIKILINK_FILE = path.join(DATA_DIR, 'wiki-links.json');
+var WIKILINK_MAX = 5000;
+var WIKILINK_RE = /^https:\/\/[a-z]{2,3}(-[a-z0-9]+)*\.wikipedia\.org\/wiki\/[^\s?#<>]+$/;
+function readWikiLinks() { try { return JSON.parse(fs.readFileSync(WIKILINK_FILE, 'utf8')) || {}; } catch (e) { return {}; } }
+function wikiKey(a) { return String(a || '').trim().toLowerCase(); }
+function doWikiLinkGet(query, cb) {
+  var key = wikiKey(query.artist);
+  if (!key || key.length > 300) return cb(400, {ok: false, error: 'artist missing'});
+  var all = readWikiLinks();
+  cb(200, {ok: true, url: Object.prototype.hasOwnProperty.call(all, key) ? String(all[key]) : ''});
+}
+function doWikiLinkSet(body, cb) {
+  var key = wikiKey(body.artist), u = String(body.url || '').trim();
+  if (!key || key.length > 300) return cb(400, {ok: false, error: 'artist missing'});
+  if (u && (u.length > 600 || !WIKILINK_RE.test(u))) return cb(400, {ok: false, error: 'no wikipedia link'});
+  var all = readWikiLinks();
+  if (u && !Object.prototype.hasOwnProperty.call(all, key) && Object.keys(all).length >= WIKILINK_MAX) return cb(400, {ok: false, error: 'too many links'});
+  if (u) all[key] = u; else delete all[key];
+  try { mkdirs(DATA_DIR); fs.writeFileSync(WIKILINK_FILE + '.neu', JSON.stringify(all)); fs.renameSync(WIKILINK_FILE + '.neu', WIKILINK_FILE); }
+  catch (e) { return cb(500, {ok: false, error: e.message}); }
+  cb(200, {ok: true, url: u});
+}
+
 /* ---------- Cover ---------- */
 
 function mkdirs(dir) {
@@ -4193,6 +4219,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/services') return doServices(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/artistimage') return doArtistImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/lyricsoffset') return doOffsetGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/wikilink') return doWikiLinkGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodalbums') return doMoodAlbums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodmix')  return doMoodmix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodtags') return doMoodtags(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
@@ -4212,7 +4239,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
   if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
-  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
+  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;
   req.setEncoding('utf8');
   req.on('data', function(d){ data += d; if (data.length > MAX_BODY) { tooBig = true; req.destroy(); } });
@@ -4221,7 +4248,7 @@ function handle(req, res) {
     var body;
     try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
+    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
     try { fn(body || {}, function(c, o){ send(res, c, o); }); }
     catch (e) { console.error('request ' + route + ' failed: ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'}); }
   });

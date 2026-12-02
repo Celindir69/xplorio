@@ -88,6 +88,37 @@ function infoWikipedia(fetchFn, artist, lang) {
   }).catch(function(){ return ''; });
 }
 
+/* own Wikipedia link for an artist (set by hand when the search finds the wrong article, e.g. "Airbag"):
+   "https://de.wikipedia.org/wiki/Airbag_(norwegische_Band)", also the mobile page (de.m.) and index.php?title=…
+   -> {lang, title, url} (title with underscores, url in canonical form) or null */
+function infoWikiParse(u) {
+  var m = /^\s*(?:https?:\/\/)?([a-z]{2,3}(?:-[a-z0-9]+)*)\.(?:m\.)?wikipedia\.org\/(?:wiki\/([^?#]+)|w\/index\.php\?(?:[^#]*&)?title=([^&#]+))/i.exec(String(u || ''));
+  if (!m) return null;
+  var title;
+  try { title = decodeURIComponent(m[2] || m[3].replace(/\+/g, ' ')); } catch (e) { return null; }
+  title = title.replace(/ /g, '_').replace(/^_+|_+$/g, '');
+  if (!title || title.length > 300 || /[<>\[\]{}|]/.test(title)) return null;
+  var lang = m[1].toLowerCase();
+  return {lang: lang, title: title, url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(title).replace(/%2F/g, '/').replace(/%3A/g, ':')};
+}
+
+/* the text of exactly this article (no check for music: the user chose it) -> {kind:'story', value, src, own:true} or null */
+function infoWikiArticle(fetchFn, link) {
+  var l = infoWikiParse(link && link.url || link);
+  if (!l) return Promise.resolve(null);
+  var base = 'https://' + l.lang + '.wikipedia.org/';
+  return Promise.resolve().then(function(){
+    return fetchFn(base + 'api/rest_v1/page/summary/' + encodeURIComponent(l.title));
+  }).then(function(r){ return r && r.ok ? r.json() : null; }).then(function(j){
+    var short = j && j.extract || '';
+    return infoWikiLong(fetchFn, base, j ? infoPageTitle(j) : l.title, short);
+  }).then(function(txt){
+    if (!txt) return null;
+    var srcText = typeof T === 'function' ? T('infotext.source', {src: 'Wikipedia'}) : 'Quelle: Wikipedia';
+    return {kind: 'story', value: txt + '\n\n' + srcText, src: 'Wikipedia', own: true};
+  }).catch(function(){ return null; });
+}
+
 /* ---------- Texts for single tracks (mostly singles): Last.fm track.getInfo, then the Wikipedia article on the song ---------- */
 
 /* strip additions that are not part of the song name: "(Remastered 2011)", "- Live", "[feat. X]" */
@@ -208,4 +239,4 @@ function infoFallback(fetchFn, key, mode, artist, album, lang) {
   });
 }
 
-if (typeof module !== 'undefined') module.exports = {infoClean: infoClean, infoFallback: infoFallback, infoTrack: infoTrack, infoSongName: infoSongName};
+if (typeof module !== 'undefined') module.exports = {infoWikiParse: infoWikiParse, infoWikiArticle: infoWikiArticle, infoClean: infoClean, infoFallback: infoFallback, infoTrack: infoTrack, infoSongName: infoSongName};
