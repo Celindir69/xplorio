@@ -21,7 +21,7 @@ function filesShown(rel) { return '/mnt/' + rel; }
 function filesClear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
 
 /* where the password is set: the plugin's page on Volumio, the settings page on the Mac */
-function filesNoPwKey() { return typeof player !== 'undefined' && player.kind === 'mpd' ? 'files.nopwMac' : 'files.nopw'; }
+function filesNoPwKey() { return 'files.nopw'; }   /* without Volumio: files.nopwMpd (i18n.js) */
 function filesError(r) {
   var e = (r && r.error) || '?';
   if (e === 'auth') return T('check.dup.auth');

@@ -1,11 +1,21 @@
 # Xplorio
 
-**Explorer for Volumio**: (re)discover your own music collection.
+**Explorer for MPD**: (re)discover your own music collection. On the Mac, on Windows and on Volumio.
 
 [Deutsche Fassung](README.md) · [What is Xplorio?](docs/xplorio_en.md)
 
-Xplorio is a custom web interface for Volumio, as a Volumio plugin, running directly in the browser without a build step.
-Built for a Musical Fidelity MX-Stream (Volumio 2, Raspberry Pi CM3), also tested on Volumio 4 (for differences, see [Setup](docs/setup.md#volumio-2)). It probably runs on Volumio 3 as well, but this has not been tested. Without Volumio, Xplorio also drives MPD directly: as **Xplorio4Mac**, a Mac program of its own with a settings page ([As a Mac program](docs/setup.md#as-a-mac-program)), and as **Xplorio4Win** for Windows 10 and 11, still being tested ([On Windows](docs/setup.md#on-windows-test-phase)). In addition to the files that run on the player, the repository only contains tests (`tests/`) and the setup documentation.
+Xplorio is a custom web interface for the music player MPD, running directly in the browser without a build step.
+
+**Origin:** Xplorio was first developed as a plugin for Volumio, built for a Musical Fidelity MX-Stream (Volumio 2,
+Raspberry Pi CM3). It has since grown into a standalone frontend for MPD that runs without Volumio on the Mac and on Windows:
+- **Xplorio4Mac:** a Mac program of its own with a settings page ([As a Mac program](docs/setup.md#as-a-mac-program)).
+- **Xplorio4Win:** for Windows 10 and 11, still being tested ([On Windows](docs/setup.md#on-windows-test-phase)).
+- **Volumio plugin:** still available, tested on Volumio 2 and 4 (for differences, see [Setup](docs/setup.md#volumio-2));
+  it probably runs on Volumio 3 as well, but this has not been tested.
+- **Linux without Volumio:** can be set up by hand with MPD, Node.js and Python, but without a ready-made package and
+  without the settings page ([Without Volumio: MPD only](docs/setup.md#without-volumio-mpd-only)).
+
+In addition to the files that run on the player, the repository only contains tests (`tests/`) and the setup documentation.
 
 <p align="center">
   <img src="docs/bilder/en/display-ipad.jpg" width="820" alt="display-layout on iPad: cover, albuminfo and synced Lyrics">

@@ -6,7 +6,7 @@ Irgendwann ist sie da: die Sammlung mit Tausenden Alben, liebevoll zusammengetra
 immer wieder bei denselben zwanzig Alben. Nicht, weil der Rest schlechter wäre, sondern weil lange Listen von A bis Z
 keine Lust auf Neues machen.
 
-**Xplorio** ist eine neue Oberfläche für deinen Volumio-Player, gemacht für genau diese Sammlungen. Statt dich durch
+**Xplorio** ist eine neue Oberfläche für deinen Musikplayer, gemacht für genau diese Sammlungen. Statt dich durch
 endlose Listen scrollen zu lassen, nimmt sie dich mit auf Entdeckungsreise durch deine eigene Musikwelt.
 
 <p align="center">
@@ -99,8 +99,8 @@ treffsicherer.
 ## Überall zu Hause
 
 Auf dem Handy in der Hand, auf dem iPad als Bühne neben der Anlage, auf dem Fernseher als reine Anzeige mit Cover und
-Lyrics. Hell oder dunkel, auf Deutsch oder Englisch. Und die gewohnte Volumio-Oberfläche ist immer nur einen Tipp
-entfernt.
+Lyrics. Hell oder dunkel, auf Deutsch oder Englisch. Und wer Volumio nutzt, hat dessen gewohnte Oberfläche immer nur
+einen Tipp entfernt.
 
 <p align="center">
   <img src="bilder/display-desktop.jpg" width="720" alt="Display-Layout am Desktop">
@@ -108,9 +108,9 @@ entfernt.
 
 ## Ausprobieren
 
-Xplorio läuft auf Volumio, entwickelt auf einem Musical Fidelity MX-Stream, und ist kostenlos und quelloffen.
-Ohne Volumio gibt es Xplorio auch als eigenes Programm für den Mac (Xplorio4Mac) und, noch im Test, für Windows
-(Xplorio4Win). Wie du es auf deinen Player oder Rechner bringst, steht in der [Einrichtung](einrichten.md).
+Xplorio ist kostenlos und quelloffen. Entstanden ist es als Plugin für Volumio, entwickelt auf einem Musical Fidelity
+MX-Stream. Inzwischen ist daraus ein eigenständiges Frontend für MPD geworden: als eigenes Programm für den Mac
+(Xplorio4Mac) und, noch im Test, für Windows (Xplorio4Win). Als Volumio-Plugin gibt es Xplorio weiterhin. Wie du es auf deinen Player oder Rechner bringst, steht in der [Einrichtung](einrichten.md).
 
 **Deine Sammlung wartet. Fang an, sie zu entdecken.**
 

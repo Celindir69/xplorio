@@ -172,6 +172,7 @@ if (-not (WaitUp $MpdPort 20)) { Say "MPD startet nicht. Den Grund zeigen $Logs\
 $env:XPLORIO_PLAYER = 'mpd'; $env:MPD_HOST = '127.0.0.1'; $env:MPD_PORT = "$MpdPort"; $env:MPD_CONF = $Conf; $env:MPD_BIN = $Mpd
 $env:MUSIC_ROOT = $Root; $env:TAGS_DATA = (Join-Path $Base 'xplorio-daten'); $env:XPLORIO_RUN = $Run; $env:XPLORIO_SUPPORT = $Base
 $env:XPLORIO_WEB_PORT = "$WebPort"; $env:HTTP_PORT = "$TagsPort"
+$env:XPLORIO_ROTEL = 'manage'                                             # Rotel-/Marantz-Bridge laeuft im Tag-Dienst mit (Einstellungen)
 $env:XPLORIO_APP = $App; $env:XPLORIO_START_PID = "$PID"                  # fuer das Update aus den Einstellungen (xplorio-update.ps1)
 Say 'Tag-Dienst startet ...'
 $procs += Start-Process -FilePath $Node -ArgumentList 'tags/tag-service.js' -WorkingDirectory $App -WindowStyle Hidden -PassThru `

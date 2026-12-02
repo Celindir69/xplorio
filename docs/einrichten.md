@@ -1,6 +1,15 @@
-# Xplorio auf dem Player einrichten
+# Xplorio einrichten
 
-Xplorio ist ein Volumio-Plugin. Es legt nichts unter `/volumio` ab, Volumios Prüfung vor einem System-Update bleibt also
+Xplorio wurde ursprünglich als Plugin für Volumio entwickelt und ist inzwischen ein eigenständiges Frontend für MPD.
+Es gibt drei Wege:
+- **Mac:** als eigenes Programm, Xplorio4Mac ([Als Mac-Programm](#als-mac-programm)).
+- **Windows 10 und 11:** Xplorio4Win, noch in der Testphase ([Unter Windows](#unter-windows-testphase)).
+- **Volumio:** als Plugin, wie im Folgenden beschrieben.
+
+Linux ohne Volumio lässt sich von Hand einrichten ([Ohne Volumio: nur MPD](#ohne-volumio-nur-mpd)). Die meisten
+Abschnitte unten gelten für alle Wege; was nur mit Volumio oder nur ohne gilt, steht jeweils dabei.
+
+Als Plugin legt Xplorio nichts unter `/volumio` ab, Volumios Prüfung vor einem System-Update bleibt also
 intakt. Das Plugin liefert die Oberfläche über einen eigenen Webserver auf Port 4040 aus. Webserver, Tag-Dienst und
 Rotel-Bridge laufen als eigene systemd-Dienste (`xplorio-web`, `xplorio-tags`, `xplorio-rotel`), wie Volumio es für Plugins
 vorgibt: `install.sh` richtet sie ein, das Plugin startet sie beim Einschalten und stoppt sie beim Ausschalten. Was unter
@@ -825,7 +834,13 @@ python3 -m venv ~/mx-essentia && source ~/mx-essentia/bin/activate
 python -m pip install "essentia-tensorflow==2.1b6.dev1389" mutagen
 curl -fsSLO https://raw.githubusercontent.com/Celindir69/xplorio/main/tools/essentia/analyse.py
 ```
-Meldet pip „from versions: none“, hat Ubuntu ein neueres Python; dann ohne `==…` installieren. Danach wie unten, nur mit anderen Pfaden und ohne `caffeinate`:
+Meldet pip „from versions: none“, hat Ubuntu ein neueres Python; dann ohne `==…` installieren.
+
+**Mit Xplorio4Win** geht es danach ohne Befehle: Zahnrad → Einstellungen → „Auf diesem PC analysieren (über WSL)“. Der
+Tag-Dienst findet `~/mx-essentia/bin/python` in WSL (anderer Ort: Umgebungsvariable `XPLORIO_WSL_PYTHON`), startet
+`analyse.py` dort über `wsl.exe` mit den Musikordnern als `/mnt/c/…` und schreibt direkt in Xplorios Ergebnisdatei; Anhalten,
+Fortschritt, „Jede Nacht“ und „Analyse bereinigen“ wie auf dem Mac. Die Musik muss dafür auf einem Laufwerk mit Buchstaben liegen; ein verbundenes Netzlaufwerk (z. B. `Z:`) hängt Xplorio vor dem Lauf selbst in WSL ein (`mount -t drvfs` als root über `wsl -u root`), Freigaben ohne Buchstaben (`\\Server\…`) gehen nicht.
+Ohne Xplorio4Win (Musik auf einem Player) wie unten, nur mit anderen Pfaden und ohne `caffeinate`:
 - Windows-Laufwerke liegen unter `/mnt/c/`, `/mnt/d/` usw., also z. B. `python3 analyse.py /mnt/d/Musik`.
 - Liegt die Musik auf dem Player, die Freigabe im Explorer als Netzlaufwerk verbinden (z. B. `Z:` für
   `\\<IP des Players>\<Freigabe>`) und in Ubuntu einhängen: `sudo mkdir -p /mnt/z && sudo mount -t drvfs Z: /mnt/z`
@@ -1252,7 +1267,7 @@ der Datei), der Verlauf zählt mit. Suche, Künstler-, Album-, Genre- und Ordner
 Tag-Dienst aus MPD (`/mpd/browse`, `/mpd/search`, in der Form von Volumios Antworten). Eigene Listen (Lieblingstitel,
 „Meine Sender“, Smart Playlists) liegen im Datenordner, TIDAL meldet sich selbst an.
 
-Nur mit dem Mac-Programm: die Einstellungsseite (Musikordner, Audio-Ausgabe, Sicherung, Update, Audioanalyse usw.); von
+Nur mit dem Mac-Programm und unter Windows: die Einstellungsseite (Musikordner, Audio-Ausgabe, Sicherung, Update, Audioanalyse usw.); von
 Hand eingerichtet stellt man diese Dinge direkt in `mpd.conf` und `config.local.js` ein. Nicht dabei sind
 Streamingdienste außer TIDAL (Qobuz, HIGHRESAUDIO, Spotify). Mit Volumio (Voreinstellung) ändert sich nichts.
 
@@ -1404,6 +1419,13 @@ nur ein, solange jemand die Anzeige sieht. Er taucht nicht als Stream fürs Hand
 [Release-Seite](https://github.com/complexlogic/rsgain/releases) nach `%LOCALAPPDATA%\Xplorio\rsgain\` entpacken (oder
 `rsgain.exe` im PATH).
 
+**Rotel und Marantz:** wie auf dem Mac unter Zahnrad → Einstellungen eintragen; der Tag-Dienst startet die Bridge
+(`rotel/rotel-bridge.js`) selbst und beendet sie mit Xplorio. Beim ersten Start fragt die Windows-Firewall eventuell nach
+Node.js (Port 8765 bzw. 8767), damit iPad und Handy die Bridge erreichen.
+
+**Kein Ruhezustand beim Hören:** Solange Musik läuft, hält Xplorio den PC wach (wie `caffeinate` auf dem Mac); der
+Bildschirm darf trotzdem ausgehen.
+
 **Aktualisieren:** Zahnrad → Einstellungen → „Xplorio aktualisieren“ zeigt die installierte und die neueste Fassung auf
 GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio, ersetzt die Dateien im Xplorio-Ordner
 (`config.local.js`, Musik und Daten bleiben) und startet Xplorio in einem neuen Fenster wieder. Protokoll:
@@ -1412,5 +1434,7 @@ Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Na
 unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS), USB belegt der Ordner aus `-Music`.
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
-speichern. Noch nicht unter Windows: Audio-Analyse (Essentia gibt es für Windows nicht, siehe
-[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)) und der Neustart der Dienste auf der Seite System.
+speichern. Die Audio-Analyse läuft über WSL (siehe
+[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)). Auf der Seite System lassen sich MPD, Tag-Dienst, Webserver und die
+Verstärker-Bridge neu starten wie auf dem Mac. Wird ein USB-DAC aus- und wieder eingeschaltet, öffnet Xplorio seinen
+Ausgang von selbst wieder (Abfrage der Windows-Audiogeräte alle 5 s mit `reg query`).

@@ -1,6 +1,15 @@
-# Setting Up Xplorio on the Player
+# Setting Up Xplorio
 
-Xplorio is a Volumio plugin. It puts nothing under `/volumio`, so Volumio's check before a system update stays intact.
+Xplorio was first developed as a plugin for Volumio and has since become a standalone frontend for MPD. There are three
+ways to run it:
+- **Mac:** as a program of its own, Xplorio4Mac ([As a Mac program](#as-a-mac-program)).
+- **Windows 10 and 11:** Xplorio4Win, still being tested ([On Windows](#on-windows-test-phase)).
+- **Volumio:** as a plugin, described below.
+
+Linux without Volumio can be set up by hand ([Without Volumio: MPD only](#without-volumio-mpd-only)). Most sections
+below apply to all of them; what only applies with or without Volumio is noted there.
+
+As a plugin, Xplorio puts nothing under `/volumio`, so Volumio's check before a system update stays intact.
 The plugin serves the interface from its own web server on port 4040. The web server, Tag Service and Rotel bridge run as
 systemd services of their own (`xplorio-web`, `xplorio-tags`, `xplorio-rotel`), as Volumio asks of plugins: `install.sh`
 sets them up, the plugin starts them when it is switched on and stops them when it is switched off. What differs on
@@ -919,7 +928,7 @@ counting. Search, artist, album, genre and folder views and MPD playlists come f
 (`/mpd/browse`, `/mpd/search`, shaped like Volumio's answers). Own lists (favourite tracks, "My stations", smart
 playlists) live in the data folder, TIDAL signs in on its own.
 
-Only with the Mac program: the settings page (music folders, audio output, backup, update, audio analysis and so on);
+Only with the Mac program and on Windows: the settings page (music folders, audio output, backup, update, audio analysis and so on);
 set up by hand, these are set directly in `mpd.conf` and `config.local.js`. Not included: streaming services other than
 TIDAL (Qobuz, HIGHRESAUDIO, Spotify). With Volumio (the default) nothing changes.
 
@@ -1064,6 +1073,10 @@ It does not show up as a stream for the phone.
 [release page](https://github.com/complexlogic/rsgain/releases) into `%LOCALAPPDATA%\Xplorio\rsgain\` (or have
 `rsgain.exe` on the PATH).
 
+**Rotel and Marantz:** enter them under gear → Settings as on the Mac; the tag service starts the bridge (`rotel/rotel-bridge.js`) itself and ends it with Xplorio. On the first start the Windows firewall may ask about Node.js (port 8765 or 8767), so that iPad and phone can reach the bridge.
+
+**No sleep while listening:** while music plays, Xplorio keeps the PC awake (like `caffeinate` on the Mac); the screen may still turn off.
+
 **Updating:** gear → Settings → “Update Xplorio” shows the installed and the newest version on GitHub (branch `main`).
 “Update now” downloads the zip, stops Xplorio, replaces the files in the Xplorio folder (`config.local.js`, music and
 data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By hand:
@@ -1071,5 +1084,8 @@ data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By 
 **Music folders** can be added there too (a path like `C:\Users\<name>\Music` or “Choose …”); on Windows one folder
 per place (INTERNAL, USB, NAS), USB holds the folder from `-Music`.
 
-**Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Not yet on
-Windows: audio analysis (there is no Essentia for Windows) and restarting the services on the System page.
+**Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Audio analysis runs through WSL:
+there is no Essentia for Windows, but the Linux one runs in WSL. Install it once as described under audio analysis
+(`wsl --install`, then in Ubuntu a venv `~/mx-essentia` with `essentia-tensorflow` and `mutagen`); gear → Settings →
+“Analyse on this PC (through WSL)” then starts, stops and schedules it like on the Mac (other Python: `XPLORIO_WSL_PYTHON`;
+the music must be on a drive with a letter; a mapped network drive such as `Z:` is mounted in WSL by Xplorio itself before the run, shares without a letter do not work). On the System page MPD, tag service, web server and the amplifier bridge can be restarted as on the Mac. When a USB DAC is switched off and on again, Xplorio opens its output again by itself (Windows audio devices checked every 5 s with `reg query`).

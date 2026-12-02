@@ -132,7 +132,7 @@ function loadPlaylists() {
                   ? j.navigation.lists[0].items : [];
       renderPlList(items, playlistResults, function(pl){
         openBrowse({kind:'playlist', name:pl.title || pl.name || '', uri:pl.uri, service:pl.service || 'mpd'});   /* playlist tracks; back arrow leads here */
-      }, true, T('pl.manageHint'));
+      }, true, player.kind === 'mpd' ? null : T('pl.manageHint'));   /* the hint opens the Volumio UI */
       if (typeof smartDecorate === 'function') smartDecorate(items, playlistResults);   /* rules of the Smart Playlists plugin */
     }).catch(function(){
       while (playlistResults.firstChild) playlistResults.removeChild(playlistResults.firstChild);

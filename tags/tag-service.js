@@ -353,7 +353,7 @@ function doRead(body, cb) {
     /* main genre for these tracks (Discogs top categories, as the library check): from the audio analysis, with the genre tags */
     var vote = audio.length ? genres.audioVote(audio) : null, sg = vote ? genres.suggest(values, vote) : null;
     if (sg) { sg.subs = sg.genre === vote.order[0] ? vote.subs : []; sg.tracks = vote.tracks; }
-    cb(200, {ok: true, items: items, analysis: onMac(), genre: sg});   /* on the Mac a single album can be analysed (POST /mac/analysis uris) */
+    cb(200, {ok: true, items: items, analysis: onLocal(), genre: sg});   /* on the Mac (and Windows via WSL) a single album can be analysed (POST /mac/analysis uris) */
   });
 }
 
@@ -2827,7 +2827,19 @@ var macservices = require('./macservices.js'), macSvc = null, TAGS_STARTED = Dat
 function onMac() { return process.platform === 'darwin' && playerIsMpd(); }
 function onWin() { return process.platform === 'win32' && playerIsMpd(); }   /* Xplorio4Win (tools/win/xplorio-start.ps1) */
 function onLocal() { return onMac() || onWin(); }   /* Xplorio as a program on this computer, without Volumio */
+var winservices = require('./winservices.js'), winSvc = null;
 function services() {
+  if (onWin()) {                                         /* Xplorio4Win: MPD, tag service, web server, bridge */
+    if (!winSvc) winSvc = new winservices.WinServices({
+      mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, tagsStarted: TAGS_STARTED,
+      runDir: process.env.XPLORIO_RUN || '', appDir: process.env.XPLORIO_APP || path.join(__dirname, '..'),
+      logDir: process.env.XPLORIO_SUPPORT ? path.join(process.env.XPLORIO_SUPPORT, 'logs') : '',
+      mpdRestart: function(cb){ macAudio.o.restart(cb); },
+      rotel: {on: function(){ return rotelWanted() || marantzBridge.wanted(); }, since: function(){ return rotelBridge.since || marantzBridge.since; },
+              restart: function(){ rotelBridge.restart(); marantzBridge.restart(); }}
+    });
+    return winSvc;
+  }
   if (!onMac()) return svc;
   if (!macSvc) macSvc = new macservices.MacServices({
     mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, tagsStarted: TAGS_STARTED,
@@ -2839,7 +2851,7 @@ function services() {
 }
 function doServices(query, cb) { services().status(function(r){ r.pw = adminAuth.isSet(); cb(r.ok ? 200 : 500, r); }); }
 function doService(body, cb) {
-  if (onMac()) {
+  if (onLocal()) {
     if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
     return services().act(String(body.unit || ''), String(body.action || ''), SELF_UNIT, cb);
   }
@@ -2860,7 +2872,8 @@ var logs = require('./logs.js'), CRASH_LOG = path.join(DATA_DIR, 'crash.log'), l
    own log (log_file in its mpd.conf); mpd.log there only holds what MPD prints while starting */
 function macLogFiles() {
   if (!process.env.XPLORIO_RUN) return null;
-  var dir = process.env.XPLORIO_LOG || path.join(process.env.HOME || require('os').homedir(), 'Library', 'Logs', 'Xplorio');
+  var win = process.platform === 'win32' && process.env.XPLORIO_SUPPORT;   /* Xplorio4Win: logs\ next to its data */
+  var dir = process.env.XPLORIO_LOG || (win ? path.join(process.env.XPLORIO_SUPPORT, 'logs') : path.join(process.env.HOME || require('os').homedir(), 'Library', 'Logs', 'Xplorio'));
   var conf = process.env.MPD_CONF || '', own = '';
   if (conf) {
     try {
@@ -2868,7 +2881,7 @@ function macLogFiles() {
       if (m && m[1] !== 'syslog') own = m[1].replace(/^~(?=\/)/, process.env.HOME || '');
     } catch (e) { /* no mpd.conf: only the start output */ }
   }
-  return {web: path.join(dir, 'web.log'), mpd: own || path.join(dir, 'mpd.log'), mpdstart: own ? path.join(dir, 'mpd.log') : '', 'tag-service': path.join(dir, 'tags.log')};
+  return {web: path.join(dir, 'web.log'), mpd: own || path.join(dir, 'mpd.log'), mpdstart: win ? path.join(dir, 'mpd-start.log') : own ? path.join(dir, 'mpd.log') : '', 'tag-service': path.join(dir, 'tags.log')};
 }
 function doLogs(body, cb) {
   if (body.source && authFail(body)) return cb(200, {ok: false, error: authFail(body), sources: logReader.sources()});
@@ -3691,6 +3704,9 @@ var macAudio = new macaudio.MacAudio({
   listDevices: function(cb){                              /* only the Core Audio helper: quick, knows uid and the Mac's output */
     var helper = path.join(__dirname, '..', 'mac', 'audiodevices');
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
+    if (process.platform === 'win32')                     /* Windows: reg.exe is quick (no PowerShell every 5 s) */
+      return cp.execFile('reg', ['query', macaudio.WIN_RENDER_KEY, '/s'], {timeout: 10000, maxBuffer: 8 * 1024 * 1024, windowsHide: true},
+        function(e, out){ cb(e, e ? '' : macaudio.parseWinReg(String(out))); });
     if (!fs.existsSync(helper)) return cb(new Error('nodevices'));
     cp.execFile(helper, [], {timeout: 10000}, function(e, out){ cb(e, out); });
   },
@@ -3773,7 +3789,7 @@ function mpdRestart(cb) {
 }
 /* USB DAC switched off and on again: MPD opens it again (macaudio.js watch) */
 setInterval(function(){
-  if (!onMac() || !MAC_MPD_CONF) return;
+  if (!onLocal() || !MAC_MPD_CONF) return;
   macAudio.watch(function(e, back){ if (back && back.length) console.error('audio: ' + back.join(', ') + ' is back, output opened again'); });
 }, 5000).unref();
 function doMacAudio(body, cb) {
@@ -3902,9 +3918,14 @@ function essOut() {
   try { return fs.realpathSync(ESSENTIA_FILE); } catch (e) { /* not there yet, or a link to something missing */ }
   try { return path.resolve(path.dirname(ESSENTIA_FILE), fs.readlinkSync(ESSENTIA_FILE)); } catch (e2) { return ESSENTIA_FILE; }
 }
+/* the music folders to analyse; Windows: the folders behind INTERNAL/USB/NAS (junctions), as WSL sees them as plain folders */
+function essRoots() {
+  if (process.platform !== 'win32') return [MUSIC_ROOT];
+  return ROOTS.map(function(r){ try { return fs.realpathSync(path.join(MUSIC_ROOT, r)); } catch (e) { return null; } }).filter(Boolean);
+}
 function essRunner() {
   if (!essRun) essRun = new essentiarun.Runner({
-    script: essScript(), out: essOut, roots: function(){ return [MUSIC_ROOT]; }, stateFile: path.join(DATA_DIR, 'essentia-run.json'),
+    script: essScript(), out: essOut, roots: essRoots, stateFile: path.join(DATA_DIR, 'essentia-run.json'), wsl: process.platform === 'win32',
     log: function(t){ console.error(t); }, onDone: function(){ audioStore.reload(true); },
     busy: function(){ return !!(rgRun && rgRun.running()) || !!(musicImp && musicImp.running()); }
   });
@@ -3920,14 +3941,20 @@ function doPlayState(cb) {
 }
 /* while music plays, the Mac does not go to sleep (caffeinate: idle and system sleep; the display may still sleep).
    Ends when playback stops or the tag service ends (-w) */
+/* Windows: the same with SetThreadExecutionState (system required) in a hidden PowerShell that waits for the tag service;
+   the request ends with that process */
+var WIN_AWAKE = "Add-Type -Namespace Xp -Name Pw -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);'; " +
+                "[void][Xp.Pw]::SetThreadExecutionState([uint32]2147483649); Wait-Process -Id ";
 var macAwake = null;
 setInterval(function(){
-  if (!onMac()) return;
+  if (!onMac() && !onWin()) return;
   doPlayState(function(code, o){
     var play = code === 200 && o.status === 'play';
     if (play && !macAwake) {
       try {
-        macAwake = cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
+        macAwake = onWin()
+          ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_AWAKE + process.pid], {stdio: 'ignore', windowsHide: true})
+          : cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
         macAwake.on('error', function(){ macAwake = null; });
         macAwake.on('exit', function(){ macAwake = null; });
       } catch (e) { macAwake = null; }
@@ -4101,9 +4128,9 @@ function doMacUpdate(req, res) {
   });
 }
 function doMacAnalysis(req, res) {
-  if (!onMac()) return send(res, 200, {ok: false, available: false});
+  if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra, force) {
-    essRunner().status(function(st){ st.available = true; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
+    essRunner().status(function(st){ st.available = true; st.wsl = process.platform === 'win32'; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
   }
   if (req.method === 'GET') return state();
   var data = '';
@@ -4138,7 +4165,7 @@ function doMacAnalysis(req, res) {
         inside.push(m.target); bases.push(path.resolve(MUSIC_ROOT, m.slot));
         try { inside.push(fs.realpathSync(m.target)); } catch (e) { /* drive not there */ }
       });
-      return essentiaclean.clean({file: essOut(), inside: inside, bases: bases, dry: body.action === 'cleanCheck'}, function(e, c){
+      return essentiaclean.clean({file: essOut(), inside: inside, bases: bases, dry: body.action === 'cleanCheck', local: process.platform === 'win32' ? essentiarun.winPath : null}, function(e, c){
         if (e) return state({startError: 'clean'});
         if (c.cleaned) audioStore.reload(true);
         state({done: body.action, clean: c});
@@ -4147,10 +4174,10 @@ function doMacAnalysis(req, res) {
     send(res, 400, {ok: false, error: 'unknown action'});
   });
 }
-setInterval(function(){ if (onMac()) essRunner().tick(); }, 5 * 60 * 1000).unref();
+setInterval(function(){ if (onLocal()) essRunner().tick(); }, 5 * 60 * 1000).unref();
 process.on('exit', function(){ if (essRun) essRun.stop(); });   /* Ctrl-C for the run: what is done stays, the next run continues */
 
-/* ---------- amplifier bridges on the Mac (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh) ----------
+/* ---------- amplifier bridges on the Mac and Windows (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh and tools/win/xplorio-start.ps1) ----------
    On Volumio the plugin runs rotel/rotel-bridge.js as a service. On the Mac the tag service runs it as a child while
    APP_CONFIG.ROTEL is on and ROTEL_HOST is set, and starts it again when its settings change (it reads them at the start).
    The same script runs a second time for a Marantz receiver (AMP_BRAND=marantz) while MARANTZ is on and MARANTZ_HOST set.
@@ -4211,6 +4238,7 @@ function rotelSync() { rotelBridge.sync(); marantzBridge.sync(); }
    cb(busy): busy = name of another program that has the port, else '' */
 function rotelFreePort(port, cb) {
   if (+port === HTTP_PORT) return cb('the tag service itself');      /* never the tag service's own port */
+  if (process.platform === 'win32') return cb('');                   /* no lsof; a leftover bridge ends with its tag service (XPLORIO_ROTEL_PARENT) */
   var lsof = fs.existsSync('/usr/sbin/lsof') ? '/usr/sbin/lsof' : 'lsof';   /* not always on the PATH the services get */
   cp.execFile(lsof, ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], {timeout: 5000}, function(e, out){
     var pids = String(out || '').split('\n').map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x > 1 && x !== process.pid; });
@@ -4352,6 +4380,15 @@ if (require.main === module) {
   /* Node closes an idle keep-alive connection after 5 s; Safari often reuses it at that very moment and the request fails
      ("tag service not reachable", fine again a moment later). Keep idle connections open longer than the browsers do. */
   server.keepAliveTimeout = 65000;
+  /* restarted from the System page under Windows (winservices.js): the old one is still letting go of the port; then
+     this process takes its place in run\pids.txt */
+  var listenTries = 0;
+  server.on('error', function(e){
+    if (e && e.code === 'EADDRINUSE' && process.env.XPLORIO_RESTART_OF && ++listenTries < 40) return setTimeout(function(){ server.listen(HTTP_PORT); }, 500);
+    throw e;
+  });
+  if (process.env.XPLORIO_RESTART_OF && process.env.XPLORIO_RUN)
+    winservices.replacePid(path.join(process.env.XPLORIO_RUN, 'pids.txt'), process.env.XPLORIO_RESTART_OF, process.pid);
   server.listen(HTTP_PORT, function(){ console.log('tag-service on port ' + HTTP_PORT + ', music under ' + MUSIC_ROOT); });
   if (process.env.HISTORY !== '0' && appConfig().HISTORY !== false) { recording = true; watchPlayer(); lfm.flush(); lbz.check(function(){ lbz.flush(); }); }
   setTimeout(function(){ albumsEnsure(); }, 90000);       /* prepare the album list for the random album */

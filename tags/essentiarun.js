@@ -5,8 +5,12 @@
    finds its libraries only with DYLD_FALLBACK_LIBRARY_PATH (set here). Runs with low priority (nice), so playback
    keeps the processor first. Optionally every night (03:00, once a day).
    Node 8, ES5 only.
+   Windows (Xplorio4Win, opts.wsl): there is no Essentia for Windows, but for Linux, which runs in WSL. Python with
+   Essentia is then looked for in WSL (~/mx-essentia/bin/python as in docs/einrichten.md, XPLORIO_WSL_PYTHON: another),
+   analyse.py runs there through wsl.exe with the paths as WSL sees them (C:\x -> /mnt/c/x); stopping sends SIGINT
+   inside WSL (pkill), like Ctrl-C.
    opts: script (analyse.py), out() -> result file, roots() -> [music folders], stateFile, spawn, execFile, now(),
-         pythons ([candidates]), busy() (ReplayGain running), log(text), onDone() */
+         pythons ([candidates]), busy() (ReplayGain running), log(text), onDone(), wsl, exists (tests) */
 var fs = require('fs'), cp = require('child_process');
 
 var CHECK_MS = 10 * 60 * 1000;            /* "no Python with Essentia" is remembered this long */
@@ -35,6 +39,20 @@ function parseLine(l, p) {
   else if (/^Loading model /.test(l)) p.models = true;
   return p;
 }
+
+/* Windows path -> as WSL sees it ("C:\\Users\\x" -> "/mnt/c/Users/x"); null for other paths (network shares) */
+function wslPath(p) {
+  var m = /^([A-Za-z]):[\\\/]?(.*)$/.exec(String(p || ''));
+  return m ? '/mnt/' + m[1].toLowerCase() + '/' + m[2].replace(/\\/g, '/').replace(/\/+$/, '') : null;
+}
+/* WSL path -> Windows path ("/mnt/c/x" -> "C:\\x"); others unchanged */
+function winPath(p) {
+  var m = /^\/mnt\/([a-z])(\/.*)?$/.exec(String(p || ''));
+  return m ? m[1].toUpperCase() + ':' + (m[2] || '/').replace(/\//g, '\\') : p;
+}
+function sq(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }   /* one word for bash */
+function wslPython() { return process.env.XPLORIO_WSL_PYTHON ? sq(process.env.XPLORIO_WSL_PYTHON) : '$HOME/mx-essentia/bin/python'; }
+function reEsc(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
 function Runner(o) {
   this.o = o;
@@ -67,6 +85,10 @@ Runner.prototype.python = function(force, cb) {
   if (!force && this.pyAt && (this.py || this.now() - this.pyAt < CHECK_MS)) return cb(this.py || '');   /* a found one stays */
   if (this.checking) return this.checking.push(cb);
   this.checking = [cb];
+  if (this.o.wsl) {                                         /* Windows: Python with Essentia inside WSL */
+    return this.execFile('wsl.exe', ['-e', 'bash', '-lc', wslPython() + " -c 'import essentia.standard'"], {timeout: 120000, windowsHide: true},
+      function(e){ finish(e ? '' : 'WSL: ' + (process.env.XPLORIO_WSL_PYTHON || '~/mx-essentia/bin/python')); });
+  }
   var list = (this.o.pythons || findPythons(process.env.PATH, fs.existsSync)).slice();
   if (process.env.XPLORIO_PYTHON) list.unshift(process.env.XPLORIO_PYTHON);
   (function next(){
@@ -95,18 +117,35 @@ Runner.prototype.status = function(cb, force) {
 Runner.prototype.start = function(cb, run) {
   var self = this;
   run = run || {};
-  if (this.child) return cb('running');
-  if (!fs.existsSync(this.o.script)) return cb('script');
+  if (this.child || this.mounting) return cb('running');
+  if (!(this.o.exists || fs.existsSync)(this.o.script)) return cb('script');
   if (!run.own && this.o.busy && this.o.busy()) return cb('busy');   /* ReplayGain tags are being written (own: by the import itself) */
   this.python(false, function(py){
     if (!py) return cb('python');
-    if (self.child) return cb('running');
-    var out = self.o.out(), roots = (run.roots || self.o.roots()).filter(function(r){ return fs.existsSync(r); });
+    if (self.child || self.mounting) return cb('running');
+    var out = self.o.out(), roots = (run.roots || self.o.roots()).filter(function(r){ return (self.o.exists || fs.existsSync)(r); });
     if (!roots.length) return cb('roots');
-    var args = ['-n', '15', py, self.o.script, '--out', out].concat(roots);
+    if (!self.o.wsl) return launch(py, out, roots, null);
+    var real = roots.map(function(r){ try { return fs.realpathSync(r); } catch (e) { return r; } });   /* junctions: their folders */
+    var w = [self.o.script, out].concat(real).map(wslPath);
+    if (w.some(function(x){ return !x; })) return cb('roots');     /* \\server\share: give it a drive letter first */
+    var letters = [];
+    w.forEach(function(x){ var l = x.charAt(5); if (letters.indexOf(l) < 0) letters.push(l); });
+    self.mounting = true;
+    self.wslMount(letters, function(){ self.mounting = false; if (self.child) return cb('running'); launch(py, out, roots, w); });
+  });
+  function launch(py, out, roots, w) {
     var ch;
-    try { ch = self.spawn('nice', args, {env: self.env(), detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
-    catch (e) { return cb('start'); }
+    if (w) {
+      self.wslOut = w[1];
+      var line = 'exec nice -n 15 ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + ' ' + w.slice(2).map(sq).join(' ');
+      try { ch = self.spawn('wsl.exe', ['-e', 'bash', '-lc', line], {env: self.env(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']}); }
+      catch (e) { return cb('start'); }
+    } else {
+      var args = ['-n', '15', py, self.o.script, '--out', out].concat(roots);
+      try { ch = self.spawn('nice', args, {env: self.env(), detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
+      catch (e) { return cb('start'); }
+    }
     self.child = ch; self.progress = {done: 0, total: 0}; self.tail = [];
     self.s.lastStart = self.now(); self.s.lastError = ''; self.save();
     self.log('Analysis started: ' + roots.join(', ') + ' -> ' + out);
@@ -141,18 +180,38 @@ Runner.prototype.start = function(cb, run) {
       if (run.done) run.done(p);
     });
     cb(null);
-  });
+  }
+};
+
+/* Drives WSL does not mount by itself (network drives with a letter, e.g. Z:): mounted as root (no password needed with
+   wsl -u root) under /mnt/<letter>, if not there yet; C:, D: … are already there and stay as they are. Then cb() */
+Runner.prototype.wslMount = function(letters, cb) {
+  var self = this, line = letters.map(function(l){
+    return 'mountpoint -q /mnt/' + l + ' || { mkdir -p /mnt/' + l + ' && mount -t drvfs ' + l.toUpperCase() + ': /mnt/' + l + '; }';
+  }).join('; ');
+  try {
+    this.execFile('wsl.exe', ['-u', 'root', '-e', 'sh', '-c', line], {timeout: 60000, windowsHide: true}, function(e, so, se){
+      if (e) self.log('Analysis: mounting ' + letters.join(', ') + ' in WSL failed: ' + String(se || e.message).trim());
+      cb();
+    });
+  } catch (e) { cb(); }
 };
 
 /* like Ctrl-C for the whole process group: analyse.py keeps what it has and continues there next time */
+Runner.prototype.wslSignal = function(sig) {                 /* main process and its workers inside WSL (same command line) */
+  try { this.execFile('wsl.exe', ['-e', 'pkill', '-' + sig, '-f', '--', 'analyse\\.py --out ' + reEsc(this.wslOut || '')], {timeout: 20000, windowsHide: true}, function(){}); }
+  catch (e) { /* no WSL */ }
+};
 Runner.prototype.stop = function() {
   if (!this.child) return false;
   this.stopping = true;
+  if (this.o.wsl) { this.wslSignal('INT'); return true; }
   try { process.kill(-this.child.pid, 'SIGINT'); } catch (e) { try { this.child.kill('SIGINT'); } catch (e2) { /* gone */ } }
   return true;
 };
 Runner.prototype.kill = function() {
   if (!this.child) return;
+  if (this.o.wsl) return this.wslSignal('TERM');
   try { process.kill(-this.child.pid, 'SIGTERM'); } catch (e) { /* gone */ }
 };
 
@@ -169,4 +228,4 @@ Runner.prototype.tick = function() {
   return true;
 };
 
-module.exports = {Runner: Runner, parseLine: parseLine, findPythons: findPythons};
+module.exports = {Runner: Runner, parseLine: parseLine, findPythons: findPythons, wslPath: wslPath, winPath: winPath, sq: sq};
