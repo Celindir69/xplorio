@@ -175,15 +175,26 @@ t('update on Windows: PowerShell runs a copy of xplorio-update.ps1 with the bran
   fs.writeFileSync(script, 'Write-Output hallo\n');
   var u = new mu.Updater({repo: 'o/r', windows: true, defaultBranch: 'main', stateFile: path.join(d, 'update.json'), script: script,
     logFile: path.join(d, 'logs', 'update.log'), tmpDir: d, get: function(url, cb){ cb(null, {sha: 'ccc'}); },
-    spawn: function(bin, args, o){ spawned.push([bin, args, o.detached]); return {unref: function(){}}; }});
+    spawn: function(bin, args, o){
+      spawned.push([bin, args, o.detached, o.stdio, o.env.XPLORIO_UPDATE_LOG]);
+      return {unref: function(){}, on: function(ev, f){ if (ev === 'exit') ends.push(f); }};
+    }}), ends = [];
   assert.strictEqual(u.branch(), 'main');
   return new Promise(function(res){ u.install(res); }).then(function(e){
     assert.strictEqual(e, null);
     assert.strictEqual(spawned[0][0], 'powershell');
     var a = spawned[0][1];
-    assert.ok(/xplorio-update-\d+\.ps1$/.test(a[a.indexOf('-File') + 1]));
+    assert.ok(/xplorio-update-\d+-\d+\.ps1$/.test(a[a.indexOf('-File') + 1]));
     assert.deepStrictEqual(a.slice(-2), ['-Branch', 'main']);
-    assert.strictEqual(spawned[0][2], true);
+    /* no handle of the tag service for the script (it ends the tag service), it writes its log itself */
+    assert.deepStrictEqual(spawned[0].slice(2), [true, 'ignore', path.join(d, 'logs', 'update.log')]);
+    assert.ok(/Xplorio startet das Update: powershell /.test(fs.readFileSync(path.join(d, 'logs', 'update.log'), 'utf8')));
+    /* PowerShell ends with an error before its first line: noted in the log, the button works again */
+    ends[0](1);
+    assert.ok(/PowerShell beendet mit Code 1/.test(fs.readFileSync(path.join(d, 'logs', 'update.log'), 'utf8')));
+    return new Promise(function(res){ u.install(res); });
+  }).then(function(e){
+    assert.strictEqual(e, null);
   });
 });
 

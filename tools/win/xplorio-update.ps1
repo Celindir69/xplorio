@@ -15,7 +15,13 @@ $Tmp = Join-Path $env:TEMP ('xplorio-update-' + [guid]::NewGuid().ToString('N').
 $Step = 'download'; $Sha = ''; $OldSha = ''; $Quit = $false
 try { $OldSha = (Get-Content $State -Raw | ConvertFrom-Json).sha } catch {}
 
-function Log($t) { Write-Output ("{0:HH:mm:ss} {1}" -f (Get-Date), $t) }
+$LogFile = $env:XPLORIO_UPDATE_LOG                                    # aus Xplorio gestartet: Protokoll direkt in die Datei
+function Log($t) {
+  $l = "{0:HH:mm:ss} {1}" -f (Get-Date), $t
+  Write-Output $l
+  if ($LogFile) { try { [IO.File]::AppendAllText($LogFile, $l + "`r`n") } catch {} }
+}
+Log "Update gestartet (Zweig $Branch, Xplorio-Ordner $App)"
 function SaveState($ok, $sha, $err) {
   $j = @{sha = "$sha"; branch = $Branch; at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); ok = $ok; error = "$err"} | ConvertTo-Json -Compress
   [IO.File]::WriteAllText("$State.neu", $j, (New-Object Text.UTF8Encoding($false)))
