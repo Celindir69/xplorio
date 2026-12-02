@@ -1390,11 +1390,12 @@ und öffnet Xplorio im Browser. Erprobt bisher in Windows 11 (ARM) in einer virt
    und nach `%LOCALAPPDATA%\Xplorio\mpd\mpd.exe` kopieren. Nicht 0.25: Dem Windows-Build fehlt FLAC, und M4A
    mit eingebettetem Cover bringt ihn zum Absturz.
 4. **Xplorio** als ZIP von GitHub laden und entpacken, z. B. nach `%LOCALAPPDATA%\Xplorio\xplorio-main`.
-5. Im Ordner `tools\win` einmal `xplorio-start.bat -Music "C:\Users\<Name>\Music"` aufrufen. Der Musikordner wird
-   gemerkt, auf dem Desktop erscheint die Verknüpfung „Xplorio“ mit Symbol; danach genügt ein Doppelklick.
-   Fragt Windows nach der Firewall für Node.js: Zulassen.
+5. Im Ordner `tools\win` einmal `xplorio-start.bat` doppelklicken. Auf dem Desktop erscheint die Verknüpfung
+   „Xplorio“ mit Symbol; danach genügt ein Doppelklick darauf. Fragt Windows nach der Firewall für Node.js: Zulassen.
+6. In Xplorio unter Zahnrad → Einstellungen → Musikordner den Musikordner eintragen (z. B. `C:\Users\<Name>\Music`).
 
-**Optionen** von `xplorio-start.bat`: `-Music <Ordner>`, `-Update` (Musik neu einlesen), `-Exclusive` (WASAPI exklusiv,
+**Optionen** von `xplorio-start.bat`: `-Music <Ordner>` (Musikordner gleich unter USB verknüpfen, nur nötig ohne
+Einstellungsseite), `-Update` (Musik neu einlesen), `-Exclusive` (WASAPI exklusiv,
 bit-perfect am USB-DAC), `-Device <Name>` (Ausgabegerät; die Namen stehen nach dem ersten Abspielen in `mpd.log`),
 `-Mpd <Pfad>` (andere mpd.exe), `-Desktop` (Verknüpfung neu anlegen). Enter im Fenster beendet alles.
 
@@ -1431,7 +1432,7 @@ GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio,
 (`config.local.js`, Musik und Daten bleiben) und startet Xplorio in einem neuen Fenster wieder. Protokoll:
 `logs\update.log`. Von Hand: `powershell -ExecutionPolicy Bypass -File tools\win\xplorio-update.ps1 -Branch main`.
 Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Name>\Music` oder „Auswählen …“);
-unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS), USB belegt der Ordner aus `-Music`.
+unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS).
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
 speichern. Die Audio-Analyse läuft über WSL (siehe

@@ -1,8 +1,9 @@
 # Xplorio unter Windows (Test-Stand): startet MPD (mpd.exe, WASAPI), den Tag-Dienst und den Webserver und oeffnet
 # Xplorio im Browser. Enter im Fenster beendet alles wieder.
-#   powershell -ExecutionPolicy Bypass -File xplorio-start.ps1 -Music "C:\Users\Name\Music"
+#   powershell -ExecutionPolicy Bypass -File xplorio-start.ps1
+# Die Musikordner traegt man in Xplorio ein (Zahnrad -> Einstellungen -> Musikordner).
 # Optionen:
-#   -Music <Ordner>     Musikordner (wird beim ersten Mal gemerkt)
+#   -Music <Ordner>     Musikordner gleich hier unter USB verknuepfen (nur noetig ohne Einstellungsseite)
 #   -Mpd <mpd.exe>      Pfad zu mpd.exe (Standard: %LOCALAPPDATA%\Xplorio\mpd\mpd.exe)
 #   -Exclusive          WASAPI exklusiv (bit-perfect am USB-DAC; in einer virtuellen Maschine meist nicht moeglich)
 #   -Device <Name>      Ausgabegeraet fuer MPD (Standard: Windows-Standardausgabe). Die Namen stehen nach dem ersten
@@ -101,16 +102,19 @@ if ($t) {
   if ($t -notmatch '\bflac\b') { Say 'Hinweis: Diese mpd.exe kann kein FLAC (siehe logs\mpd-version.txt).' }
 } else { Say 'Hinweis: mpd.exe --version antwortet nicht.' }
 
-# --- Musikordner: unter musik\USB verknuepft (Xplorio erwartet USB, INTERNAL oder NAS) ---
-$MusicFile = Join-Path $Base 'musikordner.txt'
-if ($Music) { Set-Content -Path $MusicFile -Value $Music -Encoding UTF8 } elseif (Test-Path $MusicFile) { $Music = (Get-Content $MusicFile -Encoding UTF8 | Select-Object -First 1).Trim() }
-if (-not $Music -or -not (Test-Path $Music)) { Say 'Bitte den Musikordner angeben, z. B.:  -Music "C:\Users\Name\Music"'; Read-Host 'Enter zum Beenden'; exit 1 }
-$Usb = Join-Path $Root 'USB'
-$item = Get-Item $Usb -ErrorAction SilentlyContinue
-if ($item -and $item.LinkType -eq 'Junction' -and $item.Target -and ($item.Target | Select-Object -First 1) -ne (Resolve-Path $Music).Path) {
-  cmd /c rmdir "$Usb" | Out-Null; $item = $null                          # anderer Ordner gewaehlt: nur die Verknuepfung weg
+# --- Musikordner: verknuepft unter musik\INTERNAL, USB oder NAS. Die Einstellungsseite legt sie an; nur mit -Music
+#     verknuepft das Skript selbst (unter USB). Ohne -Music bleibt alles, wie die Einstellungsseite es gesetzt hat ---
+if ($Music) {
+  if (-not (Test-Path $Music)) { Say "Den Musikordner gibt es nicht: $Music"; Read-Host 'Enter zum Beenden'; exit 1 }
+  $Usb = Join-Path $Root 'USB'
+  $item = Get-Item $Usb -ErrorAction SilentlyContinue
+  if ($item -and $item.LinkType -eq 'Junction' -and $item.Target -and ($item.Target | Select-Object -First 1) -ne (Resolve-Path $Music).Path) {
+    cmd /c rmdir "$Usb" | Out-Null; $item = $null                        # anderer Ordner gewaehlt: nur die Verknuepfung weg
+  }
+  if (-not $item) { New-Item -ItemType Junction -Path $Usb -Target (Resolve-Path $Music).Path | Out-Null; $Update = $true }
 }
-if (-not $item) { New-Item -ItemType Junction -Path $Usb -Target (Resolve-Path $Music).Path | Out-Null; $Update = $true }
+Remove-Item (Join-Path $Base 'musikordner.txt') -ErrorAction SilentlyContinue   # frueher gemerkt, setzte Aenderungen der Einstellungsseite zurueck
+if (-not (Get-ChildItem $Root -ErrorAction SilentlyContinue)) { Say 'Noch kein Musikordner: in Xplorio unter Zahnrad -> Einstellungen -> Musikordner eintragen.' }
 
 # --- mpd.conf: bei jedem Start neu, damit -Exclusive und -Device wirken. Hat die Einstellungsseite die Ausgaenge
 #     uebernommen ("Geraete suchen", Markierung "Xplorio: audio outputs"), bleibt die Datei, wie sie ist ---
