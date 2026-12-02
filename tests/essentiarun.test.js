@@ -147,7 +147,7 @@ t('crashes and errors of the analysis also go to tags.log, progress lines do not
   });
 });
 
-t('Windows: Python with Essentia in WSL, analyse.py through wsl.exe with WSL paths, stop with SIGINT inside WSL', function(done){
+t('Windows: Python with Essentia in WSL, drives mounted, analyse.py through wsl.exe with WSL paths, stop with SIGINT inside WSL', function(done){
   assert.strictEqual(er.wslPath('C:\\Users\\Chris\\AppData\\Local\\Xplorio\\x.jsonl'), '/mnt/c/Users/Chris/AppData/Local/Xplorio/x.jsonl');
   assert.strictEqual(er.wslPath('\\\\nas\\musik'), null);
   assert.strictEqual(er.winPath('/mnt/d/Musik/a.flac'), 'D:\\Musik\\a.flac');
@@ -166,8 +166,11 @@ t('Windows: Python with Essentia in WSL, analyse.py through wsl.exe with WSL pat
       assert.strictEqual(s.bin, 'wsl.exe');
       assert.deepStrictEqual(s.args.slice(0, 3), ['-e', 'bash', '-lc']);
       assert.strictEqual(s.args[3], "exec nice -n 15 $HOME/mx-essentia/bin/python -u '/mnt/c/X/tools/essentia/analyse.py' --out '/mnt/c/D/essentia.jsonl' '/mnt/d/Musik' '/mnt/e/Rock'\\''n'\\''Roll'");
+      /* drives WSL may not have mounted (Z: on the network): mounted as root first, existing ones stay */
+      assert.strictEqual(calls[1], 'wsl.exe -u root -e sh -c mountpoint -q /mnt/c || { mkdir -p /mnt/c && mount -t drvfs C: /mnt/c; }; ' +
+        'mountpoint -q /mnt/d || { mkdir -p /mnt/d && mount -t drvfs D: /mnt/d; }; mountpoint -q /mnt/e || { mkdir -p /mnt/e && mount -t drvfs E: /mnt/e; }');
       m.r.stop();
-      assert.strictEqual(calls[1], 'wsl.exe -e pkill -INT -f -- analyse\\.py --out /mnt/c/D/essentia\\.jsonl');
+      assert.strictEqual(calls[2], 'wsl.exe -e pkill -INT -f -- analyse\\.py --out /mnt/c/D/essentia\\.jsonl');
       var bad = make({wsl: true, exists: function(){ return true; }, roots: function(){ return ['\\\\nas\\musik']; },
         script: 'C:\\X\\analyse.py', out: function(){ return 'C:\\D\\e.jsonl'; }, execFile: function(p, a, o, cb){ cb(null); }});
       bad.r.start(function(e2){ assert.strictEqual(e2, 'roots'); done(); });

@@ -733,7 +733,7 @@ langRegister('it', 'Italiano', {
   'mac.anaNoWsl': 'Nessun Python con Essentia trovato in WSL. Essentia esiste solo per Linux; su Windows funziona nel sottosistema Linux WSL.',
   'mac.anaWslAdmin': 'Una volta, nel prompt dei comandi come amministratore (poi riavviare e impostare nome utente e password per Ubuntu):',
   'mac.anaWslUbuntu': 'Poi nella finestra «Ubuntu»:',
-  'mac.anaWslNote': 'Se pip risponde «from versions: none», installare senza ==…. Poi «Cerca di nuovo». La musica deve stare su un’unità Windows (C:, D: …); così WSL non raggiunge le unità di rete.',
+  'mac.anaWslNote': 'Se pip risponde «from versions: none», installare senza ==…. Poi «Cerca di nuovo». La musica deve stare su un’unità con lettera (C:, D:, anche un’unità di rete collegata come Z:); le condivisioni senza lettera (\\\\server\\…) non funzionano.',
   'mac.anaInstall': 'Sui Mac più vecchi con MacPorts (ad es. Intel senza AVX2), nel Terminale:',
   'mac.anaInstallNew': 'Sui Mac più recenti con Homebrew:',
   'mac.anaCheck': 'Cerca di nuovo',

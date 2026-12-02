@@ -117,18 +117,26 @@ Runner.prototype.status = function(cb, force) {
 Runner.prototype.start = function(cb, run) {
   var self = this;
   run = run || {};
-  if (this.child) return cb('running');
+  if (this.child || this.mounting) return cb('running');
   if (!(this.o.exists || fs.existsSync)(this.o.script)) return cb('script');
   if (!run.own && this.o.busy && this.o.busy()) return cb('busy');   /* ReplayGain tags are being written (own: by the import itself) */
   this.python(false, function(py){
     if (!py) return cb('python');
-    if (self.child) return cb('running');
+    if (self.child || self.mounting) return cb('running');
     var out = self.o.out(), roots = (run.roots || self.o.roots()).filter(function(r){ return (self.o.exists || fs.existsSync)(r); });
     if (!roots.length) return cb('roots');
+    if (!self.o.wsl) return launch(py, out, roots, null);
+    var real = roots.map(function(r){ try { return fs.realpathSync(r); } catch (e) { return r; } });   /* junctions: their folders */
+    var w = [self.o.script, out].concat(real).map(wslPath);
+    if (w.some(function(x){ return !x; })) return cb('roots');     /* \\server\share: give it a drive letter first */
+    var letters = [];
+    w.forEach(function(x){ var l = x.charAt(5); if (letters.indexOf(l) < 0) letters.push(l); });
+    self.mounting = true;
+    self.wslMount(letters, function(){ self.mounting = false; if (self.child) return cb('running'); launch(py, out, roots, w); });
+  });
+  function launch(py, out, roots, w) {
     var ch;
-    if (self.o.wsl) {
-      var w = [self.o.script, out].concat(roots.map(function(r){ try { return fs.realpathSync(r); } catch (e) { return r; } })).map(wslPath);   /* junctions: their folders */
-      if (w.some(function(x){ return !x; })) return cb('roots');   /* network share: not reachable this way */
+    if (w) {
       self.wslOut = w[1];
       var line = 'exec nice -n 15 ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + ' ' + w.slice(2).map(sq).join(' ');
       try { ch = self.spawn('wsl.exe', ['-e', 'bash', '-lc', line], {env: self.env(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']}); }
@@ -172,7 +180,21 @@ Runner.prototype.start = function(cb, run) {
       if (run.done) run.done(p);
     });
     cb(null);
-  });
+  }
+};
+
+/* Drives WSL does not mount by itself (network drives with a letter, e.g. Z:): mounted as root (no password needed with
+   wsl -u root) under /mnt/<letter>, if not there yet; C:, D: … are already there and stay as they are. Then cb() */
+Runner.prototype.wslMount = function(letters, cb) {
+  var self = this, line = letters.map(function(l){
+    return 'mountpoint -q /mnt/' + l + ' || { mkdir -p /mnt/' + l + ' && mount -t drvfs ' + l.toUpperCase() + ': /mnt/' + l + '; }';
+  }).join('; ');
+  try {
+    this.execFile('wsl.exe', ['-u', 'root', '-e', 'sh', '-c', line], {timeout: 60000, windowsHide: true}, function(e, so, se){
+      if (e) self.log('Analysis: mounting ' + letters.join(', ') + ' in WSL failed: ' + String(se || e.message).trim());
+      cb();
+    });
+  } catch (e) { cb(); }
 };
 
 /* like Ctrl-C for the whole process group: analyse.py keeps what it has and continues there next time */

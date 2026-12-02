@@ -734,7 +734,7 @@ langRegister('fr', 'Français', {
   'mac.anaNoWsl': 'Aucun Python avec Essentia trouvé dans WSL. Essentia n’existe que pour Linux ; sous Windows, il tourne dans le sous-système Linux WSL.',
   'mac.anaWslAdmin': 'Une fois, dans l’invite de commandes en administrateur (puis redémarrer et choisir un nom d’utilisateur et un mot de passe pour Ubuntu) :',
   'mac.anaWslUbuntu': 'Ensuite dans la fenêtre « Ubuntu » :',
-  'mac.anaWslNote': 'Si pip répond « from versions: none », installer sans ==…. Puis « Chercher à nouveau ». La musique doit être sur un lecteur Windows (C:, D: …) ; WSL n’atteint pas ainsi les lecteurs réseau.',
+  'mac.anaWslNote': 'Si pip répond « from versions: none », installer sans ==…. Puis « Chercher à nouveau ». La musique doit être sur un lecteur avec une lettre (C:, D:, aussi un lecteur réseau connecté comme Z:) ; les partages sans lettre (\\\\serveur\\…) ne marchent pas.',
   'mac.anaInstall': 'Sur les Mac plus anciens avec MacPorts (p. ex. Intel sans AVX2), dans le Terminal :',
   'mac.anaInstallNew': 'Sur les Mac récents avec Homebrew :',
   'mac.anaCheck': 'Chercher à nouveau',

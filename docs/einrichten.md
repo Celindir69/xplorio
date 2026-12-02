@@ -830,7 +830,7 @@ Meldet pip „from versions: none“, hat Ubuntu ein neueres Python; dann ohne `
 **Mit Xplorio4Win** geht es danach ohne Befehle: Zahnrad → Einstellungen → „Auf diesem PC analysieren (über WSL)“. Der
 Tag-Dienst findet `~/mx-essentia/bin/python` in WSL (anderer Ort: Umgebungsvariable `XPLORIO_WSL_PYTHON`), startet
 `analyse.py` dort über `wsl.exe` mit den Musikordnern als `/mnt/c/…` und schreibt direkt in Xplorios Ergebnisdatei; Anhalten,
-Fortschritt, „Jede Nacht“ und „Analyse bereinigen“ wie auf dem Mac. Die Musik muss dafür auf einem Windows-Laufwerk liegen.
+Fortschritt, „Jede Nacht“ und „Analyse bereinigen“ wie auf dem Mac. Die Musik muss dafür auf einem Laufwerk mit Buchstaben liegen; ein verbundenes Netzlaufwerk (z. B. `Z:`) hängt Xplorio vor dem Lauf selbst in WSL ein (`mount -t drvfs` als root über `wsl -u root`), Freigaben ohne Buchstaben (`\\Server\…`) gehen nicht.
 Ohne Xplorio4Win (Musik auf einem Player) wie unten, nur mit anderen Pfaden und ohne `caffeinate`:
 - Windows-Laufwerke liegen unter `/mnt/c/`, `/mnt/d/` usw., also z. B. `python3 analyse.py /mnt/d/Musik`.
 - Liegt die Musik auf dem Player, die Freigabe im Explorer als Netzlaufwerk verbinden (z. B. `Z:` für
