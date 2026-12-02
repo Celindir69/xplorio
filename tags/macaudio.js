@@ -89,6 +89,35 @@ function parseWinDevices(json) {
   return {devices: out};
 }
 
+/* Windows, quick (reg.exe instead of PowerShell, for the watch every few seconds): "reg query <WIN_RENDER_KEY> /s" ->
+   {devices: [{name, transport, outputs}]} of the active devices (DeviceState 0x1). reg.exe prints in the console's code
+   page, so letters beyond ASCII may come out wrong: compare names with winKey */
+var WIN_RENDER_KEY = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render';
+function parseWinReg(text) {
+  var devs = {}, order = [], cur = null, props = false;
+  String(text || '').split(/\r?\n/).forEach(function(l){
+    var k = /^HKEY_[^\\]+\\.*\\Render\\(\{[^}\\]+\})(\\Properties)?\s*$/i.exec(l);
+    if (k) {
+      cur = k[1].toLowerCase(); props = !!k[2];
+      if (!devs[cur]) { devs[cur] = {}; order.push(cur); }
+      return;
+    }
+    if (/^HKEY_/i.test(l)) { cur = null; return; }
+    if (!cur) return;
+    var v = /^\s+(\S.*?)\s+(REG_\w+)\s+(.*?)\s*$/.exec(l);
+    if (!v) return;
+    if (!props && v[1] === 'DeviceState') devs[cur].state = parseInt(v[3], 16);
+    if (props && v[1].toLowerCase() === '{a45c254e-df1c-4efd-8020-67d146a850e0},14') devs[cur].name = v[3];
+  });
+  var out = [];
+  order.forEach(function(id){
+    var d = devs[id];
+    if (d.state === 1 && d.name && !out.some(function(o){ return o.name === d.name; })) out.push({name: d.name, transport: 'other', outputs: 1});
+  });
+  return {devices: out};
+}
+function winKey(name) { return String(name || '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+
 /* audio_output blocks of mpd.conf -> [{start, end, type, name, device}] (start/end: character positions) */
 function blocks(text) {
   var re = /^[ \t]*audio_output[ \t]*\{[^}]*\}[ \t]*\n?/gm, m, out = [];
@@ -394,10 +423,11 @@ MacAudio.prototype.watch = function(cb) {
   if (!conf.length) return cb(null, []);
   this.o.listDevices(function(e, json){
     if (e) return cb(e);
-    var here = parseDevices(json).map(function(d){ return d.name; }), seen = self.seen || {}, back = [];
+    var key = self.o.type === 'wasapi' ? winKey : function(x){ return x; };   /* Windows: names from reg.exe (parseWinReg) */
+    var here = parseDevices(json).map(function(d){ return key(d.name); }), seen = self.seen || {}, back = [];
     self.seen = {};
     conf.forEach(function(b){
-      var now = here.indexOf(b.device) >= 0;
+      var now = here.indexOf(key(b.device)) >= 0;
       self.seen[b.device] = now;
       if (now && seen[b.device] === false) back.push(b.name);
     });
@@ -472,4 +502,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};

@@ -1079,4 +1079,4 @@ per place (INTERNAL, USB, NAS), USB holds the folder from `-Music`.
 there is no Essentia for Windows, but the Linux one runs in WSL. Install it once as described under audio analysis
 (`wsl --install`, then in Ubuntu a venv `~/mx-essentia` with `essentia-tensorflow` and `mutagen`); gear → Settings →
 “Analyse on this PC (through WSL)” then starts, stops and schedules it like on the Mac (other Python: `XPLORIO_WSL_PYTHON`;
-the music must be on a drive with a letter; a mapped network drive such as `Z:` is mounted in WSL by Xplorio itself before the run, shares without a letter do not work). Not yet on Windows: restarting the services on the System page.
+the music must be on a drive with a letter; a mapped network drive such as `Z:` is mounted in WSL by Xplorio itself before the run, shares without a letter do not work). On the System page MPD, tag service, web server and the amplifier bridge can be restarted as on the Mac. When a USB DAC is switched off and on again, Xplorio opens its output again by itself (Windows audio devices checked every 5 s with `reg query`).

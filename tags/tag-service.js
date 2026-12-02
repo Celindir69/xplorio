@@ -2827,7 +2827,19 @@ var macservices = require('./macservices.js'), macSvc = null, TAGS_STARTED = Dat
 function onMac() { return process.platform === 'darwin' && playerIsMpd(); }
 function onWin() { return process.platform === 'win32' && playerIsMpd(); }   /* Xplorio4Win (tools/win/xplorio-start.ps1) */
 function onLocal() { return onMac() || onWin(); }   /* Xplorio as a program on this computer, without Volumio */
+var winservices = require('./winservices.js'), winSvc = null;
 function services() {
+  if (onWin()) {                                         /* Xplorio4Win: MPD, tag service, web server, bridge */
+    if (!winSvc) winSvc = new winservices.WinServices({
+      mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, tagsStarted: TAGS_STARTED,
+      runDir: process.env.XPLORIO_RUN || '', appDir: process.env.XPLORIO_APP || path.join(__dirname, '..'),
+      logDir: process.env.XPLORIO_SUPPORT ? path.join(process.env.XPLORIO_SUPPORT, 'logs') : '',
+      mpdRestart: function(cb){ macAudio.o.restart(cb); },
+      rotel: {on: function(){ return rotelWanted() || marantzBridge.wanted(); }, since: function(){ return rotelBridge.since || marantzBridge.since; },
+              restart: function(){ rotelBridge.restart(); marantzBridge.restart(); }}
+    });
+    return winSvc;
+  }
   if (!onMac()) return svc;
   if (!macSvc) macSvc = new macservices.MacServices({
     mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, tagsStarted: TAGS_STARTED,
@@ -2839,7 +2851,7 @@ function services() {
 }
 function doServices(query, cb) { services().status(function(r){ r.pw = adminAuth.isSet(); cb(r.ok ? 200 : 500, r); }); }
 function doService(body, cb) {
-  if (onMac()) {
+  if (onLocal()) {
     if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
     return services().act(String(body.unit || ''), String(body.action || ''), SELF_UNIT, cb);
   }
@@ -3691,6 +3703,9 @@ var macAudio = new macaudio.MacAudio({
   listDevices: function(cb){                              /* only the Core Audio helper: quick, knows uid and the Mac's output */
     var helper = path.join(__dirname, '..', 'mac', 'audiodevices');
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
+    if (process.platform === 'win32')                     /* Windows: reg.exe is quick (no PowerShell every 5 s) */
+      return cp.execFile('reg', ['query', macaudio.WIN_RENDER_KEY, '/s'], {timeout: 10000, maxBuffer: 8 * 1024 * 1024, windowsHide: true},
+        function(e, out){ cb(e, e ? '' : macaudio.parseWinReg(String(out))); });
     if (!fs.existsSync(helper)) return cb(new Error('nodevices'));
     cp.execFile(helper, [], {timeout: 10000}, function(e, out){ cb(e, out); });
   },
@@ -3773,7 +3788,7 @@ function mpdRestart(cb) {
 }
 /* USB DAC switched off and on again: MPD opens it again (macaudio.js watch) */
 setInterval(function(){
-  if (!onMac() || !MAC_MPD_CONF) return;
+  if (!onLocal() || !MAC_MPD_CONF) return;
   macAudio.watch(function(e, back){ if (back && back.length) console.error('audio: ' + back.join(', ') + ' is back, output opened again'); });
 }, 5000).unref();
 function doMacAudio(body, cb) {
@@ -4364,6 +4379,15 @@ if (require.main === module) {
   /* Node closes an idle keep-alive connection after 5 s; Safari often reuses it at that very moment and the request fails
      ("tag service not reachable", fine again a moment later). Keep idle connections open longer than the browsers do. */
   server.keepAliveTimeout = 65000;
+  /* restarted from the System page under Windows (winservices.js): the old one is still letting go of the port; then
+     this process takes its place in run\pids.txt */
+  var listenTries = 0;
+  server.on('error', function(e){
+    if (e && e.code === 'EADDRINUSE' && process.env.XPLORIO_RESTART_OF && ++listenTries < 40) return setTimeout(function(){ server.listen(HTTP_PORT); }, 500);
+    throw e;
+  });
+  if (process.env.XPLORIO_RESTART_OF && process.env.XPLORIO_RUN)
+    winservices.replacePid(path.join(process.env.XPLORIO_RUN, 'pids.txt'), process.env.XPLORIO_RESTART_OF, process.pid);
   server.listen(HTTP_PORT, function(){ console.log('tag-service on port ' + HTTP_PORT + ', music under ' + MUSIC_ROOT); });
   if (process.env.HISTORY !== '0' && appConfig().HISTORY !== false) { recording = true; watchPlayer(); lfm.flush(); lbz.check(function(){ lbz.flush(); }); }
   setTimeout(function(){ albumsEnsure(); }, 90000);       /* prepare the album list for the random album */

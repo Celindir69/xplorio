@@ -1426,4 +1426,6 @@ unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS), USB belegt der Ordner aus
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
 speichern. Die Audio-Analyse läuft über WSL (siehe
-[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)). Noch nicht unter Windows: der Neustart der Dienste auf der Seite System.
+[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)). Auf der Seite System lassen sich MPD, Tag-Dienst, Webserver und die
+Verstärker-Bridge neu starten wie auf dem Mac. Wird ein USB-DAC aus- und wieder eingeschaltet, öffnet Xplorio seinen
+Ausgang von selbst wieder (Abfrage der Windows-Audiogeräte alle 5 s mit `reg query`).
