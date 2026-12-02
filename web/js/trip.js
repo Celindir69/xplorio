@@ -15,6 +15,16 @@ var TRIP_DIRECT_RE = /\.(m4a|mp4|m4b|aac|flac|mp3|wav)$/i, TRIP_AUDIO_RE = /\.(m
 var TRIP_DRIFT_S = 3, TRIP_AHEAD_S = 90, TRIP_STALL_MS = 8000, TRIP_PING_MS = 30000;
 var tripAudio = null, tripCur = null, tripNext = null, tripMpd = null, tripQueue = [], tripQueueAt = 0;
 var tripSelf = 0, tripSeekAt = 0, tripProg = {t: -1, at: 0}, tripRetryN = 0, tripPingAt = 0;
+/* back from the lock screen (or another app): for a few seconds this device leads. The page slept, the player's state
+   it knows is old, and the player ran on by its own clock (it may already be one track further); following it here
+   jumped into the middle of the next track. So the player is set to this device's track and time instead */
+var TRIP_WAKE_MS = 8000, tripWakeAt = 0;
+function tripWaking() { return Date.now() - tripWakeAt < TRIP_WAKE_MS; }
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) tripWakeAt = Date.now(); });
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pageshow', function(){ tripWakeAt = Date.now(); });
+  document.addEventListener('click', function(){ tripWakeAt = 0; }, true);   /* a tap here (other track, slider): it counts */
+}
 
 function tripQ() { try { var v = localStorage.getItem(TRIP_KEY) || ''; return TRIP_Q.indexOf(v) >= 0 ? v : ''; } catch (e) { return ''; } }
 function tripSetQ(v) { try { if (v) localStorage.setItem(TRIP_KEY, v); else localStorage.removeItem(TRIP_KEY); } catch (e) { /* private mode */ } tripStop(); }
@@ -105,7 +115,7 @@ function tripLoad(uri, pos, at) {
   var seekable = !!rec.blob || tripDirect(uri);
   rec.base = seekable ? 0 : Math.max(0, at || 0);
   tripQuiet(function(){ el.src = rec.blob || tripUrl(uri, rec.base); });
-  if (seekable && at > 0) tripSeekWhenReady(at);
+  tripSeekWhenReady(seekable && at > 0 ? at : -1, rec);
   tripPlay();
   if (!rec.blob && !rec.loading) tripFetch(rec);                 /* the current one into memory too: plays on in a dead spot */
   tripQueueLoad(false).then(function(){
@@ -115,10 +125,21 @@ function tripLoad(uri, pos, at) {
     if (rec.blob) tripPrefetch();
   });
 }
-function tripSeekWhenReady(at) {
+/* seek once the track is loaded; a seek still waiting for an earlier track is dropped (else it hit the next track,
+   which then started at the time of the one before); at < 0: only drop it */
+var tripSeekWait = null;
+function tripSeekWhenReady(at, rec) {
   var el = tripAudio;
-  function go() { el.removeEventListener('loadedmetadata', go); try { el.currentTime = at; } catch (e) { /* not yet */ } }
-  if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go);
+  if (tripSeekWait) { el.removeEventListener('loadedmetadata', tripSeekWait); tripSeekWait = null; }
+  if (at < 0) return;
+  rec = rec || tripCur;
+  var src = el.src;
+  function go() {
+    if (tripSeekWait === go) { el.removeEventListener('loadedmetadata', go); tripSeekWait = null; }
+    if (tripCur !== rec || el.src !== src) return;
+    try { el.currentTime = at; } catch (e) { /* not yet */ }
+  }
+  if (el.readyState >= 1) go(); else { tripSeekWait = go; el.addEventListener('loadedmetadata', go); }
 }
 function tripPlay() {
   var p = tripAudio.play();
@@ -140,16 +161,24 @@ function tripPlaying() {
   var here = tripPos();
   if (tripKey(tripMpd.uri) === tripKey(tripCur.uri)) {
     if (Math.abs(tripMpdNow() - here) > TRIP_DRIFT_S) tripMpdSeek(here);
-  } else if (tripCur.pos >= 0 && tripMpd.pos === tripCur.pos - 1) {   /* the player still on the one before: on to ours */
-    tripSeekAt = Date.now(); player.cmd('next');
+  } else if (tripCur.pos >= 0 && (tripMpd.pos === tripCur.pos - 1 || tripWaking())) {   /* the player elsewhere: to ours */
+    tripMpdTo(tripCur.pos, here);
   }
 }
 function tripMpdSeek(s) { tripSeekAt = Date.now(); tripMpd.seek = s; tripMpd.at = Date.now(); player.seek(s); }
+/* the player to this device's track and time, by position ("next" twice on an old state skipped a track) */
+function tripMpdTo(pos, s) {
+  tripSeekAt = Date.now();
+  tripMpd = {uri: tripCur.uri, pos: pos, seek: s, status: 'play', at: Date.now()};
+  player.playAt(pos, Math.max(0, Math.floor(s)));
+}
 
 /* track over: straight on with the next one (fetched ahead), the player follows */
 function tripEnded() {
   if (!tripCur) return;
   var i = tripCur.pos + 1, u = tripQueue[i];
+  var dur = Number((tripQueueItems[tripCur.pos] || {}).duration) || 0;
+  if (!tripCur.blob && dur > 30 && tripPos() < dur - 10) return tripRescue();   /* the connection ended the track early */
   if (tripCur.pos < 0 || !u) return;                             /* end of the queue: the player stops too */
   if (!tripFile(u)) { tripStop(); return; }                      /* streaming track: the live stream takes over (next state) */
   tripLoad(u, i, 0);
@@ -199,8 +228,16 @@ function tripSync(st) {
   if (tripCur && tripKey(tripCur.uri) === tripKey(st.uri)) {
     if (tripCur.pos < 0) tripCur.pos = fresh.pos;
     if (tripAudio.paused) { tripRetryN = 0; tripPlay(); }
-    /* someone moved the time (slider, other device): follow; right after an own seek the answer may still be old */
-    else if (Date.now() - tripSeekAt > 3000 && !moved && Math.abs(fresh.seek - tripPos()) > TRIP_DRIFT_S + 2) tripSeekHere(fresh.seek);
+    else if (Date.now() - tripSeekAt > 3000 && !moved && Math.abs(fresh.seek - tripPos()) > TRIP_DRIFT_S + 2) {
+      /* just woken: the player follows this device; else someone moved the time (slider, other device): follow it.
+         Right after an own seek the answer may still be old */
+      if (tripWaking()) tripMpdSeek(tripPos()); else tripSeekHere(fresh.seek);
+    }
+    return true;
+  }
+  /* just woken and this device plays on: the player goes back to its track instead of this device jumping */
+  if (tripCur && !tripAudio.paused && tripCur.pos >= 0 && tripWaking()) {
+    if (Date.now() - tripSeekAt > 3000) tripMpdTo(tripCur.pos, tripPos());
     return true;
   }
   /* the player went on to the next track while this device still plays the end of the one before: finish it first */

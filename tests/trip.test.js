@@ -87,12 +87,12 @@ pending.push(new Promise(function(done){
 /* ---------- web/js/trip.js in a browser stand-in ---------- */
 var SRC = fs.readFileSync(path.join(__dirname, '..', 'web', 'js', 'trip.js'), 'utf8');
 function load(q) {
-  var log = {cmd: [], seek: [], fetch: [], audios: []};
+  var log = {cmd: [], seek: [], fetch: [], audios: [], wake: null};
   function Audio() {
     var a = this, ls = {};
     a.paused = true; a.currentTime = 0; a.duration = NaN; a.readyState = 4; a.src = '';
     a.addEventListener = function(e, f){ (ls[e] = ls[e] || []).push(f); };
-    a.removeEventListener = function(){};
+    a.removeEventListener = function(e, f){ ls[e] = (ls[e] || []).filter(function(g){ return g !== f; }); };
     a.fire = function(e){ (ls[e] || []).forEach(function(f){ f(); }); };
     a.play = function(){ a.paused = false; return Promise.resolve(); };
     a.pause = function(){ a.paused = true; };
@@ -107,9 +107,10 @@ function load(q) {
     Audio: Audio, navigator: {}, console: console, Promise: Promise, Math: Math, Date: Date, isFinite: isFinite,
     URL: {createObjectURL: function(b){ return 'blob:' + b; }, revokeObjectURL: function(){}},
     fetch: function(u){ log.fetch.push(u); return Promise.resolve({ok: true, blob: function(){ return Promise.resolve(u.replace(/.*uri=/, '')); }}); },
-    player: {cmd: function(c){ log.cmd.push(c); }, seek: function(s){ log.seek.push(s); }, queue: function(){ return Promise.resolve({queue: queue}); }},
+    player: {cmd: function(c){ log.cmd.push(c); }, seek: function(s){ log.seek.push(s); }, playAt: function(i, s){ log.cmd.push('playAt ' + i + ' ' + s); },
+             queue: function(){ return Promise.resolve({queue: queue}); }},
     withTimeout: function(p){ return p; }, setInterval: function(){}, setTimeout: function(){},
-    document: {hidden: false, addEventListener: function(){}}, showToast: function(){}, T: function(k){ return k; }, artUrl: function(a){ return a; }
+    document: {hidden: false, addEventListener: function(e, f){ if (e === 'visibilitychange') log.wake = f; }}, showToast: function(){}, T: function(k){ return k; }, artUrl: function(a){ return a; }
   };
   vm.runInNewContext(SRC, ctx);
   return {ctx: ctx, log: log};
@@ -142,7 +143,7 @@ t('trip: plays the player\'s track from its time, fetches it whole, then the nex
     a.fire('ended');
     assert.strictEqual(a.src, 'blob:USB%2FA%2F2.flac&q=192');
     a.currentTime = 0; a.fire('playing');
-    assert.deepStrictEqual(r.log.cmd, ['next']);
+    assert.deepStrictEqual(r.log.cmd, ['playAt 1 0']);          /* by position: an old state can not skip twice */
     /* the next state says so: nothing changes; the following one is no file -> stop here */
     assert.strictEqual(c.tripSync({uri: 'music-library/USB/A/2.flac', status: 'play', position: 1, seek: 0}), true);
     assert.strictEqual(a.src, 'blob:USB%2FA%2F2.flac&q=192');
@@ -166,6 +167,45 @@ t('trip: pause and play follow the player; original files are seekable without f
   c.tripSeekAt = 0;
   c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 120000});
   assert.strictEqual(a.currentTime, 120);
+});
+
+t('trip: back from the lock screen the player follows this device, it does not jump into the next track', function(){
+  var r = load('orig'), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 100000});
+  var a = r.log.audios[0];
+  return tick().then(tick).then(tick).then(function(){
+    a.currentTime = 150;
+    r.log.wake();                                              /* unlocked */
+    c.tripSeekAt = 0;
+    /* the player ran on by its own clock: already in track 2 */
+    assert.strictEqual(c.tripSync({uri: 'USB/A/2.flac', status: 'play', position: 1, seek: 40000}), true);
+    assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/1.flac');
+    assert.deepStrictEqual(r.log.cmd, ['playAt 0 150']);
+    /* the same track at another time: the player follows this device, too */
+    c.tripSeekAt = 0;
+    c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 20000});
+    assert.strictEqual(a.currentTime, 150);
+    assert.deepStrictEqual(r.log.seek, [150]);
+  });
+});
+
+t('trip: a seek still waiting for the track before is dropped; a track cut short is fetched again, not skipped', function(){
+  var r = load('orig'), c = r.ctx;
+  var a0 = null;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0});
+  a0 = r.log.audios[0];
+  a0.readyState = 0;
+  c.tripLoad('USB/A/1.flac', 0, 95);                           /* seek to 95 s waits for the metadata */
+  a0.readyState = 0;
+  c.tripLoad('USB/A/2.flac', 1, 0);                            /* meanwhile the next track */
+  a0.currentTime = 0; a0.fire('loadedmetadata');
+  assert.strictEqual(a0.currentTime, 0);
+  /* stream ended after 60 s of a 300 s track (no copy in memory yet): not the next track */
+  c.tripQueueItems = [{duration: 300}, {duration: 300}];
+  c.tripCur.blob = null; c.tripCur.pos = 0; a0.currentTime = 60;
+  var before = c.tripCur;
+  a0.fire('ended');
+  assert.strictEqual(c.tripCur, before);
 });
 
 Promise.all(pending).then(function(){ console.log(n + ' tests'); }, function(e){ console.error(e); process.exit(1); });

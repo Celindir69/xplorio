@@ -129,6 +129,7 @@ ta('commands map to MPD', function(done){
   var steps = [
     [{action: 'toggle'}, ['pause 1']],
     [{action: 'play', pos: 4}, ['play 4']],
+    [{action: 'play', pos: 4, sec: 95}, ['play 4', 'seek 4 95']],
     [{action: 'prev'}, ['previous']],
     [{action: 'seek', sec: 90}, ['seekcur 90']],
     [{action: 'repeat', value: true, repeatSingle: false}, ['repeat 1', 'single 0']],
