@@ -304,6 +304,8 @@ function backgroundFill(pane, e, seq, artist, album) {
         if (seq !== browseSeq) return;
         var txt = r && r.kind === 'story' && r.value;
         if (storyEl) storyEl.textContent = txt || T('info.noContent');
+        var ph = document.getElementById('browseArtistPhoto');
+        if (ph) ph.src = artistImgUrl(artist);
         var nf = wikiFixLine(artist, r, fixDone);
         if (nf) pane.replaceChild(nf, fix); fix = nf;
       };
@@ -346,7 +348,7 @@ function browseArtist(e, seq) {
     photo.id = 'browseArtistPhoto';
     photo.alt = '';
     photo.addEventListener('error', function(){ if (photo.parentNode) photo.parentNode.removeChild(photo); });
-    photo.src = TAGS + '/artistimage?name=' + encodeURIComponent(e.artist);
+    wikiLinkGet(e.artist).then(function(){ photo.src = artistImgUrl(e.artist); });   /* own Wikipedia link: its photo */
     browseBody.appendChild(zoomable(photo, e.artist));
 
     if (!isStream) {                                  /* play everything by the artist (albums and single tracks) */

@@ -89,7 +89,7 @@ function histAlbumArt(artist, album, dir) {
   return web || path ? '/albumart?' + [web, path].filter(Boolean).join('&') : '';
 }
 /* artist photo from the tag service (Deezer); if there is none, Volumio's artist icon */
-function histArtistArt(artist) { return TAGS + '/artistimage?name=' + encodeURIComponent(artist); }
+function histArtistArt(artist) { return (typeof artistImgUrl === 'function' ? artistImgUrl(artist) : TAGS + '/artistimage?name=' + encodeURIComponent(artist)); }
 function histArtistFallback(img, artist) {
   img.addEventListener('error', function once(){
     img.removeEventListener('error', once);
