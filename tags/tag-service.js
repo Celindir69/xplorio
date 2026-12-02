@@ -3663,9 +3663,21 @@ var macSettings = new macsettings.MacSettings({
       var dlg = kind === 'file'
         ? '$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = "essentia.jsonl|*.jsonl"; $ok = $d.ShowDialog($f); $r = $d.FileName'
         : '$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "Musikordner"; $ok = $d.ShowDialog($f); $r = $d.SelectedPath';
+      /* Windows lets only the program in front bring a window to the front (the browser): borrow its input for a moment
+         (AttachThreadInput), else the dialog opened behind the browser */
       var ps = 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; [Console]::OutputEncoding = [Text.Encoding]::UTF8; ' +
+        'Add-Type -Namespace XpWin -Name Fg -MemberDefinition \'' +
+        '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); ' +
+        '[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr p); ' +
+        '[DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId(); ' +
+        '[DllImport("user32.dll")] public static extern bool AttachThreadInput(uint a, uint b, bool on); ' +
+        '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); ' +
+        '[DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr h);\'; ' +
         '$f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false; StartPosition = 0; ' +
-        'Location = (New-Object System.Drawing.Point(-2000, -2000)); Size = (New-Object System.Drawing.Size(1, 1))}; $f.Show(); $f.Activate(); ' + dlg +
+        'Location = (New-Object System.Drawing.Point(-2000, -2000)); Size = (New-Object System.Drawing.Size(1, 1))}; $f.Show(); ' +
+        'try { $t1 = [XpWin.Fg]::GetWindowThreadProcessId([XpWin.Fg]::GetForegroundWindow(), [IntPtr]::Zero); $t2 = [XpWin.Fg]::GetCurrentThreadId(); ' +
+        '[void][XpWin.Fg]::AttachThreadInput($t2, $t1, $true); [void][XpWin.Fg]::SetForegroundWindow($f.Handle); [void][XpWin.Fg]::BringWindowToTop($f.Handle); ' +
+        '[void][XpWin.Fg]::AttachThreadInput($t2, $t1, $false) } catch { }; $f.Activate(); ' + dlg +
         '; if ($ok -eq [System.Windows.Forms.DialogResult]::OK) { $r }';
       return cp.execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], {timeout: 300000}, function(e, out, err){
         if (e) console.error('choose: ' + e.message + ' ' + String(err || '').slice(0, 500));
