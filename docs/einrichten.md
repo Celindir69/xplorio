@@ -846,6 +846,10 @@ Ohne Xplorio4Win (Musik auf einem Player) wie unten, nur mit anderen Pfaden und 
   `\\<IP des Players>\<Freigabe>`) und in Ubuntu einhängen: `sudo mkdir -p /mnt/z && sudo mount -t drvfs Z: /mnt/z`
   (nach jedem Neustart von Windows wieder). Dann `python3 analyse.py --player http://<IP des Players> /mnt/z/<Musikordner>`.
 - Für den Player die IP-Adresse nehmen: Namen mit `.local` findet Ubuntu unter WSL oft nicht.
+- Meldet Windows immer wieder „Das ActiveX-Steuerelement für Remotedesktopdienste konnte nicht geladen werden
+  (rdclientax.dll)“, liegt das an WSLg, dem Teil von WSL für Linux-Programme mit Fenster; die Analyse braucht ihn nicht.
+  Abschalten: in `%USERPROFILE%\.wslconfig` die Zeilen `[wsl2]` und `guiApplications=false` eintragen (Datei bei Bedarf
+  anlegen), dann einmal `wsl --shutdown`. Alternativ repariert oft `wsl --update` den Fehler.
 - Das Ubuntu-Fenster muss offen bleiben, und Windows darf nicht in den Ruhezustand gehen (Einstellungen > System >
   Energie, für die Dauer der Analyse auf „Nie“).
 

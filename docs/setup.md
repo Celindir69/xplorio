@@ -592,6 +592,10 @@ If pip reports "from versions: none", Ubuntu has a newer Python; then install wi
 - Windows drives are under `/mnt/c/`, `/mnt/d/` and so on, e.g. `python3 analyse.py /mnt/d/Music`.
 - If the music is on the player, map its share as a network drive in Explorer (e.g. `Z:` for `\\<player IP>\<share>`) and mount it in Ubuntu: `sudo mkdir -p /mnt/z && sudo mount -t drvfs Z: /mnt/z` (again after every Windows restart). Then `python3 analyse.py --player http://<player IP> /mnt/z/<music folder>`.
 - Use the player's IP address: Ubuntu under WSL often cannot resolve names ending in `.local`.
+- If Windows keeps reporting that the Remote Desktop Services ActiveX control could not be loaded (rdclientax.dll), that
+  is WSLg, the part of WSL for Linux programs with windows; the analysis does not need it. Turn it off: put the lines
+  `[wsl2]` and `guiApplications=false` into `%USERPROFILE%\.wslconfig` (create the file if needed), then run
+  `wsl --shutdown` once. Alternatively, `wsl --update` often repairs the error.
 - Keep the Ubuntu window open, and do not let Windows go to sleep (Settings > System > Power, set to "Never" while the analysis runs).
 
 Run the analysis (first a short test run, then everything; `caffeinate -i` keeps the Mac awake):

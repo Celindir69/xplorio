@@ -182,16 +182,16 @@ t('update on Windows: PowerShell runs a copy of xplorio-update.ps1 with the bran
   assert.strictEqual(u.branch(), 'main');
   return new Promise(function(res){ u.install(res); }).then(function(e){
     assert.strictEqual(e, null);
-    assert.strictEqual(spawned[0][0], 'powershell');
+    /* through "start" of cmd.exe: a console of its own, no child of the tag service */
+    assert.strictEqual(spawned[0][0], 'cmd.exe');
     var a = spawned[0][1];
-    assert.ok(/xplorio-update-\d+-\d+\.ps1$/.test(a[a.indexOf('-File') + 1]));
-    assert.deepStrictEqual(a.slice(-2), ['-Branch', 'main']);
-    /* no handle of the tag service for the script (it ends the tag service), it writes its log itself */
-    assert.deepStrictEqual(spawned[0].slice(2), [true, 'ignore', path.join(d, 'logs', 'update.log')]);
-    assert.ok(/Xplorio startet das Update: powershell /.test(fs.readFileSync(path.join(d, 'logs', 'update.log'), 'utf8')));
-    /* PowerShell ends with an error before its first line: noted in the log, the button works again */
+    assert.deepStrictEqual(a.slice(0, 3), ['/d', '/s', '/c']);
+    assert.ok(/^"start "Xplorio-Update" \/min "powershell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ".*xplorio-update-\d+-\d+\.ps1" -Branch main"$/.test(a[3]), a[3]);
+    assert.deepStrictEqual(spawned[0].slice(3), ['ignore', path.join(d, 'logs', 'update.log')]);
+    assert.ok(/Xplorio startet das Update: start /.test(fs.readFileSync(path.join(d, 'logs', 'update.log'), 'utf8')));
+    /* cmd.exe ends with an error: noted in the log, the button works again */
     ends[0](1);
-    assert.ok(/PowerShell beendet mit Code 1/.test(fs.readFileSync(path.join(d, 'logs', 'update.log'), 'utf8')));
+    assert.ok(/Start fehlgeschlagen \(cmd.exe Code 1\)/.test(fs.readFileSync(path.join(d, 'logs', 'update.log'), 'utf8')));
     return new Promise(function(res){ u.install(res); });
   }).then(function(e){
     assert.strictEqual(e, null);
