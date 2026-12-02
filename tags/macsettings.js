@@ -298,7 +298,7 @@ MacSettings.prototype.command = function(body, cfg, cb) {
       return done({ok: true});
     }
     if (a === 'choose') {
-      if (!this.o.choose || process.platform !== 'darwin') return cb(200, {ok: false, error: 'nochooser'});
+      if (!this.o.choose || (process.platform !== 'darwin' && !WIN)) return cb(200, {ok: false, error: 'nochooser'});
       return this.o.choose(body.kind === 'file' ? 'file' : 'folder', function(err, p){
         cb(200, err || !p ? {ok: false, error: 'cancel'} : {ok: true, path: p});
       });
