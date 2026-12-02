@@ -1037,9 +1037,22 @@ bit-perfect to a USB DAC), `-Device <name>` (output device; the names are in `mp
 (history, ratings, analysis), `musik\USB` (link to the music folder), `mpd.conf` (rewritten on every start), `logs\`
 (`mpd.log`, `mpd-version.txt`, `tags-fehler.log`, `web-fehler.log`).
 
-**Bit-perfect:** with `-Exclusive`, and in the Windows sound settings for the DAC under “Advanced” tick “Allow
-applications to take exclusive control of this device”. WASAPI is built into Windows, nothing to install. In a virtual
-machine exclusive mode usually does not work.
+**Audio output:** gear → Settings → “Audio output” → “Find devices” adds every active Windows playback device (from the
+registry, with the name WASAPI knows) as an MPD output, plus “System output” (Windows' default device, shared).
+Exclusive, volume on the amplifier and DoP per device as on the Mac. From then on the settings page owns the output:
+`mpd.conf` stays as it is on start, `-Device` and `-Exclusive` no longer apply.
+
+**Bit-perfect:** choose a USB DAC and turn on “Exclusive” (before: `-Exclusive`), and in the Windows sound settings for
+the DAC under “Advanced” tick “Allow applications to take exclusive control of this device”. WASAPI is built into
+Windows, nothing to install. In a virtual machine exclusive mode usually does not work.
+
+**VU meter and spectrum:** Windows has no fifo output. Instead the start script adds an httpd output “VU” with the wave
+encoder on `127.0.0.1:8001` only; the tag service reads the same PCM there and turns it on only while someone watches.
+It does not show up as a stream for the phone.
+
+**ReplayGain (rsgain), import and backup** work as on the Mac. rsgain: unpack the Windows ZIP from the
+[release page](https://github.com/complexlogic/rsgain/releases) into `%LOCALAPPDATA%\Xplorio\rsgain\` (or have
+`rsgain.exe` on the PATH).
 
 **Updating:** gear → Settings → “Update Xplorio” shows the installed and the newest version on GitHub (branch `main`).
 “Update now” downloads the zip, stops Xplorio, replaces the files in the Xplorio folder (`config.local.js`, music and
@@ -1049,5 +1062,4 @@ data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By 
 per place (INTERNAL, USB, NAS), USB holds the folder from `-Music`.
 
 **Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Not yet on
-Windows: device list in the settings (use `-Device`), VU meter and spectrum, import, ReplayGain run and backup from the
-settings.
+Windows: audio analysis (there is no Essentia for Windows) and restarting the services on the System page.

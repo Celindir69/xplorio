@@ -71,7 +71,7 @@ Backup.prototype.setTarget = function(t) {
   var e = this.targetError(t);
   if (e) return e;
   var real = function(p){ try { return fs.realpathSync(p); } catch (x) { return p; } };
-  if ((real(t) + '/').indexOf(real(this.o.dataDir) + '/') === 0) return 'inside';
+  if ((real(t) + path.sep).indexOf(real(this.o.dataDir) + path.sep) === 0) return 'inside';
   this.s.target = t; this.save();
   return '';
 };

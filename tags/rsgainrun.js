@@ -16,11 +16,15 @@ var AUDIO = ['.flac', '.m4a', '.mp4', '.mp3', '.wav', '.aif', '.aiff', '.dsf', '
 var SKIP_DIRS = ['Xplorio Trash', 'Xplorio Duplicates'];
 
 /* rsgain on PATH, as a full path */
-function findBin(pathVar, exists) {
-  var dirs = String(pathVar || '').split(':').filter(Boolean);
-  for (var i = 0; i < dirs.length; i++) { var f = dirs[i].replace(/\/$/, '') + '/rsgain'; if (exists(f)) return f; }
+function findBin(pathVar, exists, win) {
+  var dirs = String(pathVar || '').split(win ? ';' : ':').filter(Boolean);
+  for (var i = 0; i < dirs.length; i++) {
+    var f = win ? dirs[i].replace(/[\\\/]$/, '') + '\\rsgain.exe' : dirs[i].replace(/\/$/, '') + '/rsgain';
+    if (exists(f)) return f;
+  }
   return '';
 }
+var WIN = process.platform === 'win32';
 
 /* all audio files below root, like analyse.py walks them (links followed, hidden folders and Xplorio's trash left out)
    -> cb({path: [size, mtime s]}). Asynchronous, a few at a time, so the tag service keeps answering */
@@ -96,7 +100,15 @@ Runner.prototype.save = function() {
 Runner.prototype.log = function(t) { if (this.o.log) this.o.log(t); };
 Runner.prototype.bin = function() {
   if (this.o.bins) { for (var i = 0; i < this.o.bins.length; i++) if (fs.existsSync(this.o.bins[i])) return this.o.bins[i]; return ''; }
-  return findBin(process.env.PATH, fs.existsSync);
+  if (WIN && process.env.XPLORIO_SUPPORT) {                /* Xplorio4Win: rsgain.exe unpacked into %LOCALAPPDATA%\Xplorio\rsgain */
+    var pth = require('path'), dir = pth.join(process.env.XPLORIO_SUPPORT, 'rsgain'), own = pth.join(dir, 'rsgain.exe');
+    if (fs.existsSync(own)) return own;
+    try {                                                  /* the ZIP brings its own folder (rsgain-3.x-win64\rsgain.exe) */
+      var sub = fs.readdirSync(dir).map(function(n){ return pth.join(dir, n, 'rsgain.exe'); }).filter(fs.existsSync)[0];
+      if (sub) return sub;
+    } catch (e) { /* no folder */ }
+  }
+  return findBin(process.env.PATH, fs.existsSync, WIN);
 };
 Runner.prototype.running = function() { return !!this.progress; };
 
@@ -130,7 +142,10 @@ Runner.prototype.start = function(cb, run) {
       if (self.stopping || i >= dirs.length) return self.finish(before, '');
       self.progress.phase = 'tagging'; self.progress.dir = i + 1; self.progress.current = dirs[i];
       var ch, buf = '';
-      try { ch = self.spawn('nice', ['-n', '15', bin, 'easy', '-S', '-m', 'MAX', dirs[i]], {detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
+      try {
+        ch = WIN ? self.spawn(bin, ['easy', '-S', '-m', 'MAX', dirs[i]], {stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true})   /* Windows: no nice */
+                 : self.spawn('nice', ['-n', '15', bin, 'easy', '-S', '-m', 'MAX', dirs[i]], {detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+      }
       catch (e) { return self.finish(before, 'start'); }
       self.child = ch;
       function onData(d) {

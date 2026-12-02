@@ -13,7 +13,10 @@ function find(outs, conf) {
   conf.forEach(function(c){ byName[c.name] = c; });
   for (var i = 0; i < outs.length; i++) {
     var o = outs[i], c = byName[o.name] || {};
-    if ((o.plugin || c.type) === 'fifo' && /vu/i.test(o.name)) return {id: o.id, enabled: o.enabled, name: o.name, path: c.path || '', format: c.format || ''};
+    var type = o.plugin || c.type;
+    if (type === 'fifo' && /vu/i.test(o.name)) return {id: o.id, enabled: o.enabled, name: o.name, path: c.path || '', format: c.format || ''};
+    /* Windows has no fifo: an httpd output with the "wave" encoder on 127.0.0.1 carries the same PCM, read over HTTP */
+    if (type === 'httpd' && /vu/i.test(o.name) && /^wave$/i.test(c.encoder || '')) return {id: o.id, enabled: o.enabled, name: o.name, path: '', http: c.port || 0, format: c.format || ''};
   }
   return null;
 }
@@ -25,6 +28,14 @@ function parseFormat(s) {
   if (!m) return null;
   var bits = +m[2];
   return {rate: +m[1], bits: bits, channels: +m[3], bytes: bits === 16 ? 2 : 4};   /* MPD writes 24 bit in 32 bit words */
+}
+
+/* the PCM inside MPD's WAV stream (httpd output, encoder "wave"): the header ends after "data" and its length.
+   -> {skip: bytes to drop} once found, null while the header is still incomplete (at most 4 KB are looked at) */
+function wavData(buf) {
+  var i = buf.indexOf('data');
+  if (i >= 0 && buf.length >= i + 8) return {skip: i + 8};
+  return buf.length > 4096 ? {skip: 0} : null;
 }
 
 function db(x) { return x > 0 ? Math.round(200 * Math.log(x) / Math.LN10) / 10 : -99; }   /* 20·log10, 0.1 dB steps */
@@ -147,5 +158,5 @@ function pacer(max, keep) {
   };
 }
 
-module.exports = {WINDOW_MS: WINDOW_MS, find: find, parseFormat: parseFormat, analyzer: analyzer, pacer: pacer, db: db,
+module.exports = {wavData: wavData, WINDOW_MS: WINDOW_MS, find: find, parseFormat: parseFormat, analyzer: analyzer, pacer: pacer, db: db,
   spectrum: spectrum, SPEC_BANDS: SPEC_BANDS, SPEC_LO: SPEC_LO, SPEC_HI: SPEC_HI};

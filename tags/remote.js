@@ -54,10 +54,11 @@ function find(outs, conf) {
   outs.forEach(function(o){
     var type = o.plugin || (types[o.name] && types[o.name].type) || '';
     if (o.name === PLUGIN_FEED) return;                  /* the feed of the "MPD HTTP & Icecast output" plugin for its Icecast relay */
+    if (type === 'httpd' && /vu/i.test(o.name)) return;  /* Windows: the VU meter's feed (tags/vumeter.js), not for listening */
     var c = types[o.name] || {};
     if (type === 'httpd' && !stream) stream = {id: o.id, port: c.port || 8000, enabled: o.enabled, name: o.name, encoder: c.encoder || 'lame', bitrate: c.bitrate || 0};
     if (type === 'alsa') alsa.push({id: o.id, enabled: o.enabled});
-    if (type === 'osx') osx.push({id: o.id, enabled: o.enabled, name: o.name});
+    if (type === 'osx' || type === 'wasapi') osx.push({id: o.id, enabled: o.enabled, name: o.name});   /* Mac, Windows */
   });
   return stream ? {stream: stream, alsa: alsa, osx: osx} : null;
 }

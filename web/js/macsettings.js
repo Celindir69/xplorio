@@ -97,13 +97,13 @@ function msBufferTime(kib) {
 }
 function msAudioCard() {
   var c = sysCard(T('mac.audio'), 'syWide'), a = msAudio;
-  c.appendChild(histEl('div', 'syNote', T('mac.audioNote')));
+  c.appendChild(histEl('div', 'syNote', T(a.win ? 'mac.audioNoteWin' : 'mac.audioNote')));
   if (a) {
     a.outputs.forEach(function(o){
       var row = histEl('div', 'msItem');
       var tx = histEl('div', 'msItemText');
       tx.appendChild(histEl('div', 'msItemName', o.system ? T('mac.audioSystem') : o.name));
-      tx.appendChild(histEl('div', 'msItemSub', o.system ? T('mac.audioSystemSub') : o.via ? T('mac.audioVia')
+      tx.appendChild(histEl('div', 'msItemSub', o.system ? T(a.win ? 'mac.audioSystemSubWin' : 'mac.audioSystemSub') : o.via ? T('mac.audioVia')
         : [o.hog ? T('mac.audioExclusiveOn') : '', o.fixed ? T('mac.audioFixedOn') : '', o.dop ? 'DoP' : ''].filter(Boolean).join(' · ')));
       row.appendChild(tx);
       if (o.enabled) row.appendChild(histEl('div', 'mxChip mxSmall on', T('mac.audioActive')));
@@ -716,8 +716,8 @@ function msRgCard() {
   var c = sysCard('ReplayGain (rsgain)', 'syWide'), a = msRg;
   c.appendChild(histEl('div', 'syNote', T('mac.rgNote')));
   if (!a.rsgain) {
-    c.appendChild(histEl('div', 'syNote syWarn', T('mac.rgNoBin')));
-    c.appendChild(histEl('pre', 'msCode', 'brew install rsgain\n# MacPorts: sudo port install rsgain'));
+    c.appendChild(histEl('div', 'syNote syWarn', T(a.win ? 'mac.rgNoBinWin' : 'mac.rgNoBin')));
+    c.appendChild(histEl('pre', 'msCode', a.win ? '%LOCALAPPDATA%\\Xplorio\\rsgain\\rsgain.exe' : 'brew install rsgain\n# MacPorts: sudo port install rsgain'));
   } else {
     var kv = histEl('div', 'syKv'), p = a.progress || {};
     kv.appendChild(histEl('span', 'syK', T('mac.essState')));

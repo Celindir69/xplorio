@@ -134,7 +134,7 @@ Import.prototype.start = function(opts, cb) {
   if (!opts.target || !fs.existsSync(opts.target)) return cb('target');
   var destDir = path.join(opts.target, 'import'), dest = path.join(destDir, name);
   var real = function(p){ try { return fs.realpathSync(p); } catch (e) { return p; } };
-  if ((real(opts.target) + '/').indexOf(real(src) + '/') === 0 || (real(src) + '/').indexOf(real(opts.target) + '/') === 0) return cb('inside');
+  if ((real(opts.target) + path.sep).indexOf(real(src) + path.sep) === 0 || (real(src) + path.sep).indexOf(real(opts.target) + path.sep) === 0) return cb('inside');
   this.conflictName = '';
   var parts = null;                                      /* merging into an existing folder: its new top-level entries */
   if (fs.existsSync(dest)) {
