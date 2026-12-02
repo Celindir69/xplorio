@@ -94,21 +94,39 @@ Updater.prototype.install = function(cb) {
   if (this.started && this.now() - this.started < 15 * 60 * 1000) return cb('running');
   if (!fs.existsSync(this.o.script)) return cb('script');
   var win = !!this.o.windows;
-  var tmp = path.join(this.o.tmpDir || os.tmpdir(), 'xplorio-update-' + process.pid + (win ? '.ps1' : '.sh')), fd;
-  try {
-    fs.writeFileSync(tmp, fs.readFileSync(this.o.script));   /* a copy: the build replaces the app the script is in */
-    fs.mkdirSync(path.dirname(this.o.logFile));
-  } catch (e) { if (e.code !== 'EEXIST') return cb('fs'); }
-  try { fd = fs.openSync(this.o.logFile, 'w'); } catch (e) { return cb('fs'); }
-  var env = {};
+  /* a copy: the build replaces the app the script is in; a new name each time (Windows may still hold the last one) */
+  var tmp = path.join(this.o.tmpDir || os.tmpdir(), 'xplorio-update-' + process.pid + (win ? '-' + this.now() + '.ps1' : '.sh')), fd;
+  try { fs.writeFileSync(tmp, fs.readFileSync(this.o.script)); }
+  catch (e) { console.error('update: copy of the script failed: ' + e.message); return cb('fs'); }
+  try { fs.mkdirSync(path.dirname(this.o.logFile)); } catch (e) { if (e.code !== 'EEXIST') { console.error('update: ' + e.message); return cb('fs'); } }
+  var env = {}, self = this, log = this.o.logFile;
   Object.keys(process.env).forEach(function(k){ env[k] = process.env[k]; });
   Object.keys(this.o.env || {}).forEach(function(k){ env[k] = this.o.env[k]; }, this);
   env.XPLORIO_UPDATE_STATE = this.o.stateFile;
+  function note(t) { try { fs.appendFileSync(log, new Date().toTimeString().slice(0, 8) + ' ' + t + (win ? '\r\n' : '\n')); } catch (e) { /* no log */ } }
+  if (win) {
+    /* Windows: the script writes its log itself (XPLORIO_UPDATE_LOG); no handle of the tag service is passed on, which
+       the script ends. What goes wrong before the script's first line is noted here (error, early exit) */
+    try { fs.writeFileSync(log, ''); } catch (e) { console.error('update: log ' + e.message); return cb('fs'); }
+    env.XPLORIO_UPDATE_LOG = log;
+    var ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    if (!(this.o.exists || fs.existsSync)(ps)) ps = 'powershell';
+    var args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmp, '-Branch', this.branch()];
+    note('Xplorio startet das Update: ' + ps + ' ' + args.join(' '));
+    try {
+      var wch = this.spawn(ps, args, {detached: true, stdio: 'ignore', env: env, windowsHide: true});
+      if (wch.on) {
+        wch.on('error', function(e){ note('PowerShell startet nicht: ' + (e && e.message)); self.started = 0; });
+        wch.on('exit', function(code){ if (code) { note('PowerShell beendet mit Code ' + code); self.started = 0; } });
+      }
+      if (wch.unref) wch.unref();
+    } catch (e) { note('PowerShell startet nicht: ' + (e && e.message)); return cb('start'); }
+    this.started = this.now();
+    return cb(null);
+  }
+  try { fd = fs.openSync(log, 'w'); } catch (e) { return cb('fs'); }
   try {
-    var ch = win
-      ? this.spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tmp, '-Branch', this.branch()],
-                   {detached: true, stdio: ['ignore', fd, fd], env: env, windowsHide: true})
-      : this.spawn('/bin/bash', [tmp, this.branch()], {detached: true, stdio: ['ignore', fd, fd], env: env});
+    var ch = this.spawn('/bin/bash', [tmp, this.branch()], {detached: true, stdio: ['ignore', fd, fd], env: env});
     if (ch.unref) ch.unref();
   } catch (e) { try { fs.closeSync(fd); } catch (e2) { /* closed */ } return cb('start'); }
   try { fs.closeSync(fd); } catch (e) { /* the child has its own */ }
