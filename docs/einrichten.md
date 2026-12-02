@@ -1404,6 +1404,13 @@ nur ein, solange jemand die Anzeige sieht. Er taucht nicht als Stream fürs Hand
 [Release-Seite](https://github.com/complexlogic/rsgain/releases) nach `%LOCALAPPDATA%\Xplorio\rsgain\` entpacken (oder
 `rsgain.exe` im PATH).
 
+**Rotel und Marantz:** wie auf dem Mac unter Zahnrad → Einstellungen eintragen; der Tag-Dienst startet die Bridge
+(`rotel/rotel-bridge.js`) selbst und beendet sie mit Xplorio. Beim ersten Start fragt die Windows-Firewall eventuell nach
+Node.js (Port 8765 bzw. 8767), damit iPad und Handy die Bridge erreichen.
+
+**Kein Ruhezustand beim Hören:** Solange Musik läuft, hält Xplorio den PC wach (wie `caffeinate` auf dem Mac); der
+Bildschirm darf trotzdem ausgehen.
+
 **Aktualisieren:** Zahnrad → Einstellungen → „Xplorio aktualisieren“ zeigt die installierte und die neueste Fassung auf
 GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio, ersetzt die Dateien im Xplorio-Ordner
 (`config.local.js`, Musik und Daten bleiben) und startet Xplorio in einem neuen Fenster wieder. Protokoll:

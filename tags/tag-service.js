@@ -3920,14 +3920,20 @@ function doPlayState(cb) {
 }
 /* while music plays, the Mac does not go to sleep (caffeinate: idle and system sleep; the display may still sleep).
    Ends when playback stops or the tag service ends (-w) */
+/* Windows: the same with SetThreadExecutionState (system required) in a hidden PowerShell that waits for the tag service;
+   the request ends with that process */
+var WIN_AWAKE = "Add-Type -Namespace Xp -Name Pw -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);'; " +
+                "[void][Xp.Pw]::SetThreadExecutionState([uint32]2147483649); Wait-Process -Id ";
 var macAwake = null;
 setInterval(function(){
-  if (!onMac()) return;
+  if (!onMac() && !onWin()) return;
   doPlayState(function(code, o){
     var play = code === 200 && o.status === 'play';
     if (play && !macAwake) {
       try {
-        macAwake = cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
+        macAwake = onWin()
+          ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_AWAKE + process.pid], {stdio: 'ignore', windowsHide: true})
+          : cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
         macAwake.on('error', function(){ macAwake = null; });
         macAwake.on('exit', function(){ macAwake = null; });
       } catch (e) { macAwake = null; }
@@ -4150,7 +4156,7 @@ function doMacAnalysis(req, res) {
 setInterval(function(){ if (onMac()) essRunner().tick(); }, 5 * 60 * 1000).unref();
 process.on('exit', function(){ if (essRun) essRun.stop(); });   /* Ctrl-C for the run: what is done stays, the next run continues */
 
-/* ---------- amplifier bridges on the Mac (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh) ----------
+/* ---------- amplifier bridges on the Mac and Windows (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh and tools/win/xplorio-start.ps1) ----------
    On Volumio the plugin runs rotel/rotel-bridge.js as a service. On the Mac the tag service runs it as a child while
    APP_CONFIG.ROTEL is on and ROTEL_HOST is set, and starts it again when its settings change (it reads them at the start).
    The same script runs a second time for a Marantz receiver (AMP_BRAND=marantz) while MARANTZ is on and MARANTZ_HOST set.
@@ -4211,6 +4217,7 @@ function rotelSync() { rotelBridge.sync(); marantzBridge.sync(); }
    cb(busy): busy = name of another program that has the port, else '' */
 function rotelFreePort(port, cb) {
   if (+port === HTTP_PORT) return cb('the tag service itself');      /* never the tag service's own port */
+  if (process.platform === 'win32') return cb('');                   /* no lsof; a leftover bridge ends with its tag service (XPLORIO_ROTEL_PARENT) */
   var lsof = fs.existsSync('/usr/sbin/lsof') ? '/usr/sbin/lsof' : 'lsof';   /* not always on the PATH the services get */
   cp.execFile(lsof, ['-nP', '-t', '-iTCP:' + port, '-sTCP:LISTEN'], {timeout: 5000}, function(e, out){
     var pids = String(out || '').split('\n').map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x > 1 && x !== process.pid; });

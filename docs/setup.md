@@ -1064,6 +1064,10 @@ It does not show up as a stream for the phone.
 [release page](https://github.com/complexlogic/rsgain/releases) into `%LOCALAPPDATA%\Xplorio\rsgain\` (or have
 `rsgain.exe` on the PATH).
 
+**Rotel and Marantz:** enter them under gear → Settings as on the Mac; the tag service starts the bridge (`rotel/rotel-bridge.js`) itself and ends it with Xplorio. On the first start the Windows firewall may ask about Node.js (port 8765 or 8767), so that iPad and phone can reach the bridge.
+
+**No sleep while listening:** while music plays, Xplorio keeps the PC awake (like `caffeinate` on the Mac); the screen may still turn off.
+
 **Updating:** gear → Settings → “Update Xplorio” shows the installed and the newest version on GitHub (branch `main`).
 “Update now” downloads the zip, stops Xplorio, replaces the files in the Xplorio folder (`config.local.js`, music and
 data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By hand:
