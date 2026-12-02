@@ -353,7 +353,7 @@ function doRead(body, cb) {
     /* main genre for these tracks (Discogs top categories, as the library check): from the audio analysis, with the genre tags */
     var vote = audio.length ? genres.audioVote(audio) : null, sg = vote ? genres.suggest(values, vote) : null;
     if (sg) { sg.subs = sg.genre === vote.order[0] ? vote.subs : []; sg.tracks = vote.tracks; }
-    cb(200, {ok: true, items: items, analysis: onMac(), genre: sg});   /* on the Mac a single album can be analysed (POST /mac/analysis uris) */
+    cb(200, {ok: true, items: items, analysis: onLocal(), genre: sg});   /* on the Mac (and Windows via WSL) a single album can be analysed (POST /mac/analysis uris) */
   });
 }
 
@@ -3902,9 +3902,14 @@ function essOut() {
   try { return fs.realpathSync(ESSENTIA_FILE); } catch (e) { /* not there yet, or a link to something missing */ }
   try { return path.resolve(path.dirname(ESSENTIA_FILE), fs.readlinkSync(ESSENTIA_FILE)); } catch (e2) { return ESSENTIA_FILE; }
 }
+/* the music folders to analyse; Windows: the folders behind INTERNAL/USB/NAS (junctions), as WSL sees them as plain folders */
+function essRoots() {
+  if (process.platform !== 'win32') return [MUSIC_ROOT];
+  return ROOTS.map(function(r){ try { return fs.realpathSync(path.join(MUSIC_ROOT, r)); } catch (e) { return null; } }).filter(Boolean);
+}
 function essRunner() {
   if (!essRun) essRun = new essentiarun.Runner({
-    script: essScript(), out: essOut, roots: function(){ return [MUSIC_ROOT]; }, stateFile: path.join(DATA_DIR, 'essentia-run.json'),
+    script: essScript(), out: essOut, roots: essRoots, stateFile: path.join(DATA_DIR, 'essentia-run.json'), wsl: process.platform === 'win32',
     log: function(t){ console.error(t); }, onDone: function(){ audioStore.reload(true); },
     busy: function(){ return !!(rgRun && rgRun.running()) || !!(musicImp && musicImp.running()); }
   });
@@ -4107,9 +4112,9 @@ function doMacUpdate(req, res) {
   });
 }
 function doMacAnalysis(req, res) {
-  if (!onMac()) return send(res, 200, {ok: false, available: false});
+  if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra, force) {
-    essRunner().status(function(st){ st.available = true; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
+    essRunner().status(function(st){ st.available = true; st.wsl = process.platform === 'win32'; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
   }
   if (req.method === 'GET') return state();
   var data = '';
@@ -4144,7 +4149,7 @@ function doMacAnalysis(req, res) {
         inside.push(m.target); bases.push(path.resolve(MUSIC_ROOT, m.slot));
         try { inside.push(fs.realpathSync(m.target)); } catch (e) { /* drive not there */ }
       });
-      return essentiaclean.clean({file: essOut(), inside: inside, bases: bases, dry: body.action === 'cleanCheck'}, function(e, c){
+      return essentiaclean.clean({file: essOut(), inside: inside, bases: bases, dry: body.action === 'cleanCheck', local: process.platform === 'win32' ? essentiarun.winPath : null}, function(e, c){
         if (e) return state({startError: 'clean'});
         if (c.cleaned) audioStore.reload(true);
         state({done: body.action, clean: c});
@@ -4153,7 +4158,7 @@ function doMacAnalysis(req, res) {
     send(res, 400, {ok: false, error: 'unknown action'});
   });
 }
-setInterval(function(){ if (onMac()) essRunner().tick(); }, 5 * 60 * 1000).unref();
+setInterval(function(){ if (onLocal()) essRunner().tick(); }, 5 * 60 * 1000).unref();
 process.on('exit', function(){ if (essRun) essRun.stop(); });   /* Ctrl-C for the run: what is done stays, the next run continues */
 
 /* ---------- amplifier bridges on the Mac and Windows (XPLORIO_ROTEL=manage, set by tools/mac/xplorio-services.sh and tools/win/xplorio-start.ps1) ----------

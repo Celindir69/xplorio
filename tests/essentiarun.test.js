@@ -147,6 +147,34 @@ t('crashes and errors of the analysis also go to tags.log, progress lines do not
   });
 });
 
+t('Windows: Python with Essentia in WSL, analyse.py through wsl.exe with WSL paths, stop with SIGINT inside WSL', function(done){
+  assert.strictEqual(er.wslPath('C:\\Users\\Chris\\AppData\\Local\\Xplorio\\x.jsonl'), '/mnt/c/Users/Chris/AppData/Local/Xplorio/x.jsonl');
+  assert.strictEqual(er.wslPath('\\\\nas\\musik'), null);
+  assert.strictEqual(er.winPath('/mnt/d/Musik/a.flac'), 'D:\\Musik\\a.flac');
+  assert.strictEqual(er.sq("Rock'n'Roll"), "'Rock'\\''n'\\''Roll'");
+  var calls = [];
+  var m = make({wsl: true, exists: function(){ return true; },
+    script: 'C:\\X\\tools\\essentia\\analyse.py', out: function(){ return 'C:\\D\\essentia.jsonl'; },
+    roots: function(){ return ['D:\\Musik', 'E:\\Rock\'n\'Roll']; },
+    execFile: function(p, args, opts, cb){ calls.push([p].concat(args).join(' ')); cb(null); }});
+  m.r.status(function(st){
+    assert.strictEqual(st.python, 'WSL: ~/mx-essentia/bin/python');
+    assert.strictEqual(calls[0], "wsl.exe -e bash -lc $HOME/mx-essentia/bin/python -c 'import essentia.standard'");
+    m.r.start(function(e){
+      assert.strictEqual(e, null);
+      var s = m.spawned[0];
+      assert.strictEqual(s.bin, 'wsl.exe');
+      assert.deepStrictEqual(s.args.slice(0, 3), ['-e', 'bash', '-lc']);
+      assert.strictEqual(s.args[3], "exec nice -n 15 $HOME/mx-essentia/bin/python -u '/mnt/c/X/tools/essentia/analyse.py' --out '/mnt/c/D/essentia.jsonl' '/mnt/d/Musik' '/mnt/e/Rock'\\''n'\\''Roll'");
+      m.r.stop();
+      assert.strictEqual(calls[1], 'wsl.exe -e pkill -INT -f -- analyse\\.py --out /mnt/c/D/essentia\\.jsonl');
+      var bad = make({wsl: true, exists: function(){ return true; }, roots: function(){ return ['\\\\nas\\musik']; },
+        script: 'C:\\X\\analyse.py', out: function(){ return 'C:\\D\\e.jsonl'; }, execFile: function(p, a, o, cb){ cb(null); }});
+      bad.r.start(function(e2){ assert.strictEqual(e2, 'roots'); done(); });
+    });
+  });
+});
+
 (function run(i){
   if (i >= queue.length) { console.log(n + ' tests passed'); return; }
   queue[i][1](function(){ n++; console.log('ok   ' + queue[i][0]); run(i + 1); });

@@ -19,15 +19,16 @@ function under(p, roots) {
 }
 
 /* o: file, inside [music folders, also their link targets], bases [folders where drives or links hang: '/', '/Volumes',
-   the music root and its slots], readdir (tests) -> cb(err, {total, keep, drop: {dup, missing, outside}, offline, lines}) */
+   the music root and its slots], readdir (tests), local(path) (Windows: WSL paths of the entries as Windows paths) -> cb(err, {total, keep, drop: {dup, missing, outside}, offline, lines}) */
 function scan(o, cb) {
   var readdir = o.readdir || fs.readdir, inside = o.inside || [], bases = (o.bases || []).concat(['/', '/Volumes']).map(function(b){ return path.resolve(b); });
   var lines = [], lastOf = {}, broken = 0;
   var ok = jsonl.eachLine(o.file, function(l){
     var e = jsonl.parse(l);
     if (!e || typeof e.p !== 'string' || !e.p) { broken++; return; }
-    lastOf[e.p] = lines.length;
-    lines.push({l: l, p: e.p, k: e.ar && e.ti ? moodtags.trackKey(e.ar, e.ti) : ''});
+    var lp = o.local ? o.local(e.p) : e.p;            /* Windows: "/mnt/c/x" from WSL -> "C:\\x" */
+    lastOf[lp] = lines.length;
+    lines.push({l: l, p: lp, k: e.ar && e.ti ? moodtags.trackKey(e.ar, e.ti) : ''});
   });
   if (!ok) return cb(new Error('not readable'));
   var dirs = {}, list = [];

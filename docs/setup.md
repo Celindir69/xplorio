@@ -1075,5 +1075,8 @@ data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By 
 **Music folders** can be added there too (a path like `C:\Users\<name>\Music` or “Choose …”); on Windows one folder
 per place (INTERNAL, USB, NAS), USB holds the folder from `-Music`.
 
-**Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Not yet on
-Windows: audio analysis (there is no Essentia for Windows) and restarting the services on the System page.
+**Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Audio analysis runs through WSL:
+there is no Essentia for Windows, but the Linux one runs in WSL. Install it once as described under audio analysis
+(`wsl --install`, then in Ubuntu a venv `~/mx-essentia` with `essentia-tensorflow` and `mutagen`); gear → Settings →
+“Analyse on this PC (through WSL)” then starts, stops and schedules it like on the Mac (other Python: `XPLORIO_WSL_PYTHON`;
+the music must be on a Windows drive). Not yet on Windows: restarting the services on the System page.

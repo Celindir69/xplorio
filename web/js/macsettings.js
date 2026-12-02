@@ -649,8 +649,19 @@ function msAnaCleaned(c, check) {
 function msAnaPart(c) {
   var a = msAna;
   if (a && a.available === false) return;              /* only on the Mac itself */
-  c.appendChild(histEl('div', 'syK msLabel', T('mac.ana')));
+  c.appendChild(histEl('div', 'syK msLabel', T(a && a.wsl ? 'mac.anaWin' : 'mac.ana')));
   if (!a) { if (!msAnaMsg) c.appendChild(browseNote(T('hist.loading'))); }
+  else if (a.wsl && a.script && !a.python) {            /* Windows: Essentia for Linux in WSL (docs/einrichten.md) */
+    c.appendChild(histEl('div', 'syNote syWarn', T('mac.anaNoWsl')));
+    c.appendChild(histEl('div', 'syNote', T('mac.anaWslAdmin')));
+    c.appendChild(histEl('pre', 'msCode', 'wsl --install'));
+    c.appendChild(histEl('div', 'syNote', T('mac.anaWslUbuntu')));
+    c.appendChild(histEl('pre', 'msCode', 'sudo apt update && sudo apt install -y python3-venv ffmpeg\npython3 -m venv ~/mx-essentia\n~/mx-essentia/bin/python -m pip install "essentia-tensorflow==2.1b6.dev1389" mutagen'));
+    c.appendChild(histEl('div', 'syNote', T('mac.anaWslNote')));
+    var wchk = histEl('div', 'pbRow msAddRow');
+    wchk.appendChild(msButton(T('mac.anaCheck'), function(){ msAnaSend({action: 'check'}); }));
+    c.appendChild(wchk);
+  }
   else if (!a.python || !a.script) {
     c.appendChild(histEl('div', 'syNote syWarn', T(a.script ? 'mac.anaNoPython' : 'mac.anaErrScript')));
     if (a.script) {

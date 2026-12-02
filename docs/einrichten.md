@@ -825,7 +825,13 @@ python3 -m venv ~/mx-essentia && source ~/mx-essentia/bin/activate
 python -m pip install "essentia-tensorflow==2.1b6.dev1389" mutagen
 curl -fsSLO https://raw.githubusercontent.com/Celindir69/xplorio/main/tools/essentia/analyse.py
 ```
-Meldet pip „from versions: none“, hat Ubuntu ein neueres Python; dann ohne `==…` installieren. Danach wie unten, nur mit anderen Pfaden und ohne `caffeinate`:
+Meldet pip „from versions: none“, hat Ubuntu ein neueres Python; dann ohne `==…` installieren.
+
+**Mit Xplorio4Win** geht es danach ohne Befehle: Zahnrad → Einstellungen → „Auf diesem PC analysieren (über WSL)“. Der
+Tag-Dienst findet `~/mx-essentia/bin/python` in WSL (anderer Ort: Umgebungsvariable `XPLORIO_WSL_PYTHON`), startet
+`analyse.py` dort über `wsl.exe` mit den Musikordnern als `/mnt/c/…` und schreibt direkt in Xplorios Ergebnisdatei; Anhalten,
+Fortschritt, „Jede Nacht“ und „Analyse bereinigen“ wie auf dem Mac. Die Musik muss dafür auf einem Windows-Laufwerk liegen.
+Ohne Xplorio4Win (Musik auf einem Player) wie unten, nur mit anderen Pfaden und ohne `caffeinate`:
 - Windows-Laufwerke liegen unter `/mnt/c/`, `/mnt/d/` usw., also z. B. `python3 analyse.py /mnt/d/Musik`.
 - Liegt die Musik auf dem Player, die Freigabe im Explorer als Netzlaufwerk verbinden (z. B. `Z:` für
   `\\<IP des Players>\<Freigabe>`) und in Ubuntu einhängen: `sudo mkdir -p /mnt/z && sudo mount -t drvfs Z: /mnt/z`
@@ -1419,5 +1425,5 @@ Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Na
 unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS), USB belegt der Ordner aus `-Music`.
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
-speichern. Noch nicht unter Windows: Audio-Analyse (Essentia gibt es für Windows nicht, siehe
-[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)) und der Neustart der Dienste auf der Seite System.
+speichern. Die Audio-Analyse läuft über WSL (siehe
+[Audio-Analyse](#audio-analyse-mit-essentia-optional-auf-mac-oder-windows-pc)). Noch nicht unter Windows: der Neustart der Dienste auf der Seite System.
