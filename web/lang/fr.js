@@ -852,6 +852,7 @@ langRegister('fr', 'Français', {
   'mac.err.slot': 'Emplacement inconnu.',
   'mac.err.path': 'Ce dossier n\'existe pas (indique le chemin complet, p. ex. /Users/nom/Musique ou C:\\Users\\nom\\Music).',
   'mac.err.taken': 'Cet emplacement a déjà un dossier de musique. Sous Windows, choisis un emplacement libre (INTERNAL, USB ou NAS).',
+  'mac.err.netlink': 'Windows ne peut lier des lecteurs réseau qu’avec le mode développeur : Paramètres → Système → Pour les développeurs → activer le Mode développeur, puis ajoute à nouveau le dossier.',
   'mac.err.inside': 'Ce dossier se trouve dans le dossier de musique ou le contient.',
   'mac.err.exists': 'Ce dossier est déjà là.',
   'mac.err.notlink': 'Ce n\'est pas un lien ; Xplorio ne retire pas les vrais dossiers.',

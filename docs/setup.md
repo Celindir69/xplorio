@@ -1087,7 +1087,8 @@ It does not show up as a stream for the phone.
 data stay) and starts Xplorio again in a new window. Log: `logs\update.log`. By hand:
 `powershell -ExecutionPolicy Bypass -File tools\win\xplorio-update.ps1 -Branch main`.
 **Music folders** can be added there too (a path like `C:\Users\<name>\Music` or “Choose …”); on Windows one folder
-per place (INTERNAL, USB, NAS).
+per place (INTERNAL, USB, NAS). Windows links a network drive (e.g. `Z:\Music`) only with Developer Mode turned on
+(Settings → System → For developers); without it Xplorio says so when adding the folder.
 
 **Notes:** Windows locks files that are playing: tags of the current track can only be saved after stopping. Audio analysis runs through WSL:
 there is no Essentia for Windows, but the Linux one runs in WSL. Install it once as described under audio analysis

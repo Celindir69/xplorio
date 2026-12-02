@@ -16,7 +16,7 @@ var msBak = null, msBakMsg = '', msBakBad = false, msBakTimer = null, msBakEdit 
 var msUpd = null, msUpdMsg = '', msUpdBad = false;
 var msImp = null, msImpForm = null, msImpMsg = '', msImpBad = false, msImpTimer = null;
 var msData = null, msSeq = 0, msMsg = '', msMsgBad = false, msSlot = 'USB', msEdit = {}, msChooseCb = null;
-var MS_ERRORS = ['slot', 'path', 'inside', 'exists', 'notlink', 'lastfm', 'listenbrainz', 'discogs', 'auth', 'pwneeded', 'value', 'fs', 'short', 'locked', 'taken'];
+var MS_ERRORS = ['slot', 'path', 'inside', 'exists', 'notlink', 'lastfm', 'listenbrainz', 'discogs', 'auth', 'pwneeded', 'value', 'fs', 'short', 'locked', 'taken', 'netlink'];
 function msErrKey(e) { return 'mac.err.' + (e === 'auth' || e === 'pwneeded' ? e : 'fs'); }
 var MS_AUDIO_ERRORS = ['audio.busy', 'audio.nodevices', 'audio.output', 'audio.conf', 'audio.mpd', 'audio.restart', 'audio.kind'];
 var MS_BOOLS = ['history', 'releaseDates', 'artistNames', 'moodTags', 'colorMood', 'm4aProbe', 'm4aLossless'];

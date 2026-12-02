@@ -851,6 +851,7 @@ langRegister('de', 'Deutsch', {
   'mac.err.slot': 'Unbekannter Ort.',
   'mac.err.path': 'Diesen Ordner gibt es nicht (vollständigen Pfad angeben, z. B. /Users/name/Musik oder C:\\Users\\name\\Music).',
   'mac.err.taken': 'Dieser Ort hat schon einen Musikordner. Unter Windows bitte einen freien Ort wählen (INTERNAL, USB oder NAS).',
+  'mac.err.netlink': 'Netzlaufwerke kann Windows nur mit dem Entwicklermodus verknüpfen: Einstellungen → System → Für Entwickler → Entwicklermodus einschalten, dann den Ordner noch einmal eintragen.',
   'mac.err.inside': 'Dieser Ordner liegt im Musikordner selbst oder enthält ihn.',
   'mac.err.exists': 'Dieser Ordner ist schon eingetragen.',
   'mac.err.notlink': 'Das ist keine Verknüpfung; echte Ordner entfernt Xplorio nicht.',

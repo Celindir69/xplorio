@@ -851,6 +851,7 @@ langRegister('it', 'Italiano', {
   'mac.err.slot': 'Posizione sconosciuta.',
   'mac.err.path': 'Questa cartella non esiste (indica il percorso completo, ad es. /Users/nome/Musica o C:\\Users\\nome\\Music).',
   'mac.err.taken': 'Questo posto ha già una cartella musicale. Su Windows scegli un posto libero (INTERNAL, USB o NAS).',
+  'mac.err.netlink': 'Windows può collegare le unità di rete solo con la modalità sviluppatore: Impostazioni → Sistema → Per sviluppatori → attiva Modalità sviluppatore, poi aggiungi di nuovo la cartella.',
   'mac.err.inside': 'Questa cartella è dentro la cartella musicale o la contiene.',
   'mac.err.exists': 'Questa cartella c\'è già.',
   'mac.err.notlink': 'Non è un collegamento; Xplorio non rimuove cartelle reali.',

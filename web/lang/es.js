@@ -851,6 +851,7 @@ langRegister('es', 'Español', {
   'mac.err.slot': 'Lugar desconocido.',
   'mac.err.path': 'Esta carpeta no existe (indica la ruta completa, p. ej. /Users/nombre/Música o C:\\Users\\nombre\\Music).',
   'mac.err.taken': 'Este lugar ya tiene una carpeta de música. En Windows elige un lugar libre (INTERNAL, USB o NAS).',
+  'mac.err.netlink': 'Windows solo puede enlazar unidades de red con el modo de desarrollador: Configuración → Sistema → Para programadores → activar el Modo de desarrollador, y luego añade la carpeta de nuevo.',
   'mac.err.inside': 'Esta carpeta está dentro de la carpeta de música o la contiene.',
   'mac.err.exists': 'Esta carpeta ya está.',
   'mac.err.notlink': 'No es un enlace; Xplorio no quita carpetas reales.',

@@ -53,8 +53,20 @@ function absPath(p) {
 }
 /* same folder? (Windows ignores case) */
 function samePath(a, b) { a = path.resolve(a); b = path.resolve(b); return WIN ? a.toLowerCase() === b.toLowerCase() : a === b; }
-/* link to a folder: on Windows a junction (needs no administrator rights) */
-function linkDir(target, p) { fs.symlinkSync(target, p, WIN ? 'junction' : undefined); }
+/* link to a folder: on Windows a junction (needs no administrator rights). A junction does not reach a network drive
+   (Z:\…, \\server\…): it is made but leads nowhere ("folder missing"). Then a folder symlink instead, which Windows
+   allows only with developer mode (or as administrator): error code 'netlink' without it. The target stays as given
+   (Z:\… rather than \\server\…), so the analysis through WSL still finds it under /mnt/z */
+function linkDir(target, p) {
+  if (!WIN) return fs.symlinkSync(target, p);
+  if (!/^[\\/]{2}/.test(target)) {
+    fs.symlinkSync(target, p, 'junction');
+    if (isDir(p) || !isDir(target)) return;
+    try { fs.unlinkSync(p); } catch (e) { fs.rmdirSync(p); }
+  }
+  try { fs.symlinkSync(target, p, 'dir'); }
+  catch (e) { if (e.code === 'EPERM' || e.code === 'EACCES') { var x = new Error('netlink'); x.code = 'netlink'; throw x; } throw e; }
+}
 function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
 function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
 function readText(p) { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return ''; } }
@@ -101,7 +113,10 @@ MacSettings.prototype.musicAdd = function(slot, dir) {
   if (this.music().some(function(m){ return m.link && samePath(m.target, dir); })) return {error: 'exists'};
   try { fs.mkdirSync(root, {recursive: true}); } catch (e) { /* exists */ }
   var p = path.join(root, slot), st = lstat(p);
-  if (!st) { linkDir(dir, p); return {ok: true, rel: slot}; }
+  if (!st) {
+    try { linkDir(dir, p); } catch (e) { if (e.code === 'netlink') return {error: 'netlink'}; throw e; }
+    return {ok: true, rel: slot};
+  }
   if (WIN) return {error: 'taken'};                        /* Windows: one folder per place (the tag service only follows the place itself) */
   if (st.isSymbolicLink()) {                               /* the place is one folder already: make it a folder of links */
     var old = fs.readlinkSync(p), oldName = linkName(p, path.basename(old));

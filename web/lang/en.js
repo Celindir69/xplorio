@@ -853,6 +853,7 @@ langRegister('en', 'English', {
   'mac.err.slot': 'Unknown place.',
   'mac.err.path': 'This folder does not exist (give the full path, e.g. /Users/name/Music or C:\\Users\\name\\Music).',
   'mac.err.taken': 'This place already has a music folder. On Windows please choose a free place (INTERNAL, USB or NAS).',
+  'mac.err.netlink': 'Windows can link network drives only with developer mode: Settings → System → For developers → turn on Developer Mode, then add the folder again.',
   'mac.err.inside': 'This folder is inside the music folder or contains it.',
   'mac.err.exists': 'This folder is already there.',
   'mac.err.notlink': 'This is not a link; Xplorio does not remove real folders.',

@@ -1436,7 +1436,8 @@ GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio,
 (`config.local.js`, Musik und Daten bleiben) und startet Xplorio in einem neuen Fenster wieder. Protokoll:
 `logs\update.log`. Von Hand: `powershell -ExecutionPolicy Bypass -File tools\win\xplorio-update.ps1 -Branch main`.
 Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Name>\Music` oder „Auswählen …“);
-unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS).
+unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS). Ein Netzlaufwerk (z. B. `Z:\Musik`) verknüpft Windows nur mit
+eingeschaltetem Entwicklermodus (Einstellungen → System → Für Entwickler); ohne ihn meldet Xplorio das beim Eintragen.
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
 speichern. Die Audio-Analyse läuft über WSL (siehe
