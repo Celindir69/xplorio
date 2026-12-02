@@ -1021,8 +1021,8 @@ Xplorio in the browser. Tested so far on Windows 11 (ARM) in a virtual machine.
 1. Install **Node.js** (LTS) from [nodejs.org](https://nodejs.org).
 2. Install **Python 3** from [python.org](https://www.python.org/downloads/windows/), ticking “Add python.exe to PATH”
    (for the tag editor and covers from the files; Xplorio brings mutagen along).
-3. **MPD:** download the ZIP from [musicpd.org/download/win32/0.23.9](https://www.musicpd.org/download/win32/0.23.9/)
-   and copy `mpd.exe` to `%LOCALAPPDATA%\Xplorio\mpd\mpd.exe`. Not 0.25: that Windows build lacks FLAC and crashes on
+3. **MPD:** download `mpd.exe` from [musicpd.org/download/win32/0.23.9](https://www.musicpd.org/download/win32/0.23.9/)
+   and copy to `%LOCALAPPDATA%\Xplorio\mpd\mpd.exe`. Not 0.25: that Windows build lacks FLAC and crashes on
    M4A files with an embedded cover.
 4. Download **Xplorio** as a ZIP from GitHub and unpack it, e.g. to `%LOCALAPPDATA%\Xplorio\xplorio-main`.
 5. In the `tools\win` folder run `xplorio-start.bat -Music "C:\Users\<name>\Music"` once. The music folder is
