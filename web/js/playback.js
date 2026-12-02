@@ -125,6 +125,16 @@ function pbRender() {
 
   if (rotelUsed()) grid.appendChild(pbAmpCard());
 
+  /* on the go (headphones button on "only this device", trip.js): live stream or whole tracks, per device */
+  if (typeof tripQ === 'function' && typeof remoteIcon !== 'undefined' && remoteIcon && remoteIcon.style.display !== 'none') {
+    var tr = sysCard(T('pb.trip'), 'syWide'), tq = tripQ();
+    tr.appendChild(pbChips([['', T('pb.tripLive')], ['orig', T('pb.tripOrig')], ['320', '320 kbit/s'], ['192', '192 kbit/s'], ['128', '128 kbit/s']], tq,
+      function(v){ tripSetQ(v); pbRender(); if (typeof poll === 'function') poll(); }));
+    tr.appendChild(histEl('div', 'syNote', T(tq ? 'pb.tripNote' : 'pb.tripLiveNote')));
+    if (tq && tq !== 'orig' && typeof tripFf !== 'undefined' && !tripFf) tr.appendChild(histEl('div', 'syNote syWarn', T('pb.tripNoFf')));
+    grid.appendChild(tr);
+  }
+
   /* Volumio's normalization: display only, change it in Volumio */
   var nm = sysCard(T('pb.norm'), 'syWide');
   var kv = histEl('div', 'syKv');

@@ -3188,7 +3188,7 @@ function remoteState(cb) {
 function doRemoteGet(cb) {
   remoteState(function(err, f){
     if (err) return cb(200, {ok: false, error: err.message});
-    cb(200, {ok: true, available: !!f, mode: f ? remote.modeOf(f) : 'lokal', listeners: remoteListeners,
+    cb(200, {ok: true, available: !!f, mode: f ? remote.modeOf(f) : 'lokal', listeners: remoteListeners, ffmpeg: !tripNoFf,
              encoder: f ? f.stream.encoder : '', bitrate: f ? f.stream.bitrate : 0});   /* for the quality display while listening */
   });
 }
@@ -3247,8 +3247,66 @@ function doStream(req, res) {
     req.on('close', function(){ closed = true; up.abort(); });
   });
 }
+/* "On the go" (web/js/trip.js): GET /track?uri=…&q=orig|128|192|256|320[&t=s] sends a whole track of the library, the file
+   itself (with ranges, for Safari) or converted to MP3 by ffmpeg (t: from this second on). The device then holds the
+   whole track and plays on through dead spots. Its requests and GET /remote?trip=1 (every 30 s while it plays) count as
+   listening, for TRIP_HOLD_MS, so the safety switch does not turn the amplifier on while the device plays from its memory. */
+var trip = require('./trip.js');
+var TRIP_HOLD_MS = 600000, TRIP_FF_MAX = 3;
+var tripUntil = 0, tripFf = 0, tripNoFf = false;            /* tripNoFf: ffmpeg missing on this player (found out at the first try) */
+function tripListen() { tripUntil = Date.now() + TRIP_HOLD_MS; remoteLastListen = Date.now(); }
+function doTrack(req, res) {
+  var q = url.parse(req.url, true).query, t = Math.max(0, Number(q.t) || 0);
+  var p = resolveUri(String(q.uri || ''), trip.AUDIO_RE);
+  if (!p || p.missing) { res.writeHead(p ? 404 : 400, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'}); return res.end(); }
+  var how = trip.plan(p.full, tripNoFf ? 'orig' : q.q, tripNoFf ? 0 : t);   /* without ffmpeg: the file, as far as the browser plays it */
+  tripListen();
+  fs.stat(p.full, function(e, st){
+    if (e || !st.isFile()) { res.writeHead(404, {'Cache-Control': 'no-store'}); return res.end(); }
+    if (how.direct) {
+      var r = trip.fileRange(st.size, req.headers.range, trip.mime(p.full));
+      r.headers['Access-Control-Allow-Origin'] = '*';
+      res.writeHead(r.status, r.headers);
+      if (r.status === 416 || req.method === 'HEAD') return res.end();
+      var rd = fs.createReadStream(p.full, {start: r.start, end: r.end});
+      rd.on('data', function(){ remoteLastListen = Date.now(); });
+      rd.on('error', function(){ res.destroy(); });
+      res.on('close', function(){ rd.destroy(); });
+      return rd.pipe(res);
+    }
+    if (tripFf >= TRIP_FF_MAX) { res.writeHead(503, {'Retry-After': '2', 'Cache-Control': 'no-store'}); return res.end(); }
+    var a = remote.rangeAnswer(req.headers.range, 'lame'), left = a.limit, ended = false;
+    var ch;
+    try { ch = cp.spawn(cdCheck.o.ffmpeg, trip.ffArgs(p.full, how.kbps, t), {stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true}); }
+    catch (x) { res.writeHead(503, {'Cache-Control': 'no-store'}); return res.end(); }
+    tripFf++;
+    var started = false;
+    function stop() { if (!ended) { ended = true; tripFf--; try { ch.kill('SIGKILL'); } catch (x) { /* gone */ } } }
+    ch.on('error', function(){                             /* no ffmpeg on this player */
+      tripNoFf = true;
+      if (!started) { res.writeHead(503, {'Cache-Control': 'no-store', 'X-Xplorio-Error': 'ffmpeg'}); res.end(); }
+      else res.destroy();
+      stop();
+    });
+    ch.on('exit', function(){ if (!ended) { ended = true; tripFf--; } });
+    ch.stdout.on('data', function(c){
+      remoteLastListen = Date.now();
+      if (!started) { started = true; a.headers['Access-Control-Allow-Origin'] = '*'; res.writeHead(a.status, a.headers); }
+      if (left === -1) return;
+      if (left) { if (c.length > left) c = c.slice(0, left); left -= c.length; }
+      if (!res.write(c)) { ch.stdout.pause(); res.once('drain', function(){ ch.stdout.resume(); }); }
+      if (a.limit && !left) { left = -1; res.end(); stop(); }
+    });
+    ch.stdout.on('end', function(){
+      if (!started) { res.writeHead(500, {'Cache-Control': 'no-store'}); }
+      res.end();
+    });
+    res.on('close', stop);
+  });
+}
+
 setInterval(function(){                                  /* safety: nobody listening -> back to "lokal" (remote.idleReset) */
-  if (remoteListeners > 0 || Date.now() - remoteLastListen < REMOTE_IDLE_MS) return;
+  if (remoteListeners > 0 || Date.now() - remoteLastListen < REMOTE_IDLE_MS || Date.now() < tripUntil) return;
   remoteState(function(err, f){
     if (err || !f || !remote.idleReset(remote.modeOf(f), remoteChosen)) return;
     console.log('playback on device: nobody listening, back to the amplifier only (was ' + remote.modeOf(f) + ')');
@@ -4207,7 +4265,8 @@ function handle(req, res) {
   if (route.indexOf('/mpd/') === 0) return doMpd(req, res, route);
   if (route.indexOf('/mac/') === 0) return doMac(req, res, route);
   if (req.method === 'GET' && route === '/stream')  return doStream(req, res);
-  if (req.method === 'GET' && route === '/remote')  return doRemoteGet(function(c, o){ send(res, c, o); });
+  if ((req.method === 'GET' || req.method === 'HEAD') && route === '/track') return doTrack(req, res);
+  if (req.method === 'GET' && route === '/remote')  { if (/[?&]trip=1(&|$)/.test(req.url)) tripListen(); return doRemoteGet(function(c, o){ send(res, c, o); }); }
   if (req.method === 'GET' && route === '/cdcheck') return doCdCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/vu')      return doVu(req, res);
   if (req.method === 'GET' && route === '/vustatus') return doVuStatus(function(c, o){ send(res, c, o); });
