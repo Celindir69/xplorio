@@ -111,16 +111,25 @@ Updater.prototype.install = function(cb) {
     env.XPLORIO_UPDATE_LOG = log;
     var ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     if (!(this.o.exists || fs.existsSync)(ps)) ps = 'powershell';
-    var args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmp, '-Branch', this.branch()];
-    note('Xplorio startet das Update: ' + ps + ' ' + args.join(' '));
+    var br = this.branch();
+    if (!/^[A-Za-z0-9._\/-]{1,100}$/.test(br)) br = 'main';
+    /* through "start" of cmd.exe: PowerShell gets a console of its own (minimised) and is no child of the tag service,
+       which the script ends. PowerShell started straight from here without a console ran no line of the script */
+    var line = 'start "Xplorio-Update" /min "' + ps + '" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + tmp + '" -Branch ' + br;
+    var cmdExe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe');
+    if (!(this.o.exists || fs.existsSync)(cmdExe)) cmdExe = 'cmd.exe';
+    note('Xplorio startet das Update: ' + line);
     try {
-      var wch = this.spawn(ps, args, {detached: true, stdio: 'ignore', env: env, windowsHide: true});
+      var wch = this.spawn(cmdExe, ['/d', '/s', '/c', '"' + line + '"'], {stdio: 'ignore', env: env, windowsHide: true, windowsVerbatimArguments: true});
       if (wch.on) {
-        wch.on('error', function(e){ note('PowerShell startet nicht: ' + (e && e.message)); self.started = 0; });
-        wch.on('exit', function(code){ if (code) { note('PowerShell beendet mit Code ' + code); self.started = 0; } });
+        wch.on('error', function(e){ note('Start fehlgeschlagen: ' + (e && e.message)); self.started = 0; });
+        wch.on('exit', function(code){
+          note(code ? 'Start fehlgeschlagen (cmd.exe Code ' + code + ')' : 'PowerShell gestartet');
+          if (code) self.started = 0;
+        });
       }
       if (wch.unref) wch.unref();
-    } catch (e) { note('PowerShell startet nicht: ' + (e && e.message)); return cb('start'); }
+    } catch (e) { note('Start fehlgeschlagen: ' + (e && e.message)); return cb('start'); }
     this.started = this.now();
     return cb(null);
   }
