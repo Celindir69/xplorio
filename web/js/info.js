@@ -218,7 +218,7 @@ if (!it.data || it.data.kind === 'story') {
     img.className = 'infoImg album';             /* hidden in landscape: the cover is visible there anyway */
   } else {                                     /* artist photo from the tag service (Deezer), else Volumio's */
     var vol = tinyart(it.title);
-    img.src = typeof TAGS !== 'undefined' && TAGS ? TAGS + '/artistimage?name=' + encodeURIComponent(it.title) : vol;
+    img.src = typeof TAGS !== 'undefined' && TAGS ? artistImgUrl(it.title) : vol;
     img.className = 'infoImg artist';
     img.onerror = function(){ if (!this.dataset.vol) { this.dataset.vol = '1'; this.src = vol; } else this.style.display = 'none'; };
   }

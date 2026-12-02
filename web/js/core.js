@@ -371,6 +371,13 @@ function wikiLinkGet(artist) {
   return withTimeout(fetch(wikiTags() + '/wikilink?artist=' + encodeURIComponent(artist)).then(function(r){ return r.json(); }), 3000)
     .then(function(j){ return (wikiLinkCache[k] = (j && j.ok && j.url) || ''); }, function(){ return ''; });
 }
+/* artist photo from the tag service; with an own Wikipedia link the address differs (the browser keeps photos for 30 days,
+   the old one from Deezer would stay otherwise) */
+function artistImgUrl(name) {
+  var u = wikiLinkCache[String(name || '').trim().toLowerCase()] || '', h = 0;
+  for (var i = 0; i < u.length; i++) h = (h * 31 + u.charCodeAt(i)) | 0;
+  return TAGS + '/artistimage?name=' + encodeURIComponent(name) + (u ? '&w=' + (h >>> 0).toString(36) : '');
+}
 function wikiLinkSet(artist, u) {
   return fetch(wikiTags() + '/wikilink', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'},
                                           body: JSON.stringify({artist: artist, url: u})})

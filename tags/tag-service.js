@@ -2553,10 +2553,32 @@ var artistimg = require('./artistimg.js');
 var artistImages = new artistimg.Store(path.join(DATA_DIR, 'artists'), {max: 10000, maxBytes: 500 * 1024 * 1024});
 function sendBusy(res) { res.writeHead(503, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', 'Retry-After': '5'}); res.end(); }
 
+/* with a Wikipedia article chosen by hand (/wikilink) the photo from that article, not Deezer's (which may show another
+   band of the same name); stored under artists-wiki/ per link. WIKI_URL: other address in place of https://xx.wikipedia.org (tests) */
+var wikiImages = new artistimg.Store(path.join(DATA_DIR, 'artists-wiki'), {lookup: wikiImageLookup, noneTtl: 7 * 86400000, max: 2000, maxBytes: 200 * 1024 * 1024});
+function wikiImageLookup(u, cb) {
+  var m = /^https:\/\/([a-z0-9-]+)\.wikipedia\.org\/wiki\/(.+)$/.exec(String(u));
+  if (!m) return cb(null);
+  var base = process.env.WIKI_URL || 'https://' + m[1] + '.wikipedia.org';
+  coversearch.fetchUrl(base + '/api/rest_v1/page/summary/' + encodeURIComponent(decodeURIComponentSafe(m[2])), 256 * 1024, function(e, r){
+    if (e) return cb(null, !/^HTTP 404$/.test(e.message));
+    var j;
+    try { j = JSON.parse(r.body.toString('utf8')); } catch (x) { return cb(null, true); }
+    var o = j && j.originalimage, th = j && j.thumbnail;
+    /* large originals (several MB): the 960 px thumbnail instead */
+    var img = o && o.source && (!o.width || o.width <= 1600) ? o.source
+            : th && th.source ? String(th.source).replace(/\/\d+px-([^/]+)$/, '/960px-$1') : '';
+    if (!img || !/\.(jpe?g|png)$/i.test(img.split('?')[0])) return cb(null);          /* SVG logos and the like: no photo */
+    coversearch.image(img, function(e2, im){ cb(e2 ? null : im.body, !!e2); });
+  });
+}
+function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+
 function doArtistImage(query, res) {
   var name = String(query.name || '').trim();
   if (!name || name.length > 200) return send(res, 400, {ok: false, error: 'name missing'});
-  artistImages.get(name, function(e, buf){
+  var all = readWikiLinks(), own = Object.prototype.hasOwnProperty.call(all, wikiKey(name)) ? String(all[wikiKey(name)]) : '';
+  (own ? wikiImages : artistImages).get(own || name, function(e, buf){
     if (e === 'busy') return sendBusy(res);
     if (!buf) { res.writeHead(404, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=3600'}); return res.end(); }
     res.writeHead(200, {'Content-Type': buf[0] === 0x89 ? 'image/png' : 'image/jpeg', 'Content-Length': buf.length,
