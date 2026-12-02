@@ -3517,10 +3517,12 @@ var macSettings = new macsettings.MacSettings({
       var dlg = kind === 'file'
         ? '$d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = "essentia.jsonl|*.jsonl"; $ok = $d.ShowDialog($f); $r = $d.FileName'
         : '$d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = "Musikordner"; $ok = $d.ShowDialog($f); $r = $d.SelectedPath';
-      var ps = 'Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding = [Text.Encoding]::UTF8; ' +
-        '$f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false}; ' + dlg +
+      var ps = 'Add-Type -AssemblyName System.Windows.Forms, System.Drawing; [Console]::OutputEncoding = [Text.Encoding]::UTF8; ' +
+        '$f = New-Object System.Windows.Forms.Form -Property @{TopMost = $true; ShowInTaskbar = $false; StartPosition = 0; ' +
+        'Location = (New-Object System.Drawing.Point(-2000, -2000)); Size = (New-Object System.Drawing.Size(1, 1))}; $f.Show(); $f.Activate(); ' + dlg +
         '; if ($ok -eq [System.Windows.Forms.DialogResult]::OK) { $r }';
-      return cp.execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], {timeout: 300000}, function(e, out){
+      return cp.execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], {timeout: 300000}, function(e, out, err){
+        if (e) console.error('choose: ' + e.message + ' ' + String(err || '').slice(0, 500));
         cb(e, e ? '' : String(out).trim());
       });
     }
