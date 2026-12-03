@@ -2,7 +2,7 @@
 
 *The music collection you already own is bigger than the one you listen to.*
 
-At some point it's there: a collection of thousands of albums, lovingly gathered over the years. And yet you keep
+At some point it's there: a collection of hundreds of albums, lovingly gathered over the years. And yet you keep
 coming back to the same twenty records. Not because the rest is worse, but because long lists from A to Z don't make
 you curious.
 
