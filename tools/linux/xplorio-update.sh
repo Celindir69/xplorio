@@ -12,7 +12,7 @@ REPO="${XPLORIO_REPO:-Celindir69/xplorio}"
 BASE="${XPLORIO_SUPPORT:-${XPLORIO_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/xplorio}}"
 STATE="${XPLORIO_UPDATE_STATE:-$BASE/update.json}"
 [ -n "${XPLORIO_UPDATE_LOG:-}" ] && exec >>"$XPLORIO_UPDATE_LOG" 2>&1
-URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.zip"
+URL="${XPLORIO_ZIP_URL:-https://github.com/$REPO/archive/refs/heads/$BRANCH.zip}"   # tests: another place
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/xplorio-update.XXXXXX") || exit 1
 OLD_SHA=$(sed -n 's/.*"sha":"\([0-9a-f]*\)".*/\1/p' "$STATE" 2>/dev/null | head -1)
 STEP=download

@@ -121,7 +121,7 @@ HERE="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
 if [ -n "$UPDATE" ]; then SRC="$UPDATE"
 elif [ -f "$HERE/../../xplorio.html" ] && [ -d "$HERE/../../tags" ] && [ "$(cd "$HERE/../.." && pwd)" != "$APP" ]; then SRC="$(cd "$HERE/../.." && pwd)"
 else
-  URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.zip"
+  URL="${XPLORIO_ZIP_URL:-https://github.com/$REPO/archive/refs/heads/$BRANCH.zip}"   # tests: another place
   say "Lade Xplorio ($BRANCH) von GitHub …"
   if command -v curl >/dev/null; then curl -fsSL -o "$TMP/x.zip" "$URL" || fail "Download fehlgeschlagen: $URL"
   else wget -q -O "$TMP/x.zip" "$URL" || fail "Download fehlgeschlagen: $URL"; fi
@@ -341,7 +341,7 @@ if [ -n "$SHA" ]; then
   [ "$BRANCH" != main ] && printf '{"branch":"%s"}\n' "$BRANCH" >"$BASE/update-settings.json"
 fi
 # start with the computer, also without logging in (Raspberry Pi without screen); not allowed everywhere
-if command -v loginctl >/dev/null && [ "$(loginctl show-user "$ME" -p Linger --value 2>/dev/null)" != yes ]; then
+if [ -z "$UPDATE" ] && command -v loginctl >/dev/null && [ "$(loginctl show-user "$ME" -p Linger --value 2>/dev/null)" != yes ]; then
   loginctl enable-linger "$ME" >/dev/null 2>&1 || say "Hinweis: Xplorio startet erst, wenn du angemeldet bist (sonst einmal: sudo loginctl enable-linger $ME)."
 fi
 
