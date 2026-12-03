@@ -41,12 +41,6 @@ html, body { margin:0; padding:0; width:100%;
   -webkit-font-smoothing:antialiased; }
 
 
-  @font-face {
-    font-family:'Century Gothic';
-    src:url('/app/themes/volumio3/assets/variants/mf/fonts/Century Gothic Std.otf') format('opentype');
-    font-weight:400; font-style:normal;
-  }
-
   #bg { position:fixed; top:0; left:0; right:0; bottom:-50px; z-index:0;
     background-size:cover; background-position:center;
     filter:var(--bg-filter); transform:scale(1.15); }
