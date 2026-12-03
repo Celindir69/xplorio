@@ -2,7 +2,7 @@
 
 *Die Musiksammlung, die du schon hast, ist größer als die, die du hörst.*
 
-Irgendwann ist sie da: die Sammlung mit Tausenden Alben, liebevoll zusammengetragen über Jahre. Und trotzdem landest du
+Irgendwann ist sie da: die Sammlung mit Hunderten Alben, liebevoll zusammengetragen über Jahre. Und trotzdem landest du
 immer wieder bei denselben zwanzig Alben. Nicht, weil der Rest schlechter wäre, sondern weil lange Listen von A bis Z
 keine Lust auf Neues machen.
 
