@@ -3806,10 +3806,21 @@ function mpdRestart(cb) {
     });
   });
 }
-/* USB DAC switched off and on again: MPD opens it again (macaudio.js watch) */
+/* USB DAC switched off and on again: MPD opens it again (macaudio.js watch). Windows: each look starts reg.exe, so only
+   while MPD plays, pauses or reports an error (stopped, MPD has closed the device and opens it anew on play; a DAC
+   that came back meanwhile is noticed at the first look after that) and every 10 s instead of 5 */
+var audioWatchAt = 0;
 setInterval(function(){
   if (!onLocal() || !MAC_MPD_CONF) return;
-  macAudio.watch(function(e, back){ if (back && back.length) console.error('audio: ' + back.join(', ') + ' is back, output opened again'); });
+  function look() { macAudio.watch(function(e, back){ if (back && back.length) console.error('audio: ' + back.join(', ') + ' is back, output opened again'); }); }
+  if (process.platform !== 'win32') return look();
+  if (Date.now() - audioWatchAt < 9500) return;
+  mpdPlayer.mpd(['status'], function(e, lists){
+    var f = e ? {} : mpdplayer.fields(lists[0]);
+    if (f.state !== 'play' && f.state !== 'pause' && !f.error) return;     /* error: e.g. the device failed on play */
+    audioWatchAt = Date.now();
+    look();
+  });
 }, 5000).unref();
 function doMacAudio(body, cb) {
   function answer(e, extra) {
