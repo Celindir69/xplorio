@@ -23,9 +23,11 @@ var BEGIN = '# ---- Xplorio: audio outputs (settings page; replaced on every dev
 var END = '# ---- Xplorio: end of audio outputs ----';
 var SYSTEM = 'Systemausgabe';
 /* the sound output plugin: "osx" on the Mac, "wasapi" on Windows (Xplorio4Win; opts.type). Same idea on both: one output
-   per device plus the system output; "exclusive" is hog_device there and exclusive here */
-var SOUND_TYPES = /^(osx|wasapi)$/;
-function hogKey(type) { return type === 'wasapi' ? 'exclusive' : 'hog_device'; }
+   per device plus the system output; "exclusive" is hog_device there and exclusive here.
+   Linux (Xplorio4Linux): "alsa" per device (device "hw:…": straight to the card, nothing else plays on it meanwhile, so
+   no switch for exclusive), the system output "pulse" (PulseAudio/PipeWire) or ALSA's default (opts.systemType) */
+var SOUND_TYPES = /^(osx|wasapi|alsa|pulse|pipewire)$/;
+function hogKey(type) { return type === 'wasapi' ? 'exclusive' : type === 'alsa' || type === 'pulse' ? '' : 'hog_device'; }
 var NO_HOG = /^(airplay|bluetooth)$/;          /* exclusive (hog_device) keeps these silent: macOS does not hand them over */
 /* MPD cannot open Bluetooth devices itself (OSStatus -10851): they play through "Systemausgabe", choosing one makes it the
    Mac's sound output (audiodevices set <uid>). Only with the helper's uid; without it they get an output like the others */
@@ -41,6 +43,7 @@ function parseDevices(json) {
       if (!d || typeof d.name !== 'string' || !d.name || !(d.outputs > 0)) return;
       if (out.some(function(o){ return o.name === d.name; })) return;
       var o = {name: d.name, kind: /^(usb|builtin|airplay|bluetooth|hdmi|virtual)$/.test(d.transport) ? d.transport : 'other'};
+      if (typeof d.device === 'string' && d.device) o.device = d.device;   /* Linux: ALSA's name for MPD ("hw:CARD=…,DEV=…") */
       if (typeof d.uid === 'string' && d.uid) { o.uid = d.uid; o.def = d['default'] === true; }
       out.push(o);
     });
@@ -173,7 +176,8 @@ function q(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]
    opts: {exclusive, fixedVolume, dop, device} (or just exclusive as a boolean). Each of exclusive, fixedVolume, dop:
    true/false -> set (only for the device named in device, else for all), left out -> every device keeps its own */
 var PER_DEVICE = ['exclusive', 'fixedVolume', 'dop'];
-function writeConf(text, devices, opts, type) {
+function devOf(d) { return d.device || d.name; }   /* what MPD's device line holds: the name (Mac, Windows), ALSA's id (Linux) */
+function writeConf(text, devices, opts, type, systemType) {
   if (typeof opts !== 'object' || !opts) opts = {exclusive: !!opts};
   type = type || 'osx';
   var hk = hogKey(type), pad = '           '.slice(hk.length);
@@ -195,16 +199,16 @@ function writeConf(text, devices, opts, type) {
   });
   keep += text.slice(pos);
   var names = [SYSTEM], lines = [BEGIN];
-  lines.push('audio_output {', '  type       ' + q(type), '  name       ' + q(SYSTEM), '  mixer_type "software"', '}');
+  lines.push('audio_output {', '  type       ' + q(systemType || type), '  name       ' + q(SYSTEM), '  mixer_type "software"', '}');
   (devices || []).forEach(function(d){
     if (viaSystem(d)) return;
-    var name = d.name;
+    var name = d.name, dev = devOf(d);
     while (names.indexOf(name) >= 0) name += ' ';
     names.push(name);
-    lines.push('audio_output {', '  type       ' + q(type), '  name       ' + q(name), '  device     ' + q(d.name));
-    if (on('exclusive', d.name) && !NO_HOG.test(d.kind)) lines.push('  ' + hk + pad + '"yes"');
-    if (on('dop', d.name) && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
-    lines.push('  mixer_type ' + (on('fixedVolume', d.name) && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
+    lines.push('audio_output {', '  type       ' + q(type), '  name       ' + q(name), '  device     ' + q(dev));
+    if (hk && on('exclusive', dev) && !NO_HOG.test(d.kind)) lines.push('  ' + hk + pad + '"yes"');
+    if (on('dop', dev) && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
+    lines.push('  mixer_type ' + (on('fixedVolume', dev) && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
   });
   lines.push(END);
   return keep.replace(/\n*$/, '\n') + lines.join('\n') + '\n';
@@ -339,7 +343,7 @@ MacAudio.prototype.status = function(cb) {
       var cur = list.filter(function(o){ return o.enabled && !o.system && !o.via && o.device; })[0];
       self.ffmpegOk(function(ff){
       cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS, exclusive: !!(cur && cur.hog), fixedVolume: !!(cur && cur.fixed),
-                dop: !!(cur && cur.dop), current: cur ? cur.device : '', managed: managed, busy: self.busy});
+                dop: !!(cur && cur.dop), current: cur ? cur.device : '', currentName: cur ? cur.name : '', managed: managed, busy: self.busy});
       });
     }
     var sys = outs.filter(function(o){ return o.system; })[0];
@@ -401,7 +405,7 @@ MacAudio.prototype.kinds = function(cb) {
   if (!this.o.listDevices) return cb({});
   this.o.listDevices(function(e, json){
     var m = {};
-    if (!e) parseDevices(json).forEach(function(d){ m[d.name] = d.kind; });
+    if (!e) parseDevices(json).forEach(function(d){ m[d.name] = d.kind; if (d.device) m[d.device] = d.kind; });
     self.kindMap = m; self.kindsAt = Date.now();
     cb(m);
   });
@@ -464,7 +468,7 @@ MacAudio.prototype.watch = function(cb) {
   this.o.listDevices(function(e, json){
     if (e) return cb(e);
     var key = self.o.type === 'wasapi' ? winKey : function(x){ return x; };   /* Windows: names from reg.exe (parseWinReg) */
-    var here = parseDevices(json).map(function(d){ return key(d.name); }), seen = self.seen || {}, back = [];
+    var here = parseDevices(json).map(function(d){ return key(devOf(d)); }), seen = self.seen || {}, back = [];
     self.seen = {};
     conf.forEach(function(b){
       var now = here.indexOf(key(b.device)) >= 0;
@@ -519,10 +523,11 @@ MacAudio.prototype.scan = function(opts, cb) {
       var devices = parseDevices(json), text = self.conf();
       if (!text) return done(new Error('conf'));
       if (opts && typeof opts.device === 'string') {
-        var dev = devices.filter(function(d){ return d.name === opts.device && !viaSystem(d); })[0];
+        var dev = devices.filter(function(d){ return devOf(d) === opts.device && !viaSystem(d); })[0];
         if (!dev || (opts.dop && !DOP_KINDS.test(dev.kind)) || ((opts.exclusive || opts.fixedVolume) && NO_HOG.test(dev.kind))) return done(new Error('kind'));
       }
-      var neu = writeConf(text, devices, opts, self.o.type);
+      var sys = typeof self.o.systemType === 'function' ? self.o.systemType() : self.o.systemType;
+      var neu = writeConf(text, devices, opts, self.o.type, sys);
       if (neu !== text) {
         try { fs.writeFileSync(self.o.confFile + '.neu', neu); fs.renameSync(self.o.confFile + '.neu', self.o.confFile); }
         catch (e) { return done(e); }

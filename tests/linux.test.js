@@ -1,0 +1,204 @@
+/* Xplorio4Linux: ALSA devices from /proc/asound (linuxaudio.js), alsa/pulse outputs in mpd.conf (macaudio.js), the
+   System page through systemctl --user (linuxservices.js), the update as a service of its own (macupdate.js) and the
+   installer (tools/linux/install.sh) end to end with a stand-in for systemctl (tests/fake-systemctl.sh) and a real MPD,
+   when there is one */
+var assert = require('assert');
+var cp = require('child_process');
+var fs = require('fs');
+var os = require('os');
+var path = require('path');
+var http = require('http');
+var linuxaudio = require('../tags/linuxaudio.js');
+var macaudio = require('../tags/macaudio.js');
+var linuxservices = require('../tags/linuxservices.js');
+var macupdate = require('../tags/macupdate.js');
+var ROOT = path.join(__dirname, '..');
+var n = 0, pending = [];
+function t(name, fn) { fn(); n++; console.log('ok   ' + name); }
+function later(name, fn) { pending.push({name: name, fn: fn}); }
+function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-linux-')); }
+
+var CARDS = ' 0 [Headphones     ]: bcm2835_headpho - bcm2835 Headphones\n                      bcm2835 Headphones\n' +
+            ' 1 [K11            ]: USB-Audio - FiiO K11\n                      FiiO K11 at usb-xhci, high speed\n' +
+            ' 2 [PCH            ]: HDA-Intel - HDA Intel PCH\n                      HDA Intel PCH at 0xf1220000 irq 140\n' +
+            ' 3 [Loopback       ]: Loopback - Loopback\n                      Loopback 1\n';
+var PCM = '00-00: bcm2835 Headphones : bcm2835 Headphones : playback 8\n01-00: USB Audio : USB Audio : playback 1 : capture 1\n' +
+          '02-00: ALC3246 Analog : ALC3246 Analog : playback 1 : capture 1\n02-03: HDMI 0 : HDMI 0 : playback 1\n02-02: ALC Alt : ALC Alt : capture 1\n' +
+          '03-00: Loopback PCM : Loopback PCM : playback 8 : capture 8\n';
+
+t('linuxaudio: playback devices with ALSA ids and kinds, loopback left out', function(){
+  var d = linuxaudio.build(CARDS, PCM, function(i){ return i === '1'; }).devices;
+  assert.deepStrictEqual(d.map(function(x){ return [x.name, x.device, x.transport]; }), [
+    ['bcm2835 Headphones', 'hw:CARD=Headphones,DEV=0', 'builtin'],
+    ['FiiO K11', 'hw:CARD=K11,DEV=0', 'usb'],
+    ['HDA Intel PCH (ALC3246 Analog)', 'hw:CARD=PCH,DEV=0', 'builtin'],
+    ['HDA Intel PCH (HDMI 0)', 'hw:CARD=PCH,DEV=3', 'hdmi']]);
+});
+t('linuxaudio: list() reads a folder like /proc/asound; none -> nodevices', function(){
+  var dir = tmp();
+  fs.writeFileSync(path.join(dir, 'cards'), CARDS); fs.writeFileSync(path.join(dir, 'pcm'), PCM);
+  fs.mkdirSync(path.join(dir, 'card1')); fs.writeFileSync(path.join(dir, 'card1', 'usbid'), '2972:0047\n');
+  var got = null, err = null;
+  linuxaudio.list(function(e, r){ got = r; }, dir);
+  linuxaudio.list(function(e){ err = e; }, path.join(dir, 'nichts'));
+  later('linuxaudio: list results', function(done){
+    setTimeout(function(){
+      assert.strictEqual(got.devices.length, 4);
+      assert.strictEqual(got.devices[1].transport, 'usb');
+      assert.strictEqual(err.message, 'nodevices');
+      done();
+    }, 200);
+  });
+});
+t('linuxaudio: system output pulse with a PulseAudio/PipeWire socket, else alsa', function(){
+  var dir = tmp();
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}), 'alsa');
+  fs.mkdirSync(path.join(dir, 'pulse')); fs.writeFileSync(path.join(dir, 'pulse', 'native'), '');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}), 'pulse');
+  assert.strictEqual(linuxaudio.systemType({PULSE_SERVER: 'tcp:x'}), 'pulse');
+});
+t('macaudio: alsa outputs carry the ALSA id as device, no exclusive line, settings kept per device', function(){
+  var devs = macaudio.parseDevices(linuxaudio.build(CARDS, PCM, function(i){ return i === '1'; }));
+  var conf = 'music_directory "/m"\naudio_output {\n  type       "alsa"\n  name       "Systemausgabe"\n  mixer_type "software"\n}\naudio_output {\n  type "fifo"\n  name "VU"\n  path "/x"\n}\n';
+  var a = macaudio.writeConf(conf, devs, {device: 'hw:CARD=K11,DEV=0', fixedVolume: true, dop: true, exclusive: true}, 'alsa', 'pulse');
+  var b = macaudio.blocks(a);
+  assert.deepStrictEqual(b.map(function(x){ return x.type + '|' + x.name + '|' + x.device; }), ['fifo|VU|', 'pulse|Systemausgabe|',
+    'alsa|bcm2835 Headphones|hw:CARD=Headphones,DEV=0', 'alsa|FiiO K11|hw:CARD=K11,DEV=0', 'alsa|HDA Intel PCH (ALC3246 Analog)|hw:CARD=PCH,DEV=0', 'alsa|HDA Intel PCH (HDMI 0)|hw:CARD=PCH,DEV=3']);
+  var k11 = b.filter(function(x){ return x.name === 'FiiO K11'; })[0];
+  assert.ok(k11.mixer === 'none' && k11.dop && !k11.hog);
+  assert.ok(!/hog_device|exclusive/.test(a));
+  /* a plain scan keeps it; another device changes only that one */
+  var c = macaudio.writeConf(a, devs, {device: 'hw:CARD=PCH,DEV=3', dop: true}, 'alsa', 'alsa');
+  var b2 = macaudio.blocks(c);
+  assert.ok(b2.filter(function(x){ return x.name === 'FiiO K11'; })[0].mixer === 'none');
+  assert.ok(b2.filter(function(x){ return x.device === 'hw:CARD=PCH,DEV=3'; })[0].dop);
+  assert.strictEqual(b2.filter(function(x){ return x.name === 'Systemausgabe'; })[0].type, 'alsa');
+});
+t('macaudio: Mac and Windows confs unchanged by the Linux part', function(){
+  var a = macaudio.writeConf('', [{name: 'DAC', kind: 'usb'}], {device: 'DAC', exclusive: true}, 'osx');
+  assert.ok(/type       "osx"\n  name       "DAC"\n  device     "DAC"\n  hog_device "yes"/.test(a));
+  var w = macaudio.writeConf('', [{name: 'DAC', kind: 'usb'}], {device: 'DAC', exclusive: true}, 'wasapi');
+  assert.ok(/exclusive  "yes"/.test(w) && /type       "wasapi"\n  name       "Systemausgabe"/.test(w));
+});
+
+t('linuxservices: status from systemctl --user show, restart through systemctl', function(){
+  var calls = [];
+  var show = 'Id=xplorio-mpd.service\nLoadState=loaded\nActiveState=active\nSubState=running\nActiveEnterTimestampMonotonic=1000000\n\n' +
+             'Id=xplorio-tags.service\nLoadState=loaded\nActiveState=active\nSubState=running\nActiveEnterTimestampMonotonic=0\n\n' +
+             'Id=xplorio-web.service\nLoadState=loaded\nActiveState=failed\nSubState=failed\nActiveEnterTimestampMonotonic=0\n';
+  var s = new linuxservices.LinuxServices({tagsStarted: 5, run: function(f, a, cb){ calls.push(f + ' ' + a.join(' ')); cb(null, a[1] === 'show' ? show : ''); }});
+  var st = null;
+  s.status(function(r){ st = r; });
+  assert.ok(st.ok && st.linux && st.mac && st.sudo);
+  assert.deepStrictEqual(st.units.map(function(u){ return u.id + ':' + u.active; }), ['mpd:active', 'xplorio-tags:active', 'xplorio-web:failed']);
+  assert.strictEqual(st.units[1].since, 5);
+  var r = null;
+  s.act('xplorio-web', 'restart', 'xplorio-tags', function(c, o){ r = [c, o]; });
+  assert.deepStrictEqual(r, [200, {ok: true}]);
+  assert.strictEqual(calls[calls.length - 1], 'systemctl --user restart xplorio-web.service');
+  s.act('volumio', 'restart', '', function(c){ r = c; });
+  assert.strictEqual(r, 400);
+  s.act('xplorio-web', 'stop', '', function(c){ r = c; });
+  assert.strictEqual(r, 400);
+});
+t('linuxservices: without systemd the ports tell', function(){
+  var s = new linuxservices.LinuxServices({mpdPort: 6600, webPort: 4040, run: function(f, a, cb){ cb(new Error('no bus'), ''); },
+    ping: function(port, cb){ cb(port === 6600); }});
+  var st = null;
+  s.status(function(r){ st = r; });
+  assert.deepStrictEqual(st.units.map(function(u){ return u.id + ':' + u.active; }), ['mpd:active', 'xplorio-tags:active', 'xplorio-web:inactive']);
+});
+t('macupdate: on Linux the script runs through systemd-run --user with its settings', function(){
+  var dir = tmp(), script = path.join(dir, 'xplorio-update.sh'), got = null;
+  fs.writeFileSync(script, '#!/bin/bash\n');
+  var u = new macupdate.Updater({repo: 'a/b', linux: true, defaultBranch: 'main', stateFile: path.join(dir, 'update.json'), settingsFile: path.join(dir, 's.json'),
+    script: script, logFile: path.join(dir, 'logs', 'update.log'), tmpDir: dir, env: {XPLORIO_SUPPORT: dir, XPLORIO_APP: '/app'}, now: function(){ return 42; },
+    spawn: function(f, a){ got = [f, a]; return {on: function(){}, unref: function(){}}; }});
+  var e = 'x';
+  u.install(function(err){ e = err; });
+  assert.strictEqual(e, null);
+  assert.strictEqual(got[0], 'systemd-run');
+  var a = got[1];
+  assert.deepStrictEqual(a.slice(0, 4), ['--user', '--collect', '--quiet', '--unit=xplorio-update-42']);
+  assert.ok(a.indexOf('--setenv=XPLORIO_SUPPORT=' + dir) >= 0 && a.indexOf('--setenv=XPLORIO_APP=/app') >= 0);
+  assert.ok(a.indexOf('--setenv=XPLORIO_UPDATE_LOG=' + path.join(dir, 'logs', 'update.log')) >= 0);
+  assert.deepStrictEqual(a.slice(-3, -1), ['/bin/bash', path.join(dir, 'xplorio-update-' + process.pid + '.sh')]);
+  assert.strictEqual(a[a.length - 1], 'main');
+});
+t('scripts: bash syntax', function(){
+  ['install.sh', 'xplorio-update.sh'].forEach(function(f){
+    var r = cp.spawnSync('bash', ['-n', path.join(ROOT, 'tools', 'linux', f)], {encoding: 'utf8'});
+    assert.strictEqual(r.status, 0, f + ': ' + r.stderr);
+  });
+});
+
+/* ---------- the installer end to end ---------- */
+function has(bin) { return cp.spawnSync('sh', ['-c', 'command -v ' + bin], {encoding: 'utf8'}).status === 0; }
+function portFree(p, cb) { var s = require('net').createServer(); s.once('error', function(){ cb(false); }); s.listen(p, '127.0.0.1', function(){ s.close(function(){ cb(true); }); }); }
+function get(url, cb) {
+  http.get(url, function(res){ var d = ''; res.on('data', function(c){ d += c; }); res.on('end', function(){ cb(null, res.statusCode, d); }); }).on('error', function(e){ cb(e); });
+}
+later('install.sh: installs, starts MPD, tag service and web server as user services; update keeps settings', function(done){
+  if (process.platform !== 'linux' || !has('mpd') || !has('node')) { console.log('skip install.sh (needs Linux with mpd)'); return done(); }
+  portFree(4040, function(a){ portFree(8766, function(b){ portFree(6600, function(c){
+    if (!a || !b || !c) { console.log('skip install.sh (ports 4040, 8766 or 6600 in use)'); return done(); }
+    var dir = tmp(), music = path.join(dir, 'Musik');
+    fs.mkdirSync(path.join(music, 'A', 'B'), {recursive: true});
+    var env = Object.assign({}, process.env, {HOME: path.join(dir, 'home'), XPLORIO_ALLOW_ROOT: '1', XPLORIO_UNITS: path.join(dir, 'units'),
+      XPLORIO_SYSTEMCTL: path.join(__dirname, 'fake-systemctl.sh'), FAKE_RUN: path.join(dir, 'run'), XDG_DATA_HOME: '', XDG_CONFIG_HOME: '', XDG_RUNTIME_DIR: dir, DISPLAY: '', WAYLAND_DISPLAY: ''});
+    fs.mkdirSync(env.HOME); fs.mkdirSync(env.FAKE_RUN);
+    var base = path.join(env.HOME, '.local', 'share', 'xplorio');
+    function stop() { cp.spawnSync(env.XPLORIO_SYSTEMCTL, ['--user', 'stop', 'xplorio-web.service', 'xplorio-tags.service', 'xplorio-mpd.service'], {env: env}); }
+    var r = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'install.sh'), '--yes', '--music', music], {env: env, encoding: 'utf8', timeout: 120000});
+    try {
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.ok(/Fertig\. Xplorio läuft/.test(r.stdout), r.stdout);
+      assert.strictEqual(fs.readlinkSync(path.join(base, 'musik', 'USB')), music);
+      assert.strictEqual(fs.readlinkSync(path.join(base, 'app', 'web', 'config.local.js')), path.join(base, 'config.local.js'));
+      assert.ok(/PLAYER = 'mpd'/.test(fs.readFileSync(path.join(base, 'config.local.js'), 'utf8')));
+      var tagsUnit = fs.readFileSync(path.join(env.XPLORIO_UNITS, 'xplorio-tags.service'), 'utf8');
+      assert.ok(/Environment=XPLORIO_LINUX=1/.test(tagsUnit) && /MPD_CONF=.*mpd\/mpd\.conf/.test(tagsUnit));
+      assert.ok(/WantedBy=default.target/.test(fs.readFileSync(path.join(env.XPLORIO_UNITS, 'xplorio.target'), 'utf8')));
+      var conf = fs.readFileSync(path.join(base, 'mpd', 'mpd.conf'), 'utf8');
+      assert.ok(/type       "alsa"\n  name       "Systemausgabe"/.test(conf) && /name       "VU"/.test(conf), conf);
+    } catch (e) { stop(); throw e; }
+    get('http://127.0.0.1:4040/', function(e1, code){
+      get('http://127.0.0.1:8766/mac/audio', function(e2, code2, body2){
+        get('http://127.0.0.1:8766/services', function(e3, code3, body3){
+          try {
+            assert.ok(!e1 && code === 200, 'web ' + (e1 || code));
+            var au = JSON.parse(body2);
+            assert.ok(au.ok && au.linux && au.canScan, body2);
+            assert.strictEqual(au.outputs[0].name, 'Systemausgabe');
+            var sv = JSON.parse(body3);
+            assert.ok(sv.ok && sv.linux, body3);
+            /* the update: same files once more, settings stay, the program is swapped */
+            fs.appendFileSync(path.join(base, 'config.local.js'), "window.APP_CONFIG.THEME = 'dark';\n");
+            fs.writeFileSync(path.join(base, 'app', 'alt.txt'), 'x');
+            var u = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'install.sh'), '--update', ROOT], {env: env, encoding: 'utf8', timeout: 120000});
+            assert.strictEqual(u.status, 0, u.stdout + u.stderr);
+            assert.ok(!fs.existsSync(path.join(base, 'app', 'alt.txt')) && !fs.existsSync(path.join(base, 'app.alt')));
+            assert.ok(/THEME = 'dark'/.test(fs.readFileSync(path.join(base, 'app', 'web', 'config.local.js'), 'utf8')));
+            assert.strictEqual(fs.readlinkSync(path.join(base, 'musik', 'USB')), music);
+          } catch (x) { stop(); throw x; }
+          get('http://127.0.0.1:4040/', function(e4, code4){
+            stop();
+            assert.ok(!e4 && code4 === 200, 'web after update ' + (e4 || code4));
+            /* removing: services and program gone, settings stay */
+            var rm = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'install.sh'), '--uninstall'], {env: env, encoding: 'utf8'});
+            assert.strictEqual(rm.status, 0, rm.stdout + rm.stderr);
+            assert.ok(!fs.existsSync(path.join(base, 'app')) && !fs.existsSync(path.join(env.XPLORIO_UNITS, 'xplorio-tags.service')));
+            assert.ok(fs.existsSync(path.join(base, 'config.local.js')));
+            done();
+          });
+        });
+      });
+    });
+  }); }); });
+});
+
+(function next(){
+  var p = pending.shift();
+  if (!p) return console.log(n + ' tests passed');
+  p.fn(function(){ n++; console.log('ok   ' + p.name); next(); });
+})();

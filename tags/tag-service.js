@@ -938,7 +938,7 @@ function doCheckDone(body, cb) {
    moving it back restores it. Password only if one is set (adminpass.js), like restarting the player. */
 var duplicates = require('./duplicates.js');
 var drives = require('./drives.js');                    /* which folders are drives: USB/<x>, or USB as one on the Mac */
-drives.setup(MUSIC_ROOT, function(){ return onMac(); });
+drives.setup(MUSIC_ROOT, function(){ return onLocal(); });
 var m4aprobe = require('./m4aprobe.js');
 var dsdprobe = require('./dsdprobe.js');
 var trash = require('./trash.js');
@@ -1164,7 +1164,7 @@ function doTrashGet(cb) {
   child.on('message', function(r){ clearTimeout(timer); finish(r || {ok: false, error: 'empty'}); });
   child.on('error', function(e){ clearTimeout(timer); finish({ok: false, error: e.message}); });
   child.on('exit', function(){ clearTimeout(timer); finish({ok: false, error: 'worker ended'}); });
-  child.send({root: MUSIC_ROOT, journal: trashJournal(), mac: onMac()});
+  child.send({root: MUSIC_ROOT, journal: trashJournal(), mac: onLocal()});
 }
 /* GET /trashfiles?p=<entry>: the files of a folder entry, to put back or delete one by one */
 function doTrashFiles(query, cb) {
@@ -2666,7 +2666,7 @@ function volumioPlugin(data, ms, cb) {
   req.end(body);
 }
 function withPreamp(r, cb) {
-  if (r && r.ok && (onMac() || onWin()) && MAC_MPD_CONF) { r.missingPreamp = macaudio.missingPreamp(macAudio.conf()); r.missingPreamps = macaudio.PREAMPS; }
+  if (r && r.ok && onLocal() && MAC_MPD_CONF) { r.missingPreamp = macaudio.missingPreamp(macAudio.conf()); r.missingPreamps = macaudio.PREAMPS; }
   if (!r || !r.ok || !preampViaPlugin()) return cb(r);
   volumioPlugin({action: 'preamp'}, 5000, function(e, p){
     if (!e && p.ok && p.hook) { r.missingPreamp = p.missingPreamp; r.missingPreamps = p.missingPreamps; r.preampByHand = !!p.byHand; }
@@ -2678,7 +2678,7 @@ function doPlaybackGet(query, cb) {
 }
 function doPlaybackSet(body, cb) {
   if (!body || body.missingPreamp === undefined) return playCtl.set(body, function(c, r){ withPreamp(r, function(r2){ cb(c, r2); }); });
-  var mac = (onMac() || onWin()) && MAC_MPD_CONF;
+  var mac = onLocal() && MAC_MPD_CONF;
   if (!mac && !preampViaPlugin()) return cb(400, {ok: false, error: 'conf'});
   var bad = authFail(body);
   if (bad) return cb(200, {ok: false, error: bad});
@@ -2832,7 +2832,11 @@ var adminpass = require('./adminpass.js'), adminAuth = new adminpass.Auth(DATA_D
 var macservices = require('./macservices.js'), macSvc = null, TAGS_STARTED = Date.now();
 function onMac() { return process.platform === 'darwin' && playerIsMpd(); }
 function onWin() { return process.platform === 'win32' && playerIsMpd(); }   /* Xplorio4Win (tools/win/xplorio-start.ps1) */
-function onLocal() { return onMac() || onWin(); }   /* Xplorio as a program on this computer, without Volumio */
+/* Xplorio4Linux (tools/linux/install.sh): only with XPLORIO_LINUX from its systemd services, so Volumio (also Linux) and
+   setups made by hand stay as they are */
+function onLinux() { return process.platform === 'linux' && !!process.env.XPLORIO_LINUX && playerIsMpd(); }
+function onLocal() { return onMac() || onWin() || onLinux(); }   /* Xplorio as a program on this computer, without Volumio */
+var linuxservices = require('./linuxservices.js'), linuxSvc = null;
 var winservices = require('./winservices.js'), winSvc = null;
 function services() {
   if (onWin()) {                                         /* Xplorio4Win: MPD, tag service, web server, bridge */
@@ -2845,6 +2849,14 @@ function services() {
               restart: function(){ rotelBridge.restart(); marantzBridge.restart(); }}
     });
     return winSvc;
+  }
+  if (onLinux()) {                                       /* Xplorio4Linux: systemd services of the user */
+    if (!linuxSvc) linuxSvc = new linuxservices.LinuxServices({
+      tagsStarted: TAGS_STARTED, mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, mpdRestart: function(cb){ macAudio.o.restart(cb); },
+      rotel: {on: function(){ return rotelWanted() || marantzBridge.wanted(); }, since: function(){ return rotelBridge.since || marantzBridge.since; },
+              restart: function(){ rotelBridge.restart(); marantzBridge.restart(); }}
+    });
+    return linuxSvc;
   }
   if (!onMac()) return svc;
   if (!macSvc) macSvc = new macservices.MacServices({
@@ -3690,18 +3702,35 @@ var macSettings = new macsettings.MacSettings({
         cb(e, e ? '' : String(out).trim());
       });
     }
+    if (process.platform === 'linux') {                   /* Linux with a desktop: zenity (GNOME and others) or kdialog (KDE) */
+      var ch = linuxChooser();
+      if (!ch) return cb(new Error('nochooser'));
+      var args = ch === 'kdialog' ? (kind === 'file' ? ['--getopenfilename', os.homedir(), '*.jsonl'] : ['--getexistingdirectory', os.homedir()])
+        : ['--file-selection', '--title=' + (kind === 'file' ? 'essentia.jsonl' : 'Musikordner')].concat(kind === 'file' ? ['--file-filter=*.jsonl'] : ['--directory']);
+      return cp.execFile(ch, args, {timeout: 300000}, function(e, out){ cb(e, e ? '' : String(out).trim().replace(/\/$/, '') || ''); });
+    }
     var what = kind === 'file' ? 'choose file with prompt "essentia.jsonl"' : 'choose folder with prompt "Musikordner"';
     cp.execFile('osascript', ['-e', 'POSIX path of (' + what + ')'], {timeout: 300000}, function(e, out){
       cb(e, e ? '' : String(out).trim().replace(/\/$/, '') || '');
     });
   },
+  canChoose: function(){ return process.platform === 'darwin' || process.platform === 'win32' || (onLinux() && !!linuxChooser()); },
   essentiaStatus: function(){ return audioStore.status(); },
   lastfmRejected: function(){ return !!lfmKeys().rejected; },
   listenbrainzChanged: function(set){ if (set) lbz.check(function(){ lbz.flush(); }, true); else lbz.clear(); }
 });
+/* Linux: a folder dialog needs a desktop session (its display handed to the user's services, as GNOME and KDE do) and
+   zenity or kdialog */
+function linuxChooser() {
+  if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return '';
+  var dirs = String(process.env.PATH || '/usr/bin:/bin').split(':');
+  var names = ['zenity', 'kdialog'];
+  for (var i = 0; i < names.length; i++) for (var j = 0; j < dirs.length; j++) if (dirs[j] && fs.existsSync(path.join(dirs[j], names[i]))) return names[i];
+  return '';
+}
 /* audio output (macaudio.js): MPD's sound outputs, one per device of the Mac. MAC_MPD_CONF from xplorio-services.sh
    (only there; MPD_CONF above falls back to Volumio's /etc/mpd.conf, which Xplorio never writes) */
-var macaudio = require('./macaudio.js');
+var macaudio = require('./macaudio.js'), linuxaudio = require('./linuxaudio.js');
 var MAC_MPD_CONF = process.env.MPD_CONF || '';
 function mpdPing(tries, cb) {
   mpdPlayer.mpd(['ping'], function(e){ if (!e || tries <= 0) return cb(e); setTimeout(function(){ mpdPing(tries - 1, cb); }, 500); });
@@ -3710,13 +3739,15 @@ var winReg = new macaudio.WinRegDevices(function(args, cb){       /* the sound d
   cp.execFile('reg', args, {timeout: 10000, maxBuffer: 8 * 1024 * 1024, windowsHide: true}, function(e, out){ cb(e, e ? '' : String(out)); });
 });
 var macAudio = new macaudio.MacAudio({
-  mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF, type: process.platform === 'win32' ? 'wasapi' : 'osx',
+  mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF, type: process.platform === 'win32' ? 'wasapi' : process.platform === 'linux' ? 'alsa' : 'osx',
+  systemType: function(){ return process.platform === 'linux' ? linuxaudio.systemType() : ''; },
   devices: function(cb){
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
     if (process.platform === 'win32') {                   /* Windows: active playback devices from the registry (WASAPI names) */
       return cp.execFile('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding = [Text.Encoding]::UTF8; ' + macaudio.WIN_DEVICES],
         {timeout: 30000, maxBuffer: 1024 * 1024, windowsHide: true}, function(e, out){ cb(e, e ? '' : macaudio.parseWinDevices(String(out))); });
     }
+    if (process.platform === 'linux') return linuxaudio.list(cb);   /* Linux: ALSA's cards from /proc/asound */
     if (process.platform !== 'darwin') return cb(new Error('nodevices'));
     var helper = path.join(__dirname, '..', 'mac', 'audiodevices');     /* Core Audio's own names: the ones MPD looks for */
     if (fs.existsSync(helper)) return cp.execFile(helper, [], {timeout: 15000}, function(e, out){ cb(e, out); });
@@ -3726,6 +3757,7 @@ var macAudio = new macaudio.MacAudio({
     var helper = path.join(__dirname, '..', 'mac', 'audiodevices');
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
     if (process.platform === 'win32') return winReg.list(cb);   /* Windows: reg.exe is quick (no PowerShell every 5 s) */
+    if (process.platform === 'linux') return linuxaudio.list(cb);
     if (!fs.existsSync(helper)) return cb(new Error('nodevices'));
     cp.execFile(helper, [], {timeout: 10000}, function(e, out){ cb(e, out); });
   },
@@ -3772,8 +3804,17 @@ function mpdRestartWin(cb) {
     });
   });
 }
+/* Linux (Xplorio4Linux): MPD is the systemd service xplorio-mpd of the user */
+function mpdRestartLinux(cb) {
+  console.error('MPD: restarting for the changed mpd.conf');
+  cp.execFile('systemctl', ['--user', 'restart', 'xplorio-mpd.service'], {timeout: 30000}, function(e){
+    if (e) { console.error('MPD restart failed: ' + e.message); return cb(new Error('restart')); }
+    mpdPing(40, cb);
+  });
+}
 function mpdRestart(cb) {
   if (process.platform === 'win32') return mpdRestartWin(cb);
+  if (onLinux()) return mpdRestartLinux(cb);
   var bin = process.env.MPD_BIN || 'mpd', pidFile = process.env.XPLORIO_RUN ? path.join(process.env.XPLORIO_RUN, 'mpd.pid') : '';
   function killByPid(done) {
     var pid = 0;
@@ -3827,7 +3868,7 @@ function doMacAudio(body, cb) {
     if (e) return cb(200, {ok: false, error: /^(busy|nodevices|output|conf|value|restart|kind)$/.test(e.message) ? 'audio.' + e.message : 'audio.mpd'});
     macAudio.status(function(e2, st){
       if (e2) return cb(200, {ok: false, error: 'audio.mpd'});
-      st.ok = true; st.done = body.action; st.canScan = !!MAC_MPD_CONF; st.win = process.platform === 'win32'; if (extra) st.devices = extra.devices;
+      st.ok = true; st.done = body.action; st.canScan = !!MAC_MPD_CONF; st.win = process.platform === 'win32'; st.linux = onLinux(); if (extra) st.devices = extra.devices;
       cb(200, st);
     });
   }
@@ -3895,7 +3936,7 @@ function doMac(req, res, route) {
     if (vc.ROTEL === true) amps.rotel = vc.ROTEL_OUTPUTS || [];
     if (vc.MARANTZ === true) amps.marantz = vc.MARANTZ_OUTPUTS || [];
     var first = vc.ROTEL === true ? 'rotel' : vc.MARANTZ === true ? 'marantz' : null;
-    if ((!onMac() && !onWin()) || !MAC_MPD_CONF) return send(res, 200, {ok: true, amp: !!first, target: first});
+    if (!onLocal() || !MAC_MPD_CONF) return send(res, 200, {ok: true, amp: !!first, target: first});
     return macAudio.ampFor(amps, function(e, t){ t = e ? first : t || null; send(res, 200, {ok: !e, amp: !!t, target: t}); });
   }
   if (route === '/mac/analysis') return doMacAnalysis(req, res);
@@ -3977,13 +4018,15 @@ var WIN_AWAKE = "Add-Type -Namespace Xp -Name Pw -MemberDefinition '[DllImport(\
                 "[void][Xp.Pw]::SetThreadExecutionState([uint32]2147483649); Wait-Process -Id ";
 var macAwake = null;
 setInterval(function(){
-  if (!onMac() && !onWin()) return;
+  if (!onLocal()) return;
   doPlayState(function(code, o){
     var play = code === 200 && o.status === 'play';
     if (play && !macAwake) {
       try {
         macAwake = onWin()
           ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_AWAKE + process.pid], {stdio: 'ignore', windowsHide: true})
+          : onLinux()      /* Linux: systemd-inhibit holds off sleep while its command (sleep) runs; ends with the tag service's unit */
+          ? cp.spawn('systemd-inhibit', ['--what=sleep:idle', '--who=Xplorio', '--why=Musik läuft', '--mode=block', 'sleep', 'infinity'], {stdio: 'ignore'})
           : cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
         macAwake.on('error', function(){ macAwake = null; });
         macAwake.on('exit', function(){ macAwake = null; });
@@ -4007,7 +4050,7 @@ function rgRunner() {
 }
 function doMacRsgain(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
-  function state(extra) { var st = rgRunner().status(); st.available = true; st.win = process.platform === 'win32'; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
+  function state(extra) { var st = rgRunner().status(); st.available = true; st.win = process.platform === 'win32'; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
   if (req.method === 'GET') return state();
   var data = '';
   req.setEncoding('utf8');
@@ -4130,21 +4173,22 @@ setInterval(function(){ if (onLocal()) macBackup().tick(); }, 5 * 60 * 1000).unr
    POST {action: 'check'} asks GitHub again, {branch} chooses the branch ('' = default), {action: 'install'} starts the update (Xplorio quits and starts again) */
 function macUpdater() {
   if (!macUpd) {
-    var win = onWin();
+    var win = onWin(), lin = onLinux();
     var a = win ? [path.join(__dirname, '..', 'tools', 'win', 'xplorio-update.ps1')]
+      : lin ? [path.join(__dirname, '..', 'tools', 'linux', 'xplorio-update.sh')]
       : [path.join(__dirname, '..', 'mac', 'xplorio-update.sh'), path.join(__dirname, '..', 'tools', 'mac', 'xplorio-update.sh')];
-    macUpd = new macupdate.Updater({repo: process.env.XPLORIO_REPO || 'Celindir69/xplorio', windows: win,
-      branch: function(){ return process.env.XPLORIO_UPDATE_BRANCH || ''; }, defaultBranch: win ? 'main' : 'claude/project-thread-6k5f1h',
+    macUpd = new macupdate.Updater({repo: process.env.XPLORIO_REPO || 'Celindir69/xplorio', windows: win, linux: lin,
+      branch: function(){ return process.env.XPLORIO_UPDATE_BRANCH || ''; }, defaultBranch: win || lin ? 'main' : 'claude/project-thread-6k5f1h',
       stateFile: path.join(macSupport(), 'update.json'), settingsFile: path.join(macSupport(), 'update-settings.json'), script: fs.existsSync(a[0]) ? a[0] : a[1] || a[0],
-      logFile: win ? path.join(macSupport(), 'logs', 'update.log') : path.join(os.homedir(), 'Library', 'Logs', 'Xplorio', 'update.log'),
-      env: {XPLORIO_SUPPORT: macSupport()}});
+      logFile: win || lin ? path.join(process.env.XPLORIO_LOG || path.join(macSupport(), 'logs'), 'update.log') : path.join(os.homedir(), 'Library', 'Logs', 'Xplorio', 'update.log'),
+      env: lin ? {XPLORIO_SUPPORT: macSupport(), XPLORIO_APP: path.join(__dirname, '..')} : {XPLORIO_SUPPORT: macSupport()}});
   }
   return macUpd;
 }
 function doMacUpdate(req, res) {
-  if (!onMac() && !onWin()) return send(res, 200, {ok: false, available: false});
+  if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(force, extra) {
-    macUpdater().status(force, function(st){ st.available = true; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); });
+    macUpdater().status(force, function(st){ st.available = true; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); });
   }
   if (req.method === 'GET') return state(false);
   macBody(req, res, function(body){
@@ -4160,7 +4204,7 @@ function doMacUpdate(req, res) {
 function doMacAnalysis(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra, force) {
-    essRunner().status(function(st){ st.available = true; st.wsl = process.platform === 'win32'; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
+    essRunner().status(function(st){ st.available = true; st.wsl = process.platform === 'win32'; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
   }
   if (req.method === 'GET') return state();
   var data = '';

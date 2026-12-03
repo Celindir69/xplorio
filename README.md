@@ -13,8 +13,8 @@ dem Mac und unter Windows läuft:
 - **Xplorio4Win:** für Windows 10 und 11, noch in der Testphase ([Unter Windows](docs/einrichten.md#unter-windows-testphase)).
 - **Volumio-Plugin:** weiterhin erhältlich, erprobt auf Volumio 2 und 4 (Unterschiede siehe
   [Einrichtung](docs/einrichten.md#volumio-2)); auf Volumio 3 vermutlich auch, aber nicht getestet.
-- **Linux ohne Volumio:** geht von Hand, mit MPD, Node.js und Python, aber ohne fertiges Paket und ohne Einstellungsseite
-  ([Ohne Volumio: nur MPD](docs/einrichten.md#ohne-volumio-nur-mpd)).
+- **Xplorio4Linux:** für Linux ohne Volumio (auch Raspberry Pi), ein Installationsskript per `wget`, noch in der Testphase
+  ([Unter Linux](docs/einrichten.md#unter-linux-testphase)).
 
 Zusätzlich zu den Dateien, die auf dem Player laufen, enthält dieses Repository nur Tests (`tests/`) und die Einrichtungs-Doku.
 
@@ -160,6 +160,7 @@ Fortschritt der Stimmungs-Tags.
 | `tools/tidal-watchdog.sh`, `tools/tidal-reconnect.js` | optional, nicht Teil des Plugins: startet Volumio neu bzw. verbindet TIDAL neu, wenn das TIDAL-Plugin hängt (nur unter Volumio 2 erprobt) | `/data/xplorio/tools/` |
 | `tools/essentia/` | optionale Audio-Analyse auf Mac oder Windows-PC, Ergebnis wird zum Tag-Dienst hochgeladen | nicht auf dem Player |
 | `tools/mac/` | Xplorio4Mac: baut Xplorio.app (Fenster, Dienste, Audiogeräte, Update), siehe [Als Mac-Programm](docs/einrichten.md#als-mac-programm) | auf dem Mac |
+| `tools/linux/` | Xplorio4Linux (Testphase): Installations- und Update-Skript, systemd-Dienste des Benutzers, siehe [Unter Linux](docs/einrichten.md#unter-linux-testphase) | auf dem Linux-Rechner |
 | `tools/win/` | Xplorio4Win (Testphase): Startskript für mpd.exe, Tag-Dienst und Webserver, Desktop-Verknüpfung, siehe [Unter Windows](docs/einrichten.md#unter-windows-testphase) | auf dem Windows-PC |
 
 Voraussetzungen: Volumio 2 (Node 8, Python 2.7, `mpc`) oder Volumio 4 (Node und Python 3 sind dabei). Installieren über den

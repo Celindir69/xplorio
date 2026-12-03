@@ -98,12 +98,12 @@ function msBufferTime(kib) {
 function msAudioCard() {
   var c = sysCard(T('mac.audio'), 'syWide'), a = msAudio;
   if (a) {
-    c.appendChild(histEl('div', 'syNote', T(a.win ? 'mac.audioNoteWin' : 'mac.audioNote')));
+    c.appendChild(histEl('div', 'syNote', T(a.win ? 'mac.audioNoteWin' : a.linux ? 'mac.audioNoteLinux' : 'mac.audioNote')));
     a.outputs.forEach(function(o){
       var row = histEl('div', 'msItem');
       var tx = histEl('div', 'msItemText');
       tx.appendChild(histEl('div', 'msItemName', o.system ? T('mac.audioSystem') : o.name));
-      tx.appendChild(histEl('div', 'msItemSub', o.system ? T(a.win ? 'mac.audioSystemSubWin' : 'mac.audioSystemSub') : o.via ? T('mac.audioVia')
+      tx.appendChild(histEl('div', 'msItemSub', o.system ? T(a.win ? 'mac.audioSystemSubWin' : a.linux ? 'mac.audioSystemSubLinux' : 'mac.audioSystemSub') : o.via ? T('mac.audioVia')
         : [o.hog ? T('mac.audioExclusiveOn') : '', o.fixed ? T('mac.audioFixedOn') : '', o.dop ? 'DoP' : ''].filter(Boolean).join(' · ')));
       row.appendChild(tx);
       if (o.enabled) row.appendChild(histEl('div', 'mxChip mxSmall on', T('mac.audioActive')));
@@ -145,10 +145,10 @@ function msAudioCard() {
         c.appendChild(histEl('div', 'syNote', T(note)));
       };
       /* per device: for the one playing now; the system output has none of them */
-      c.appendChild(histEl('div', 'msItemName', a.current ? T('mac.audioForDevice', {name: a.current.trim()}) : T('mac.audioPerDevice')));
+      c.appendChild(histEl('div', 'msItemName', a.current ? T('mac.audioForDevice', {name: (a.currentName || a.current).trim()}) : T('mac.audioPerDevice')));
       c.appendChild(histEl('div', 'syNote', a.current ? T('mac.audioForDeviceNote') : T('mac.audioNoDevice')));
       if (a.current) {
-        sw('mac.audioExclusive', 'exclusive', 'mac.audioExclusiveNote');
+        if (!a.linux) sw('mac.audioExclusive', 'exclusive', 'mac.audioExclusiveNote');   /* Linux: a device output (hw:) is always exclusive */
         sw('mac.audioFixed', 'fixedVolume', 'mac.audioFixedNote', 'mac.audioFixedAsk', true);
         if (!a.dsdFfmpeg) sw('mac.audioDop', 'dop', 'mac.audioDopNote', 'mac.audioDopAsk');
       }
@@ -665,10 +665,15 @@ function msAnaPart(c) {
   else if (!a.python || !a.script) {
     c.appendChild(histEl('div', 'syNote syWarn', T(a.script ? 'mac.anaNoPython' : 'mac.anaErrScript')));
     if (a.script) {
-      c.appendChild(histEl('div', 'syNote', T('mac.anaInstall')));
-      c.appendChild(histEl('pre', 'msCode', 'sudo port install python311 py311-pip libsdl2\npython3.11 -m pip install --user "essentia-tensorflow==2.1b6.dev1110" "numpy<2" mutagen'));
-      c.appendChild(histEl('div', 'syNote', T('mac.anaInstallNew')));
-      c.appendChild(histEl('pre', 'msCode', 'brew install python@3.11\npython3.11 -m pip install --user --break-system-packages essentia-tensorflow mutagen'));
+      if (!a.linux) c.appendChild(histEl('div', 'syNote', T('mac.anaInstall')));
+      if (a.linux) {                                     /* Linux: Essentia in its own Python environment (XPLORIO_PYTHON of the service) */
+        c.appendChild(histEl('div', 'syNote', T('mac.anaInstallLinux')));
+        c.appendChild(histEl('pre', 'msCode', 'sudo apt install -y python3-venv   # Fedora: python3, Arch: python\npython3 -m venv ~/.local/share/xplorio/essentia\n~/.local/share/xplorio/essentia/bin/pip install essentia-tensorflow mutagen'));
+      } else {
+        c.appendChild(histEl('pre', 'msCode', 'sudo port install python311 py311-pip libsdl2\npython3.11 -m pip install --user "essentia-tensorflow==2.1b6.dev1110" "numpy<2" mutagen'));
+        c.appendChild(histEl('div', 'syNote', T('mac.anaInstallNew')));
+        c.appendChild(histEl('pre', 'msCode', 'brew install python@3.11\npython3.11 -m pip install --user --break-system-packages essentia-tensorflow mutagen'));
+      }
       var chk = histEl('div', 'pbRow msAddRow');
       chk.appendChild(msButton(T('mac.anaCheck'), function(){ msAnaSend({action: 'check'}); }));
       c.appendChild(chk);
@@ -728,7 +733,7 @@ function msRgCard() {
   c.appendChild(histEl('div', 'syNote', T('mac.rgNote')));
   if (!a.rsgain) {
     c.appendChild(histEl('div', 'syNote syWarn', T(a.win ? 'mac.rgNoBinWin' : 'mac.rgNoBin')));
-    c.appendChild(histEl('pre', 'msCode', a.win ? '%LOCALAPPDATA%\\Xplorio\\rsgain\\rsgain.exe' : 'brew install rsgain\n# MacPorts: sudo port install rsgain'));
+    c.appendChild(histEl('pre', 'msCode', a.win ? '%LOCALAPPDATA%\\Xplorio\\rsgain\\rsgain.exe' : a.linux ? '# Arch: sudo pacman -S rsgain · Fedora: sudo dnf install rsgain\n# Debian, Ubuntu, Raspberry Pi OS: .deb von github.com/complexlogic/rsgain/releases' : 'brew install rsgain\n# MacPorts: sudo port install rsgain'));
   } else {
     var kv = histEl('div', 'syKv'), p = a.progress || {};
     kv.appendChild(histEl('span', 'syK', T('mac.essState')));
