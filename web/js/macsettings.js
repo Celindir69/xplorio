@@ -97,8 +97,8 @@ function msBufferTime(kib) {
 }
 function msAudioCard() {
   var c = sysCard(T('mac.audio'), 'syWide'), a = msAudio;
-  c.appendChild(histEl('div', 'syNote', T(a.win ? 'mac.audioNoteWin' : 'mac.audioNote')));
   if (a) {
+    c.appendChild(histEl('div', 'syNote', T(a.win ? 'mac.audioNoteWin' : 'mac.audioNote')));
     a.outputs.forEach(function(o){
       var row = histEl('div', 'msItem');
       var tx = histEl('div', 'msItemText');
