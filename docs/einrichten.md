@@ -1384,7 +1384,7 @@ Ohne Volumio übernimmt Xplorio außerdem selbst:
 
 ### Unter Windows (Testphase)
 Xplorio4Win startet unter Windows 10 und 11 dasselbe wie das Mac-Programm: MPD (`mpd.exe`), Tag-Dienst und Webserver,
-und öffnet Xplorio im Browser. Erprobt bisher in Windows 11 (ARM) in einer virtuellen Maschine.
+und öffnet Xplorio im Browser. Getestet bisher in Windows 10 und 11 x86 auf Macbook Air (BootCamp) und Windows 11 (ARM) in einer virtuellen Maschine.
 
 **Einmal einrichten:**
 1. **Node.js** (LTS) von [nodejs.org](https://nodejs.org) installieren.
@@ -1438,6 +1438,7 @@ GitHub (Zweig `main`). „Jetzt aktualisieren“ lädt das Zip, beendet Xplorio,
 Die **Musikordner** lassen sich dort ebenfalls eintragen (Pfad wie `C:\Users\<Name>\Music` oder „Auswählen …“);
 unter Windows ein Ordner pro Ort (INTERNAL, USB, NAS). Ein Netzlaufwerk (z. B. `Z:\Musik`) verknüpft Windows nur mit
 eingeschaltetem Entwicklermodus (Einstellungen → System → Für Entwickler); ohne ihn meldet Xplorio das beim Eintragen.
+(Die Einbindung von Netzlaufwerken ist aktuell noch fehlerhaft. Stand: 03.12.2026)
 
 **Hinweise:** Windows sperrt Dateien, die gerade spielen: Tags eines laufenden Titels lassen sich erst nach dem Anhalten
 speichern. Die Audio-Analyse läuft über WSL (siehe
