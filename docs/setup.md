@@ -1,12 +1,13 @@
 # Setting Up Xplorio
 
-Xplorio was first developed as a plugin for Volumio and has since become a standalone frontend for MPD. There are three
+Xplorio was first developed as a plugin for Volumio and has since become a standalone frontend for MPD. There are four
 ways to run it:
 - **Mac:** as a program of its own, Xplorio4Mac ([As a Mac program](#as-a-mac-program)).
 - **Windows 10 and 11:** Xplorio4Win, still being tested ([On Windows](#on-windows-test-phase)).
+- **Linux:** Xplorio4Linux, an install script, still being tested ([On Linux](#on-linux-test-phase)).
 - **Volumio:** as a plugin, described below.
 
-Linux without Volumio can be set up by hand ([Without Volumio: MPD only](#without-volumio-mpd-only)). Most sections
+Linux without Volumio can also be set up by hand ([Without Volumio: MPD only](#without-volumio-mpd-only)). Most sections
 below apply to all of them; what only applies with or without Volumio is noted there.
 
 As a plugin, Xplorio puts nothing under `/volumio`, so Volumio's check before a system update stays intact.
@@ -932,7 +933,7 @@ counting. Search, artist, album, genre and folder views and MPD playlists come f
 (`/mpd/browse`, `/mpd/search`, shaped like Volumio's answers). Own lists (favourite tracks, "My stations", smart
 playlists) live in the data folder, TIDAL signs in on its own.
 
-Only with the Mac program and on Windows: the settings page (music folders, audio output, backup, update, audio analysis and so on);
+Only with the Mac program, on Windows and with Xplorio4Linux: the settings page (music folders, audio output, backup, update, audio analysis and so on);
 set up by hand, these are set directly in `mpd.conf` and `config.local.js`. Not included: streaming services other than
 TIDAL (Qobuz, HIGHRESAUDIO, Spotify). With Volumio (the default) nothing changes.
 
@@ -1095,3 +1096,38 @@ there is no Essentia for Windows, but the Linux one runs in WSL. Install it once
 (`wsl --install`, then in Ubuntu a venv `~/mx-essentia` with `essentia-tensorflow` and `mutagen`); gear → Settings →
 “Analyse on this PC (through WSL)” then starts, stops and schedules it like on the Mac (other Python: `XPLORIO_WSL_PYTHON`;
 the music must be on a drive with a letter; a mapped network drive such as `Z:` is mounted in WSL by Xplorio itself before the run, shares without a letter do not work). On the System page MPD, tag service, web server and the amplifier bridge can be restarted as on the Mac. When a USB DAC is switched off and on again, Xplorio opens its output again by itself (Windows audio devices checked every 5 s with `reg query`).
+
+### On Linux (test phase)
+Xplorio4Linux runs on a Linux computer without Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE), also
+on a Raspberry Pi without a screen, with the same settings page and update as the Mac program and Xplorio4Win. So far
+only tried in a test environment (Ubuntu 24.04).
+
+**Install:** once in a terminal, as your normal user (not with `sudo`):
+
+```
+wget -O xplorio-linux.sh https://raw.githubusercontent.com/Celindir69/xplorio/main/tools/linux/install.sh
+bash xplorio-linux.sh
+```
+
+The script downloads Xplorio from GitHub, offers to install what is missing (MPD, mpc, Node.js 18 or newer, Python 3,
+ffmpeg; it asks first and uses `sudo`), asks for the music folder (may be left empty and set on the settings page) and
+sets up MPD, the tag service and the web server as systemd user services (`xplorio-mpd`, `xplorio-tags`, `xplorio-web`,
+together `xplorio.target`) that start with the computer, also without logging in (`loginctl enable-linger`). If the
+system's own MPD (package `mpd`) runs, it offers to switch it off (it holds port 6600 and the sound card). Then open
+`http://localhost:4040/`, or `http://<computer>:4040/` on phone and tablet. Everything else: gear → settings.
+
+Options: `--music <folder>`, `--branch <branch>`, `--yes` (no questions), `--uninstall` (removes services and program;
+settings, library and history stay).
+
+**Where things are:** `~/.local/share/xplorio`: `app/`, `mpd/`, `daten/`, `musik/`, `logs/`, `config.local.js`,
+`xplorio.conf`; the services in `~/.config/systemd/user` (`systemctl --user restart xplorio.target`).
+
+**Audio output:** “Find devices” adds every ALSA sound card as an MPD output (device `hw:…`, straight to the card),
+plus “System output”: PulseAudio or PipeWire with a desktop (Bluetooth too), else ALSA's default device. A device output
+has the card to itself, so there is no “exclusive” switch; bit-perfect with “volume on the amplifier”.
+
+**Update:** gear → settings → “Update Xplorio” (branch `main`); if the new version does not start, the old one keeps
+running. Log: `logs/update.log`. By hand: `bash ~/.local/share/xplorio/app/tools/linux/xplorio-update.sh`.
+
+**Audio analysis:** a Python environment with Essentia (64-bit Intel/AMD only):
+`python3 -m venv ~/.local/share/xplorio/essentia && ~/.local/share/xplorio/essentia/bin/pip install essentia-tensorflow mutagen`.

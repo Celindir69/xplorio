@@ -92,4 +92,4 @@ MacServices.prototype.act = function(id, action, selfId, cb) {
   }
 };
 
-module.exports = {MacServices: MacServices, etimeSeconds: etimeSeconds};
+module.exports = {MacServices: MacServices, etimeSeconds: etimeSeconds, tcpPing: tcpPing};

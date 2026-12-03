@@ -12,8 +12,8 @@ Raspberry Pi CM3). It has since grown into a standalone frontend for MPD that ru
 - **Xplorio4Win:** for Windows 10 and 11, still being tested ([On Windows](docs/setup.md#on-windows-test-phase)).
 - **Volumio plugin:** still available, tested on Volumio 2 and 4 (for differences, see [Setup](docs/setup.md#volumio-2));
   it probably runs on Volumio 3 as well, but this has not been tested.
-- **Linux without Volumio:** can be set up by hand with MPD, Node.js and Python, but without a ready-made package and
-  without the settings page ([Without Volumio: MPD only](docs/setup.md#without-volumio-mpd-only)).
+- **Xplorio4Linux:** for Linux without Volumio (Raspberry Pi too), one install script via `wget`, still being tested
+  ([On Linux](docs/setup.md#on-linux-test-phase)).
 
 In addition to the files that run on the player, the repository only contains tests (`tests/`) and the setup documentation.
 

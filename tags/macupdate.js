@@ -4,7 +4,8 @@
    Node 8, ES5 only.
    opts: repo ("owner/name"), branch() -> branch from the environment, settingsFile (branch chosen on the card), defaultBranch, stateFile (update.json), script (xplorio-update.sh in the app),
          logFile, env (extra environment for the script), spawn, get(url, cb(err, json)), now(), tmpDir,
-         windows (the script is xplorio-update.ps1 for Windows PowerShell instead of bash) */
+         windows (the script is xplorio-update.ps1 for Windows PowerShell instead of bash),
+         linux (the script runs as a systemd service of the user, systemd-run --user) */
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), https = require('https');
 
 var CHECK_MS = 10 * 60 * 1000;
@@ -129,6 +130,28 @@ Updater.prototype.install = function(cb) {
         });
       }
       if (wch.unref) wch.unref();
+    } catch (e) { note('Start fehlgeschlagen: ' + (e && e.message)); return cb('start'); }
+    this.started = this.now();
+    return cb(null);
+  }
+  if (this.o.linux) {
+    /* Linux: the tag service is a systemd service of the user; whatever it starts belongs to it and ends when the update
+       stops Xplorio. So the script runs as a service of its own (systemd-run --user), with the settings it needs passed on;
+       it writes its log itself (XPLORIO_UPDATE_LOG) */
+    try { fs.writeFileSync(log, ''); } catch (e) { return cb('fs'); }
+    var lbr = this.branch();
+    if (!/^[A-Za-z0-9._\/-]{1,100}$/.test(lbr)) lbr = 'main';
+    var args = ['--user', '--collect', '--quiet', '--unit=xplorio-update-' + this.now()];
+    ['XPLORIO_UPDATE_STATE', 'XPLORIO_SUPPORT', 'XPLORIO_REPO', 'XPLORIO_APP'].forEach(function(k){ if (env[k]) args.push('--setenv=' + k + '=' + env[k]); });
+    args.push('--setenv=XPLORIO_UPDATE_LOG=' + log, '/bin/bash', tmp, lbr);
+    note('Xplorio startet das Update: systemd-run ' + args.join(' '));
+    try {
+      var lch = this.spawn('systemd-run', args, {stdio: 'ignore', env: env});
+      if (lch.on) {
+        lch.on('error', function(e){ note('Start fehlgeschlagen: ' + (e && e.message)); self.started = 0; });
+        lch.on('exit', function(code){ if (code) { note('Start fehlgeschlagen (systemd-run Code ' + code + ')'); self.started = 0; } });
+      }
+      if (lch.unref) lch.unref();
     } catch (e) { note('Start fehlgeschlagen: ' + (e && e.message)); return cb('start'); }
     this.started = this.now();
     return cb(null);

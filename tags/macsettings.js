@@ -244,11 +244,16 @@ MacSettings.prototype.saveSettings = function(values, cfg) {
 
 /* ---------- everything for the page ---------- */
 
+/* is there a folder dialog on this computer? Mac and Windows always; others (Linux) as opts.canChoose() says */
+MacSettings.prototype.canChoose = function() {
+  if (this.o.canChoose) return !!this.o.canChoose();
+  return process.platform === 'darwin' || WIN;
+};
 MacSettings.prototype.read = function(cfg) {
   var k = this.o.keys.lastfm();
   var es = this.essentia();
   if (this.o.essentiaStatus) { try { es.tracks = this.o.essentiaStatus().tracks || 0; } catch (e) { es.tracks = 0; } }
-  return {ok: true, mac: process.platform === 'darwin', choose: process.platform === 'darwin' || WIN, musicRoot: this.o.musicRoot, music: this.music(), essentia: es,
+  return {ok: true, mac: process.platform === 'darwin', choose: this.canChoose(), musicRoot: this.o.musicRoot, music: this.music(), essentia: es,
           lastfm: {key: !!k.key, secret: !!k.secret, rejected: !!(this.o.lastfmRejected && this.o.lastfmRejected())},
           listenbrainz: !!(this.o.keys.listenbrainz && this.o.keys.listenbrainz()), discogs: !!(this.o.keys.discogs && this.o.keys.discogs()), settings: this.settings(cfg),
           rotelInputs: rotelInputs(cfg || {})};
@@ -313,7 +318,7 @@ MacSettings.prototype.command = function(body, cfg, cb) {
       return done({ok: true});
     }
     if (a === 'choose') {
-      if (!this.o.choose || (process.platform !== 'darwin' && !WIN)) return cb(200, {ok: false, error: 'nochooser'});
+      if (!this.o.choose || !this.canChoose()) return cb(200, {ok: false, error: 'nochooser'});
       return this.o.choose(body.kind === 'file' ? 'file' : 'folder', function(err, p){
         cb(200, err || !p ? {ok: false, error: 'cancel'} : {ok: true, path: p});
       });

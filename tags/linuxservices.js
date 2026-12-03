@@ -1,0 +1,82 @@
+/* Services for the "System" page under Linux (Xplorio4Linux, tools/linux/install.sh): MPD, tag service and web server
+   run as systemd services of the user (systemctl --user, units xplorio-mpd, xplorio-tags, xplorio-web), so neither sudo
+   nor a password of the computer is needed. The same answers as macservices.js; each with "restart", the Rotel/Marantz
+   bridge (runs inside the tag service) too. No restart or power-off of the computer.
+   Node 8, ES5 only.
+   opts: tagsStarted (ms), mpdPort, webPort, ping(port, cb(ok)) (when systemctl does not answer), rotel: {on(), since(), restart()}, mpdRestart(cb(err)), run(file, args, cb(err, stdout)) (tests),
+         exit() (tests), now() */
+var cp = require('child_process');
+var services = require('./services.js'), macservices = require('./macservices.js');
+
+var UNITS = [{id: 'mpd', unit: 'xplorio-mpd'}, {id: 'xplorio-tags', unit: 'xplorio-tags'}, {id: 'xplorio-web', unit: 'xplorio-web'}];
+var PROPS = 'Id,LoadState,ActiveState,SubState,ActiveEnterTimestampMonotonic';
+
+function defaultRun(file, args, cb) {
+  cp.execFile(file, args, {timeout: 10000}, function(err, stdout){ cb(err, String(stdout || '')); });
+}
+
+function LinuxServices(o) {
+  this.o = o || {};
+  this.run = this.o.run || defaultRun;
+  this.now = this.o.now || Date.now;
+}
+
+/* {ok, units: [{id, active, sub, since, actions}], sudo: true, mac: true, linux: true} */
+LinuxServices.prototype.status = function(cb) {
+  var self = this, o = this.o;
+  this.run('systemctl', ['--user', 'show', '-p', PROPS].concat(UNITS.map(function(u){ return u.unit + '.service'; })), function(err, out){
+    if (err && !out) return self.pinged(cb);
+    var uptime = 0;
+    try { uptime = parseFloat(require('fs').readFileSync('/proc/uptime', 'utf8')); } catch (e) { /* no start times */ }
+    var by = {};
+    services.parseShow(out, uptime, self.now()).forEach(function(p){ by[p.id] = p; });
+    var units = UNITS.map(function(u){
+      var p = by[u.unit] || {};
+      var since = u.id === 'xplorio-tags' ? (p.since || o.tagsStarted || null) : p.since;
+      return {id: u.id, active: p.active || 'inactive', sub: p.sub || 'dead', since: p.active === 'active' ? since : null, actions: ['restart']};
+    });
+    if (o.rotel && o.rotel.on()) {
+      var s = o.rotel.since();
+      units.push({id: 'xplorio-rotel', active: s ? 'active' : 'inactive', sub: s ? 'running' : 'dead', since: s || null, actions: ['restart']});
+    }
+    cb({ok: true, units: units, sudo: true, mac: true, linux: true});
+  });
+};
+
+/* systemctl does not answer (no user session of systemd): at least whether each one answers on its port */
+LinuxServices.prototype.pinged = function(cb) {
+  var o = this.o, ping = o.ping || macservices.tcpPing, units = [];
+  function unit(id, on, since) { return {id: id, active: on ? 'active' : 'inactive', sub: on ? 'running' : 'dead', since: on ? since : null, actions: ['restart']}; }
+  ping(o.mpdPort || 6600, function(mpdOn){
+    units.push(unit('mpd', mpdOn, null));
+    units.push(unit('xplorio-tags', true, o.tagsStarted || null));
+    ping(o.webPort || 4040, function(webOn){
+      units.push(unit('xplorio-web', webOn, null));
+      if (o.rotel && o.rotel.on()) units.push(unit('xplorio-rotel', !!o.rotel.since(), o.rotel.since()));
+      cb({ok: true, units: units, sudo: true, mac: true, linux: true});
+    });
+  });
+};
+
+/* cb(code, obj) like services.js act */
+LinuxServices.prototype.act = function(id, action, selfId, cb) {
+  var o = this.o, unit = UNITS.filter(function(u){ return u.id === id; })[0];
+  if (action !== 'restart' || (!unit && id !== 'xplorio-rotel')) return cb(400, {ok: false, error: 'not allowed'});
+  if (id === 'xplorio-rotel') {
+    if (!o.rotel || !o.rotel.on()) return cb(400, {ok: false, error: 'not allowed'});
+    o.rotel.restart();
+    return cb(200, {ok: true});
+  }
+  if (id === 'mpd' && o.mpdRestart) return o.mpdRestart(function(e){ cb(200, e ? {ok: false, error: 'mpd'} : {ok: true}); });
+  if (id === 'xplorio-tags') {
+    /* answer first: systemd stops this process; --no-block, so systemctl does not wait for it */
+    cb(200, {ok: true, self: true});
+    var run = this.run;
+    return setTimeout(function(){ run('systemctl', ['--user', '--no-block', 'restart', unit.unit + '.service'], function(){}); }, 300);
+  }
+  this.run('systemctl', ['--user', 'restart', unit.unit + '.service'], function(err){
+    cb(200, err ? {ok: false, error: 'nosudo'} : {ok: true});
+  });
+};
+
+module.exports = {LinuxServices: LinuxServices, UNITS: UNITS};
