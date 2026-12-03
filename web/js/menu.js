@@ -6,6 +6,8 @@ var menuBody    = document.getElementById('menuBody');
 var menuTags    = false;          /* tag service reachable */
 
 var MENU_ITEMS = [
+  {id: 'quit', needsTags: true, linuxOnly: true, action: true, title: T('menu.quit'), sub: T('menu.quitSub'), open: function(){ xplorioQuit(); },
+   icon: 'M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.42-5.42L6.17 5.17A8.93 8.93 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z'},
   {id: 'welcome', needsTags: true, title: T('menu.welcome'), sub: T('menu.welcomeSub'), open: function(){ openWelcome(false); },
    icon: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm-1-6h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1l1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z'},
   {id: 'history', needsTags: true, title: T('menu.history'), sub: T('menu.historySub'), open: function(){ openHistory(); },
@@ -48,6 +50,7 @@ function menuRender() {
     if (it.needsTags && !menuTags) return;
     if (it.mpdOnly && player.kind !== 'mpd') return;               /* Mac settings: only without Volumio */
     if (it.volumioOnly && player.kind === 'mpd') return;
+    if (it.linuxOnly && !(typeof tagsHealth !== 'undefined' && tagsHealth && tagsHealth.linux)) return;   /* Xplorio4Linux only */
     var row = document.createElement('div'); row.className = 'menuRow';
     var icon = document.createElement('div'); icon.className = 'menuIcon'; icon.appendChild(menuSvg(it.icon));
     var text = document.createElement('div'); text.className = 'menuText';
@@ -110,6 +113,30 @@ function menuAbout() {
   else fetch('web/version.json?t=' + Date.now()).then(function(r){ return r.ok ? r.json() : {}; })
     .catch(function(){ return {}; }).then(function(v){ menuVersion = v || {}; show(menuVersion); });
   return box;
+}
+
+/* Xplorio4Linux: quit Xplorio (MPD, tag service, web server; POST /power {action: quit}), then a page that says the
+   browser may be closed. With a password set (or from another device without one) the System page asks for it */
+function xplorioQuit() {
+  if (!window.confirm(T('sys.power.ask.quit'))) return;
+  var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem !== 'undefined' && sysSvcMem) || '';
+  tagPostJson('/power', {action: 'quit', token: token}).then(function(r){
+    if (r && r.ok) return xplorioQuitDone();
+    closeAllOverlays();
+    openSystem();                                        /* login there, then "Beenden" in the row "Xplorio" */
+  }).catch(function(){ xplorioQuitDone(); });            /* already gone */
+}
+function xplorioQuitDone() {
+  closeAllOverlays();
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+    'gap:14px;padding:24px;text-align:center;background:var(--page);color:var(--fg)';
+  var logo = document.createElement('img'); logo.src = 'web/icons/icon-180.png'; logo.alt = ''; logo.style.cssText = 'width:72px;height:72px;border-radius:16px';
+  var h = document.createElement('div'); h.textContent = T('quit.done'); h.style.cssText = 'font-size:22px;font-weight:600';
+  var p = document.createElement('div'); p.textContent = T('quit.close'); p.style.cssText = 'max-width:420px;opacity:.75;line-height:1.4';
+  [logo, h, p].forEach(function(el){ box.appendChild(el); });
+  document.body.appendChild(box);
+  try { window.close(); } catch (e) { /* only windows a script opened */ }
 }
 
 function openMenu() {

@@ -490,6 +490,7 @@ function sysSvcRun(u, action) {
       sysSvcMsg = r && r.error === 'nosudo' ? T('sys.svc.nosudo') : r && r.error === 'unset' ? T('sys.svc.nopw') : T('sys.svc.error');
       return sysPaintSvc();
     }
+    if (player && action === 'quit') return xplorioQuitDone();   /* Xplorio4Linux: Xplorio has ended */
     if (player) {                                          /* player shuts down; after a restart, reload in 1 and 2 minutes */
       if (action === 'reboot') [60000, 120000].forEach(function(ms){
         sysSvcTimers.push(setTimeout(function(){ if (seq === sysSeq) { delete sysSvcBusy.player; sysFull(); } }, ms));
