@@ -113,7 +113,7 @@ t('reg.exe: the kind of each device from its hardware id and form factor', funct
   done();
 });
 
-t('Windows: the Rotel only behind a DAC, not behind the built-in speakers (Boot Camp "Apple Audio Device")', function(done){
+t('Windows: no automatic; nothing chosen = the Rotel always, else only behind the outputs chosen', function(done){
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'winsvc-')), conf = path.join(dir, 'mpd.conf'), on = 'Lautsprecher (Apple Audio Device)';
   fs.writeFileSync(conf, ['Lautsprecher (Apple Audio Device)', 'Lautsprecher (FiiO K11)'].map(function(n){
     return 'audio_output {\n  type "wasapi"\n  name "' + n + '"\n  device "' + n + '"\n}\n'; }).join(''));
@@ -121,9 +121,12 @@ t('Windows: the Rotel only behind a DAC, not behind the built-in speakers (Boot 
     listDevices: function(cb){ cb(null, macaudio.parseWinReg(REG_KINDS)); },
     mpd: function(cmds, cb){ cb(null, [['outputid: 0', 'outputname: ' + on, 'outputenabled: 1']]); }});
   a.ampFor({rotel: []}, function(e, t1){
-    assert.strictEqual(t1, false);
-    on = 'Lautsprecher (FiiO K11)';
-    a.ampFor({rotel: []}, function(e2, t2){ assert.strictEqual(t2, 'rotel'); done(); });
+    assert.strictEqual(t1, 'rotel');
+    a.ampFor({rotel: ['Lautsprecher (FiiO K11)']}, function(e2, t2){
+      assert.strictEqual(t2, false);
+      on = 'Lautsprecher (FiiO K11)';
+      a.ampFor({rotel: ['Lautsprecher (FiiO K11)']}, function(e3, t3){ assert.strictEqual(t3, 'rotel'); done(); });
+    });
   });
 });
 
