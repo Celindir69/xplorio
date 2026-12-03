@@ -350,12 +350,10 @@ MacAudio.prototype.ampFor = function(amps, cb) {
     var auto = on.filter(function(k){ return !namesOf(amps[k]).length; });
     var b = conf.filter(function(x){ return x.name === out.name; })[0];
     if (!auto.length || !(b && b.device)) return cb(null, false);
+    /* Windows: no automatic (the kind of a device depends on its driver); nothing chosen: the amplifier is always there */
+    if (self.o.type === 'wasapi') return cb(null, auto.indexOf('rotel') >= 0 ? 'rotel' : auto[0]);
     self.kinds(function(k){
       var kind = k[b.device] || k[name] || '';
-      if (!kind && self.o.type === 'wasapi') {                /* Windows: names from reg.exe, letters beyond ASCII may differ */
-        var want = [winKey(b.device), winKey(name)];
-        Object.keys(k).some(function(n){ if (want.indexOf(winKey(n)) >= 0) { kind = k[n]; return true; } return false; });
-      }
       if (kind === 'hdmi' && auto.indexOf('marantz') >= 0) return cb(null, 'marantz');
       cb(null, !NOT_AMP.test(kind) && auto.indexOf('rotel') >= 0 ? 'rotel' : false);
     });

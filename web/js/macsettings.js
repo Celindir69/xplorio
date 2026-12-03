@@ -1127,9 +1127,12 @@ function msAmpOutputs(c, line, cur, ch, id, label, note) {
   picked.forEach(function(n){ if (outs.indexOf(n) < 0) outs.push(n); });      /* chosen, but not there right now */
   if (!outs.length) return;
   var ob = histEl('div', 'mxChips pbChips');
-  var auto = histEl('div', 'mxChip mxSmall' + (picked.length ? '' : ' on'), T('mac.rotelOutputsAuto'));
-  auto.addEventListener('click', function(){ ch[id] = []; msRender(); });
-  ob.appendChild(auto);
+  var win = !!(msAudio && msAudio.win);              /* Windows: no automatic, nothing chosen = always */
+  if (!win) {
+    var auto = histEl('div', 'mxChip mxSmall' + (picked.length ? '' : ' on'), T('mac.rotelOutputsAuto'));
+    auto.addEventListener('click', function(){ ch[id] = []; msRender(); });
+    ob.appendChild(auto);
+  }
   outs.forEach(function(n){
     var on = picked.indexOf(n) >= 0;
     var chip = histEl('div', 'mxChip mxSmall' + (on ? ' on' : ''), n);
@@ -1140,7 +1143,7 @@ function msAmpOutputs(c, line, cur, ch, id, label, note) {
     ob.appendChild(chip);
   });
   line(T(label), ob);
-  c.appendChild(histEl('div', 'syNote', T(note)));
+  c.appendChild(histEl('div', 'syNote', T(win ? note + 'Win' : note)));
 }
 
 /* ---------- Marantz receiver (config.local.js: MARANTZ, MARANTZ_HOST, MARANTZ_MODEL, MARANTZ_XPLORIO_INPUTS, MARANTZ_OUTPUTS;
