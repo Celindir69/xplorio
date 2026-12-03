@@ -130,6 +130,29 @@ t('Windows: no automatic; nothing chosen = the Rotel always, else only behind th
   });
 });
 
+t('reg.exe every few seconds: only the states, the full list at the start and for a device it does not know', function(done){
+  var calls = [], full = REG_KINDS, states = function(txt){
+    return txt.split('\r\n\r\n').filter(function(b){ return /DeviceState/.test(b); }).join('\r\n\r\n') + '\r\n\r\nEnd of search: 4 match(es) found.\r\n';
+  };
+  var w = new macaudio.WinRegDevices(function(args, cb){ calls.push(args.length); cb(null, args.indexOf('/v') >= 0 ? states(full) : full); });
+  w.list(function(e, d1){
+    assert.deepStrictEqual(d1.devices.map(function(d){ return d.transport; }), ['builtin', 'usb', 'hdmi', 'bluetooth']);
+    w.list(function(e2, d2){
+      assert.deepStrictEqual(d2, d1);                                            /* names and kinds from the full list */
+      full = full.replace(RENDER + '{1B}\r\n    DeviceState    REG_DWORD    0x1', RENDER + '{1B}\r\n    DeviceState    REG_DWORD    0x4');
+      w.list(function(e3, d3){
+        assert.deepStrictEqual(d3.devices.map(function(d){ return d.name; }).indexOf('Lautsprecher (FiiO K11)'), -1);
+        full += regDev('{1E}', 'Lautsprecher (Neuer DAC)', '{1}.USB\\VID_1234', 1);
+        w.list(function(e4, d4){
+          assert.strictEqual(d4.devices[d4.devices.length - 1].name, 'Lautsprecher (Neuer DAC)');
+          assert.deepStrictEqual(calls, [3, 5, 5, 5, 3]);                         /* full, states, states, states -> full */
+          done();
+        });
+      });
+    });
+  });
+});
+
 (function run(i){
   if (i >= queue.length) { console.log(n + ' tests passed'); return; }
   queue[i][1](function(){ n++; console.log('ok   ' + queue[i][0]); run(i + 1); });
