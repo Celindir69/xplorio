@@ -79,14 +79,18 @@ function parseWinDevices(json) {
     if (!d) return;
     var name = String(d.name || '').trim() || (d.desc ? String(d.desc).trim() + (d.iface ? ' (' + String(d.iface).trim() + ')' : '') : '');
     if (!name || out.some(function(o){ return o.name === name; })) return;
-    var hw = String(d.hw || ''), t = 'other';
-    if (/BTHENUM|BTHHFENUM|BTHLEDEVICE|bluetooth/i.test(hw)) t = 'bluetooth';
-    else if (+d.ff === 9 || /hdmi|displayport/i.test(name)) t = 'hdmi';
-    else if (/\bUSB\\/i.test(hw)) t = 'usb';
-    else if (/HDAUDIO\\|INTELAUDIO\\|ACPI\\/i.test(hw)) t = 'builtin';
-    out.push({name: name, transport: t, outputs: 1});
+    out.push({name: name, transport: winTransport(name, d.hw, d.ff), outputs: 1});
   });
   return {devices: out};
+}
+/* the kind of a Windows playback device from its hardware id and form factor (9 = HDMI/DisplayPort display) */
+function winTransport(name, hw, ff) {
+  hw = String(hw || '');
+  if (/BTHENUM|BTHHFENUM|BTHLEDEVICE|bluetooth/i.test(hw)) return 'bluetooth';
+  if (+ff === 9 || /hdmi|displayport/i.test(name)) return 'hdmi';
+  if (/\bUSB\\/i.test(hw)) return 'usb';
+  if (/HDAUDIO\\|INTELAUDIO\\|ACPI\\/i.test(hw)) return 'builtin';
+  return 'other';
 }
 
 /* Windows, quick (reg.exe instead of PowerShell, for the watch every few seconds): "reg query <WIN_RENDER_KEY> /s" ->
@@ -107,12 +111,16 @@ function parseWinReg(text) {
     var v = /^\s+(\S.*?)\s+(REG_\w+)\s+(.*?)\s*$/.exec(l);
     if (!v) return;
     if (!props && v[1] === 'DeviceState') devs[cur].state = parseInt(v[3], 16);
-    if (props && v[1].toLowerCase() === '{a45c254e-df1c-4efd-8020-67d146a850e0},14') devs[cur].name = v[3];
+    var key = props ? v[1].toLowerCase() : '';
+    if (key === '{a45c254e-df1c-4efd-8020-67d146a850e0},14') devs[cur].name = v[3];
+    else if (key === '{b3f8fa53-0004-438e-9003-51a46e139bfc},2') devs[cur].hw = v[3];                   /* hardware id */
+    else if (key === '{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},0') devs[cur].ff = parseInt(v[3], 16);    /* form factor */
   });
   var out = [];
   order.forEach(function(id){
     var d = devs[id];
-    if (d.state === 1 && d.name && !out.some(function(o){ return o.name === d.name; })) out.push({name: d.name, transport: 'other', outputs: 1});
+    if (d.state === 1 && d.name && !out.some(function(o){ return o.name === d.name; }))
+      out.push({name: d.name, transport: winTransport(d.name, d.hw, d.ff), outputs: 1});
   });
   return {devices: out};
 }
@@ -344,6 +352,10 @@ MacAudio.prototype.ampFor = function(amps, cb) {
     if (!auto.length || !(b && b.device)) return cb(null, false);
     self.kinds(function(k){
       var kind = k[b.device] || k[name] || '';
+      if (!kind && self.o.type === 'wasapi') {                /* Windows: names from reg.exe, letters beyond ASCII may differ */
+        var want = [winKey(b.device), winKey(name)];
+        Object.keys(k).some(function(n){ if (want.indexOf(winKey(n)) >= 0) { kind = k[n]; return true; } return false; });
+      }
       if (kind === 'hdmi' && auto.indexOf('marantz') >= 0) return cb(null, 'marantz');
       cb(null, !NOT_AMP.test(kind) && auto.indexOf('rotel') >= 0 ? 'rotel' : false);
     });

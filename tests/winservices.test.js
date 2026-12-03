@@ -96,6 +96,37 @@ t('watch under Windows: USB DAC switched off and on again -> its WASAPI output i
   });
 });
 
+var RENDER = 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render\\';
+function regDev(id, name, hw, ff) {
+  return RENDER + id + '\r\n    DeviceState    REG_DWORD    0x1\r\n\r\n' + RENDER + id + '\\Properties\r\n' +
+    '    {a45c254e-df1c-4efd-8020-67d146a850e0},14    REG_SZ    ' + name + '\r\n' +
+    (hw ? '    {b3f8fa53-0004-438e-9003-51a46e139bfc},2    REG_SZ    ' + hw + '\r\n' : '') +
+    (ff !== undefined ? '    {1da5d803-d492-4edd-8c23-e0c0ffee7f0e},0    REG_DWORD    0x' + ff.toString(16) + '\r\n' : '') + '\r\n';
+}
+var REG_KINDS = regDev('{1A}', 'Lautsprecher (Apple Audio Device)', '{1}.HDAUDIO\\FUNC_01&VEN_106B&DEV_4206', 1) +
+  regDev('{1B}', 'Lautsprecher (FiiO K11)', '{1}.USB\\VID_2972&PID_0047&MI_00', 1) +
+  regDev('{1C}', 'DELL U2720Q (NVIDIA High Definition Audio)', '{1}.HDAUDIO\\FUNC_01&VEN_10DE', 9) +
+  regDev('{1D}', 'Kopfhörer (AirPods)', '{1}.BTHENUM\\{0000110b}', 3);
+
+t('reg.exe: the kind of each device from its hardware id and form factor', function(done){
+  assert.deepStrictEqual(macaudio.parseWinReg(REG_KINDS).devices.map(function(d){ return d.transport; }), ['builtin', 'usb', 'hdmi', 'bluetooth']);
+  done();
+});
+
+t('Windows: the Rotel only behind a DAC, not behind the built-in speakers (Boot Camp "Apple Audio Device")', function(done){
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'winsvc-')), conf = path.join(dir, 'mpd.conf'), on = 'Lautsprecher (Apple Audio Device)';
+  fs.writeFileSync(conf, ['Lautsprecher (Apple Audio Device)', 'Lautsprecher (FiiO K11)'].map(function(n){
+    return 'audio_output {\n  type "wasapi"\n  name "' + n + '"\n  device "' + n + '"\n}\n'; }).join(''));
+  var a = new macaudio.MacAudio({confFile: conf, type: 'wasapi',
+    listDevices: function(cb){ cb(null, macaudio.parseWinReg(REG_KINDS)); },
+    mpd: function(cmds, cb){ cb(null, [['outputid: 0', 'outputname: ' + on, 'outputenabled: 1']]); }});
+  a.ampFor({rotel: []}, function(e, t1){
+    assert.strictEqual(t1, false);
+    on = 'Lautsprecher (FiiO K11)';
+    a.ampFor({rotel: []}, function(e2, t2){ assert.strictEqual(t2, 'rotel'); done(); });
+  });
+});
+
 (function run(i){
   if (i >= queue.length) { console.log(n + ' tests passed'); return; }
   queue[i][1](function(){ n++; console.log('ok   ' + queue[i][0]); run(i + 1); });
