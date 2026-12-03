@@ -34,6 +34,7 @@ var MPC         = process.env.MPC         || 'mpc';
 var appdata     = require('./appdata.js');
 var guard       = require('./guard.js');
 var writeAtomic = require('./atomic.js').writeAtomic;      /* power cut: old or new file, never half of one */
+var winrelease = require('./winrelease.js');               /* Windows: MPD lets go of the file it plays while it is written */
 var DATA_PREP   = process.env.TAGS_LOG ? {dir: path.dirname(process.env.TAGS_LOG)}
   : appdata.prepare(process.env.TAGS_DATA || '/data/xplorio/data', console.log);
 var DATA_DIR    = DATA_PREP.dir;
@@ -107,13 +108,18 @@ function runPyMany(jobs, cb) {
 function next() {
   if (busy || !queue.length) return;
   busy = true;
-  var q = queue.shift();
+  var q = queue.shift(), cb = q.cb;
+  /* Windows: the file MPD plays is locked; MPD lets go of it while the job writes and plays on afterwards */
+  winrelease.around({on: process.platform === 'win32', root: MUSIC_ROOT, mpd: function(cmds, done){ mpdPlayer.mpd(cmds, done); }},
+    q.job, function(done){ q.cb = done; pySpawn(q); }, function(res){ cb(res); });
+}
+function pySpawn(q) {
   var child = cp.spawn(PYTHON, [SCRIPT], {stdio: ['pipe', 'pipe', 'pipe']});
   var out = '', err = '', done = false;
   function finish(res) {
     if (done) return;
-    done = true; clearTimeout(timer); busy = false;
-    q.cb(res); next();
+    done = true; clearTimeout(timer);
+    q.cb(res); busy = false; next();
   }
   var limit = Math.max(JOB_TIMEOUT, (q.job.jobs ? q.job.jobs.length : 1) * 30000);   /* rewriting m4a can take a while per file */
   /* timeout: ask first (tags.py finishes the current file and reports what is done),
@@ -3700,6 +3706,9 @@ var MAC_MPD_CONF = process.env.MPD_CONF || '';
 function mpdPing(tries, cb) {
   mpdPlayer.mpd(['ping'], function(e){ if (!e || tries <= 0) return cb(e); setTimeout(function(){ mpdPing(tries - 1, cb); }, 500); });
 }
+var winReg = new macaudio.WinRegDevices(function(args, cb){       /* the sound devices from the registry (Windows) */
+  cp.execFile('reg', args, {timeout: 10000, maxBuffer: 8 * 1024 * 1024, windowsHide: true}, function(e, out){ cb(e, e ? '' : String(out)); });
+});
 var macAudio = new macaudio.MacAudio({
   mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF, type: process.platform === 'win32' ? 'wasapi' : 'osx',
   devices: function(cb){
@@ -3716,9 +3725,7 @@ var macAudio = new macaudio.MacAudio({
   listDevices: function(cb){                              /* only the Core Audio helper: quick, knows uid and the Mac's output */
     var helper = path.join(__dirname, '..', 'mac', 'audiodevices');
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
-    if (process.platform === 'win32')                     /* Windows: reg.exe is quick (no PowerShell every 5 s) */
-      return cp.execFile('reg', ['query', macaudio.WIN_RENDER_KEY, '/s'], {timeout: 10000, maxBuffer: 8 * 1024 * 1024, windowsHide: true},
-        function(e, out){ cb(e, e ? '' : macaudio.parseWinReg(String(out))); });
+    if (process.platform === 'win32') return winReg.list(cb);   /* Windows: reg.exe is quick (no PowerShell every 5 s) */
     if (!fs.existsSync(helper)) return cb(new Error('nodevices'));
     cp.execFile(helper, [], {timeout: 10000}, function(e, out){ cb(e, out); });
   },

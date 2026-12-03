@@ -97,7 +97,7 @@ function winTransport(name, hw, ff) {
    {devices: [{name, transport, outputs}]} of the active devices (DeviceState 0x1). reg.exe prints in the console's code
    page, so letters beyond ASCII may come out wrong: compare names with winKey */
 var WIN_RENDER_KEY = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render';
-function parseWinReg(text) {
+function winRegRaw(text) {
   var devs = {}, order = [], cur = null, props = false;
   String(text || '').split(/\r?\n/).forEach(function(l){
     var k = /^HKEY_[^\\]+\\.*\\Render\\(\{[^}\\]+\})(\\Properties)?\s*$/i.exec(l);
@@ -116,14 +116,44 @@ function parseWinReg(text) {
     else if (key === '{b3f8fa53-0004-438e-9003-51a46e139bfc},2') devs[cur].hw = v[3];                   /* hardware id */
     else if (key === '{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},0') devs[cur].ff = parseInt(v[3], 16);    /* form factor */
   });
+  return {devs: devs, order: order};
+}
+/* known: {id: {name, hw, ff}} from an earlier full query, for a query of the states only */
+function winRegBuild(raw, known) {
   var out = [];
-  order.forEach(function(id){
-    var d = devs[id];
-    if (d.state === 1 && d.name && !out.some(function(o){ return o.name === d.name; }))
-      out.push({name: d.name, transport: winTransport(d.name, d.hw, d.ff), outputs: 1});
+  raw.order.forEach(function(id){
+    var d = raw.devs[id], k = known && known[id] || {}, name = d.name || k.name;
+    if (d.state === 1 && name && !out.some(function(o){ return o.name === name; }))
+      out.push({name: name, transport: winTransport(name, d.hw || k.hw, d.ff !== undefined ? d.ff : k.ff), outputs: 1});
   });
   return {devices: out};
 }
+function parseWinReg(text) { return winRegBuild(winRegRaw(text)); }
+
+/* Windows, every few seconds (the USB DAC watch): the full "reg query /s" prints every property of every device ever
+   connected, a lot of text. Usually only the DeviceState values are asked for; the full list is read again after
+   WIN_REG_FULL_MS or when an active device shows up that it does not know. run(args, cb(err, stdout)) runs reg.exe */
+var WIN_REG_FULL_MS = 10 * 60 * 1000;
+function WinRegDevices(run) { this.run = run; this.known = null; this.at = 0; }
+WinRegDevices.prototype.list = function(cb) {
+  var self = this;
+  if (!this.known || Date.now() - this.at > WIN_REG_FULL_MS) return this.full(cb);
+  this.run(['query', WIN_RENDER_KEY, '/s', '/v', 'DeviceState'], function(e, out){
+    if (e) return cb(e, '');
+    var raw = winRegRaw(out);
+    if (raw.order.some(function(id){ return raw.devs[id].state === 1 && !(self.known[id] && self.known[id].name); })) return self.full(cb);
+    cb(null, winRegBuild(raw, self.known));
+  });
+};
+WinRegDevices.prototype.full = function(cb) {
+  var self = this;
+  this.run(['query', WIN_RENDER_KEY, '/s'], function(e, out){
+    if (e) return cb(e, '');
+    var raw = winRegRaw(out);
+    self.known = raw.devs; self.at = Date.now();
+    cb(null, winRegBuild(raw));
+  });
+};
 function winKey(name) { return String(name || '').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 /* audio_output blocks of mpd.conf -> [{start, end, type, name, device}] (start/end: character positions) */
@@ -512,4 +542,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, WinRegDevices: WinRegDevices, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
