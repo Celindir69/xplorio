@@ -126,7 +126,7 @@ t('macupdate: on Linux the script runs through systemd-run --user with its setti
   assert.strictEqual(a[a.length - 1], 'main');
 });
 t('scripts: bash syntax', function(){
-  ['install.sh', 'xplorio-update.sh'].forEach(function(f){
+  ['install.sh', 'xplorio-update.sh', 'xplorio.sh'].forEach(function(f){
     var r = cp.spawnSync('bash', ['-n', path.join(ROOT, 'tools', 'linux', f)], {encoding: 'utf8'});
     assert.strictEqual(r.status, 0, f + ': ' + r.stderr);
   });
@@ -143,6 +143,8 @@ later('install.sh: installs, starts MPD, tag service and web server as user serv
   portFree(4040, function(a){ portFree(8766, function(b){ portFree(6600, function(c){
     if (!a || !b || !c) { console.log('skip install.sh (ports 4040, 8766 or 6600 in use)'); return done(); }
     var dir = tmp(), music = path.join(dir, 'Musik');
+    fs.mkdirSync(path.join(dir, 'nobrowser'));                  /* "xplorio open" opens no real browser */
+    fs.writeFileSync(path.join(dir, 'nobrowser', 'xdg-open'), '#!/bin/sh\nexit 0\n', {mode: 0o755});
     fs.mkdirSync(path.join(music, 'A', 'B'), {recursive: true});
     var env = Object.assign({}, process.env, {HOME: path.join(dir, 'home'), XPLORIO_ALLOW_ROOT: '1', XPLORIO_UNITS: path.join(dir, 'units'),
       XPLORIO_SYSTEMCTL: path.join(__dirname, 'fake-systemctl.sh'), FAKE_RUN: path.join(dir, 'run'), XDG_DATA_HOME: '', XDG_CONFIG_HOME: '', XDG_RUNTIME_DIR: dir, DISPLAY: '', WAYLAND_DISPLAY: ''});
@@ -159,6 +161,13 @@ later('install.sh: installs, starts MPD, tag service and web server as user serv
       var tagsUnit = fs.readFileSync(path.join(env.XPLORIO_UNITS, 'xplorio-tags.service'), 'utf8');
       assert.ok(/Environment=XPLORIO_LINUX=1/.test(tagsUnit) && /MPD_CONF=.*mpd\/mpd\.conf/.test(tagsUnit));
       assert.ok(/WantedBy=default.target/.test(fs.readFileSync(path.join(env.XPLORIO_UNITS, 'xplorio.target'), 'utf8')));
+      ['mpd', 'tags', 'web'].forEach(function(u){
+        assert.ok(/PartOf=xplorio\.target/.test(fs.readFileSync(path.join(env.XPLORIO_UNITS, 'xplorio-' + u + '.service'), 'utf8')), u);
+      });
+      /* the command "xplorio" and the icon that starts Xplorio and opens it; right click quits */
+      assert.strictEqual(fs.readlinkSync(path.join(env.HOME, '.local', 'bin', 'xplorio')), path.join(base, 'app', 'tools', 'linux', 'xplorio.sh'));
+      var desk = fs.readFileSync(path.join(env.HOME, '.local', 'share', 'applications', 'xplorio.desktop'), 'utf8');
+      assert.ok(/Exec=\/bin\/bash ".*xplorio\.sh" open/.test(desk) && /\[Desktop Action stop\]\nName=Xplorio beenden\nExec=.*xplorio\.sh" stop/.test(desk), desk);
       var conf = fs.readFileSync(path.join(base, 'mpd', 'mpd.conf'), 'utf8');
       assert.ok(/type       "alsa"\n  name       "Systemausgabe"/.test(conf) && /name       "VU"/.test(conf), conf);
     } catch (e) { stop(); throw e; }
@@ -172,6 +181,14 @@ later('install.sh: installs, starts MPD, tag service and web server as user serv
             assert.strictEqual(au.outputs[0].name, 'Systemausgabe');
             var sv = JSON.parse(body3);
             assert.ok(sv.ok && sv.linux, body3);
+            /* "xplorio stop" ends all three, "xplorio open" starts them again */
+            var xs = path.join(env.HOME, '.local', 'bin', 'xplorio');
+            var st = cp.spawnSync(xs, ['stop'], {env: env, encoding: 'utf8'});
+            assert.strictEqual(st.status, 0, st.stdout + st.stderr);
+            assert.deepStrictEqual(fs.readdirSync(env.FAKE_RUN).filter(function(f){ return /\.pid$/.test(f); }), []);
+            var op = cp.spawnSync(xs, ['open'], {env: Object.assign({}, env, {PATH: path.join(dir, 'nobrowser') + ':' + env.PATH}), encoding: 'utf8', timeout: 60000});
+            assert.strictEqual(op.status, 0, op.stdout + op.stderr);
+            assert.strictEqual(fs.readdirSync(env.FAKE_RUN).filter(function(f){ return /\.pid$/.test(f); }).length, 3);
             /* the update: same files once more, settings stay, the program is swapped */
             fs.appendFileSync(path.join(base, 'config.local.js'), "window.APP_CONFIG.THEME = 'dark';\n");
             fs.writeFileSync(path.join(base, 'app', 'alt.txt'), 'x');
@@ -188,6 +205,7 @@ later('install.sh: installs, starts MPD, tag service and web server as user serv
             var rm = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'install.sh'), '--uninstall'], {env: env, encoding: 'utf8'});
             assert.strictEqual(rm.status, 0, rm.stdout + rm.stderr);
             assert.ok(!fs.existsSync(path.join(base, 'app')) && !fs.existsSync(path.join(env.XPLORIO_UNITS, 'xplorio-tags.service')));
+            assert.ok(!fs.existsSync(path.join(env.HOME, '.local', 'bin', 'xplorio')));
             assert.ok(fs.existsSync(path.join(base, 'config.local.js')));
             done();
           });

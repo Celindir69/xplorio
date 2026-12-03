@@ -1116,6 +1116,10 @@ together `xplorio.target`) that start with the computer, also without logging in
 system's own MPD (package `mpd`) runs, it offers to switch it off (it holds port 6600 and the sound card). Then open
 `http://localhost:4040/`, or `http://<computer>:4040/` on phone and tablet. Everything else: gear → settings.
 
+**Start and quit:** the “Xplorio” icon on the desktop and in the menu starts Xplorio if needed and opens it in the browser.
+Quit: right click on the icon → “Xplorio beenden”, “Quit” on the System page, or `xplorio stop` in a terminal (`xplorio`
+also knows `start`, `restart`, `status`, `open`, `update`, `uninstall`; it lives in `~/.local/bin`).
+
 Options: `--music <folder>`, `--branch <branch>`, `--yes` (no questions), `--uninstall` (removes services and program;
 settings, library and history stay).
 

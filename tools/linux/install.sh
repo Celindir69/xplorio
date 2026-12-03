@@ -34,6 +34,8 @@ BASE="${XPLORIO_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/xplorio}"
 APP="$BASE/app"
 UNITS="${XPLORIO_UNITS:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}"
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+BIN_DIR="$HOME/.local/bin"
+desktopDir() { local d; d=$(xdg-user-dir DESKTOP 2>/dev/null); [ -n "$d" ] && [ "$d" != "$HOME" ] && [ -d "$d" ] && echo "$d"; }
 WEB_PORT=4040; TAGS_PORT=8766
 ME="${USER:-$(id -un)}"
 SC="${XPLORIO_SYSTEMCTL:-systemctl}"          # tests: a stand-in
@@ -55,6 +57,8 @@ ask() {   # question, default (j/n) -> 0 for yes
 if [ -n "$UNINSTALL" ]; then
   $SC --user disable --now xplorio.target xplorio-web.service xplorio-tags.service xplorio-mpd.service >/dev/null 2>&1
   rm -f "$UNITS"/xplorio.target "$UNITS"/xplorio-mpd.service "$UNITS"/xplorio-tags.service "$UNITS"/xplorio-web.service "$APPS_DIR/xplorio.desktop"
+  [ -L "$BIN_DIR/xplorio" ] && rm -f "$BIN_DIR/xplorio"
+  D=$(desktopDir); [ -n "$D" ] && rm -f "$D/xplorio.desktop"
   $SC --user daemon-reload >/dev/null 2>&1
   rm -rf "$APP" "$APP.alt" "$APP.neu"
   say "Xplorio ist entfernt. Einstellungen, Bibliothek und Verlauf liegen weiter in $BASE (von Hand löschen, wenn sie weg sollen)."
@@ -240,6 +244,7 @@ Environment=XPLORIO_REPO=$REPO"
 cat >"$UNITS/xplorio-mpd.service" <<EOF
 [Unit]
 Description=Xplorio: MPD
+PartOf=xplorio.target
 After=sound.target network.target
 
 [Service]
@@ -255,6 +260,7 @@ EOF
 cat >"$UNITS/xplorio-tags.service" <<EOF
 [Unit]
 Description=Xplorio: Tag-Dienst
+PartOf=xplorio.target
 After=xplorio-mpd.service
 Wants=xplorio-mpd.service
 
@@ -283,6 +289,7 @@ EOF
 cat >"$UNITS/xplorio-web.service" <<EOF
 [Unit]
 Description=Xplorio: Webserver
+PartOf=xplorio.target
 
 [Service]
 WorkingDirectory=$APP
@@ -306,23 +313,36 @@ Wants=xplorio-mpd.service xplorio-tags.service xplorio-web.service
 WantedBy=default.target
 EOF
 
-# a menu entry that opens Xplorio in the browser
-mkdir -p "$APPS_DIR"
+# the command "xplorio" (start, stop, open …) and an icon in the menu and on the desktop: starts Xplorio if it is not
+# running and opens it in the browser; right click -> "Xplorio beenden"
+mkdir -p "$BIN_DIR" "$APPS_DIR"
+ln -sfn "$APP/tools/linux/xplorio.sh" "$BIN_DIR/xplorio"
 cat >"$APPS_DIR/xplorio.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Xplorio
 Comment=Musik entdecken (MPD)
-Exec=xdg-open http://localhost:$WEB_PORT/
+Exec=/bin/bash "$APP/tools/linux/xplorio.sh" open
 Icon=$APP/web/icons/icon-512.png
 Categories=AudioVideo;Audio;Player;
 Terminal=false
+Actions=stop;
+
+[Desktop Action stop]
+Name=Xplorio beenden
+Exec=/bin/bash "$APP/tools/linux/xplorio.sh" stop
 EOF
+chmod +x "$APPS_DIR/xplorio.desktop"
+D=$(desktopDir)
+if [ -n "$D" ]; then
+  cp "$APPS_DIR/xplorio.desktop" "$D/xplorio.desktop"; chmod +x "$D/xplorio.desktop"
+  command -v gio >/dev/null && gio set "$D/xplorio.desktop" metadata::trusted true >/dev/null 2>&1   # GNOME: may be started
+fi
 
 say "Starte Xplorio …"
 $SC --user daemon-reload
 $SC --user enable xplorio-mpd.service xplorio-tags.service xplorio-web.service xplorio.target >/dev/null 2>&1
-$SC --user restart xplorio.target xplorio-mpd.service xplorio-tags.service xplorio-web.service
+$SC --user restart xplorio.target
 if ! waitUp "$WEB_PORT" 40 || ! waitUp "$TAGS_PORT" 40; then
   if [ -n "$UPDATE" ] && [ -d "$APP.alt" ]; then
     say "Die neue Fassung startet nicht, die bisherige wird wieder gestartet."
@@ -352,5 +372,7 @@ say "Fertig. Xplorio läuft und startet ab jetzt mit dem Computer."
 say "  Auf diesem Rechner:   http://localhost:$WEB_PORT/"
 [ -n "$IP" ] && say "  Auf Handy und Tablet: http://$IP:$WEB_PORT/"
 say "Alles Weitere (Musikordner, Audio-Ausgabe, Aktualisieren) unter Zahnrad → Einstellungen."
+say "Starten und öffnen: Symbol „Xplorio“ auf dem Schreibtisch oder im Menü. Beenden: Rechtsklick darauf → „Xplorio beenden“,"
+say "auf der Seite System oder im Terminal mit: xplorio stop  (der Befehl geht nach dem nächsten Anmelden)."
 command -v xdg-open >/dev/null && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && xdg-open "http://localhost:$WEB_PORT/" >/dev/null 2>&1 &
 exit 0

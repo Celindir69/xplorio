@@ -1465,8 +1465,14 @@ Einstellungen eintragen) und richtet MPD, Tag-Dienst und Webserver als systemd-D
 (`xplorio-mpd`, `xplorio-tags`, `xplorio-web`, zusammen `xplorio.target`). Sie starten ab dann mit dem Rechner, auch
 ohne Anmeldung (`loginctl enable-linger`). Läuft schon das MPD des Systems (Paket `mpd`), bietet das Skript an, es
 abzuschalten, weil es Port 6600 und die Soundkarte belegt; sonst nimmt Xplorios MPD den nächsten freien Port. Danach
-`http://localhost:4040/` öffnen, vom Handy oder Tablet `http://<Rechner>:4040/`. Im Startmenü des Desktops steht
-außerdem „Xplorio“. Alles Weitere geht über Zahnrad → Einstellungen.
+`http://localhost:4040/` öffnen, vom Handy oder Tablet `http://<Rechner>:4040/`. Alles Weitere geht über Zahnrad →
+Einstellungen.
+
+**Starten und beenden:** Das Symbol „Xplorio“ auf dem Schreibtisch und im Menü startet Xplorio, falls es nicht läuft, und
+öffnet es im Browser (Ubuntu fragt beim ersten Mal eventuell: Rechtsklick → „Starten erlauben“). Beenden: Rechtsklick
+auf das Symbol → „Xplorio beenden“, auf der Seite System „Beenden“ oder im Terminal `xplorio stop`. Der Befehl `xplorio`
+kennt außerdem `start`, `restart`, `status`, `open`, `update` und `uninstall` (er liegt in `~/.local/bin` und geht nach
+dem nächsten Anmelden).
 
 Optionen: `--music <Ordner>`, `--branch <Zweig>` (anderer Zweig auf GitHub), `--yes` (keine Fragen),
 `--uninstall` (entfernt Dienste und Programm; Einstellungen, Bibliothek und Verlauf bleiben).

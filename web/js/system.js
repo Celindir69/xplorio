@@ -397,13 +397,17 @@ function sysPaintSvc() {
   pt.appendChild(histEl('div', 'sySvcState', pb ? T('sys.power.busy.' + pb) : sysData && sysData.uptime ? T('sys.svc.since', {d: sysDuration(sysData.uptime)}) : T('sys.svc.running')));
   pr.appendChild(pt);
   var pbs = histEl('div', 'sySvcBtns');
-  ['reboot', 'poweroff'].forEach(function(a){
+  if (sysSvc.linux) {                                      /* Xplorio4Linux: no power-off of the computer, but quitting Xplorio */
+    pt.firstChild.textContent = 'Xplorio';
+    if (!pb) pt.lastChild.textContent = T('sys.svc.running');
+  }
+  (sysSvc.linux ? ['quit'] : ['reboot', 'poweroff']).forEach(function(a){
     var b = histEl('div', 'mxChip mxSmall sySvcBtn' + (pb ? ' off' : ''), T('sys.power.do.' + a));
     b.addEventListener('click', function(){ sysSvcAct({id: 'player'}, a); });
     pbs.appendChild(b);
   });
   pr.appendChild(pbs);
-  if (!sysSvc.mac) e.svc.appendChild(pr);
+  if (!sysSvc.mac || sysSvc.linux) e.svc.appendChild(pr);
   var note = sysSvcMsg || [sysSvc.pw || sysSvc.mac ? '' : T('sys.svc.nopw'), sysSvc.sudo === false ? T('sys.svc.nosudo') : ''].filter(Boolean).join(' ');
   e.svcNote.textContent = note;
   e.svcNote.className = 'syNote' + (note ? ' syWarn' : '');

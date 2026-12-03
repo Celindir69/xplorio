@@ -15,7 +15,8 @@ start() {
   echo $! >"$FAKE_RUN/$u.pid"
 }
 stop() { local p="$FAKE_RUN/$1.pid"; [ -f "$p" ] && { kill "$(cat "$p")" 2>/dev/null; rm -f "$p"; sleep 0.3; }; return 0; }
-units() { for u in "$@"; do case "$u" in *.target) ;; *.service) echo "$u" ;; *) echo "$u.service" ;; esac; done; }
+# xplorio.target stands for its three services (they are PartOf it)
+units() { for u in "$@"; do case "$u" in xplorio.target) echo xplorio-mpd.service xplorio-tags.service xplorio-web.service ;; *.target) ;; *.service) echo "$u" ;; *) echo "$u.service" ;; esac; done | tr ' ' '\n' | awk 'NF && !seen[$0]++'; }
 case "$cmd" in
   restart) for u in $(units "$@"); do stop "$u"; start "$u"; done ;;
   start) for u in $(units "$@"); do start "$u"; done ;;

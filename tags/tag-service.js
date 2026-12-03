@@ -2877,8 +2877,18 @@ function doService(body, cb) {
   if (!adminAuth.check(body.token)) return cb(200, {ok: false, error: 'auth'});
   svc.act(String(body.unit || ''), String(body.action || ''), SELF_UNIT, cb);
 }
-/* POST /power {action: reboot|poweroff, token}: password only if one is set (Volumio itself never asks) */
+/* POST /power {action: reboot|poweroff, token}: password only if one is set (Volumio itself never asks).
+   Xplorio4Linux: {action: 'quit'} ends Xplorio (MPD, tag service, web server: systemctl --user stop xplorio.target);
+   the computer itself is not switched off from here */
 function doPower(body, cb) {
+  if (onLinux() && body.action === 'quit') {
+    if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
+    cb(200, {ok: true});
+    console.error('Xplorio: quit from the System page');
+    return setTimeout(function(){
+      cp.execFile('systemctl', ['--user', '--no-block', 'stop', 'xplorio.target'], {timeout: 10000}, function(e){ if (e) console.error('quit failed: ' + e.message); });
+    }, 500);
+  }
   if (onLocal()) return cb(400, {ok: false, error: 'not allowed'});   /* the Mac is not switched off from here */
   if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
   svc.power(String(body.action || ''), cb);
