@@ -470,7 +470,8 @@ function msImpPart(c, d) {
 /* album recognition after the import (tag service: albumid.js): exact matches already written (Undo), other matches as
    a suggestion to take over with one tap or to check in the tag editor. msImpRecDone[dir]: what was done here since */
 var msImpRecDone = {};
-var MS_REC_COVER = {saved: 'mac.recCoverSaved', had: 'mac.recCoverHad', none: 'mac.recCoverNone', error: 'mac.recCoverError'};
+var MS_REC_COVER = {saved: 'mac.recCoverSaved', replaced: 'mac.recCoverReplaced', embedded: 'mac.recCoverEmbedded', had: 'mac.recCoverHad',
+                    none: 'mac.recCoverNone', error: 'mac.recCoverError'};
 var MS_MBID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /* small cover of the recognised release (Cover Art Archive via the tag service) next to the match; a tap shows it large.
    No cover at the archive: the place stays empty */
