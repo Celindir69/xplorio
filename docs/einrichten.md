@@ -1506,8 +1506,8 @@ Im Windows-Browser `http://localhost:4040/` oder die Adresse von WSL öffnen; be
 schon eingerichtetes Essentia aus Xplorio4Win nimmt Xplorio mit `ln -s ~/mx-essentia ~/.local/share/xplorio/essentia`.
 Musik unter `/mnt/c/…` liest WSL langsam.
 
-**ReplayGain (rsgain):** aus der Paketverwaltung (Arch, Fedora) oder als .deb von der
-[Release-Seite](https://github.com/complexlogic/rsgain/releases).
+**ReplayGain (rsgain):** aus der Paketverwaltung (Ubuntu, Debian und WSL: `sudo apt install rsgain`; Arch, Fedora),
+bei älteren Versionen als .deb von der [Release-Seite](https://github.com/complexlogic/rsgain/releases).
 
 **Weiteres:** Musikordner, Import, Datensicherung, Passwort, Rotel und Marantz, TIDAL, Radio, AutoDJ, VU-Meter und
 Stream fürs Handy wie auf dem Mac. Der Knopf „Auswählen …“ für Ordner erscheint nur auf einem Desktop mit `zenity` oder
