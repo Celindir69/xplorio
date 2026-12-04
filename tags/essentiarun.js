@@ -9,9 +9,14 @@
    Essentia is then looked for in WSL (~/mx-essentia/bin/python as in docs/einrichten.md, XPLORIO_WSL_PYTHON: another),
    analyse.py runs there through wsl.exe with the paths as WSL sees them (C:\x -> /mnt/c/x); stopping sends SIGINT
    inside WSL (pkill), like Ctrl-C.
+   While music plays (setPlaying(true), from the tag service every few seconds) the analysis is slowed down, not
+   stopped: analyse.py then runs only one file at a time (--throttle-file: the file is there while music plays), so an
+   import that ends with the analysis still finishes. Low priority: lowprio.js (Mac also taskpolicy, Linux also ionice).
    opts: script (analyse.py), out() -> result file, roots() -> [music folders], stateFile, spawn, execFile, now(),
-         pythons ([candidates]), busy() (ReplayGain running), log(text), onDone(), wsl, exists (tests) */
+         pythons ([candidates]), busy() (ReplayGain running), log(text), onDone(), wsl, exists (tests),
+         throttleFile (path of the flag file), prio(bin, args) -> [bin, args] (default lowprio.wrap) */
 var fs = require('fs'), cp = require('child_process');
+var lowprio = require('./lowprio.js');
 
 var CHECK_MS = 10 * 60 * 1000;            /* "no Python with Essentia" is remembered this long */
 var NIGHT_HOUR = 3;
@@ -109,7 +114,7 @@ Runner.prototype.status = function(cb, force) {
   this.python(!!force, function(py){
     cb({ok: true, python: py, script: fs.existsSync(self.o.script), running: !!self.child, progress: self.progress,
         tail: self.tail.slice(-8), nightly: s.nightly, lastStart: s.lastStart, lastEnd: s.lastEnd,
-        lastAnalysed: s.lastAnalysed, lastError: s.lastError, perFile: s.perFile});
+        lastAnalysed: s.lastAnalysed, lastError: s.lastError, perFile: s.perFile, slowed: !!self.child && !!self.playing});
   });
 };
 
@@ -138,12 +143,13 @@ Runner.prototype.start = function(cb, run) {
     var ch;
     if (w) {
       self.wslOut = w[1];
-      var line = 'exec nice -n 15 ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + ' ' + w.slice(2).map(sq).join(' ');
+      var tw = self.o.throttleFile ? wslPath(self.o.throttleFile) : null;
+      var line = 'exec nice -n 15 ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + (tw ? ' --throttle-file ' + sq(tw) : '') + ' ' + w.slice(2).map(sq).join(' ');
       try { ch = self.spawn('wsl.exe', ['-e', 'bash', '-lc', line], {env: self.env(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']}); }
       catch (e) { return cb('start'); }
     } else {
-      var args = ['-n', '15', py, self.o.script, '--out', out].concat(roots);
-      try { ch = self.spawn('nice', args, {env: self.env(), detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
+      var cmd = (self.o.prio || lowprio.wrap)(py, [self.o.script, '--out', out].concat(self.o.throttleFile ? ['--throttle-file', self.o.throttleFile] : [], roots));
+      try { ch = self.spawn(cmd[0], cmd[1], {env: self.env(), detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
       catch (e) { return cb('start'); }
     }
     self.child = ch; self.progress = {done: 0, total: 0}; self.tail = [];
@@ -216,6 +222,17 @@ Runner.prototype.kill = function() {
 };
 
 Runner.prototype.setNightly = function(on) { this.s.nightly = !!on; this.save(); };
+
+/* music plays: the analysis takes one file at a time (the flag file analyse.py looks at); stopped or paused: full speed.
+   Only the change touches the file */
+Runner.prototype.setPlaying = function(on) {
+  var f = this.o.throttleFile;
+  on = !!on;
+  if (!f || this.playing === on) return;
+  this.playing = on;
+  try { if (on) fs.writeFileSync(f, 'playing\n'); else if (fs.existsSync(f)) fs.unlinkSync(f); }
+  catch (e) { this.log('Analysis: throttle file: ' + e.message); }
+};
 
 /* every few minutes: at night (from 03:00, at the latest 05:59 when ReplayGain runs longer), once a day */
 Runner.prototype.tick = function() {

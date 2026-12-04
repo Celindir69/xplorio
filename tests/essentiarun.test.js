@@ -23,7 +23,8 @@ function make(extra) {
       spawned.push({bin: bin, args: args, opts: opts, ch: ch});
       return ch;
     },
-    now: function(){ return now.v; }, log: function(){}, onDone: function(){ log.push('done'); }};
+    now: function(){ return now.v; }, log: function(){}, onDone: function(){ log.push('done'); },
+    prio: function(bin, args){ return ['nice', ['-n', '15', bin].concat(args)]; }};   /* the same on every system (lowprio.test.js) */
   Object.keys(extra || {}).forEach(function(k){ o[k] = extra[k]; });
   return {r: new er.Runner(o), log: log, spawned: spawned, now: now, dir: dir};
 }
@@ -175,6 +176,41 @@ t('Windows: Python with Essentia in WSL, drives mounted, analyse.py through wsl.
         script: 'C:\\X\\analyse.py', out: function(){ return 'C:\\D\\e.jsonl'; }, execFile: function(p, a, o, cb){ cb(null); }});
       bad.r.start(function(e2){ assert.strictEqual(e2, 'roots'); done(); });
     });
+  });
+});
+
+t('music plays: the throttle file is passed to analyse.py and is there only while playing; status says slowed', function(done){
+  var m = make();
+  var tf = path.join(m.dir, 'throttle');
+  m.r.o.throttleFile = tf;
+  m.r.start(function(e){
+    assert.strictEqual(e, null);
+    var a = m.spawned[0].args, i = a.indexOf('--throttle-file');
+    assert.ok(i > 0 && a[i + 1] === tf);
+    m.r.setPlaying(true);
+    assert.ok(fs.existsSync(tf));
+    m.r.status(function(st){
+      assert.strictEqual(st.slowed, true);
+      m.r.setPlaying(false);
+      assert.ok(!fs.existsSync(tf));
+      m.r.status(function(st2){ assert.strictEqual(st2.slowed, false); done(); });
+    });
+  });
+});
+
+t('Windows: the throttle file goes to analyse.py in WSL as a WSL path', function(done){
+  var line = '';
+  var m = make({wsl: true, exists: function(){ return true; }, roots: function(){ return ['C:\\M']; },
+    script: 'C:\\X\\analyse.py', out: function(){ return 'C:\\D\\e.jsonl'; }, throttleFile: 'C:\\D\\essentia-throttle',
+    execFile: function(p, a, o, cb){ cb(null); },
+    spawn: function(bin, args){ line = args[args.length - 1]; var ch = new EventEmitter(); ch.stdout = new EventEmitter(); ch.stderr = new EventEmitter(); return ch; }});
+  m.r.start(function(e){
+    assert.strictEqual(e, null);
+    (function wait(){
+      if (!line) return setTimeout(wait, 5);
+      assert.ok(line.indexOf("--throttle-file '/mnt/c/D/essentia-throttle'") > 0, line);
+      done();
+    })();
   });
 });
 

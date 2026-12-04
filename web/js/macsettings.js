@@ -120,6 +120,19 @@ function msAudioCard() {
         if (change) { b.device = a.current; Object.keys(change).forEach(function(k){ b[k] = change[k]; }); }
         msAudioSend(b, 'mac.audioScanned');
       };
+      /* one button for bit-perfect playback on the device playing now: exclusive (not Linux: hw: is exclusive anyway)
+         and the volume on the amplifier (no software volume) */
+      var bpDone = a.current && a.fixedVolume && (a.exclusive || a.linux);
+      if (a.current && !bpDone) {
+        var bp = histEl('div', 'pbRow msAddRow');
+        bp.appendChild(msButton(T('mac.audioBitperfect'), function(){
+          if (msAudioBusy || !confirm(T('mac.audioFixedAsk'))) return;
+          scan(a.linux ? {fixedVolume: true} : {exclusive: true, fixedVolume: true});
+        }, 'on'));
+        c.appendChild(bp);
+        c.appendChild(histEl('div', 'syNote', T(a.linux ? 'mac.audioBitperfectNoteLinux' : 'mac.audioBitperfectNote', {name: (a.currentName || a.current).trim()})));
+      } else if (bpDone) c.appendChild(histEl('div', 'syNote', '✓ ' + T('mac.audioBitperfectOn', {name: (a.currentName || a.current).trim()})));
+      else c.appendChild(histEl('div', 'syNote', T('mac.audioBitperfectPick')));
       var row = histEl('div', 'pbRow msAddRow');
       row.appendChild(msButton(T('mac.audioScan'), function(){ scan(); }, 'on'));
       c.appendChild(row);
@@ -740,6 +753,7 @@ function msAnaPart(c) {
     else txt = T('mac.anaNever');
     kv.appendChild(histEl('span', 'syV', txt));
     c.appendChild(kv);
+    if (a.running && a.slowed) c.appendChild(histEl('div', 'syNote', T('mac.anaSlowed')));   /* music plays: one file at a time */
     if (a.running && a.tail && a.tail.length) c.appendChild(histEl('div', 'msItemSub', a.tail[a.tail.length - 1]));
     var row = histEl('div', 'pbRow msAddRow');
     if (a.running) row.appendChild(msButton(T('mac.anaStop'), function(){ msAnaSend({action: 'stop'}, 'mac.anaStopping'); }));

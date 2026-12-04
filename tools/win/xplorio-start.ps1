@@ -172,6 +172,7 @@ if (Up $MpdPort) { Say "Port $MpdPort ist schon belegt (laeuft noch ein anderes 
 Say 'MPD startet ...'
 $procs += Start-Process -FilePath $Mpd -ArgumentList "`"$Conf`"" -WindowStyle Hidden -PassThru `
   -RedirectStandardError (Join-Path $Logs 'mpd-start.log') -RedirectStandardOutput (Join-Path $Logs 'mpd-out.log')
+try { $procs[-1].PriorityClass = 'AboveNormal' } catch { }     # MPD vor Analyse und ReplayGain (die laufen 'Niedriger als normal')
 if (-not (WaitUp $MpdPort 20)) { Say "MPD startet nicht. Den Grund zeigen $Logs\mpd.log und mpd-start.log"; Read-Host 'Enter zum Beenden'; exit 1 }
 $env:XPLORIO_PLAYER = 'mpd'; $env:MPD_HOST = '127.0.0.1'; $env:MPD_PORT = "$MpdPort"; $env:MPD_CONF = $Conf; $env:MPD_BIN = $Mpd
 $env:MUSIC_ROOT = $Root; $env:TAGS_DATA = (Join-Path $Base 'xplorio-daten'); $env:XPLORIO_RUN = $Run; $env:XPLORIO_SUPPORT = $Base
