@@ -110,7 +110,7 @@ einen Tipp entfernt.
 
 Xplorio ist kostenlos und quelloffen. Entstanden ist es als Plugin für Volumio, entwickelt auf einem Musical Fidelity
 MX-Stream. Inzwischen ist daraus ein eigenständiges Frontend für MPD geworden: als eigenes Programm für den Mac
-(Xplorio4Mac) und, noch im Test, für Windows (Xplorio4Win). Als Volumio-Plugin gibt es Xplorio weiterhin. Wie du es auf deinen Player oder Rechner bringst, steht in der [Einrichtung](einrichten.md).
+(Xplorio4Mac), für Windows (Xplorio4Win) und für Linux (Xplorio4Linux). Als Volumio-Plugin gibt es Xplorio weiterhin. Wie du es auf deinen Player oder Rechner bringst, steht in der [Einrichtung](einrichten.md).
 
 **Deine Sammlung wartet. Fang an, sie zu entdecken.**
 
