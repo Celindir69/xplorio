@@ -1149,6 +1149,9 @@ function msSvcLogout(c, id, name) {
   c.appendChild(row);
 }
 function msSvcFoot(c, id) { var m = msSvc[id]; if (m.msg) c.appendChild(histEl('div', 'syNote' + (m.bad ? ' syWarn' : ''), m.msg)); return c; }
+/* where Qobuz sends this browser back to: the tag service under the name this page was opened with. A sign-in started
+   on another device (e.g. the Mac app: localhost) is not offered here, it would lead that device's address */
+function msQobuzBack() { return new URL(TAGS + '/mpd/qobuz/oauth', location.href).href; }
 function msQobuzCard() {
   var c = sysCard('Qobuz', 'syWide'), a = msSvcHead(c, 'qobuz', 'mac.qobuzNote');
   if (!a) return msSvcFoot(c, 'qobuz');
@@ -1157,7 +1160,7 @@ function msQobuzCard() {
     msSvcLine(c, T('mac.tidalQuality'), pbChips([[27, T('mac.qobuz192')], [7, T('mac.qobuz96')], [6, T('mac.qobuzCd')], [5, 'MP3 320']],
       a.format, function(v){ msSvcSend('qobuz', {format: v}, 'mac.tidalSaved'); }));
     msSvcLine(c, T('mac.tidalHits'), pbChips([[10, '10'], [20, '20'], [50, '50']], a.searchLimit, function(v){ msSvcSend('qobuz', {searchLimit: v}, 'mac.tidalSaved'); }));
-  } else if (a.login) {
+  } else if (a.login && a.login.url.indexOf(encodeURIComponent(msQobuzBack())) > 0) {
     c.appendChild(histEl('div', 'syNote', T('mac.qobuzStep')));
     var link = histEl('a', 'sHint listLink pbLink', T('mac.qobuzOpen'));
     link.href = a.login.url; link.target = '_blank'; link.rel = 'noopener';
@@ -1177,7 +1180,7 @@ function msQobuzCard() {
   } else {
     var r2 = histEl('div', 'pbRow msAddRow');
     r2.appendChild(msButton(T('mac.qobuzLogin'), function(){
-      msSvcSend('qobuz', {action: 'login', redirect: new URL(TAGS + '/mpd/qobuz/oauth', location.href).href});
+      msSvcSend('qobuz', {action: 'login', redirect: msQobuzBack()});
     }, 'on'));
     c.appendChild(r2);
   }
