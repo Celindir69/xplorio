@@ -109,7 +109,7 @@ function smartDecorate(items, container) {
     if (!smartRules || !document.body.contains(container)) return;
     var byName = {};
     smartRules.rules.forEach(function(x){ byName[x.playlist] = x; });
-    var rows = container.querySelectorAll('.plRow');
+    var rows = container.querySelectorAll('.plRow:not(.plNewRow)');   /* without "New playlist" (playlists.js) */
     items.forEach(function(it, i){
       var rule = byName[it.title || it.name || ''], row = rows[i];
       if (!rule || !row) return;
