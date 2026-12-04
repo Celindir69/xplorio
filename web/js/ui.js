@@ -211,3 +211,66 @@ document.addEventListener('keydown', function(e){
   if (overlayBrowse.classList.contains('on') && browseStack.length > 1) { browseBack.click(); return; }
   closeAllOverlays();
 });
+
+/* Questions in Xplorio's own look instead of the browser's confirm/prompt/alert (those show the page address as a heading,
+   ignore light/dark mode and look different on every device). Promise-based:
+   xpConfirm(text, okLabel?) -> true/false, xpPrompt(text, value) -> text or null, xpAlert(text) -> undefined.
+   Enter = OK, Escape or a tap beside the card = Cancel. */
+var xpDlg = null;
+function xpDialog(text, opts) {
+  opts = opts || {};
+  if (xpDlg) xpDlg.close(opts.input ? null : false);               /* a new question replaces an open one */
+  return new Promise(function(resolve){
+    var back = document.createElement('div'); back.className = 'xpDlgBack';
+    var card = document.createElement('div'); card.className = 'xpDlg';
+    card.setAttribute('role', opts.alert ? 'alertdialog' : 'dialog'); card.setAttribute('aria-modal', 'true');
+    var msg = document.createElement('div'); msg.className = 'xpDlgText'; msg.textContent = text;
+    card.appendChild(msg);
+    var inp = null;
+    if (opts.input) {
+      inp = document.createElement('input'); inp.className = 'tagIn xpDlgIn'; inp.type = 'text';
+      inp.value = opts.value || ''; inp.autocapitalize = 'off'; inp.autocomplete = 'off'; inp.spellcheck = false;
+      card.appendChild(inp);
+    }
+    var btns = document.createElement('div'); btns.className = 'xpDlgBtns';
+    var done = false;
+    function close(v) {
+      if (done) return;
+      done = true; xpDlg = null;
+      document.removeEventListener('keydown', key, true);
+      back.classList.remove('on');
+      setTimeout(function(){ if (back.parentNode) back.parentNode.removeChild(back); }, 200);
+      resolve(v);
+    }
+    function ok() { close(inp ? inp.value : opts.alert ? undefined : true); }
+    function cancel() { close(inp ? null : opts.alert ? undefined : false); }
+    function button(label, cls, fn) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'xpDlgBtn ' + cls; b.textContent = label;
+      b.addEventListener('click', function(ev){ ev.stopPropagation(); fn(); });
+      btns.appendChild(b);
+      return b;
+    }
+    if (!opts.alert) button(T('dlg.cancel'), 'cancel', cancel);
+    var okBtn = button(opts.ok || T('dlg.ok'), 'ok', ok);
+    card.appendChild(btns);
+    back.appendChild(card);
+    /* taps stay inside the card: the document's handlers (closing an overlay on a tap beside it) do not see them */
+    ['click', 'touchstart', 'touchend', 'pointerdown', 'mousedown'].forEach(function(t){
+      back.addEventListener(t, function(ev){ ev.stopPropagation(); }, false);
+    });
+    back.addEventListener('click', function(ev){ if (ev.target === back) cancel(); });
+    function key(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancel(); }
+      else if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); ok(); }
+    }
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(back);
+    xpDlg = {close: close};
+    void back.offsetWidth;                                          /* start the fade-in */
+    back.classList.add('on');
+    if (inp) { inp.focus(); inp.select(); } else okBtn.focus();
+  });
+}
+function xpConfirm(text, okLabel) { return xpDialog(text, {ok: okLabel}); }
+function xpPrompt(text, value) { return xpDialog(text, {input: true, value: value}); }
+function xpAlert(text) { return xpDialog(text, {alert: true}); }

@@ -505,12 +505,15 @@ else {
 
   smartDeleteBtn.addEventListener('click', function(){
     var ed = smartEd;
-    if (!ed || !ed.old || !confirm(T('sp.confirmDelete', {name: ed.old.playlist}))) return;
-    smartCall({action: 'delete', slot: ed.slot}).then(function(r){
-      if (!r.ok) { smartStatus.textContent = smartError(r); return; }
-      smartClose();
-      showToast(T('sp.deleted'));
-      smartListRefresh();
+    if (!ed || !ed.old) return;
+    xpConfirm(T('sp.confirmDelete', {name: ed.old.playlist})).then(function(yes){
+      if (!yes || ed !== smartEd) return;
+      smartCall({action: 'delete', slot: ed.slot}).then(function(r){
+        if (!r.ok) { smartStatus.textContent = smartError(r); return; }
+        smartClose();
+        showToast(T('sp.deleted'));
+        smartListRefresh();
+      });
     });
   });
 

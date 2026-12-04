@@ -64,7 +64,7 @@ function create(opts) {
          so the browser keeps them; everything else is checked every time and answered with 304 when unchanged */
       var forever = /^v=[\w-]+$/.test(url.parse(req.url).query || '') && ext !== '.html';
       var mod = st.mtime.toUTCString(), tag = '"' + st.size.toString(16) + '-' + st.mtime.getTime().toString(16) + (gz ? '-gz' : '') + '"';
-      var head = {'Content-Type': TYPES[ext] || 'application/octet-stream',
+      var head = {'Content-Type': TYPES[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
                   'Cache-Control': forever ? 'public, max-age=31536000, immutable' : 'no-cache', 'Last-Modified': mod, 'ETag': tag,
                   'Vary': 'Accept-Encoding'};
       if (req.headers['if-none-match'] === tag || (!req.headers['if-none-match'] && req.headers['if-modified-since'] === mod)) {
@@ -93,6 +93,9 @@ function create(opts) {
     up.on('error', function(){
       if (!res.headersSent) { res.writeHead(502, {'Content-Type': 'text/plain'}); res.end('Volumio does not answer'); } else res.destroy();
     });
+    /* the browser went away (skipped track, page closed while a music file or cover loads): let go of Volumio too, instead
+       of keeping its connection and the rest of the file waiting until Volumio gives up */
+    res.on('close', function(){ if (!res.writableFinished && !res.finished) up.destroy(); });
     req.pipe(up);
   }
 

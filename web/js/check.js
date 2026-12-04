@@ -220,16 +220,19 @@ function libUpdText(st, short) {
   if (st === 'done') return T('check.db.done');
   if (st === 'failed') return T('check.db.failed');
   var last = libUpdLast();
-  return short && last ? last : T('check.db.hint') + (last ? ' ' + last : '');
+  return short && last ? last.replace(/\.$/, '') : T('check.db.hint') + (last ? ' ' + last : '');   /* menu: no full stop, like the other lines there */
 }
 function libUpdStart() {
-  if (libUpd.state === 'running' || !confirm(T('check.db.confirm'))) return;
-  libUpdSet('running');
-  tagPost('/scan', {all: true}).then(function(r){
-    if (!r || !r.ok) throw new Error();
-    libUpdPoll();
-    scanBusyShow('updating'); scanBusyPoll(5000);
-  }).catch(function(){ libUpdSet('failed'); });
+  if (libUpd.state === 'running') return;
+  xpConfirm(T('check.db.confirm')).then(function(yes){
+    if (!yes || libUpd.state === 'running') return;
+    libUpdSet('running');
+    tagPost('/scan', {all: true}).then(function(r){
+      if (!r || !r.ok) throw new Error();
+      libUpdPoll();
+      scanBusyShow('updating'); scanBusyPoll(5000);
+    }).catch(function(){ libUpdSet('failed'); });
+  });
 }
 function libUpdPoll() {
   clearTimeout(libUpd.timer);
@@ -926,15 +929,17 @@ function checkHiresMoveAll(head, files) {
   b.addEventListener('click', function(ev){
     ev.stopPropagation();
     var dir = files[0].uri.replace(/\/[^\/]*$/, '');
-    if (!confirm(T('check.hires.moveConfirm', {n: files.length, dir: '/mnt/' + dir, to: '/mnt/' + checkDupTrashPath(dir)}))) return;
-    b.disabled = true;
-    var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
-    tagPostJson('/filemove', {files: files.map(function(f){ return f.uri; }), token: token}).then(function(r){
-      ((r && r.moved) || []).forEach(function(m){ checkDone['hiresAuth|' + m.from] = 1; });
-      if (r && r.ok) showToast(T('check.hires.moved', {n: r.moved.length}));
-      else showToast(r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'}));
-      if (checkShown && checkShown.res) checkRender(checkShown.res);
-    }).catch(function(){ b.disabled = false; showToast(T('check.dup.error', {error: '?'})); });
+    xpConfirm(T('check.hires.moveConfirm', {n: files.length, dir: '/mnt/' + dir, to: '/mnt/' + checkDupTrashPath(dir)})).then(function(yes){
+      if (!yes) return;
+      b.disabled = true;
+      var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
+      tagPostJson('/filemove', {files: files.map(function(f){ return f.uri; }), token: token}).then(function(r){
+        ((r && r.moved) || []).forEach(function(m){ checkDone['hiresAuth|' + m.from] = 1; });
+        if (r && r.ok) showToast(T('check.hires.moved', {n: r.moved.length}));
+        else showToast(r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'}));
+        if (checkShown && checkShown.res) checkRender(checkShown.res);
+      }).catch(function(){ b.disabled = false; showToast(T('check.dup.error', {error: '?'})); });
+    });
   });
   box.insertBefore(b, box.firstChild);
 }
@@ -1226,20 +1231,22 @@ function checkDupRows(g, kept) {
     btn.disabled = !!checkDone[key];
     btn.addEventListener('click', function(){
       var to = v.dirs.map(function(d){ return '/mnt/' + checkDupTrashPath(d); }).join(' + ');
-      if (!confirm(T(v.keep ? 'check.dup.confirmKeep' : 'check.dup.confirm', {dir: su.textContent, to: to}))) return;
-      btn.disabled = true;
-      var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
-      tagPostJson('/dupmove', {dirs: v.dirs, token: token}).then(function(r){
-        msg.style.display = '';
-        if (r && r.ok) {
-          checkDone[key] = 1; row.classList.add('done');
-          if (play.parentNode) play.parentNode.removeChild(play);
-          msg.textContent = T('check.dup.moved', {to: r.moved.map(function(m){ return '/mnt/' + m.to; }).join(' + ')});
-          return;
-        }
-        btn.disabled = false;
-        msg.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
-      }).catch(function(){ btn.disabled = false; msg.style.display = ''; msg.textContent = T('check.dup.error', {error: '?'}); });
+      xpConfirm(T(v.keep ? 'check.dup.confirmKeep' : 'check.dup.confirm', {dir: su.textContent, to: to})).then(function(yes){
+        if (!yes) return;
+        btn.disabled = true;
+        var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
+        tagPostJson('/dupmove', {dirs: v.dirs, token: token}).then(function(r){
+          msg.style.display = '';
+          if (r && r.ok) {
+            checkDone[key] = 1; row.classList.add('done');
+            if (play.parentNode) play.parentNode.removeChild(play);
+            msg.textContent = T('check.dup.moved', {to: r.moved.map(function(m){ return '/mnt/' + m.to; }).join(' + ')});
+            return;
+          }
+          btn.disabled = false;
+          msg.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
+        }).catch(function(){ btn.disabled = false; msg.style.display = ''; msg.textContent = T('check.dup.error', {error: '?'}); });
+      });
     });
     row.appendChild(btn);
     rows.push(row);
@@ -1345,7 +1352,10 @@ function checkDupFillRow(g) {
   if (g.missing.some(function(m){ return m.sure === false; })) { list.style.display = ''; label(); }   /* something to decide: open */
   btn.addEventListener('click', function(){
     var files = Object.keys(picked);
-    if (!files.length || !confirm(T('check.dupfill.confirm', {n: files.length, dir: '/mnt/' + dir}))) return;
+    if (!files.length) return;
+    xpConfirm(T('check.dupfill.confirm', {n: files.length, dir: '/mnt/' + dir})).then(function(yes){ if (yes) fill(files); });
+  });
+  function fill(files) {
     btn.disabled = true; btn.textContent = T('check.dupfill.copying');
     tagPostJson('/dupfill', {dir: dir, files: files, token: token()}).then(function(r){
       btn.textContent = T('check.dupfill.add', {n: checkNum(files.length)});
@@ -1370,7 +1380,7 @@ function checkDupFillRow(g) {
         }).catch(function(){ fail(null, undo); });
       });
     }).catch(function(){ btn.textContent = T('check.dupfill.add', {n: checkNum(files.length)}); fail(null, btn); });
-  });
+  }
   row.appendChild(btn);
   return row;
 }
@@ -1434,20 +1444,22 @@ function checkDupTrackFile(f, prefix, noMove) {          /* prefix: done mark of
   btn.disabled = !!checkDone[key];
   btn.addEventListener('click', function(){
     var to = '/mnt/' + checkDupTrashPath(f.uri);
-    if (!confirm(T(f.best ? 'check.dup.confirmKeep' : 'check.dup.confirm', {dir: '/mnt/' + f.uri, to: to}))) return;
-    btn.disabled = true;
-    var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
-    tagPostJson('/filemove', {files: [f.uri], token: token}).then(function(r){
-      msg.style.display = '';
-      if (r && r.ok) {
-        checkDone[key] = 1; row.classList.add('done');
-        if (play.parentNode) play.parentNode.removeChild(play);
-        msg.textContent = T('check.dup.moved', {to: r.moved.map(function(m){ return '/mnt/' + m.to; }).join(' + ')});
-        return;
-      }
-      btn.disabled = false;
-      msg.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
-    }).catch(function(){ btn.disabled = false; msg.style.display = ''; msg.textContent = T('check.dup.error', {error: '?'}); });
+    xpConfirm(T(f.best ? 'check.dup.confirmKeep' : 'check.dup.confirm', {dir: '/mnt/' + f.uri, to: to})).then(function(yes){
+      if (!yes) return;
+      btn.disabled = true;
+      var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
+      tagPostJson('/filemove', {files: [f.uri], token: token}).then(function(r){
+        msg.style.display = '';
+        if (r && r.ok) {
+          checkDone[key] = 1; row.classList.add('done');
+          if (play.parentNode) play.parentNode.removeChild(play);
+          msg.textContent = T('check.dup.moved', {to: r.moved.map(function(m){ return '/mnt/' + m.to; }).join(' + ')});
+          return;
+        }
+        btn.disabled = false;
+        msg.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
+      }).catch(function(){ btn.disabled = false; msg.style.display = ''; msg.textContent = T('check.dup.error', {error: '?'}); });
+    });
   });
   if (!noMove) row.appendChild(btn);
   return row;

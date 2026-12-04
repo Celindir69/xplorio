@@ -439,11 +439,12 @@ function wikiFixLine(artist, res, done) {
   }
   function choose() {
     var cur = (res && res.own && wikiLinkCache[String(artist).trim().toLowerCase()]) || '';
-    var u = prompt(T('info.wikiAsk', {artist: artist}), cur);
-    if (u === null || !String(u).trim()) return;
-    var l = infoWikiParse(u);
-    if (!l) { alert(T('info.wikiBad')); return; }
-    wikiLinkSet(artist, l.url).then(function(ok){ if (ok) reload(); else alert(T('info.wikiFail')); });
+    xpPrompt(T('info.wikiAsk', {artist: artist}), cur).then(function(u){
+      if (u === null || !String(u).trim()) return;
+      var l = infoWikiParse(u);
+      if (!l) { xpAlert(T('info.wikiBad')); return; }
+      wikiLinkSet(artist, l.url).then(function(ok){ if (ok) reload(); else xpAlert(T('info.wikiFail')); });
+    });
   }
   if (res && res.own) {
     act(T('info.wikiChange'), choose);
@@ -513,26 +514,3 @@ function loadSimilarArtists(artist) {
       });
     }).catch(function(){ similarCache[artist] = []; return []; });
 }
-
-function playArtistByName(name) {
-  player.search(name)
-    .then(function(j){
-      var lists = (j && j.navigation && j.navigation.lists) || [];
-      var artistItem = null;
-      lists.forEach(function(l){
-        var t = (l.title || '').toLowerCase();
-        if (/interpret|artist/.test(t)) {                  /* Volumio in German: "Interpreten"; MPD alone (mpdlibrary.js): "Artists" */
-          (l.items || []).forEach(function(it){
-            if (!artistItem && (it.title||it.name||'').toLowerCase() === name.toLowerCase())
-              artistItem = it;
-          });
-          if (!artistItem && l.items && l.items.length) artistItem = l.items[0];
-        }
-      });
-      if (artistItem) {
-        playItems([{uri: artistItem.uri, service: artistItem.service || 'mpd', type: 'folder', title: artistItem.title || artistItem.name || name}], true);
-      }
-    }).catch(function(){});
-}
-
-

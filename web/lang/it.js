@@ -356,6 +356,8 @@ langRegister('it', 'Italiano', {
   'amexport.found': 'Trovati {n} brani su {of} in Apple Music',
   'amexport.cancel': 'Annulla',
   'amexport.ok': 'OK',
+  'dlg.ok': 'OK',
+  'dlg.cancel': 'Annulla',
   'amexport.close': 'Chiudi',
   'amexport.toAdd': 'verrà aggiunto in coda',
   'remote.away': 'In riproduzione su un altro dispositivo',

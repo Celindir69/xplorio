@@ -126,8 +126,10 @@ function msAudioCard() {
       if (a.current && !bpDone) {
         var bp = histEl('div', 'pbRow msAddRow');
         bp.appendChild(msButton(T('mac.audioBitperfect'), function(){
-          if (msAudioBusy || !confirm(T('mac.audioFixedAsk'))) return;
-          scan(a.linux ? {fixedVolume: true} : {exclusive: true, fixedVolume: true});
+          if (msAudioBusy) return;
+          xpConfirm(T('mac.audioFixedAsk')).then(function(yes){
+            if (yes && !msAudioBusy) scan(a.linux ? {fixedVolume: true} : {exclusive: true, fixedVolume: true});
+          });
         }, 'on'));
         c.appendChild(bp);
         c.appendChild(histEl('div', 'syNote', T(a.linux ? 'mac.audioBitperfectNoteLinux' : 'mac.audioBitperfectNote', {name: (a.currentName || a.current).trim()})));
@@ -151,8 +153,9 @@ function msAudioCard() {
         r.appendChild(histEl('div', 'msSetLabel', T(label)));
         r.appendChild(pbChips([[true, T('pb.on')], [false, T('pb.off')]], inverted ? !a[key] : !!a[key], function(v){
           var val = inverted ? !v : v;
-          if (val && ask && !confirm(T(ask))) return;
-          var ch = {}; ch[key] = val; scan(ch);
+          var ch = {}; ch[key] = val;
+          if (!val || !ask) return scan(ch);
+          xpConfirm(T(ask)).then(function(yes){ if (yes) scan(ch); else msRender(); });   /* declined: the chips back as they were */
         }));
         c.appendChild(r);
         c.appendChild(histEl('div', 'syNote', T(note)));
@@ -364,7 +367,7 @@ function msMusicCard(d) {
     else {
       lr.appendChild(msButton(T('mac.libraryScan'), function(){ msSend({action: 'libraryScan'}, T('mac.libraryScanStarted'), msLibraryWatch); }, 'on'));
       lr.appendChild(msButton(T('mac.libraryRescan'), function(){
-        if (confirm(T('mac.libraryRescanAsk'))) msSend({action: 'libraryScan', full: true}, T('mac.libraryScanStarted'), msLibraryWatch);
+        xpConfirm(T('mac.libraryRescanAsk')).then(function(yes){ if (yes) msSend({action: 'libraryScan', full: true}, T('mac.libraryScanStarted'), msLibraryWatch); });
       }));
     }
     c.appendChild(lr);
@@ -377,8 +380,10 @@ function msMusicCard(d) {
     tx.appendChild(histEl('div', 'msItemSub' + (m.missing ? ' syWarn' : ''), m.missing ? T('mac.missing', {p: m.target}) : m.target));
     row.appendChild(tx);
     if (m.link) row.appendChild(msButton(T('mac.remove'), function(){
-      if (!confirm(T('mac.removeAsk', {p: m.target}))) return;
-      msSend({action: 'musicRemove', rel: m.rel}, T('mac.removed'));
+      xpConfirm(T('mac.removeAsk', {p: m.target})).then(function(yes){
+        if (!yes) return;
+        msSend({action: 'musicRemove', rel: m.rel}, T('mac.removed'));
+      });
     }));
     c.appendChild(row);
   });
@@ -705,7 +710,7 @@ function msAnaCleaned(c, check) {
   if (!check) { msAnaMsg = T('mac.anaCleaned', n); return; }
   if (!c.removed) { msAnaMsg = T('mac.anaCleanNone', n); return; }
   msAnaMsg = '';
-  setTimeout(function(){ if (confirm(T('mac.anaCleanAsk', n))) msAnaSend({action: 'clean'}); }, 0);
+  setTimeout(function(){ xpConfirm(T('mac.anaCleanAsk', n)).then(function(yes){ if (yes) msAnaSend({action: 'clean'}); }); }, 0);
 }
 function msAnaPart(c) {
   var a = msAna;
@@ -807,7 +812,7 @@ function msRgCard() {
     if (a.running && p.phase === 'tagging' && a.tail && a.tail.length) c.appendChild(histEl('div', 'msItemSub', a.tail[a.tail.length - 1]));
     var row = histEl('div', 'pbRow msAddRow');
     if (a.running) row.appendChild(msButton(T('mac.anaStop'), function(){ msRgSend({action: 'stop'}, 'mac.anaStopping'); }));
-    else row.appendChild(msButton(T('mac.rgStart'), function(){ if (confirm(T('mac.rgAsk'))) msRgSend({action: 'start'}, 'mac.rgStarted'); }, 'on'));
+    else row.appendChild(msButton(T('mac.rgStart'), function(){ xpConfirm(T('mac.rgAsk')).then(function(yes){ if (yes) msRgSend({action: 'start'}, 'mac.rgStarted'); }); }, 'on'));
     c.appendChild(row);
     var nr = histEl('div', 'msSetRow');
     nr.appendChild(histEl('div', 'msSetLabel', T('mac.rgNightly')));
@@ -909,7 +914,7 @@ function msUpdCard() {
   else if (l.sha) c.appendChild(histEl('div', 'syNote', T(a.newer ? (inst.sha ? 'mac.updNewer' : 'mac.updFirst') : 'mac.updCurrent')));
   var row = histEl('div', 'pbRow msAddRow');
   if (!a.running && a.script) row.appendChild(msButton(T(a.newer || !l.sha ? 'mac.updInstall' : 'mac.updAgain'), function(){
-    if (confirm(T('mac.updAsk'))) msUpdSend({action: 'install'}, 'mac.updStarted');
+    xpConfirm(T('mac.updAsk')).then(function(yes){ if (yes) msUpdSend({action: 'install'}, 'mac.updStarted'); });
   }, a.newer ? 'on' : ''));
   row.appendChild(msButton(T('mac.updCheck'), function(){ msUpdSend({action: 'check'}); }));
   c.appendChild(row);
@@ -968,7 +973,7 @@ function msDiscogsCard(d) {
     msSend({action: 'discogs', token_discogs: t}, T('mac.dcSaved'));
   }, 'on'));
   if (d.discogs) row.appendChild(msButton(T('mac.lfClear'), function(){
-    if (confirm(T('mac.dcClearAsk'))) msSend({action: 'discogs', clear: true}, T('mac.dcCleared'));
+    xpConfirm(T('mac.dcClearAsk')).then(function(yes){ if (yes) msSend({action: 'discogs', clear: true}, T('mac.dcCleared')); });
   }));
   c.appendChild(row);
   var link = histEl('a', 'sHint listLink pbLink', T('mac.dcGet'));
@@ -994,7 +999,7 @@ function msListenbrainzCard(d) {
     msSend({action: 'listenbrainz', token_lb: t}, T('mac.lbSaved'));
   }, 'on'));
   if (d.listenbrainz) row.appendChild(msButton(T('mac.lfClear'), function(){
-    if (confirm(T('mac.lbClearAsk'))) msSend({action: 'listenbrainz', clear: true}, T('mac.lbCleared'));
+    xpConfirm(T('mac.lbClearAsk')).then(function(yes){ if (yes) msSend({action: 'listenbrainz', clear: true}, T('mac.lbCleared')); });
   }));
   c.appendChild(row);
   var link = histEl('a', 'sHint listLink pbLink', T('mac.lbGet'));
@@ -1020,7 +1025,7 @@ function msLastfmCard(d) {
     msSend({action: 'lastfm', key: k, secret: s}, T('mac.lfSaved'));
   }, 'on'));
   if (lf.key) row.appendChild(msButton(T('mac.lfClear'), function(){
-    if (confirm(T('mac.lfClearAsk'))) msSend({action: 'lastfm', clear: true}, T('mac.lfCleared'));
+    xpConfirm(T('mac.lfClearAsk')).then(function(yes){ if (yes) msSend({action: 'lastfm', clear: true}, T('mac.lfCleared')); });
   }));
   c.appendChild(row);
   var link = histEl('a', 'sHint listLink pbLink', T('mac.lfGet'));
@@ -1074,7 +1079,7 @@ function msTidalCard() {
     }
     var row = histEl('div', 'pbRow msAddRow');
     if (a.loggedIn) row.appendChild(msButton(T('mac.tidalLogout'), function(){
-      if (confirm(T('mac.tidalLogoutAsk'))) msTidalSend({action: 'logout'}, 'mac.tidalLoggedOut');
+      xpConfirm(T('mac.tidalLogoutAsk')).then(function(yes){ if (yes) msTidalSend({action: 'logout'}, 'mac.tidalLoggedOut'); });
     }));
     else if (!a.login) row.appendChild(msButton(T('mac.tidalLogin'), function(){ msTidalSend({action: 'login'}); }, 'on'));
     if (row.firstChild) c.appendChild(row);

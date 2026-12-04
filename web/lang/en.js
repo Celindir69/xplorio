@@ -358,6 +358,8 @@ langRegister('en', 'English', {
   'amexport.found': 'Found {n} of {of} tracks in Apple Music',
   'amexport.cancel': 'Cancel',
   'amexport.ok': 'OK',
+  'dlg.ok': 'OK',
+  'dlg.cancel': 'Cancel',
   'amexport.close': 'Close',
   'amexport.toAdd': 'will be appended',
   'remote.away': 'Playing on another device',

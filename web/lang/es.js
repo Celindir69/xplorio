@@ -356,6 +356,8 @@ langRegister('es', 'Español', {
   'amexport.found': '{n} de {of} pistas encontradas en Apple Music',
   'amexport.cancel': 'Cancelar',
   'amexport.ok': 'OK',
+  'dlg.ok': 'OK',
+  'dlg.cancel': 'Cancelar',
   'amexport.close': 'Cerrar',
   'amexport.toAdd': 'se añadirá al final',
   'remote.away': 'Sonando en otro dispositivo',

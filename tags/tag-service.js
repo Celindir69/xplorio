@@ -3765,8 +3765,16 @@ function doMpd(req, res, route) {
       var p = file ? resolveUri(file) : null;
       if (!p || p.missing) return none();
       runPy({op: 'cover_get', path: p.full}, function(r){
-        if (!r.ok || !r.data) return none();
-        show(r.mime || 'image/jpeg', Buffer.from(r.data, 'base64'));
+        if (r.ok && r.data) return show(r.mime || 'image/jpeg', Buffer.from(r.data, 'base64'));
+        /* no cover.* and nothing embedded: the folder's folder.jpg & co. (MPD itself never looks at them, Volumio does),
+           so albums that only have a folder.jpg are not shown without cover on the Mac, Windows and Linux */
+        var dir = path.dirname(p.full), name = null;
+        try { name = coverfresh.hidingCover(fs.readdirSync(dir), false); } catch (e) { /* folder gone */ }
+        if (!name) return none();
+        fs.readFile(path.join(dir, name), function(e2, buf){
+          if (e2 || !buf || !buf.length || buf.length > 16 * 1024 * 1024) return none();
+          show(/\.png$/i.test(name) ? 'image/png' : 'image/jpeg', buf);
+        });
       });
     }); });
   }

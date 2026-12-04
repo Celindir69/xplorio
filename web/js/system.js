@@ -469,8 +469,8 @@ function sysSvcAskLogin(u, action) {
 function sysSvcAct(u, action) {
   if (sysSvcBusy[u.id]) return;
   var ask = u.id === 'player' ? T('sys.power.ask.' + action) : T('sys.svc.ask.' + u.id);
-  if (ask && !window.confirm(ask)) return;
-  sysSvcRun(u, action);
+  if (!ask) return sysSvcRun(u, action);
+  xpConfirm(ask).then(function(yes){ if (yes && !sysSvcBusy[u.id]) sysSvcRun(u, action); });
 }
 function sysSvcRun(u, action) {
   var token = sysSvcToken() || sysSvcMem, player = u.id === 'player';

@@ -814,7 +814,6 @@ html:not(.hasVinyl) #searchSources .srcVinyl { display:none; }
 html.noStream.hasVinyl #searchSources { display:flex; }
 
 /* ---------- Papierkorb (trash.js) ---------- */
-#overlayTrash .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 #trashBack { cursor:pointer; opacity:.7; display:flex; }
 #trashBack svg { width:calc(7 * var(--vw)); height:calc(7 * var(--vw)); fill:var(--fg); }
 #trashBody { padding:0 calc(5 * var(--vw)) calc(6 * var(--vw)); }
@@ -843,7 +842,6 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 .trFile .sTitle { font-size:calc(3.6 * var(--vw)); white-space:normal; overflow-wrap:anywhere; }
 
 /* ---------- Dateimanager (files.js) ---------- */
-#overlayFiles .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 #filesBack { cursor:pointer; opacity:.7; display:flex; }
 #filesBack svg { width:calc(7 * var(--vw)); height:calc(7 * var(--vw)); fill:var(--fg); }
 #filesBody { padding:0 calc(5 * var(--vw)) calc(6 * var(--vw)); container-type:inline-size; }
@@ -937,7 +935,9 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 .fmMsg { padding:calc(1.5 * var(--vw)) calc(3.5 * var(--vw)) 0; }
 
 /* ---------- Library check ---------- */
-#overlayCheck .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
+/* every page with a back arrow (menu pages): title left next to the arrow, the same everywhere (Wiedergabe and Einstellungen
+   were centred on the iPad) */
+.overlayHead > [id$="Back"]:not(#browseBack):not(#welcomeBack) + h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 #checkBack { cursor:pointer; opacity:.7; display:flex; }
 #checkBack svg { width:calc(7 * var(--vw)); height:calc(7 * var(--vw)); fill:var(--fg); }
 #checkBody { padding:0 calc(5 * var(--vw)) calc(6 * var(--vw)); }
@@ -1000,7 +1000,6 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 #historyBack, #welcomeBack, #macSettingsBack, #playbackBack, #systemBack, #helpBack { cursor:pointer; opacity:.7; display:flex; }
 #welcomeBack svg { width:calc(7 * var(--vw)); height:calc(7 * var(--vw)); fill:var(--fg); }
 #historyBack svg, #macSettingsBack svg, #playbackBack svg, #systemBack svg, #helpBack svg { width:calc(7 * var(--vw)); height:calc(7 * var(--vw)); fill:var(--fg); }
-#overlayHistory .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 
 /* ---------- Menu (gear) ---------- */
 #menuBody { padding:0 calc(5 * var(--vw)) calc(6 * var(--vw)); display:flex; flex-direction:column; }
@@ -1027,7 +1026,6 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 .menuChev { flex:0 0 auto; width:calc(6 * var(--vw)); height:calc(6 * var(--vw)); fill:var(--fg); opacity:.4; }
 #volumioBack { cursor:pointer; opacity:.7; display:flex; }
 #volumioBack svg { width:calc(7 * var(--vw)); height:calc(7 * var(--vw)); fill:var(--fg); }
-#overlayVolumio .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 #histTabBar { flex:0 0 auto; display:flex; border-bottom:1px solid rgba(var(--fg-rgb),.2); margin:0 calc(5 * var(--vw)); }
 #histBody { padding:0 calc(5 * var(--vw)) calc(6 * var(--vw)); }
 #histBody .infoSection:first-child { margin-top:calc(3 * var(--vw)); }
@@ -1295,7 +1293,6 @@ html.light.stage #cover { box-shadow:0 10px 30px rgba(0,0,0,.25); }
 .rateStar { box-sizing:content-box; padding:calc(1.8 * var(--vw)); }
 
 /* "System" page (system.js): cards, two columns from iPad width; charts in the accent color */
-#overlaySystem .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 #sysBody { padding:calc(2 * var(--vw)) calc(5 * var(--vw)) calc(6 * var(--vw)); }
 .syGridBox { display:grid; grid-template-columns:1fr; gap:calc(3 * var(--vw)); }
 .pbRow { display:flex; align-items:center; gap:calc(3 * var(--vw)); flex-wrap:wrap; }
@@ -1407,7 +1404,6 @@ button.sySvcBtn { font-family:inherit; color:var(--fg); }
 }
 
 /* "Help" page (help.js): cards as in "System", the action highlighted in each line */
-#overlayHelp .overlayHead h2 { flex:1 1 auto; margin-left:calc(2 * var(--vw)); }
 #helpBody { padding:calc(2 * var(--vw)) calc(5 * var(--vw)) calc(6 * var(--vw)); }
 .hlIntro { font-size:calc(3.2 * var(--vw)); color:rgba(var(--fg-rgb),.7); margin:0 0 calc(3 * var(--vw)); line-height:1.45; }
 .hlHead { display:flex; align-items:center; gap:calc(2.5 * var(--vw)); margin-bottom:calc(2 * var(--vw)); }
@@ -1792,3 +1788,20 @@ html.stage.vuOn #vuStage { display:block; flex:0 0 auto; margin:0 0 calc(var(--s
 .vnNowRow.on .playCircle svg { fill:var(--on-accent); opacity:1; }
 /* player while it shows the record: no running time */
 html.vinylNow #seekWrap { visibility:hidden; }
+
+/* own question card (ui.js xpDialog) instead of the browser's confirm/prompt/alert */
+.xpDlgBack { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:20px;
+  box-sizing:border-box; background:rgba(0,0,0,.45); opacity:0; transition:opacity .2s; }
+.xpDlgBack.on { opacity:1; }
+.xpDlg { width:min(100%, 26em); box-sizing:border-box; padding:1.3em 1.3em 1.1em; border-radius:16px; background:var(--sheet-solid);
+  -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); color:var(--fg); font-size:15px; line-height:1.45;
+  border:1px solid rgba(var(--fg-rgb),.12); box-shadow:0 10px 40px rgba(0,0,0,.45); transform:scale(.96); transition:transform .2s; }
+.xpDlgBack.on .xpDlg { transform:none; }
+.xpDlgText { white-space:pre-line; overflow-wrap:anywhere; max-height:50vh; overflow:auto; }
+.xpDlgIn { display:block; width:100%; box-sizing:border-box; margin-top:.9em; font-size:16px; }
+.xpDlgBtns { display:flex; gap:.6em; justify-content:flex-end; margin-top:1.1em; }
+.xpDlgBtn { min-width:6.5em; font:inherit; padding:.55em 1.1em; border-radius:999px; cursor:pointer;
+  border:1px solid rgba(var(--fg-rgb),.25); background:transparent; color:var(--fg); }
+.xpDlgBtn.ok { background:var(--fg); border-color:transparent; color:var(--ink); font-weight:600; }
+.xpDlgBtn:focus-visible { outline:2px solid var(--accent, var(--fg)); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce) { .xpDlgBack, .xpDlg { transition:none; } }
