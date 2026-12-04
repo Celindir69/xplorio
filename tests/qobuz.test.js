@@ -51,10 +51,6 @@ function fakeQobuz(st) {
       return resp(200, {user_auth_token: 'tok2', user: {id: 77, display_name: 'Celi', credential: {parameters: st.free ? null : {short_label: 'Studio'}}}});
     }
     if ((opts.headers || {})['X-User-Auth-Token'] !== 'tok2') return resp(401, {status: 'error', message: 'auth'});
-    if (m === 'userLibrary/getAlbumsList') {
-      var ts = params.get('request_ts');
-      return params.get('request_sig') === qapi.md5('userLibrarygetAlbumsList' + ts + SECRET) ? resp(200, {albums: {items: []}}) : resp(400, {status: 'error', message: 'Invalid Request Signature'});
-    }
     if (m === 'catalog/search') return resp(200, {
       artists: {items: [{id: 1, name: 'Miles Davis', image: {large: 'https://img/1.jpg'}}]},
       albums: {items: [{id: 'alb1', title: 'Kind of Blue', version: 'Remastered', artist: {id: 1, name: 'Miles Davis'}, image: {large: 'https://img/a.jpg'}, release_date_original: '1959-08-17', hires_streamable: true, maximum_bit_depth: 24, maximum_sampling_rate: 192}]},
@@ -65,7 +61,9 @@ function fakeQobuz(st) {
       tracks: {items: [{id: 11, title: 'So What', duration: 562, track_number: 1, performer: {name: 'Miles Davis'}}, {id: 13, title: 'Freddie Freeloader', duration: 586, track_number: 2, performer: {name: 'Miles Davis'}}]}});
     if (m === 'track/getFileUrl') {
       var sig = qapi.md5('trackgetFileUrlformat_id' + params.get('format_id') + 'intentstreamtrack_id' + params.get('track_id') + params.get('request_ts') + SECRET);
-      assert.strictEqual(params.get('request_sig'), sig);
+      st.sigTries = (st.sigTries || 0) + 1;
+      if (params.get('request_sig') !== sig) return resp(400, {status: 'error', message: 'Invalid Request Signature'});
+      if (params.get('track_id') === '14') return resp(200, {track_id: 14, restrictions: [{code: 'TrackRestrictedByRightHolders'}]});
       st.format = params.get('format_id');
       return resp(200, {url: 'https://streaming.qobuz.example/' + params.get('track_id') + '.flac?sig=1', format_id: 27});
     }
@@ -106,7 +104,11 @@ t('Qobuz sign-in: link to Qobuz, code back (via the tag service or pasted), acco
     assert.strictEqual(r.username, 'Celi');
     assert.strictEqual(r.plan, 'Studio');
     assert.strictEqual(r.login, null);
-    assert.strictEqual(s.store.get('secret'), SECRET);
+    assert.strictEqual(r.error, '');
+    return s.handle({action: 'code', code: 'badcode'});        /* the page loaded once more with a used code */
+  }).then(function(r){
+    assert.strictEqual(r.loggedIn, true);
+    assert.strictEqual(r.error, '', 'no error under a sign-in that worked');
     return s.handle({action: 'logout'});
   }).then(function(r){ assert.strictEqual(r.loggedIn, false); return s.oauthCallback({code: 'goodcode'}); })
     .then(function(ok){ assert.strictEqual(ok, false, 'a code without a started sign-in is ignored'); });
@@ -139,10 +141,11 @@ t('Qobuz search: lists the web app sorts into Qobuz artists, albums and tracks; 
 });
 
 t('Qobuz album -> queue: redirector addresses for MPD, shown with title and cover, MPD is sent on to the signed file', function(){
-  var st = {calls: []}, s;
+  var st = {calls: []}, s, tries;
   return signedIn(st).then(function(x){ s = x; return s.browse('qobuz://album/alb1'); }).then(function(j){
     assert.strictEqual(j.navigation.info.title, 'Kind of Blue');
     assert.strictEqual(j.navigation.lists[0].items.length, 2);
+    s.store.set('secret', 'wrongsecretwrongsecretwrongsecr1');   /* e.g. one an earlier check took for right */
     return s.expand({uri: 'qobuz://album/alb1'});
   }).then(function(files){
     assert.strictEqual(files.length, 2);
@@ -156,6 +159,16 @@ t('Qobuz album -> queue: redirector addresses for MPD, shown with title and cove
     assert.strictEqual(r.status, 302);
     assert.strictEqual(r.location, 'https://streaming.qobuz.example/13.flac?sig=1');
     assert.strictEqual(st.format, '27');
+    assert.strictEqual(s.store.get('secret'), SECRET, 'the secret Qobuz accepted for a file is kept');
+    tries = st.sigTries;
+    return get(s.redir.urlFor('qobuz', '11'));
+  }).then(function(r){
+    assert.strictEqual(r.status, 302);
+    assert.strictEqual(st.sigTries, tries + 1, 'the kept secret goes first');
+    return get(s.redir.urlFor('qobuz', '14'));
+  }).then(function(r){
+    assert.strictEqual(r.status, 404, 'a track Qobuz will not stream');
+    s.redir.forget('qobuz');
     return s.handle({format: 6});
   }).then(function(r){
     assert.strictEqual(r.format, 6);

@@ -147,7 +147,6 @@ class QobuzApi {
     this.store.set('plan', params.short_label || (j.user.credential && j.user.credential.label) || '');
     this.store.set('secret', '');
     this.flush();
-    await this.findSecret();
     return j;
   }
 
@@ -156,32 +155,45 @@ class QobuzApi {
     this.flush();
   }
 
-  /* which of the bundle's secrets signs correctly: the one userLibrary/getAlbumsList accepts */
-  async findSecret(again) {
-    if (this.store.get('secret', '')) return this.store.get('secret', '');
-    for (const s of this.store.get('secrets', [])) {
-      const ts = String(Math.floor(this.now() / 1000));
-      try {
-        await this.request('userLibrary/getAlbumsList', { request_ts: ts, request_sig: md5('userLibrarygetAlbumsList' + ts + s) }, { post: true });
-        this.store.set('secret', s);
-        return s;
-      } catch (e) {
-        if (e && e.status === 401) throw e;              /* the sign-in is gone, not the secret */
-      }
-    }
-    if (!again) { await this.keys(true); return this.findSecret(true); }   /* Qobuz has changed its web player */
-    throw new Error('no working Qobuz secret');
-  }
-
-  /* signed address of the file; format: 27 = up to 24/192, 7 = up to 24/96, 6 = CD, 5 = MP3 320 */
-  async fileUrl(trackId, format) {
-    const secret = await this.findSecret();
+  /* one getFileUrl request signed with secret -> {status, body} */
+  async fileUrlWith(trackId, format, secret) {
     const ts = String(Math.floor(this.now() / 1000));
     const sig = md5('trackgetFileUrlformat_id' + format + 'intentstreamtrack_id' + trackId + ts + secret);
-    const r = await this.request('track/getFileUrl', { format_id: format, intent: 'stream', track_id: trackId, request_ts: ts, request_sig: sig });
-    if (r.sample) { const e = new Error('only a preview (subscription or region)'); e.code = 'sample'; throw e; }
-    if (!r.url) throw new Error('no stream address');
-    return r;
+    try {
+      return { status: 200, body: await this.request('track/getFileUrl', { format_id: format, intent: 'stream', track_id: trackId, request_ts: ts, request_sig: sig }) };
+    } catch (e) {
+      if (!(e instanceof QobuzError)) throw e;
+      return { status: e.status, body: e.body, error: e };
+    }
+  }
+
+  /* signed address of the file; format: 27 = up to 24/192, 7 = up to 24/96, 6 = CD, 5 = MP3 320.
+     Which of the web player's secrets is the right one shows only here: Qobuz answers 400 to a wrong signature
+     (userLibrary/getAlbumsList also takes wrong ones). So all are tried once, and the one that works is kept */
+  async fileUrl(trackId, format) {
+    await this.keys();
+    const known = this.store.get('secret', '');
+    let r = known ? await this.fileUrlWith(trackId, format, known) : { status: 400 };
+    if (r.status === 400) {
+      r = null;
+      for (let round = 0; round < 2 && !r; round++) {
+        if (round) await this.keys(true);                  /* Qobuz has changed its web player */
+        for (const s of this.store.get('secrets', [])) {
+          if (s === known && !round) continue;
+          const x = await this.fileUrlWith(trackId, format, s);
+          if (x.status !== 400) { this.store.set('secret', s); r = x; break; }
+        }
+      }
+      if (!r) throw new Error('no working Qobuz secret (signature refused)');
+    }
+    if (r.error) throw r.error;
+    const b = r.body || {};
+    if (b.sample) { const e = new Error('only a preview (subscription or region)'); e.code = 'sample'; throw e; }
+    if (!b.url) {
+      const why = Array.isArray(b.restrictions) && b.restrictions[0] && b.restrictions[0].code;
+      throw new Error(why ? 'not streamable: ' + why : 'no stream address');
+    }
+    return b;
   }
 }
 
