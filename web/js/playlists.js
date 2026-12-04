@@ -3,7 +3,7 @@
      a long press (right click) on a track row and a button in the queue's header open a sheet: the own playlists,
      below a field for a new one
    - "New playlist" at the top of the playlist list
-   - pen in a playlist's play row: rename, delete, ✕ per track
+   - a playlist's page: trash can and handle per track (take out, move; as in the queue), pen: rename, delete
    With Volumio the playlists are managed in Volumio's UI (pl.manageHint), so none of this shows there.
    Smart playlists (rules, smartlist.js) are filled by their rules: never offered for editing by hand.
    Classic script, shared global scope; load order see xplorio.html (after browse.js, library.js, smartlist.js). */
@@ -268,23 +268,71 @@ function plEditTools(e, tracks, rows, play, alive) {
     bar.appendChild(ren); bar.appendChild(del);
     ren.addEventListener('click', function(){ plRename(e, name); });
     del.addEventListener('click', function(){ plDelete(name); });
+    function again() {                                     /* positions anew (MPD counts from the start) */
+      plTileForget(name);
+      plEditScroll = body ? body.scrollTop : 0;
+      if (typeof browseRender === 'function') browseRender();
+    }
+    /* per track, as in the queue: trash can takes it out, the handle moves it (mouse, pen and touch: pointer events) */
+    var drag = null;
+    function dragEnd(commit) {
+      if (!drag) return;
+      var d = drag; drag = null;
+      d.row.style.transform = '';
+      d.row.classList.remove('dragging');
+      rows.forEach(function(r){ r.classList.remove('plDropAbove', 'plDropBelow'); });
+      setTimeout(function(){ d.handle.plJustDragged = false; }, 0);
+      if (!commit || d.to === d.from) return;
+      player.plMove(name, d.from, d.to, tracks[d.from].uri).then(function(res){
+        if (!(res && res.ok)) showToast(plErrText(res));
+        again();
+      }).catch(function(){ showToast(T('pl.err.mpd')); again(); });
+    }
     rows.forEach(function(row, i){
-      var x = plEl('div', 'mxDel plTrackDel');
+      var x = plEl('div', 'qTrash plTrackDel');
       x.title = T('pl.removeTrack');
-      x.innerHTML = typeof MIX_DEL_SVG !== 'undefined' ? MIX_DEL_SVG : '✕';
+      x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
       x.addEventListener('click', function(ev){
         ev.stopPropagation();
         if (x.classList.contains('busy')) return;
         x.classList.add('busy');
         player.plRemove(name, i, tracks[i].uri).then(function(res){
           if (!(res && res.ok)) { x.classList.remove('busy'); return showToast(plErrText(res)); }
-          plTileForget(name);
-          plEditScroll = body ? body.scrollTop : 0;
-          if (typeof browseRender === 'function') browseRender();   /* positions anew (MPD counts from the start) */
+          again();
         }).catch(function(){ x.classList.remove('busy'); showToast(T('pl.err.mpd')); });
       });
+      ['touchstart', 'touchend'].forEach(function(t){ x.addEventListener(t, function(ev){ ev.stopPropagation(); }, {passive: true}); });
       row.appendChild(x);
+      var h = plEl('div', 'qHandle plHandle');
+      h.title = T('pl.moveTrack');
+      h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 3H7v2h2V3zm0 4H7v2h2V7zm0 4H7v2h2v-2zm0 4H7v2h2v-2zm4-12h-2v2h2V3zm0 4h-2v2h2V7zm0 4h-2v2h2v-2zm0 4h-2v2h2v-2z"/></svg>';
+      ['touchstart', 'touchmove', 'touchend'].forEach(function(t){ h.addEventListener(t, function(ev){ ev.stopPropagation(); }, {passive: true}); });
+      h.addEventListener('click', function(ev){ ev.stopPropagation(); });
+      h.addEventListener('contextmenu', function(ev){ ev.preventDefault(); ev.stopPropagation(); });
+      h.addEventListener('pointerdown', function(ev){
+        if (ev.button > 0 || drag) return;
+        ev.preventDefault(); ev.stopPropagation();
+        if (h.setPointerCapture) try { h.setPointerCapture(ev.pointerId); } catch (e) { /* gone */ }
+        drag = {from: i, to: i, y0: ev.clientY, rowH: row.getBoundingClientRect().height, row: row, handle: h, id: ev.pointerId};
+        row.classList.add('dragging');
+      });
+      h.addEventListener('pointermove', function(ev){
+        if (!drag || drag.handle !== h || drag.id !== ev.pointerId) return;
+        ev.preventDefault();
+        var dy = ev.clientY - drag.y0;
+        row.style.transform = 'translateY(' + dy + 'px)';
+        var to = Math.max(0, Math.min(rows.length - 1, Math.round(drag.from + dy / drag.rowH)));
+        if (to === drag.to) return;
+        drag.to = to;
+        rows.forEach(function(r){ r.classList.remove('plDropAbove', 'plDropBelow'); });
+        if (to !== drag.from) rows[to].classList.add(to < drag.from ? 'plDropAbove' : 'plDropBelow');
+      });
+      h.addEventListener('pointerup', function(ev){ if (drag && drag.handle === h) { ev.stopPropagation(); dragEnd(true); } });
+      h.addEventListener('pointercancel', function(){ if (drag && drag.handle === h) dragEnd(false); });
+      row.appendChild(h);
     });
+    var hint = body && body.querySelector('.listHint');
+    if (hint && rows.length) hint.textContent += '  ·  ' + T('pl.hintOwn');
     var anchor = play || (body && body.firstChild);
     if (play) {
       var pen = typeof tagPenButton === 'function'

@@ -6,7 +6,7 @@
      player.remove(i), player.move(from, to), player.random(on), player.repeat({value, repeatSingle})
      player.volume(v), player.mute(on), player.connected(), player.on('state'|'connect', fn)
      player.browse(uri), player.search(q)  -> Promise of Volumio's browse / search answer ({navigation: {lists, info}})
-     MPD only: player.plList/plCreate/plAdd/plRemove/plRename/plDelete (classic playlists, playlists.js)
+     MPD only: player.plList/plCreate/plAdd/plRemove/plMove/plRename/plDelete (classic playlists, playlists.js)
    Volumio: exactly the REST and socket calls the app always made. MPD: through the tag service (tags/mpdplayer.js),
    live changes as server-sent events (/mpd/events).
    `socket` is Volumio's socket; with MPD a silent stand-in, so the Volumio-only parts (favourites, Infinity Playback,
@@ -124,6 +124,7 @@ function playerMpdMake() {
     plCreate: function(name){ return post({action: 'plCreate', name: name}); },
     plAdd: function(name, items){ return post({action: 'plAdd', name: name, items: items}); },
     plRemove: function(name, pos, uri){ return post({action: 'plRemove', name: name, pos: pos, uri: uri}); },
+    plMove: function(name, from, to, uri){ return post({action: 'plMove', name: name, from: from, to: to, uri: uri}); },
     plRename: function(name, to){ return post({action: 'plRename', name: name, to: to}); },
     plDelete: function(name){ return post({action: 'plDelete', name: name}); },
     /* Volumio's cover addresses (/albumart?…) and the tag service's own (/mpd/…) -> address at the tag service */

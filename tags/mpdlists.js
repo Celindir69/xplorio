@@ -190,6 +190,20 @@ Lists.prototype.plRemove = function(name, pos, file, cb) {
     self.o.mpd(['playlistdelete ' + quote(n) + ' ' + p], function(e){ cb(e, e ? null : {ok: true}); });
   });
 };
+/* one track to another position (0-based, as MPD counts); file guards as with plRemove */
+Lists.prototype.plMove = function(name, from, to, file, cb) {
+  var self = this, n = plName(name), f = fileOf(file);
+  var a = /^\d{1,6}$/.test(String(from)) ? +from : -1, b = /^\d{1,6}$/.test(String(to)) ? +to : -1;
+  if (!n || a < 0 || b < 0) return cb(null, {ok: false, error: 'pos'});
+  if (this.smart(n)) return cb(null, {ok: false, error: 'smart'});
+  this.o.mpd(['listplaylist ' + quote(n)], function(err, lists){
+    if (err) return cb(err);
+    var files = (lists[0] || []).filter(function(x){ return x.indexOf('file: ') === 0; }).map(function(x){ return x.slice(6); });
+    if (a >= files.length || b >= files.length || (f && files[a] !== f)) return cb(null, {ok: false, error: 'gone'});
+    if (a === b) return cb(null, {ok: true});
+    self.o.mpd(['playlistmove ' + quote(n) + ' ' + a + ' ' + b], function(e){ cb(e, e ? null : {ok: true}); });
+  });
+};
 Lists.prototype.plRename = function(name, to, cb) {
   var self = this, n = plName(name), t = plName(to);
   if (!n || !t) return cb(null, {ok: false, error: 'name'});
@@ -207,7 +221,7 @@ Lists.prototype.plDelete = function(name, cb) {
   if (this.smart(n)) return cb(null, {ok: false, error: 'smart'});
   this.o.mpd(['rm ' + quote(n)], function(e){ cb(e, e ? null : {ok: true}); });
 };
-/* body {action: plList|plCreate|plAdd|plRemove|plRename|plDelete, …} -> cb(answer); null = not a playlist action */
+/* body {action: plList|plCreate|plAdd|plRemove|plMove|plRename|plDelete, …} -> cb(answer); null = not a playlist action */
 Lists.prototype.plApi = function(b, cb) {
   var a = b && b.action;
   function done(err, r) { cb(err ? {ok: false, error: 'mpd'} : r); }
@@ -216,6 +230,7 @@ Lists.prototype.plApi = function(b, cb) {
   if (a === 'plAdd') return this.plAdd(b.name, b.items, done), true;
   if (a === 'plRemove') return this.plRemove(b.name, b.pos, b.uri, done), true;
   if (a === 'plRename') return this.plRename(b.name, b.to, done), true;
+  if (a === 'plMove') return this.plMove(b.name, b.from, b.to, b.uri, done), true;
   if (a === 'plDelete') return this.plDelete(b.name, done), true;
   return false;
 };

@@ -118,3 +118,26 @@ ta('classic playlists: names, create, add (other playlists too), smart ones unto
     done();
   }).catch(function(e){ console.error(e); process.exit(1); });
 });
+
+ta('classic playlists: move a track (position checked against the file)', function(done){
+  var mpd = fakeMpd(), l = new ml.Lists({mpd: mpd, radioFile: '/nonexistent/x.json'});
+  var orig = mpd;
+  mpd = function(cmds, cb){
+    var m;
+    if (cmds.length === 1 && (m = /^playlistmove "(.*)" (\d+) (\d+)$/.exec(cmds[0]))) {
+      var a = orig.pls[m[1]], x = a.splice(+m[2], 1)[0]; a.splice(+m[3], 0, x);
+      return setImmediate(function(){ cb(null, [[]]); });
+    }
+    orig(cmds, cb);
+  };
+  l.o.mpd = mpd;
+  orig.pls.Mix = ['A/1.flac', 'A/2.flac', 'A/3.flac'];
+  l.plApi({action: 'plMove', name: 'Mix', from: 0, to: 2, uri: 'music-library/A/1.flac'}, function(r){
+    assert.ok(r.ok);
+    assert.deepStrictEqual(orig.pls.Mix, ['A/2.flac', 'A/3.flac', 'A/1.flac']);
+    l.plApi({action: 'plMove', name: 'Mix', from: 0, to: 1, uri: 'music-library/A/9.flac'}, function(r2){
+      assert.strictEqual(r2.error, 'gone');
+      done();
+    });
+  });
+});
