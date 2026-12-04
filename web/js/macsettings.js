@@ -733,7 +733,7 @@ function msRgCard() {
   c.appendChild(histEl('div', 'syNote', T('mac.rgNote')));
   if (!a.rsgain) {
     c.appendChild(histEl('div', 'syNote syWarn', T(a.win ? 'mac.rgNoBinWin' : 'mac.rgNoBin')));
-    c.appendChild(histEl('pre', 'msCode', a.win ? '%LOCALAPPDATA%\\Xplorio\\rsgain\\rsgain.exe' : a.linux ? '# Arch: sudo pacman -S rsgain · Fedora: sudo dnf install rsgain\n# Debian, Ubuntu, Raspberry Pi OS: .deb von github.com/complexlogic/rsgain/releases' : 'brew install rsgain\n# MacPorts: sudo port install rsgain'));
+    c.appendChild(histEl('pre', 'msCode', a.win ? '%LOCALAPPDATA%\\Xplorio\\rsgain\\rsgain.exe' : a.linux ? 'sudo apt install rsgain\n# Arch: sudo pacman -S rsgain · Fedora: sudo dnf install rsgain\n# ältere Debian/Ubuntu: .deb von github.com/complexlogic/rsgain/releases' : 'brew install rsgain\n# MacPorts: sudo port install rsgain'));
   } else {
     var kv = histEl('div', 'syKv'), p = a.progress || {};
     kv.appendChild(histEl('span', 'syK', T('mac.essState')));
