@@ -10,7 +10,12 @@ var cases = [
   ['M4A CD-Rip', {trackType:'m4a', samplerate:'44.1 kHz', bitdepth:'16 bit', service:'mpd'},
     'lossless', 'Lossless', ['44.1 kHz', '16 bit', 'M4A']],
   ['M4A Hi-Res 96 kHz', {trackType:'m4a', samplerate:'96 kHz', bitdepth:'32 bit', service:'mpd'},
-    'hires', 'Hi-Res', ['96 kHz', '32 bit', 'M4A']],
+    'hires', 'Hi-Res', ['96 kHz', 'M4A']],
+  /* AAC 16 bit at 256 kbps, decoded by MPD to 32 bit float: the MPD depth alone must not make it Hi-Res */
+  ['M4A without probe result, MPD reports 32 bit', {trackType:'m4a', samplerate:'44.1 kHz', bitdepth:'32 bit', channels:2, service:'mpd', fileCodec:false},
+    'lossless', 'Lossless', ['2.0', '44.1 kHz', 'M4A']],
+  ['M4A without probe result, Volumio reports 24 bit', {trackType:'m4a', samplerate:'44.1 kHz', bitdepth:'24 bit', service:'mpd'},
+    'lossless', 'Lossless', ['44.1 kHz', 'M4A']],
   ['DSF (SACD rip)', {trackType:'dsf', samplerate:'2.82 MHz', bitdepth:'1 bit', service:'mpd'},
     'dsd', 'DSD64', ['2.82 MHz', '1 bit', 'DSF']],
   ['web radio 192 kbps', {trackType:'webradio', samplerate:'', bitdepth:'', bitrate:'192 Kbps', service:'webradio'},

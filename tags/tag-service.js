@@ -2800,6 +2800,17 @@ function doMqa(query, cb) {
    bitrate of the moment. One Python call per file, cached like the ReplayGain tags (key: path, size, modification time) */
 var LOSSY_EXT_RE = /\.(mp3|mp2|m4a|mp4|m4b|aac|ogg|oga|opus|wma)$/i;
 var brCache = new Map(), BR_CACHE_MAX = 200, brWaiting = {};
+/* GET /m4acodec?uri=… -> {ok, codec: 'alac'|'aac'|…|null, bits, rate}: codec of an m4a read on the player itself
+   (tags/m4aprobe.js). The browser's own probe needs the file under /music/…, which only Volumio's web server offers;
+   on the Mac, Linux and Windows the page asks here first. */
+var M4A_EXT_RE = /\.(m4a|mp4|m4b)$/i;
+function doM4aCodec(query, cb) {
+  var r = resolveUri(query.uri, M4A_EXT_RE);
+  if (!r || r.missing) return cb(200, {ok: true, codec: null});
+  m4aprobe.probe(r.full, function(c){
+    cb(200, c ? {ok: true, codec: c.codec, bits: c.bits || 0, rate: c.rate || 0} : {ok: true, codec: null});
+  });
+}
 function doBitrate(query, cb) {
   var r = resolveUri(query.uri, LOSSY_EXT_RE);
   if (!r || r.missing) return cb(200, {ok: true, kbps: null, vbr: false});
@@ -4416,6 +4427,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/radiocover')  return doRadioCover(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/stationlogo') return doStationLogo(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/playback') return doPlaybackGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/m4acodec') return doM4aCodec(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/bitrate') return doBitrate(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/mqa') return doMqa(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/signalpath') return doSignalPath(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });

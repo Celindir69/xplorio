@@ -124,6 +124,21 @@ function mp4Probe(url) {
   return at(0);
 }
 
+/* codec read by the tag service on the player itself (GET /m4acodec); Promise<{…}|null>. Needed on the Mac, Linux and
+   Windows, where no web server offers the files under /music/… */
+function mp4TagsProbe(uri) {
+  if (typeof TAGS === 'undefined' || !TAGS) return Promise.resolve(null);
+  var p = fetch(TAGS + '/m4acodec?uri=' + encodeURIComponent(uri));
+  if (typeof withTimeout === 'function') p = withTimeout(p, 8000);
+  return p.then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.ok || !j.codec) return null;
+    var o = {codec: j.codec};
+    if (j.bits) o.bits = j.bits;
+    if (j.rate) o.rate = j.rate;
+    return o;
+  }, function(){ return null; });
+}
+
 /* codec for a getState uri (cached); Promise<{…}|false> */
 function mp4Codec(uri) {
   if (mp4Cache.hasOwnProperty(uri)) return Promise.resolve(mp4Cache[uri]);
@@ -132,7 +147,7 @@ function mp4Codec(uri) {
     if (i >= urls.length) return Promise.resolve(false);
     return mp4Probe(urls[i]).then(function(r){ return r || next(i + 1); }, function(){ return next(i + 1); });
   }
-  return next(0).then(function(r){ mp4Cache[uri] = r; return r; });
+  return mp4TagsProbe(uri).then(function(r){ return r || next(0); }).then(function(r){ mp4Cache[uri] = r; return r; });
 }
 
 /* Stores the probe result in the track (st.fileCodec: object | false | undefined = still running)
