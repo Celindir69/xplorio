@@ -56,6 +56,7 @@ t('a run: list, rsgain per folder with nice, list again, carry along, done; stop
   fs.writeFileSync(path.join(x.dir, 'rsgain'), '');
   var r = new rg.Runner({dirs: function(){ return [x.real, '/gibt/es/nicht']; }, walkRoot: function(){ return x.music; },
     essentia: function(){ return ess; }, stateFile: path.join(x.dir, 'state.json'), bins: [path.join(x.dir, 'rsgain')],
+    prio: function(bin, args){ return ['nice', ['-n', '15', bin].concat(args)]; },
     spawn: function(bin, args){
       var ch = new EventEmitter(); ch.stdout = new EventEmitter(); ch.stderr = new EventEmitter(); ch.pid = 99;
       spawned.push([bin, args]);
@@ -88,6 +89,27 @@ t('a run: list, rsgain per folder with nice, list again, carry along, done; stop
       });
     })();
   });
+});
+
+t('music plays: the next folder with one thread (-m 1), else all cores (-m MAX)', function(done){
+  var x = tree(), spawned = [];
+  fs.writeFileSync(path.join(x.dir, 'rsgain'), '');
+  var r = new rg.Runner({dirs: function(){ return [x.real]; }, walkRoot: function(){ return x.music; },
+    essentia: function(){ return path.join(x.dir, 'e.jsonl'); }, stateFile: path.join(x.dir, 'state2.json'), bins: [path.join(x.dir, 'rsgain')],
+    prio: function(bin, args){ return ['nice', ['-n', '15', bin].concat(args)]; },
+    spawn: function(bin, args){
+      var ch = new EventEmitter(); ch.stdout = new EventEmitter(); ch.stderr = new EventEmitter(); ch.pid = 7;
+      spawned.push(args.slice(-3));
+      setTimeout(function(){ ch.emit('close', 0); }, 5);
+      return ch;
+    },
+    onDone: function(){
+      assert.deepStrictEqual(spawned[spawned.length - 1], ['-m', spawned.length === 1 ? '1' : 'MAX', x.real]);
+      if (spawned.length === 1) { r.setPlaying(false); return setTimeout(function(){ r.start(function(e){ assert.strictEqual(e, null); }); }, 5); }
+      done();
+    }});
+  r.setPlaying(true);
+  r.start(function(e){ assert.strictEqual(e, null); });
 });
 
 t('at night: 2 o\'clock, once a day, not while the analysis runs', function(done){

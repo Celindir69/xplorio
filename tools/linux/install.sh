@@ -245,6 +245,12 @@ Environment=XPLORIO_RUN=$BASE/run
 Environment=XPLORIO_LOG=$BASE/logs
 Environment=XPLORIO_WEB_PORT=$WEB_PORT
 Environment=XPLORIO_REPO=$REPO"
+# MPD gives its output thread real-time priority (SCHED_FIFO 40) when the limits allow it: then nothing else delays the
+# sound card. Only asked for when this user may (e.g. in the group "audio" with rtprio in /etc/security/limits.d),
+# else systemd would refuse to start MPD
+RT_LINE=""
+RT_MAX=$(ulimit -Hr 2>/dev/null || echo 0)
+if [ "$RT_MAX" = unlimited ] || { [ "$RT_MAX" -ge 40 ] 2>/dev/null; }; then RT_LINE="LimitRTPRIO=40"; fi
 cat >"$UNITS/xplorio-mpd.service" <<EOF
 [Unit]
 Description=Xplorio: MPD
@@ -254,6 +260,7 @@ After=sound.target network.target
 [Service]
 ExecStart=$MPD_BIN "$MPD_CONF" --no-daemon
 $PULSE_ENV
+$RT_LINE
 Restart=on-failure
 RestartSec=3
 StandardOutput=append:$BASE/logs/mpd.log
@@ -283,6 +290,10 @@ Environment=MPD_BIN=$MPD_BIN
 Environment=MUSIC_ROOT=$MUSIC_ROOT
 Environment=TAGS_DATA=$TAGS_DATA
 Environment=HTTP_PORT=$TAGS_PORT
+# below MPD: copying an import or reading tags never takes the processor or the disk from playback
+Nice=5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
 Restart=on-failure
 RestartSec=3
 StandardOutput=append:$BASE/logs/tags.log

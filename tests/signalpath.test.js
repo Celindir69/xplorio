@@ -18,9 +18,9 @@ var OUTS = ['outputid: 0', 'outputname: alsa', 'plugin: alsa', 'outputenabled: 1
 var MAC_OUTS = ['outputid: 0', 'outputname: Systemausgabe', 'outputenabled: 0', 'outputid: 1', 'outputname: FiiO K11', 'outputenabled: 1'];
 function facts(o) {
   o = o || {};
-  return sp.facts({state: 'play', audio: o.audio || '96000:24:2', volume: o.volume === undefined ? '100' : o.volume, xfade: o.xfade || '0'},
+  return sp.facts({state: 'play', audio: o.audio || '96000:24:2', volume: o.volume === undefined ? '100' : o.volume, xfade: o.xfade || '0', error: o.error},
                   {file: o.file || 'USB/A/01.flac'}, sp.parseOutputs(o.outs || OUTS), sp.parseConf(o.conf || VOLUMIO),
-                  o.rgMode || 'off', o.gain || null, o.norm === undefined ? false : o.norm);
+                  o.rgMode || 'off', o.gain || null, o.norm === undefined ? false : o.norm, o.hw);
 }
 function keys(j) { return j.steps.map(function(x){ return x.s + ':' + x.k; }); }
 
@@ -127,6 +127,48 @@ t('normalization, crossfade, nothing playing', function(){
   assert.strictEqual(x.steps[x.steps.length - 1].k, 'sp.xfade');
   assert.strictEqual(spJudge(sp.facts({state: 'stop'}, {}, [], null, 'off', null, false)), null);
   assert.strictEqual(spJudge(facts({outs: ['outputid: 0', 'outputname: alsa', 'plugin: alsa', 'outputenabled: 0']})), null);   /* only listening on a phone */
+});
+
+t('Linux, Volumio: hw_params of the open streams from /proc/asound', function(){
+  var os = require('os'), path = require('path');
+  var d = fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-asound-'));
+  function w(rel, text) { var f = path.join(d, rel); fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f, text); }
+  w('card0/id', 'Headphones\n'); w('card0/pcm0p/sub0/hw_params', 'closed\n');
+  w('card1/id', 'K11\n'); w('card1/pcm0p/sub0/hw_params', 'access: RW_INTERLEAVED\nformat: S32_LE\nsubformat: STD\nchannels: 2\nrate: 96000 (96000/1)\nperiod_size: 1024\n');
+  assert.deepStrictEqual(sp.hwStreams(d), [{format: 'S32_LE', rate: 96000, channels: 2, card: 1, id: 'K11', dev: 0}]);
+  assert.strictEqual(sp.hwStreams(path.join(d, 'nicht-da')), null);
+  assert.strictEqual(sp.parseHwParams('closed\n'), null);
+});
+
+t('card values: Volumio\'s "volumio" device checked at the card; resampling and lost bits found there', function(){
+  var VOL3 = VOLUMIO.replace('hw:1,0', 'volumio');
+  var hw = [{format: 'S32_LE', rate: 96000, channels: 2, card: 1, id: 'K11', dev: 0}];
+  var j = spJudge(facts({conf: VOL3, hw: hw}));
+  assert.strictEqual(j.verdict, 'bitperfect', keys(j).join(' '));
+  assert.ok(keys(j).indexOf('ok:sp.hwOk') >= 0 && keys(j).indexOf('ok:sp.alsaVia') >= 0);
+  var r = spJudge(facts({conf: VOL3, hw: [{format: 'S32_LE', rate: 48000, channels: 2, card: 1, id: 'K11', dev: 0}]}));
+  assert.strictEqual(r.verdict, 'altered');
+  assert.deepStrictEqual(r.steps.filter(function(x){ return x.k === 'sp.hwResample'; })[0].v, {from: '96 kHz', to: '48 kHz', card: 'K11'});
+  assert.ok(keys(r).indexOf('open:sp.alsaPlug') >= 0);
+  assert.ok(keys(spJudge(facts({conf: VOL3, hw: [{format: 'S16_LE', rate: 96000, channels: 2, card: 1, id: 'K11', dev: 0}]}))).indexOf('bad:sp.hwTruncate') >= 0);
+  /* hw:1,0 names the card: another card's stream does not count */
+  var other = spJudge(facts({hw: [{format: 'S16_LE', rate: 48000, channels: 2, card: 0, id: 'HDMI', dev: 0}]}));
+  assert.strictEqual(other.verdict, 'bitperfect');
+  /* several streams and no card named: unknown, stays open */
+  assert.strictEqual(spJudge(facts({conf: VOL3, hw: hw.concat([{format: 'S16_LE', rate: 48000, card: 0, id: 'HDMI', dev: 0}])})).verdict, 'open');
+  /* DSD native at the card */
+  assert.ok(keys(spJudge(facts({audio: 'dsd64:2', file: 'USB/A/01.dsf', hw: [{format: 'DSD_U32_BE', rate: 88200, card: 1, id: 'K11', dev: 0}]}))).indexOf('ok:sp.hwDsd') >= 0);
+});
+
+t('card busy (PipeWire holds it) and the buffer hint for hi-res', function(){
+  var b = spJudge(facts({error: 'Failed to open "alsa" (alsa); Failed to open ALSA device "hw:1,0": Device or resource busy'}));
+  assert.strictEqual(b.verdict, 'altered');
+  assert.ok(keys(b).indexOf('bad:sp.devBusy') >= 0);
+  var hi = spJudge(facts({audio: '192000:24:2'}));
+  assert.strictEqual(hi.verdict, 'bitperfect');
+  assert.deepStrictEqual(hi.steps.filter(function(x){ return x.k === 'sp.buffer'; })[0].v, {s: '2.7'});
+  assert.ok(keys(spJudge(facts({audio: '192000:24:2', conf: 'audio_buffer_size "16384"\n' + VOLUMIO}))).indexOf('info:sp.buffer') < 0);
+  assert.ok(keys(spJudge(facts())).indexOf('info:sp.buffer') < 0);            /* 96 kHz: 5.5 s */
 });
 
 t('collect: MPD and file together', function(){

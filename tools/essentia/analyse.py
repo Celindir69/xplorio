@@ -796,6 +796,8 @@ def main():
     ap.add_argument('--keep-missing', action='store_true', help='keep the results of files no longer in the given '
                     'folders, e.g. an import folder emptied after copying the music to the player')
     ap.add_argument('--profile', action='store_true', help='print the time per analysis step (for speeding up)')
+    ap.add_argument('--throttle-file', metavar='FILE', default='',
+                    help='while this file exists (the player is playing) only one file is analysed at a time')
     ap.add_argument('--max-minutes', type=int, default=30,
                     help='skip longer files, they are loaded whole (default 30, 0 = all)')
     ap.add_argument('--limit', type=int, default=0, help='analyse at most this many files (for trying it out)')
@@ -934,7 +936,10 @@ def main():
                                 running[ex.submit(analyse, job)] = job
                         else:
                             # with --player no files queued ahead: when playback starts only running jobs finish
-                            while queue and len(running) < a.jobs * (1 if a.player else 2):
+                            # music plays on this computer (--throttle-file): one at a time, nothing queued ahead;
+                            # running jobs finish, an import that ends with the analysis still gets through
+                            slow = bool(a.throttle_file) and os.path.exists(a.throttle_file)
+                            while queue and len(running) < (1 if slow else a.jobs * (1 if a.player else 2)):
                                 job = queue.pop()
                                 running[ex.submit(analyse, job)] = job
                         fin, _ = cf.wait(running, return_when=cf.FIRST_COMPLETED)

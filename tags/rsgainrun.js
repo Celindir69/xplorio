@@ -7,7 +7,8 @@
    Node 8, ES5 only.
    opts: dirs() -> [folders for rsgain], walkRoot() -> folder as the analysis walks it (links followed),
          essentia() -> analysis result file, stateFile, spawn, now(), bins ([candidates]), busy() (analysis running),
-         log(text), onDone(changed) */
+         log(text), onDone(changed), prio(bin, args) and lower(pid) (default lowprio.js; tests)
+   setPlaying(on): music plays, the next folder runs with one thread (-m 1) instead of all cores */
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 
 var NIGHT_HOUR = 2;
@@ -25,6 +26,7 @@ function findBin(pathVar, exists, win) {
   return '';
 }
 var WIN = process.platform === 'win32';
+var lowprio = require('./lowprio.js');
 
 /* all audio files below root, like analyse.py walks them (links followed, hidden folders and Xplorio's trash left out)
    -> cb({path: [size, mtime s]}). Asynchronous, a few at a time, so the tag service keeps answering */
@@ -111,6 +113,7 @@ Runner.prototype.bin = function() {
   return findBin(process.env.PATH, fs.existsSync, WIN);
 };
 Runner.prototype.running = function() { return !!this.progress; };
+Runner.prototype.setPlaying = function(on) { this.playing = !!on; };
 
 Runner.prototype.status = function() {
   var s = this.s;
@@ -142,9 +145,17 @@ Runner.prototype.start = function(cb, run) {
       if (self.stopping || i >= dirs.length) return self.finish(before, '');
       self.progress.phase = 'tagging'; self.progress.dir = i + 1; self.progress.current = dirs[i];
       var ch, buf = '';
+      /* low priority (lowprio.js: nice, Mac taskpolicy, Linux ionice; Windows "below normal" after the start);
+         while music plays a folder gets one thread instead of all cores */
+      var args = ['easy', '-S', '-m', self.playing ? '1' : 'MAX', dirs[i]];
       try {
-        ch = WIN ? self.spawn(bin, ['easy', '-S', '-m', 'MAX', dirs[i]], {stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true})   /* Windows: no nice */
-                 : self.spawn('nice', ['-n', '15', bin, 'easy', '-S', '-m', 'MAX', dirs[i]], {detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+        if (WIN) {
+          ch = self.spawn(bin, args, {stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+          (self.o.lower || lowprio.lower)(ch.pid);
+        } else {
+          var cmd = (self.o.prio || lowprio.wrap)(bin, args);
+          ch = self.spawn(cmd[0], cmd[1], {detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+        }
       }
       catch (e) { return self.finish(before, 'start'); }
       self.child = ch;

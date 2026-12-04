@@ -20,6 +20,27 @@ function spRate(hz) { return (Math.round(hz / 100) / 10) + ' kHz'; }
 function spBits(b) { return b === 'f' ? '32 bit float' : b + ' bit'; }
 function spCh(n) { return typeof qChannels === 'function' ? qChannels(n) : n + 'ch'; }
 
+/* Linux, Volumio: the open stream of the sound card this output plays on (f.hw from /proc/asound). Device "hw:1,0",
+   "hw:CARD=x,DEV=0", "plughw:…": that card; anything else ("volumio", "default", PulseAudio): the only open stream,
+   if there is exactly one. null: unknown */
+function spHwFor(o, hw) {
+  if (!hw || !hw.length) return null;
+  var d = String(o.device || ''), m = /CARD=([^,]+)(?:,DEV=(\d+))?/.exec(d) || /^(?:plug)?hw:([^,]+)(?:,(\d+))?/.exec(d);
+  if (m) {
+    var byIdx = /^\d+$/.test(m[1]);
+    return hw.filter(function(h){ return (byIdx ? h.card === +m[1] : h.id === m[1]) && (m[2] === undefined || h.dev === +m[2]); })[0] || null;
+  }
+  return hw.length === 1 ? hw[0] : null;
+}
+/* ALSA sample format -> bits as MPD writes them ('16', '24', '32', 'f'), 'dsd' for native DSD, '' unknown */
+function spHwBits(fmt) {
+  var m = /^S(\d+)/.exec(fmt || '');
+  if (m) return m[1];
+  if (/^FLOAT/.test(fmt || '')) return 'f';
+  if (/^DSD/.test(fmt || '')) return 'dsd';
+  return '';
+}
+
 /* facts -> {verdict: 'bitperfect' | 'altered' | 'open', steps: [{s: 'ok'|'bad'|'open'|'info', k: key, v: vars}]}, null = nothing to judge */
 function spJudge(f) {
   if (!f || f.state === 'stop' || !f.outputs || !f.outputs.length) return null;
@@ -41,8 +62,20 @@ function spJudge(f) {
   } else step('ok', 'sp.rgOff');
   if (f.normalization) step('bad', 'sp.norm');
 
+  /* MPD could not open the device, e.g. PipeWire holds the card ("Device or resource busy") */
+  if (f.error && /busy/i.test(f.error)) step('bad', 'sp.devBusy', {msg: f.error});
+
   /* 3. per sound output: format, DSD, volume, device */
   f.outputs.forEach(function(o){
+    /* Linux, Volumio: rate and format at the card itself (sees through ALSA plugins and sound servers) */
+    var hwE = spHwFor(o, f.hw), hwFine = false;
+    if (hwE) {
+      var hb = spHwBits(hwE.format), card = hwE.id || String(hwE.card);
+      if (dsd) { if (hb === 'dsd') step('ok', 'sp.hwDsd', {card: card}); }
+      else if (hwE.rate !== a.rate) step('bad', 'sp.hwResample', {from: spRate(a.rate), to: spRate(hwE.rate), card: card});
+      else if (hb && hb !== 'f' && a.bits && a.bits !== 'f' && +hb < +a.bits) step('bad', 'sp.hwTruncate', {from: spBits(a.bits), to: spBits(hb), card: card});
+      else { hwFine = true; step('ok', 'sp.hwOk', {card: card, fmt: spRate(hwE.rate) + (hb && hb !== 'dsd' ? ' · ' + spBits(hb) : '')}); }
+    }
     var fmt = String(o.format || f.outputFormat || '').split(':');
     if (dsd) {
       if (o.dop) step('ok', 'sp.dop', {name: o.name});
@@ -76,11 +109,18 @@ function spJudge(f) {
       else step('open', 'sp.winShared', {name: o.name});
     } else if (o.type === 'alsa') {
       if (/^hw:/.test(o.device || '')) step('ok', 'sp.alsaHw', {name: o.name, dev: o.device});
+      else if (hwFine) step('ok', 'sp.alsaVia', {name: o.name, dev: o.device || 'default'});   /* e.g. Volumio's "volumio": the card gets the file's format */
       else step('open', 'sp.alsaPlug', {name: o.name, dev: o.device || '?'});
     } else step('open', 'sp.mixed', {name: o.name});
   });
 
   if (f.crossfade > 0) step('info', 'sp.xfade', {s: f.crossfade});
+  /* hi-res: MPD's buffer (standard 4 MiB, 24 bit kept as 32) holds less than 4 s of music ahead, e.g. 2.7 s at
+     192 kHz; a hint to make it larger, not a fault */
+  if (!dsd && a.rate && f.confRead) {
+    var sec = (f.bufferKib || 4096) * 1024 / (a.rate * (a.ch || 2) * 4);
+    if (sec < 4) step('info', 'sp.buffer', {s: (Math.round(sec * 10) / 10).toFixed(1)});
+  }
 
   var verdict = steps.some(function(x){ return x.s === 'bad'; }) ? 'altered' : steps.some(function(x){ return x.s === 'open'; }) ? 'open' : 'bitperfect';
   return {verdict: verdict, steps: steps};

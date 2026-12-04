@@ -2824,6 +2824,7 @@ function doSignalPath(query, cb) {
     lines: function(cmds, done){ remote.mpd(MPD_HOST, MPD_PORT, cmds, done); },
     confText: function(){ try { return fs.readFileSync(MPD_CONF, 'utf8'); } catch (e) { return null; } },
     normalization: function(){ return playback.normalization({mpdConf: MPD_CONF, volumioMpd: '/data/configuration/music_service/mpd/config.json'}); },
+    hw: function(){ return process.platform === 'linux' ? signalpath.hwStreams() : null; },   /* Linux, Volumio: what the card gets */
     gain: r && !r.missing ? function(done){
       playCtl.gain(function(fin){ fileRgTags(r.full, function(p){ fin(p.ok ? null : new Error(p.error), p); }); }, done);
     } : null
@@ -3949,6 +3950,7 @@ function mpdRestartWin(cb) {
       var ch = cp.spawn(bin, [MAC_MPD_CONF], {detached: true, stdio: 'ignore', windowsHide: true});
       ch.on('error', function(e){ console.error('MPD restart failed: ' + e.message); });
       ch.unref();
+      require('./lowprio.js').higher(ch.pid);         /* MPD before the analysis and everything else ("above normal") */
       if (pids && ch.pid) { try { fs.appendFileSync(pids, ch.pid + '\r\n'); } catch (e) { /* the update then misses it */ } }
     } catch (e) { console.error('MPD restart failed: ' + e.message); }
     mpdPing(40, cb);
@@ -4159,6 +4161,7 @@ function essRoots() {
 function essRunner() {
   if (!essRun) essRun = new essentiarun.Runner({
     script: essScript(), out: essOut, roots: essRoots, stateFile: path.join(DATA_DIR, 'essentia-run.json'), wsl: process.platform === 'win32',
+    throttleFile: path.join(DATA_DIR, 'essentia-throttle'),
     log: function(t){ console.error(t); }, onDone: function(){ audioStore.reload(true); },
     busy: function(){ return !!(rgRun && rgRun.running()) || !!(musicImp && musicImp.running()); }
   });
@@ -4183,6 +4186,8 @@ setInterval(function(){
   if (!onLocal()) return;
   doPlayState(function(code, o){
     var play = code === 200 && o.status === 'play';
+    if (essRun) essRun.setPlaying(play);              /* analysis: one file at a time while music plays */
+    if (rgRun) rgRun.setPlaying(play);                /* ReplayGain: the next folder with one thread while music plays */
     if (play && !macAwake) {
       try {
         macAwake = onWin()
