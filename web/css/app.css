@@ -1323,6 +1323,8 @@ html.light.stage #cover { box-shadow:0 10px 30px rgba(0,0,0,.25); }
 .msAddRow { margin-top:calc(2 * var(--vw)); }
 .msLabel { display:block; margin-top:calc(3 * var(--vw)); }
 .msBtn { cursor:pointer; }
+.msBusy { opacity:.55; cursor:default; pointer-events:none; white-space:nowrap; display:inline-flex; align-items:center; gap:.5em; }
+.msBusy::before { content:''; width:.9em; height:.9em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:mxSpin .7s linear infinite; }
 .msItem { display:flex; align-items:center; gap:calc(3 * var(--vw)); padding:calc(1.6 * var(--vw)) 0; border-bottom:1px solid rgba(var(--fg-rgb),.08); }
 .msItemText { flex:1 1 auto; min-width:0; }
 .msItemName { font-weight:600; }

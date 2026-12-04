@@ -4261,8 +4261,9 @@ function doMacImport(req, res) {
     var body;
     try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    if (body.action !== 'start' && body.action !== 'resume' && body.action !== 'dismiss') return send(res, 200, musicImport().status());
+    if (['start', 'resume', 'dismiss', 'recheck'].indexOf(body.action) < 0) return send(res, 200, musicImport().status());
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
+    if (body.action === 'recheck') return musicImport().recheck(function(){ send(res, 200, musicImport().status()); });
     if (body.action === 'dismiss') { musicImport().dismiss(); return send(res, 200, musicImport().status()); }
     if ((essRun && essRun.child) || (rgRun && rgRun.running())) return send(res, 200, {ok: false, error: 'busy'});
     if (body.action === 'resume') return musicImport().resume(function(e){

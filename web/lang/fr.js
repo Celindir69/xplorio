@@ -1719,6 +1719,8 @@ langRegister('fr', 'Français', {
   'mac.recNone': '« {folder} » : aucun album trouvé sur MusicBrainz',
   'mac.recError': '« {folder} » : échec de la reconnaissance',
   'mac.recEditor': 'Vérifier dans l’éditeur de tags',
+  'mac.recUsing': 'Application …',
+  'mac.recUndoing': 'Annulation …',
   'mac.recCoverSaved': 'Pochette du Cover Art Archive enregistrée et intégrée',
   'mac.recCoverReplaced': 'Une pochette plus grande du Cover Art Archive remplace l’ancienne et est intégrée',
   'mac.recCoverEmbedded': 'Pochette existante intégrée',
