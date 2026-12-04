@@ -1530,12 +1530,15 @@ html.remoteVol #vSlider { pointer-events:none; }
 .plShBtn.ok { background:var(--fg); border-color:transparent; color:var(--ink); font-weight:600; }
 .plShBtn.danger { color:var(--err); border-color:currentColor; }
 .plShBtn.ok.danger { background:var(--err); color:#fff; }
-/* a playlist's page: rename / delete and ✕ per track only while editing (pen in the play row) */
+/* a playlist's page: rename / delete only while editing (pen in the play row) */
 .plEditBar { display:none; gap:.6em; padding:0 0 calc(3 * var(--vw)); font-size:14px; }
 .plEditing .plEditBar { display:flex; }
-.plTrackDel { display:none; }
-.plEditing .plTrackDel { display:flex; }
+.bTrack .plTrackDel { display:flex; }               /* trash can and handle of an own playlist (also on touch) */
 .plTrackDel.busy { opacity:.15; pointer-events:none; }
+.bTrack .plHandle { flex:0 0 auto; touch-action:none; padding-left:calc(2 * var(--vw)); }
+.bTrack.dragging { opacity:.5; position:relative; z-index:2; transition:none; }
+.bTrack.plDropAbove { box-shadow:inset 0 2px 0 rgba(var(--fg-rgb),.7); }
+.bTrack.plDropBelow { box-shadow:inset 0 -2px 0 rgba(var(--fg-rgb),.7); }
 .plEditing .plEditBtn { opacity:1; background:rgba(var(--fg-rgb),.2); border-radius:50%; }
 .plNewRow .plIcon svg { opacity:.8; }
 .plNewRow .plName { opacity:.85; }
