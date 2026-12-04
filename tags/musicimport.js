@@ -124,6 +124,21 @@ Import.prototype.resume = function(cb) {
   cb(null);
 };
 
+/* the finished import checked again (MPD reads its folder first): tags written afterwards (suggestion taken over, tag
+   editor) show in the result -> cb(null) or 'nothing' */
+Import.prototype.recheck = function(cb) {
+  var self = this, job = this.job;
+  if (!job || !job.end || job.error || !job.check || job.rechecking) return cb('nothing');
+  job.rechecking = true;
+  self.scan(job.mpdPath, function(){
+    self.check(job.dest, job.mpdPath, function(c){
+      job.rechecking = false;
+      if (self.job === job) job.check = c;
+      cb(null);
+    }, job.parts);
+  });
+};
+
 /* opts: {source (folder on this Mac), rel (music folder, e.g. "USB" or "USB/AllFlac"), target (its folder), move,
           rsgain, analysis} -> cb(error code or null) at the start */
 Import.prototype.start = function(opts, cb) {

@@ -1718,6 +1718,8 @@ langRegister('es', 'Español', {
   'mac.recNone': '«{folder}»: ningún álbum encontrado en MusicBrainz',
   'mac.recError': '«{folder}»: el reconocimiento falló',
   'mac.recEditor': 'Revisar en el editor de etiquetas',
+  'mac.recUsing': 'Aplicando …',
+  'mac.recUndoing': 'Deshaciendo …',
   'mac.recCoverSaved': 'Portada del Cover Art Archive guardada e incrustada',
   'mac.recCoverReplaced': 'Una portada más grande del Cover Art Archive sustituye a la anterior y está incrustada',
   'mac.recCoverEmbedded': 'Portada existente incrustada',

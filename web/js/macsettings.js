@@ -401,7 +401,7 @@ function msImpSend(body) {
   tagPostJson('/mac/import', body).then(function(r){
     if (seq !== msSeq) return;
     if (r && r.available === false) { msImp = r; return; }
-    if (r && r.ok) { msImp = r; if (body.action) { msImpForm = null; msImpMsg = ''; msImpBad = false; } }
+    if (r && r.ok) { msImp = r; if (body.action && body.action !== 'recheck') { msImpForm = null; msImpMsg = ''; msImpBad = false; } }
     else { msImpBad = true; msImpMsg = T(MS_IMP_ERRORS[r && r.error] || 'mac.impErrFs', {name: r && r.conflict || ''}); }
     if (msImp && msImp.job && !msImp.job.end) msImpTimer = setTimeout(function(){
       if (seq !== msSeq || !overlayMacSettings.classList.contains('on')) return;
@@ -491,43 +491,63 @@ function msRecCover(best) {
   });
   return img;
 }
+/* the check's results of the finished import (orange notes: missing tags, no cover) again, after tags were written here */
+function msImpRecheck() { if (msImp && msImp.job && msImp.job.end) msImpSend({action: 'recheck'}); }
+/* button of a step that runs: greyed out, a spinner and what it does; a second tap does nothing */
+function msBusyButton(text) { return histEl('div', 'mxChip mxSmall msBtn msBusy', text); }
+var msImpRecBusy = {};
 function msImpRecognized(c, j) {
   (j.recognized || []).forEach(function(r){
-    var folder = String(r.dir || '').split('/').slice(-1)[0], done = msImpRecDone[j.start + '|' + r.dir] || {};
+    var key = j.start + '|' + r.dir;
+    var folder = String(r.dir || '').split('/').slice(-1)[0], done = msImpRecDone[key] || {};
     var box = histEl('div', 'msItem'), tx = histEl('div', 'msItemText'), row = histEl('div', 'pbRow');
     var best = r.best || (r.candidates && r.candidates[0]);
     function files() { return (r.files || []).map(function(u){ return {uri: u}; }); }
-    function mark(state, batch, cover) { msImpRecDone[j.start + '|' + r.dir] = {state: state, batch: batch, cover: cover}; msRender(); }
+    function busy(what) { msImpRecBusy[key] = what; msRender(); }
+    function mark(state, batch, cover) {
+      delete msImpRecBusy[key];
+      msImpRecDone[key] = {state: state, batch: batch, cover: cover}; msRender();
+      msImpRecheck();
+    }
+    function failed(msg) { delete msImpRecBusy[key]; msImpBad = true; msImpMsg = msg; msRender(); }
     var state = done.state || r.state, batch = done.batch || r.batch, cover = done.state ? done.cover : r.cover;
+    var running = msImpRecBusy[key];
     if ((state === 'written' || state === 'suggest') && best) box.appendChild(msRecCover(best));
     if (state === 'written' && best) {
       tx.appendChild(histEl('div', 'msItemName', T('mac.recWritten', {folder: folder})));
       tx.appendChild(histEl('div', 'msItemSub', tagAlbumIdText(best) + ' · ' + tagAlbumIdWhy(best)));
       if (MS_REC_COVER[cover]) tx.appendChild(histEl('div', 'msItemSub', T(MS_REC_COVER[cover])));
-      if (batch) row.appendChild(msButton(T('html.undo'), function(){
-        tagPost('/undo', {batch: batch}).then(function(res){ mark(res.ok ? 'undone' : 'written', res.ok ? '' : batch, res.ok ? '' : cover); }).catch(function(){});
+      if (running === 'undo') row.appendChild(msBusyButton(T('mac.recUndoing')));
+      else if (batch) row.appendChild(msButton(T('html.undo'), function(){
+        busy('undo');
+        tagPost('/undo', {batch: batch}).then(function(res){
+          if (res.ok) return mark('undone', '', '');
+          failed(T('tag.error', {error: res.error || T('tag.unknown')}));
+        }).catch(function(){ failed(T('tag.serviceDown')); });
       }));
     } else if (state === 'suggest' && best) {
       tx.appendChild(histEl('div', 'msItemName', T('mac.recSuggest', {folder: folder})));
       tx.appendChild(histEl('div', 'msItemSub', tagAlbumIdText(best) + ' · ' + tagAlbumIdWhy(best)));
-      row.appendChild(msButton(T('tag.rec.use'), function(){
+      if (running === 'use') row.appendChild(msBusyButton(T('mac.recUsing')));
+      else row.appendChild(msButton(T('tag.rec.use'), function(){
+        busy('use');
         tagPost('/write', {items: best.items}).then(function(res){
-          if (!res.ok) { msImpBad = true; msImpMsg = T('tag.error', {error: res.error || T('tag.unknown')}); msRender(); return; }
-          /* with the tags the release's cover, when the album has none yet (same batch: Undo takes both back) */
+          if (!res.ok) return failed(T('tag.error', {error: res.error || T('tag.unknown')}));
+          /* with the tags the release's cover (same batch: Undo takes both back) */
           if (!best.release || !(r.files || []).length) return mark('written', res.batch);
           tagPost('/releasecover', {uris: r.files, release: best.release, batch: res.batch})
             .then(function(c){ mark('written', res.batch, c.ok ? c.cover : 'error'); })
             .catch(function(){ mark('written', res.batch, 'error'); });
-        }).catch(function(){ msImpBad = true; msImpMsg = T('tag.serviceDown'); msRender(); });
+        }).catch(function(){ failed(T('tag.serviceDown')); });
       }, 'on'));
     } else if (state === 'undone') {
       tx.appendChild(histEl('div', 'msItemName', T('mac.recUndone', {folder: folder})));
     } else {
       tx.appendChild(histEl('div', 'msItemName', T(state === 'error' ? 'mac.recError' : 'mac.recNone', {folder: folder})));
     }
-    if (r.files && r.files.length && typeof openTagEditor === 'function') row.appendChild(msButton(T('mac.recEditor'), function(){
+    if (r.files && r.files.length && typeof openTagEditor === 'function' && !running) row.appendChild(msButton(T('mac.recEditor'), function(){
       tagAutoRecognize = state === 'suggest';
-      openTagEditor(files(), folder);
+      openTagEditor(files(), folder, {onClose: msImpRecheck});
     }));
     box.appendChild(tx); box.appendChild(row);
     c.appendChild(box);
@@ -554,7 +574,7 @@ function msImpOpenEditor(j) {
     var g = groups[i], r = (j.recognized || []).filter(function(x){ return x.dir === g.dir; })[0];
     tagAutoRecognize = !g.disc && !!(r && r.state === 'suggest');
     openTagEditor(g.files.map(function(u){ return {uri: u}; }), groups.length > 1 ? g.name + ' (' + (i + 1) + '/' + groups.length + ')' : g.name,
-                  i + 1 < groups.length ? {onClose: function(){ open(i + 1); }} : null);
+                  {onClose: i + 1 < groups.length ? function(){ open(i + 1); } : msImpRecheck});
   })(0);
 }
 function msImpResult(c, j) {

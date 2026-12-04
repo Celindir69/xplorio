@@ -50,6 +50,28 @@ t('copy: everything but .DS_Store and ._ files, file times kept; MPD reads exact
   });
 });
 
+t('recheck after the import: MPD reads the folder again, the result shows the new state (cover added since)', function(done){
+  var x = setup(), imp = new mi.Import({musicRoot: x.music, mpd: x.mpd});
+  imp.recheck(function(e0){
+    assert.strictEqual(e0, 'nothing');                       /* no import yet */
+    imp.start({source: x.src, rel: 'USB', target: x.disk, move: false}, function(e){
+      assert.strictEqual(e, null);
+      waitEnd(imp, function(j){
+        assert.deepStrictEqual(j.check.noCover, ['USB/import/Band - Album/CD2']);
+        fs.writeFileSync(path.join(x.disk, 'import', 'Band - Album', 'CD2', 'folder.jpg'), 'img');
+        x.log.length = 0;
+        imp.recheck(function(e2){
+          assert.strictEqual(e2, null);
+          assert.deepStrictEqual(imp.status().job.check.noCover, []);
+          assert.ok(x.log.indexOf('update "USB/import"') >= 0);                /* MPD reads it again */
+          assert.ok(x.log.indexOf('listallinfo "USB/import/Band - Album"') > 0);
+          done();
+        });
+      });
+    });
+  });
+});
+
 t('move: on the same drive renamed, the source is gone', function(done){
   var x = setup(), imp = new mi.Import({musicRoot: x.music, mpd: x.mpd});
   imp.start({source: x.src, rel: 'USB', target: x.disk, move: true}, function(e){

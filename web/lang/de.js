@@ -1718,6 +1718,8 @@ langRegister('de', 'Deutsch', {
   'mac.recNone': '„{folder}“: kein Album bei MusicBrainz gefunden',
   'mac.recError': '„{folder}“: Erkennung fehlgeschlagen',
   'mac.recEditor': 'Im Tag-Editor prüfen',
+  'mac.recUsing': 'Wird übernommen …',
+  'mac.recUndoing': 'Wird zurückgenommen …',
   'mac.recCoverSaved': 'Cover aus dem Cover Art Archive gespeichert und eingebettet',
   'mac.recCoverReplaced': 'Größeres Cover aus dem Cover Art Archive ersetzt das alte und ist eingebettet',
   'mac.recCoverEmbedded': 'Vorhandenes Cover eingebettet',
