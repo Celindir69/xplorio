@@ -90,6 +90,7 @@ function loadQueue() {
       if (pen) row.appendChild(pen);
       row.appendChild(trash); row.appendChild(handle);
       qRows.push(row);
+      if (typeof plHold === 'function') plHold(row, {uri: t.uri, service: t.service || 'mpd', title: t.name || t.title || '', artist: t.artist || '', album: t.album || ''});
 
       var del = document.createElement('div');
       del.className = 'qDelete';
@@ -154,6 +155,7 @@ function loadQueue() {
   var dxTotal = Math.abs(e.changedTouches[0].clientX - touchState.startX);
   var dyTotal = Math.abs(e.changedTouches[0].clientY - touchState.startY);
   if (dxTotal > 10 || dyTotal > 10) return;
+  if (typeof plHoldAt !== 'undefined' && Date.now() - plHoldAt < 800) return;   /* long press: to a playlist (playlists.js) */
 
 
   e.stopPropagation();
@@ -174,6 +176,7 @@ function loadQueue() {
       /* mouse/trackpad: clicking the row plays it, drag the handle with the mouse */
       row.addEventListener('click', function(){
         if (Date.now() - lastTouchAt < 800) return;      /* tap was already handled via touchend */
+        if (typeof plHoldAt !== 'undefined' && Date.now() - plHoldAt < 800) return;
         if (drag) return;
         queuePlayAt(i);
       });
