@@ -1500,6 +1500,12 @@ python3 -m venv ~/.local/share/xplorio/essentia
 ~/.local/share/xplorio/essentia/bin/pip install essentia-tensorflow mutagen
 ```
 
+**Im Linux von Windows 11 (WSL):** geht zum Ausprobieren, auch mit Audioanalyse (Intel/AMD). systemd muss an sein
+(`/etc/wsl.conf`: `[boot]` und `systemd=true`, dann `wsl --shutdown`), Xplorio4Win vorher beenden (gleiche Ports).
+Im Windows-Browser `http://localhost:4040/` oder die Adresse von WSL öffnen; beides zählt als „dieser Rechner“. Ein
+schon eingerichtetes Essentia aus Xplorio4Win nimmt Xplorio mit `ln -s ~/mx-essentia ~/.local/share/xplorio/essentia`.
+Musik unter `/mnt/c/…` liest WSL langsam.
+
 **ReplayGain (rsgain):** aus der Paketverwaltung (Arch, Fedora) oder als .deb von der
 [Release-Seite](https://github.com/complexlogic/rsgain/releases).
 

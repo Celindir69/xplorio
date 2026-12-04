@@ -108,6 +108,13 @@ t('linuxservices: without systemd the ports tell', function(){
   s.status(function(r){ st = r; });
   assert.deepStrictEqual(st.units.map(function(u){ return u.id + ':' + u.active; }), ['mpd:active', 'xplorio-tags:active', 'xplorio-web:inactive']);
 });
+t('linuxservices: default gateway from /proc/net/route (WSL: the Windows side)', function(){
+  var route = 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n' +
+              'eth0\t0030A8C0\t00000000\t0001\t0\t0\t0\t00F0FFFF\t0\t0\t0\n' +
+              'eth0\t00000000\t013014AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n';
+  assert.strictEqual(linuxservices.wslGateway(route), '172.20.48.1');
+  assert.strictEqual(linuxservices.wslGateway('Iface\tDestination\tGateway\n'), '');
+});
 t('macupdate: on Linux the script runs through systemd-run --user with its settings', function(){
   var dir = tmp(), script = path.join(dir, 'xplorio-update.sh'), got = null;
   fs.writeFileSync(script, '#!/bin/bash\n');
