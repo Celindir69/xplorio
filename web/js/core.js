@@ -3,12 +3,29 @@
 /* Images that fail to load (missing cover, server gone) stay empty instead of showing the question-mark icon.
    error/load do not bubble, so listen in the capture phase on the document; the space in the row is kept. */
 function imgCheck(img) {
-  if (img.complete && img.getAttribute('src') && !img.naturalWidth) img.classList.add('imgFail');
+  if (img.complete && img.getAttribute('src') && !img.naturalWidth && !artistInitial(img)) img.classList.add('imgFail');
 }
 document.addEventListener('error', function(e){
   var t = e.target;
-  if (t && t.tagName === 'IMG') t.classList.add('imgFail');
+  if (t && t.tagName === 'IMG' && !artistInitial(t)) t.classList.add('imgFail');
 }, true);
+/* round artist pictures without a photo (none found, offline): the initial on a quiet circle instead of an empty space, so
+   the rows of artists stay even. true when it took the image over */
+function artistInitial(img) {
+  var src = img.getAttribute('src') || '';
+  var m = /\/artistimage\?name=([^&]*)/.exec(src) || /\/albumart\?web=([^&\/]*)\/[a-z]+&icon=users/.exec(src);   /* tag service; Volumio's address for an artist */
+  if (!m || !img.classList.contains('hRound')) return false;
+  var name = '';
+  try { name = decodeURIComponent(m[1]); } catch (e) { name = m[1]; }
+  var ch = (name.replace(/^(the|die|der|les|la|le|el)\s+/i, '').trim().charAt(0) || '?').toUpperCase();
+  var esc = ch.replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; });
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#85858b"/>' +
+    '<text x="50" y="50" dy=".35em" text-anchor="middle" font-family="-apple-system,Helvetica,Arial,sans-serif" font-size="38" ' +
+    'font-weight="500" fill="#fff" fill-opacity=".85">' + esc + '</text></svg>');
+  img.classList.remove('imgFail');
+  return true;
+}
 document.addEventListener('load', function(e){
   var t = e.target;
   if (t && t.tagName === 'IMG') t.classList.remove('imgFail');
@@ -308,6 +325,9 @@ function withTimeout(p, ms) {
     p.then(function(v){ clearTimeout(t); resolve(v); }, function(e){ clearTimeout(t); reject(e); });
   });
 }
+
+/* the X used in lists and search fields (the overlays' own X is in the HTML) */
+var ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
 
 /* dice (random row in Discover, random mix next to "Play all") */
 var DICE_SVG = '<svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7.5 15a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';

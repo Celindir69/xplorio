@@ -516,8 +516,5 @@ function histListenbrainz(st, seq) {
 document.querySelectorAll('#histTabBar .qTab').forEach(function(t){
   t.addEventListener('click', function(){ histShow(t.dataset.tab); });
 });
-document.getElementById('closeHistory').addEventListener('click', function(){ clearTimeout(histTimer); closeAllOverlays(); });
-document.getElementById('historyBack').addEventListener('click', function(){
-  clearTimeout(histTimer);
-  openMenu();
-});
+document.getElementById('closeHistory').addEventListener('click', function(){ clearTimeout(histTimer); navClose(); });
+document.getElementById('historyBack').addEventListener('click', function(){ clearTimeout(histTimer); navBackOrMenu(); });

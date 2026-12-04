@@ -311,7 +311,7 @@ function randomMixPlay(q) {
 
 /* Track rows of the mix-like lists (Similar, Go together, Mood mix), the same everywhere: a tap plays the list from this
    track on, pen for the tags, ✕ takes the track out of the list (onRemove redraws); thumbs follow with tracksRateRows */
-var MIX_DEL_SVG = '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
+var MIX_DEL_SVG = ICON_CLOSE;
 function tracksRowTools(row, x, list, onRemove, onPlay) {
   var pen = tagTrackButton({uri: 'music-library/' + x.f, service: 'mpd', title: x.ti});
   if (pen) row.appendChild(pen);

@@ -34,7 +34,7 @@ function amSheetShow(text, onOk) {
     btns.appendChild(b);
   }
   if (onOk === null) button(T('amexport.close'), 'ok');             /* nothing found: only close */
-  else if (onOk) { button(T('amexport.cancel'), 'cancel'); button(T('amexport.ok'), 'ok', onOk); }
+  else if (onOk) { button(T('dlg.cancel'), 'cancel'); button(T('dlg.ok'), 'ok', onOk); }
   amSheet.classList.add('on');
 }
 function amSheetHide() { if (amSheet) amSheet.classList.remove('on'); }

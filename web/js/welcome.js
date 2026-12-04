@@ -123,8 +123,8 @@ function openWelcome(auto) {
   }).catch(function(){ if (!auto && seq === welcomeSeq) { welcomeBody.textContent = ''; welcomeBody.appendChild(browseNote(T('hist.offline'))); } });
 }
 
-document.getElementById('closeWelcome').addEventListener('click', closeAllOverlays);
-document.getElementById('welcomeBack').addEventListener('click', function(){ openMenu(); });
+document.getElementById('closeWelcome').addEventListener('click', navClose);
+document.getElementById('welcomeBack').addEventListener('click', navBackOrMenu);
 overlayWelcome.addEventListener('click', function(ev){ if (ev.target === overlayWelcome) closeAllOverlays(); });   /* tap on the edge */
 
 (function(){

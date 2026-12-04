@@ -288,5 +288,5 @@ function pbAmpPaint() {
 var btnRemote = document.getElementById('btnRemote');
 if (ROTEL_ON) { btnRemote.style.display = rotelUsed() ? '' : 'none'; btnRemote.addEventListener('click', function(){ openPlayback(true); }); }
 
-document.getElementById('closePlayback').addEventListener('click', function(){ pbSeq++; closeAllOverlays(); });
-document.getElementById('playbackBack').addEventListener('click', function(){ pbSeq++; openMenu(); });
+document.getElementById('closePlayback').addEventListener('click', function(){ pbSeq++; navClose(); });
+document.getElementById('playbackBack').addEventListener('click', function(){ pbSeq++; navBackOrMenu(); });

@@ -120,7 +120,7 @@ function tagFetchRetry(url, opts) {
   var n = 0;
   function attempt() {
     return fetch(url, opts).catch(function(e){
-      if (!(e instanceof TypeError) || n >= TAG_FETCH_RETRY.length) throw e;
+      if (!(e instanceof TypeError) || n >= TAG_FETCH_RETRY.length || (opts && opts.signal && opts.signal.aborted)) throw e;
       return new Promise(function(ok){ setTimeout(ok, TAG_FETCH_RETRY[n++]); }).then(attempt);
     });
   }
@@ -412,7 +412,7 @@ function tagAnalyseSection(good) {
       note.textContent = T('tag.ana.started') + ' ';
       if (typeof openMacSettings === 'function') {
         var a = histEl('a', 'tagRecLink', T('tag.ana.progress'));
-        a.href = '#'; a.addEventListener('click', function(e){ e.preventDefault(); openMacSettings(T('mac.essentia')); });
+        a.href = '#'; a.addEventListener('click', function(e){ e.preventDefault(); navChild(function(){ openMacSettings(T('mac.essentia')); }); });
         note.appendChild(a);
       }
     }).catch(function(){ btn.disabled = false; note.textContent = T('tag.serviceDown'); });
@@ -688,9 +688,7 @@ function tagPathBar(dir) {
   p.className = 'tagPathText'; p.textContent = '\u200e/mnt/' + dir + '\u200e';   /* LRM: the slashes stay in place despite rtl */ p.title = '/mnt/' + dir;
   b.className = 'tagBtn tagPathBtn'; b.textContent = T('tag.fileManager'); b.title = T('tag.fileManagerHint');
   b.addEventListener('click', function(){
-    var back = tagLastOpen;
-    openFiles(dir, dir.slice(0, dir.lastIndexOf('/')), back ? function(){ openTagEditor(back[0], back[1], back[2]); } : null,
-              T('files.backToEditor'));
+    navChild(function(){ openFiles(dir, dir.slice(0, dir.lastIndexOf('/'))); });   /* back arrow and X: this editor again (read anew) */
   });
   bar.appendChild(p); bar.appendChild(b);
   return bar;
@@ -1246,7 +1244,12 @@ function tagSelect(list, value) {
 
 var TAG_GET_TIMEOUT = 45000;                         /* a hanging service does not leave the page spinning forever */
 function tagGetJson(route) {
-  return withTimeout(tagFetchRetry(TAGS + route).then(tagJson), TAG_GET_TIMEOUT);
+  /* after the time limit the request itself is dropped too, not only the wait for it (it would hold one of the browser's
+     few connections to the player) */
+  var ac = typeof AbortController === 'function' ? new AbortController() : null;
+  var p = withTimeout(tagFetchRetry(TAGS + route, ac ? {signal: ac.signal} : undefined).then(tagJson), TAG_GET_TIMEOUT);
+  if (ac) p.catch(function(e){ if (e && e.message === 'timeout') ac.abort(); });
+  return p;
 }
 
 /* whenTags(fn): fn(health) as soon as the tag service answers. One shared request for all parts; without an answer

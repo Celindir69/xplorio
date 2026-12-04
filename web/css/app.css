@@ -1600,6 +1600,8 @@ html.remoteVol #vSlider { pointer-events:none; }
 #warnNote.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
 .warnNoteX { flex:0 0 auto; font-size:22px; line-height:1; opacity:.8; padding:0 4px; }
 @media (prefers-reduced-motion:reduce) { #warnNote { transition:none; } }
+/* phone portrait: below the buttons at the top (gear, remote), so they stay reachable while the notice shows */
+@media (orientation:portrait) and (max-width:600px) { #warnNote { top:calc(var(--sat) + 80px); } }
 
 /* ===== VU meter (vumeter.js): two backlit instruments in a dark frame, always opaque (also in the light design) ===== */
 .vuBox { will-change:transform; contain:paint; display:flex; gap:3%; padding:3%; border-radius:12px; background:linear-gradient(#2e251c, #15100b);

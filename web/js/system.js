@@ -278,7 +278,7 @@ function sysRender(st) {
   /* hidden from the library (.mpdignore, files.js); on the Mac under settings › music folders. Kept while the page is open,
      so the minute's redraw does not search again */
   if (typeof filesIgnoredBox === 'function' && !(typeof player !== 'undefined' && player.kind === 'mpd')) {
-    if (!sysIgnBox) sysIgnBox = filesIgnoredBox(openSystem, T('files.backToSystem'));
+    if (!sysIgnBox) sysIgnBox = filesIgnoredBox();
     disks.appendChild(sysIgnBox);
   }
   grid.appendChild(disks);
@@ -433,7 +433,7 @@ function sysSvcLoginForm() {
   var ok = histEl('button', 'mxChip mxSmall sySvcBtn', T('sys.svc.login'));
   ok.type = 'submit';
   row.appendChild(ok);
-  var no = histEl('div', 'mxChip mxSmall mxMore sySvcBtn', T('sys.svc.cancel'));
+  var no = histEl('div', 'mxChip mxSmall mxMore sySvcBtn', T('dlg.cancel'));
   no.addEventListener('click', function(){ sysSvcPending = null; err.textContent = ''; sysPaintSvc(); });
   row.appendChild(no);
   f.appendChild(row);
@@ -668,8 +668,8 @@ function sysPaintHist() {
   e.histNote.textContent = T('sys.histSum', {avg: o.fmt(avg), max: o.fmt(max)}) + (h.length && h[0][0] > now - 23 * 3600000 ? ' · ' + T('sys.histSince', {t: sysTime(h[0][0])}) : '');
 }
 
-document.getElementById('closeSystem').addEventListener('click', function(){ sysStop(); closeAllOverlays(); });
-document.getElementById('systemBack').addEventListener('click', function(){ sysStop(); openMenu(); });
+document.getElementById('closeSystem').addEventListener('click', function(){ sysStop(); navClose(); });
+document.getElementById('systemBack').addEventListener('click', function(){ sysStop(); navBackOrMenu(); });
 window.addEventListener('resize', function(){ if (sysOpen() && sysEls) { sysPaintLive(); sysPaintHist(); } });
 document.addEventListener('visibilitychange', function(){ if (sysOpen() && sysEls) sysFull(); });
 

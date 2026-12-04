@@ -109,7 +109,7 @@ function trashFilterField(groups) {
   inp.value = trashFilter;
   var clr = histEl('div', 'spClear');
   clr.title = T('html.searchClear'); clr.setAttribute('role', 'button'); clr.setAttribute('aria-label', T('html.searchClear'));
-  clr.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
+  clr.innerHTML = ICON_CLOSE;
   function paint() { clr.style.display = inp.value ? 'block' : 'none'; }
   inp.addEventListener('input', function(){ trashFilter = inp.value; paint(); trashApplyFilter(groups); });
   clr.addEventListener('click', function(){ inp.value = ''; trashFilter = ''; paint(); trashApplyFilter(groups); inp.focus(); });
@@ -228,5 +228,5 @@ function trashFiles(e, list) {
   });
 }
 
-document.getElementById('closeTrash').addEventListener('click', function(){ trashSeq++; closeAllOverlays(); });
-document.getElementById('trashBack').addEventListener('click', function(){ trashSeq++; openMenu(); });
+document.getElementById('closeTrash').addEventListener('click', function(){ trashSeq++; navClose(); });
+document.getElementById('trashBack').addEventListener('click', function(){ trashSeq++; navBackOrMenu(); });

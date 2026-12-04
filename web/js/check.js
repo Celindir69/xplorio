@@ -595,7 +595,7 @@ function checkSimpleRow(cat, it, kept) {
       ev.stopPropagation();
       row.classList.add('done'); checkMarkDone(key);
       clearTimeout(checkTimer);
-      openFiles(it.dir, it.dir.slice(0, it.dir.lastIndexOf('/')), openCheck);
+      navChild(function(){ openFiles(it.dir, it.dir.slice(0, it.dir.lastIndexOf('/'))); });
     });
     row.insertBefore(fm, row.lastChild);
   }
@@ -1164,7 +1164,7 @@ function checkDupTrash(box) {
   var row = document.createElement('div'); row.className = 'ckCmdRow';
   var note = document.createElement('div'); note.className = 'ckCatHint ckTrashNote'; note.textContent = T('check.dup.trash');
   var btn = document.createElement('button'); btn.className = 'ckBtn'; btn.textContent = T('check.dup.openTrash');
-  btn.addEventListener('click', function(){ openTrash(); });
+  btn.addEventListener('click', function(){ navChild(openTrash); });
   row.appendChild(note); row.appendChild(btn);
   box.appendChild(row);
 }
@@ -1291,7 +1291,7 @@ function checkSplitRows(g, kept) {
       btn.addEventListener('click', function(){
         row.classList.add('done'); checkMarkDone(key);
         clearTimeout(checkTimer);
-        openFiles(v.dirs[0], target, openCheck);
+        navChild(function(){ openFiles(v.dirs[0], target); });
       });
       row.appendChild(btn);
     }
@@ -1465,8 +1465,5 @@ function checkDupTrackFile(f, prefix, noMove) {          /* prefix: done mark of
   return row;
 }
 
-document.getElementById('closeCheck').addEventListener('click', function(){ clearTimeout(checkTimer); closeAllOverlays(); });
-document.getElementById('checkBack').addEventListener('click', function(){
-  clearTimeout(checkTimer);
-  openMenu();
-});
+document.getElementById('closeCheck').addEventListener('click', function(){ clearTimeout(checkTimer); navClose(); });
+document.getElementById('checkBack').addEventListener('click', function(){ clearTimeout(checkTimer); navBackOrMenu(); });

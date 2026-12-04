@@ -28,7 +28,7 @@ var msIgnBox = null;
 function openMacSettings(focus) {
   msFocus = typeof focus === 'string' ? focus : '';
   msIgnBox = null;
-  closeAllOverlays();
+  closeAllOverlaysFor(overlayMacSettings);
   overlayMacSettings.classList.add('on');
   msSeq++; msMsg = ''; msData = null; msEdit = {};
   while (msBody.firstChild) msBody.removeChild(msBody.firstChild);
@@ -402,7 +402,7 @@ function msMusicCard(d) {
   c.appendChild(histEl('div', 'syNote', T('mac.musicScan')));
   /* hidden from the library (.mpdignore, files.js): kept while the page is open, every redraw would search again */
   if (typeof filesIgnoredBox === 'function' && d.music.length) {
-    if (!msIgnBox) msIgnBox = filesIgnoredBox(function(){ openMacSettings(T('mac.music')); }, T('files.backToSettings'));
+    if (!msIgnBox) msIgnBox = filesIgnoredBox();
     c.appendChild(msIgnBox);
   }
   msImpPart(c, d);
@@ -621,7 +621,7 @@ function msImpResult(c, j) {
   if (ck.noCover.length) c.appendChild(histEl('div', 'syNote syWarn', T('mac.impNoCover', {list: ck.noCover.map(function(p){ return p.split('/').slice(-1)[0]; }).slice(0, 5).join(', ')})));
   var row = histEl('div', 'pbRow msAddRow');                 /* fix it: all imported tracks in the bulk editor, or the library check */
   if (ck.files && ck.files.length && typeof openBulkEditor === 'function') row.appendChild(msButton(T('mac.impEdit'), function(){ openBulkEditor(ck.files, name); }, 'on'));
-  if (typeof openCheck === 'function') row.appendChild(msButton(T('mac.impCheck'), function(){ openCheck(); }));
+  if (typeof openCheck === 'function') row.appendChild(msButton(T('mac.impCheck'), function(){ navChild(openCheck); }));
   c.appendChild(row);
 }
 
@@ -1319,5 +1319,5 @@ function msUiCard(d) {
   return c;
 }
 
-document.getElementById('closeMacSettings').addEventListener('click', function(){ msSeq++; closeAllOverlays(); });
-document.getElementById('macSettingsBack').addEventListener('click', function(){ msSeq++; openMenu(); });
+document.getElementById('closeMacSettings').addEventListener('click', function(){ msSeq++; navClose(); });
+document.getElementById('macSettingsBack').addEventListener('click', function(){ msSeq++; navBackOrMenu(); });

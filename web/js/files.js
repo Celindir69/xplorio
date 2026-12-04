@@ -37,17 +37,13 @@ function filesError(r) {
   return T('trash.error', {error: e});
 }
 
-/* openFiles(): from the menu, the panes as last left. openFiles(left, right, back): these two folders (library check:
-   album split over folders), the back arrow then calls back() instead of opening the menu */
-var filesBackTo = null;
-function openFiles(left, right, back, backTitle) {
+/* openFiles(): from the menu, the panes as last left. openFiles(left, right): these two folders (library check: album split
+   over folders). Opened from another page with navChild (ui.js): the back arrow and the X lead back there */
+function openFiles(left, right) {
   closeAllOverlays();
-  filesBackTo = typeof back === 'function' ? back : null;
   if (typeof left === 'string') {
     filesPanes[0] = {path: left, sel: {}}; filesPanes[1] = {path: right || '', sel: {}}; filesActive = 0;
   }
-  var b = document.getElementById('filesBack');
-  if (b) b.title = filesBackTo ? backTitle || T('files.backToCheck') : T('html.backToMenu');
   overlayFiles.classList.add('on');
   filesStart();
 }
@@ -680,7 +676,7 @@ function filesShowJob(job) {
     barEl.appendChild(fill);
     box.appendChild(barEl);
     if (job.current) box.appendChild(histEl('div', 'sSub fmCur', job.current));
-    var stop = histEl('button', 'ckBtn', T('files.cancel'));
+    var stop = histEl('button', 'ckBtn', T('dlg.cancel'));
     stop.addEventListener('click', function(){ stop.disabled = true; filesPost({op: 'cancel'}).catch(function(){}); });
     box.appendChild(stop);
     filesJobTimer = setTimeout(filesPoll, 1000);
@@ -709,14 +705,14 @@ function filesPoll() {
 }
 
 function filesClose() { filesSeq++; clearTimeout(filesJobTimer); filesEls = null; }
-document.getElementById('closeFiles').addEventListener('click', function(){ filesClose(); closeAllOverlays(); });
-document.getElementById('filesBack').addEventListener('click', function(){ var to = filesBackTo; filesClose(); if (to) to(); else openMenu(); });
+document.getElementById('closeFiles').addEventListener('click', function(){ filesClose(); navClose(); });
+document.getElementById('filesBack').addEventListener('click', function(){ filesClose(); navBackOrMenu(); });
 
 /* ---------- overview "Ausgeblendet": every .mpdignore below the drives with its lines (System › Laufwerke on Volumio,
    Mac settings › Musikordner). A line Xplorio's trash needs stays; any other can be removed here. A tap on the folder
-   opens it in the file manager. back(): where the file manager's back arrow leads ---------- */
+   opens it in the file manager; its back arrow leads back to the page of the overview (navChild) ---------- */
 var filesIgnoredDirty = false;                             /* hidden or shown in the file manager: ask for a fresh list */
-function filesIgnoredBox(back, backTitle) {
+function filesIgnoredBox() {
   var box = histEl('div', 'fmIgn');
   box.appendChild(histEl('div', 'syK msLabel', T('ign.title')));
   box.appendChild(histEl('div', 'syNote', T('ign.note')));
@@ -787,7 +783,7 @@ function filesIgnoredBox(back, backTitle) {
   function open(label, dir) {
     var b = histEl('div', 'mxChip mxSmall msBtn', label);
     b.addEventListener('click', function(){
-      if (dir) openFiles(dir, filesPanes[1].path, back, backTitle); else openFiles(undefined, undefined, back, backTitle);
+      navChild(function(){ if (dir) openFiles(dir, filesPanes[1].path); else openFiles(); });
     });
     return b;
   }
