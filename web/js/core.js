@@ -312,8 +312,42 @@ function withTimeout(p, ms) {
 /* dice (random row in Discover, random mix next to "Play all") */
 var DICE_SVG = '<svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7.5 15a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
 
+/* new covers (album editor): time of the last cover change per folder from the tag service (GET /coverstamps). artUrl adds it
+   to cover addresses of local folders as v=…: the address changes, the browser loads the new image instead of its copy */
+var coverStamps = {}, coverStampsAt = 0;
+var coverEmbeddedShown = true;                  /* false: Volumio shows no embedded covers (its setting), only image files */
+function coverStampsLoad() {
+  if (typeof TAGS === 'undefined' || !TAGS) return Promise.resolve(false);
+  coverStampsAt = Date.now();
+  return withTimeout(fetch(TAGS + '/coverstamps'), 5000).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.stamps || typeof j.stamps !== 'object') return false;
+    coverEmbeddedShown = j.embedded !== false;
+    var changed = JSON.stringify(j.stamps) !== JSON.stringify(coverStamps);
+    coverStamps = j.stamps;
+    return changed;
+  }).catch(function(){ return false; });
+}
+/* folder of a cover address: "/albumart?…path=/mnt/USB/A/B(/x.flac)", "/mpd/art?file=USB/A/B/x.flac" -> "USB/A/B" */
+function coverDirOf(a) {
+  var m = /[?&](path|file)=([^&]*)/.exec(a);
+  if (!m) return '';
+  var p;
+  try { p = decodeURIComponent(m[2].replace(/\+/g, ' ')); } catch (e) { return ''; }
+  p = p.replace(/^\/+/, '').replace(/^mnt\//, '').replace(/^music-library\//, '').replace(/\/+$/, '');
+  if (m[1] === 'file' || /\.[a-z0-9]{2,5}$/i.test(p)) p = p.replace(/\/[^\/]*$/, '');
+  return p;
+}
+function coverBust(a) {
+  if (!a || a.indexOf('data:') === 0 || (a.indexOf('/albumart') < 0 && a.indexOf('/mpd/art') < 0)) return a;
+  var d = coverDirOf(a), v = d && coverStamps[d];
+  if (!v) return a;
+  var base = a.replace(/([?&])v=[^&]*(&|$)/, function(all, p, q){ return q ? p : ''; });
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Number(v).toString(36);
+}
+
 function artUrl(a) {
   if (!a) return '';
+  a = coverBust(a);
   if (player.art) a = player.art(a);                        /* MPD alone: covers from the tag service (player.js) */
   return (a.indexOf('http') === 0 || a.indexOf('data:') === 0) ? a : (location.origin + a);   /* data: large input icon (poll.js) */
 }

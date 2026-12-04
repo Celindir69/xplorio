@@ -108,7 +108,10 @@ function tagPaintPlayer(st) {
 function tagPost(route, body) {
   var opts = {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body)};
   var safe = route === '/read' || (route === '/files' && body && /^(job|list)$/.test(body.op));   /* only reads repeat */
-  return (safe ? tagFetchRetry(TAGS + route, opts) : fetch(TAGS + route, opts)).then(tagJson).then(tagNoWrite);
+  return (safe ? tagFetchRetry(TAGS + route, opts) : fetch(TAGS + route, opts)).then(tagJson).then(tagNoWrite).then(function(res){
+    if ((route === '/cover' || route === '/undo') && typeof coverStampsSoon === 'function') coverStampsSoon();   /* new cover in the player (poll.js) */
+    return res;
+  });
 }
 /* connection broken before an answer (TypeError: closed keep-alive connection, Wi-Fi waking up, service restarting):
    try again after 1 s and 3 s. Only for requests that change nothing; writing has its own repeat (tagPostRetry). */
@@ -890,7 +893,7 @@ function tagCoverSection(good) {
   wrap.className = 'tagCover';
   var thumbs = document.createElement('div');
   thumbs.className = 'tagThumbs';
-  var emb = tagThumb(T('tag.cover.embedded')), fol = tagThumb('folder.jpg');
+  var emb = tagThumb(T('tag.cover.embedded')), fol = tagThumb(T('tag.cover.inFolder'));   /* folder.jpg, cover.jpg, … as the player picks it */
   [emb, fol].forEach(function(b){                        /* tap: large, as in the file manager */
     var img = b.querySelector('img');
     img.style.cursor = 'zoom-in';
@@ -929,14 +932,20 @@ function tagCoverSection(good) {
   }
   var cEmbed = check(T('tag.cover.embedIn', {n: n}), true);
   var cFolder = check(T('tag.cover.asFolder'), false);
+  var why = document.createElement('div');                 /* why "into the folder" is ticked */
+  why.className = 'tagCoverWhy'; why.style.display = 'none';
+  opts.appendChild(why);
   var apply = document.createElement('button'); apply.className = 'tagCoverApply'; apply.textContent = T('tag.cover.apply');
   opts.appendChild(apply);
   wrap.appendChild(opts);
 
-  var chosen = null;
+  var chosen = null, folderHides = null;          /* the folder's image the player shows instead of the embedded one (or null) */
   function refresh() {
     emb.show(tagImageUrl(first, 'embedded'));
     fol.show(tagImageUrl(first, 'folder'));
+    folderHides = null;
+    tagGetJson('/folderimage?uri=' + encodeURIComponent(first)).then(function(r){ folderHides = r && r.ok ? (r.hides || '') : null; })
+      .catch(function(){ /* older service: guess from the picture below */ });
   }
   /* the files by folder, in their order: folder.jpg of each folder goes into its own files (album over CD1/CD2) */
   var byDir = {}, dirOrder = [];
@@ -960,6 +969,13 @@ function tagCoverSection(good) {
   function useImage(r, label) {                            /* preview in the "Embedded" field, show options */
     chosen = r;
     emb.show('data:image/jpeg;base64,' + r.b64, label + ' · ' + r.w + '×' + r.h + ' · ' + Math.round(r.b64.length * 0.75 / 1024) + ' KB');
+    /* the player would keep showing the old image: an image file in the folder comes before the embedded cover, and
+       Volumio without its "embedded covers" setting reads only image files. Then the new one goes into the folder too */
+    var folderHas = folderHides !== null ? !!folderHides : !fol.classList.contains('empty');   /* MPD alone: only cover.* */
+    var off = typeof coverEmbeddedShown !== 'undefined' && !coverEmbeddedShown;
+    cFolder.checked = folderHas || off;
+    why.textContent = folderHas ? T('tag.cover.folderWins') : off ? T('tag.cover.embeddedOff') : '';
+    why.style.display = why.textContent ? '' : 'none';
     opts.style.display = '';
     tagStatus.textContent = '';
   }

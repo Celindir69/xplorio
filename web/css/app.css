@@ -367,6 +367,7 @@
   .tagCoverBtns, .tagCoverOpts { display:flex; flex-wrap:wrap; gap:calc(2.5 * var(--vw)); align-items:center; }
   .tagCoverOpts { margin-top:calc(3 * var(--vw)); }
   .tagCoverOpts label { font-size:calc(3.5 * var(--vw)); width:100%; }
+  .tagCoverWhy { font-size:calc(3 * var(--vw)); opacity:.7; width:100%; line-height:1.35; }
   .tagCover button { background:rgba(var(--fg-rgb),.15); border:1px solid rgba(var(--fg-rgb),.25); border-radius:calc(3 * var(--vw));
     color:var(--fg); font-family:inherit; font-size:calc(3.6 * var(--vw)); padding:calc(2 * var(--vw)) calc(3.5 * var(--vw));
     cursor:pointer; -webkit-appearance:none; }

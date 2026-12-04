@@ -157,6 +157,8 @@ In the Album Editor, "Search online" searches iTunes, Last.fm (using the Last.fm
 
 Suggestions appear side by side; tapping one applies the image just like a manually selected image (embed and/or `folder.jpg`, with Undo support).
 
+**New covers in the player:** players show an image file in the folder before the embedded cover (Volumio: `coverart.jpg`, `albumart.jpg`, `cover.jpg`, `folder.jpg`, …, then any JPG/PNG; MPD alone on Mac, Windows and Linux: only `cover.png`, `cover.jpg`, `cover.jxl`, `cover.webp`; a `folder.jpg` does not hide the embedded cover there). The "Image in folder" field shows the folder's image. When a new cover is chosen and the folder has a file that hides the embedded cover, "as image in the folder" is ticked and the new cover replaces exactly that file (`cover.jpg` stays `cover.jpg`, otherwise `folder.jpg`; other images such as `back.jpg` are left alone). On Volumio it is also ticked when Volumio's own setting for embedded covers is off, because Volumio then reads only image files. After every cover change (embed, folder image, remove images, Undo) the tag service deletes Volumio's stored copies of that folder's cover (`/data/albumart/folder/…` and `/data/albumart/metadata/…`) and notes the time in `cover-stamps.json`; the interface adds it to the cover address, so browsers load the new image instead of their old copy. Other open devices pick it up within 5 minutes or when they come back to the foreground.
+
 The Tag Service performs the queries; the player therefore needs internet access.
 
 ### Remove Embedded Images

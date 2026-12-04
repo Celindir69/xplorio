@@ -294,6 +294,21 @@ function poll(tick) {                                   /* tick: from the interv
     .then(function(){ pollBusy = false; });
 }
 var stateBusy = false, statePending = null;
+
+/* new covers (album editor, also on another device): the stamps of the tag service (core.js coverStampsLoad) at the start,
+   every 5 minutes, back in the foreground and shortly after a cover was written. When they changed, the state once more:
+   its cover address now carries the new stamp, the player loads the new image */
+var coverStampsTimer = null;
+function coverStampsCheck() {
+  coverStampsLoad().then(function(changed){ if (changed) poll(); });
+}
+function coverStampsSoon() {                            /* covers are written in parts: once, after the last one */
+  clearTimeout(coverStampsTimer);
+  coverStampsTimer = setTimeout(coverStampsCheck, 1500);
+}
+setTimeout(coverStampsCheck, 0);
+setInterval(function(){ if (!document.hidden) coverStampsCheck(); }, 300000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && Date.now() - coverStampsAt > 60000) coverStampsCheck(); });
 function stateIn(st) {
   if (!st || typeof st !== 'object') return Promise.resolve();
   if (stateBusy) { statePending = st; return Promise.resolve(); }
