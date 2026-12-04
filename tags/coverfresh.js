@@ -4,8 +4,9 @@
      clearVolumio deletes these copies for the changed folders; Volumio reads the new image on the next request.
    - Browsers keep a cover under the same address (Volumio sends no usable max-age). Stamps: time of the last cover change per
      folder (cover-stamps.json in the data folder); the interface adds it to the cover address as v=…, so the address changes.
-   - the player picks an image file in the folder before the embedded cover: folderCover names that file (Volumio's order),
-     so the editor replaces it instead of writing a folder.jpg the player does not look at. */
+   - the player picks an image file in the folder before the embedded cover (Volumio: cover.jpg, folder.jpg, … any image;
+     MPD alone: only cover.png/jpg/jxl/webp): hidingCover names that file, so the editor replaces it instead of writing a
+     folder.jpg the player does not look at. */
 var fs = require('fs'), path = require('path');
 
 /* Volumio's albumart plugin (albumart.js): these names first, in this order, then any other jpg/png of the folder */
@@ -14,27 +15,42 @@ var VOLUMIO_COVERS = ['coverart.jpg', 'albumart.jpg', 'coverart.png', 'albumart.
   'cover.jpg', 'Cover.jpg', 'folder.jpg', 'Folder.jpg', 'cover.png', 'Cover.png', 'folder.png', 'Folder.png'];
 var IMG_RE = /\.(jpe?g|png)$/i;
 
-/* names: the folder's file names -> the image file the player shows instead of the embedded cover, or null */
-function folderCover(names) {
-  names = (names || []).filter(function(n){ return n.charAt(0) !== '.'; });
-  var have = Object.create(null);
+/* MPD alone (Mac, Windows, Linux): its "albumart" looks only for these, in this order (MPD FileCommands.cxx); folder.jpg
+   does not count, without one of these MPD shows the embedded cover */
+var MPD_COVERS = ['cover.png', 'cover.jpg', 'cover.jxl', 'cover.webp'];
+
+/* first of list among names; exact spelling first, then any case (Mac, Windows, exFAT find "COVER.jpg" as "cover.jpg") */
+function pick(names, list) {
+  var have = Object.create(null), lower = names.map(function(n){ return n.toLowerCase(); });
   names.forEach(function(n){ have[n] = true; });
-  for (var i = 0; i < VOLUMIO_COVERS.length; i++) if (have[VOLUMIO_COVERS[i]]) return VOLUMIO_COVERS[i];
-  /* case-insensitive file systems (Mac, Windows, exFAT): "COVER.jpg" is found under "cover.jpg" */
-  var lower = names.map(function(n){ return n.toLowerCase(); });
-  for (var k = 0; k < VOLUMIO_COVERS.length; k++) {
-    var at = lower.indexOf(VOLUMIO_COVERS[k].toLowerCase());
+  for (var i = 0; i < list.length; i++) if (have[list[i]]) return list[i];
+  for (var k = 0; k < list.length; k++) {
+    var at = lower.indexOf(list[k].toLowerCase());
     if (at >= 0) return names[at];
   }
-  return names.filter(function(n){ return IMG_RE.test(n); })[0] || null;
+  return null;
+}
+function visible(names) { return (names || []).filter(function(n){ return n.charAt(0) !== '.'; }); }
+
+/* names: the folder's file names -> the image file the player shows instead of the embedded cover, or null.
+   mpd: MPD alone is the player (only cover.*), else Volumio (its list, then any jpg/png) */
+function hidingCover(names, mpd) {
+  names = visible(names);
+  if (mpd) return pick(names, MPD_COVERS);
+  return pick(names, VOLUMIO_COVERS) || names.filter(function(n){ return IMG_RE.test(n); })[0] || null;
 }
 
-/* the file a new folder image is written to: the named cover image the player picks (cover.jpg before folder.jpg), if it
-   is a JPEG; else folder.jpg, which comes before any other image (back.jpg stays as it is) */
-function coverTarget(names) {
-  var c = folderCover(names);
-  var named = c && VOLUMIO_COVERS.some(function(v){ return v.toLowerCase() === c.toLowerCase(); });
-  return named && /\.jpe?g$/i.test(c) ? c : 'folder.jpg';
+/* the folder's cover image to show in the editor: the one that hides the embedded cover, else folder.jpg & co. */
+function folderCover(names, mpd) {
+  return hidingCover(names, mpd) || hidingCover(names, false);
+}
+
+/* the file a new folder image is written to: the cover image the player picks (cover.jpg before folder.jpg), if it is a
+   JPEG; else folder.jpg, which Volumio takes before any other image (back.jpg stays as it is) */
+function coverTarget(names, mpd) {
+  names = visible(names);
+  var c = pick(names, mpd ? MPD_COVERS : VOLUMIO_COVERS);
+  return c && /\.jpe?g$/i.test(c) ? c : 'folder.jpg';
 }
 
 /* relative folders (below the music folder) -> also their parent (album over CD1/CD2), without duplicates */
@@ -93,5 +109,5 @@ Stamps.prototype.touch = function(dirs, now) {
   return t;
 };
 
-module.exports = {folderCover: folderCover, coverTarget: coverTarget, withParents: withParents, clearVolumio: clearVolumio,
-                  Stamps: Stamps, VOLUMIO_COVERS: VOLUMIO_COVERS};
+module.exports = {folderCover: folderCover, hidingCover: hidingCover, coverTarget: coverTarget, withParents: withParents, clearVolumio: clearVolumio,
+                  Stamps: Stamps, VOLUMIO_COVERS: VOLUMIO_COVERS, MPD_COVERS: MPD_COVERS};

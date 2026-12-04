@@ -22,6 +22,15 @@ t('new folder image replaces a cover.jpg, never back.jpg or a PNG', function(){
   assert.strictEqual(cf.coverTarget(['cover.png']), 'folder.jpg');
   assert.strictEqual(cf.coverTarget([]), 'folder.jpg');
 });
+t('MPD alone (Mac, Windows, Linux): only cover.* hides the embedded cover, folder.jpg does not', function(){
+  assert.strictEqual(cf.hidingCover(['01.flac', 'folder.jpg'], true), null);
+  assert.strictEqual(cf.hidingCover(['01.flac', 'folder.jpg', 'Cover.JPG'], true), 'Cover.JPG');
+  assert.strictEqual(cf.hidingCover(['cover.jpg', 'cover.png'], true), 'cover.png');
+  assert.strictEqual(cf.hidingCover(['01.flac', 'folder.jpg'], false), 'folder.jpg');
+  assert.strictEqual(cf.folderCover(['01.flac', 'folder.jpg'], true), 'folder.jpg');   /* still shown in the editor */
+  assert.strictEqual(cf.coverTarget(['folder.jpg', 'cover.jpg'], true), 'cover.jpg');
+  assert.strictEqual(cf.coverTarget(['folder.jpg'], true), 'folder.jpg');
+});
 t('folders with their parent (album over CD1/CD2), no ..', function(){
   assert.deepStrictEqual(cf.withParents(['USB/A/CD1', 'USB/A/CD2', 'USB/A/CD1']), ['USB/A/CD1', 'USB/A', 'USB/A/CD2']);
   assert.deepStrictEqual(cf.withParents(['USB/../x']), []);
@@ -91,6 +100,10 @@ server.listen(0, function(){
   var port = server.address().port;
   call(port, 'GET', '/image?uri=USB/A/01.flac&src=folder', null, function(c0, b0){
     t('service: the folder image shown is the cover.jpg', function(){ assert.strictEqual(c0, 200); assert.ok(b0.equals(oldCover)); });
+    call(port, 'GET', '/folderimage?uri=USB/A/01.flac', null, function(cf0, bf0){
+    t('service: /folderimage names the image that hides the embedded cover', function(){
+      var r = JSON.parse(bf0); assert.strictEqual(r.hides, 'cover.jpg'); assert.strictEqual(r.target, 'cover.jpg');
+    });
     call(port, 'POST', '/cover', {uris: ['USB/A/01.flac'], image: newCover.toString('base64'), folder: true, embed: false, overwrite: true}, function(c1, b1){
       var r1 = JSON.parse(b1);
       t('service: new folder image replaces cover.jpg (the one the player shows), no extra folder.jpg', function(){
@@ -120,6 +133,7 @@ server.listen(0, function(){
           });
         }, 5);
       });
+    });
     });
   });
 });

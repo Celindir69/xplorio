@@ -3025,11 +3025,22 @@ function dirsOf(paths) {
 
 /* the folder's image file the player shows instead of the embedded cover (cover.jpg, folder.jpg, …), or null */
 function folderCoverName(dirFull) {
-  try { return coverfresh.folderCover(fs.readdirSync(dirFull)); } catch (e) { return null; }
+  try { return coverfresh.folderCover(fs.readdirSync(dirFull), playerIsMpd()); } catch (e) { return null; }
 }
 /* the file a new folder image goes to (coverfresh.coverTarget) */
 function folderCoverTarget(dirFull) {
-  try { return coverfresh.coverTarget(fs.readdirSync(dirFull)); } catch (e) { return FOLDER_JPG; }
+  try { return coverfresh.coverTarget(fs.readdirSync(dirFull), playerIsMpd()); } catch (e) { return FOLDER_JPG; }
+}
+/* GET /folderimage?uri=…: {name: image file in the folder, hides: the player shows it instead of the embedded cover,
+   target: the file a new folder image goes to} */
+function doFolderImage(query, cb) {
+  var p = resolveUri(query.uri);
+  if (!p || p.missing) return cb(404, {ok: false, error: 'file not found'});
+  var names = [];
+  try { names = fs.readdirSync(path.dirname(p.full)); } catch (e) { /* folder unreadable */ }
+  var mpd = playerIsMpd();
+  cb(200, {ok: true, name: coverfresh.folderCover(names, mpd), hides: coverfresh.hidingCover(names, mpd),
+           target: coverfresh.coverTarget(names, mpd)});
 }
 /* stamps of the last cover change per folder (the interface puts them into cover addresses) */
 var coverStamps = new coverfresh.Stamps(path.join(DATA_DIR, 'cover-stamps.json'));
@@ -4456,6 +4467,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfmapi') return doLastfmApi(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/history') return doHistory(function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/image')   return doImage(url.parse(req.url, true).query, res);
+  if (req.method === 'GET' && route === '/folderimage') return doFolderImage(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/coverstamps') return send(res, 200, {ok: true, stamps: coverStamps.all(), embedded: embeddedShown()});
   if (req.method === 'GET' && route === '/coverimage') return doCoverImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/coverbestimage') return doCoverBestImage(url.parse(req.url, true).query, res);

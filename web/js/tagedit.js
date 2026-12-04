@@ -939,10 +939,13 @@ function tagCoverSection(good) {
   opts.appendChild(apply);
   wrap.appendChild(opts);
 
-  var chosen = null;
+  var chosen = null, folderHides = null;          /* the folder's image the player shows instead of the embedded one (or null) */
   function refresh() {
     emb.show(tagImageUrl(first, 'embedded'));
     fol.show(tagImageUrl(first, 'folder'));
+    folderHides = null;
+    tagGetJson('/folderimage?uri=' + encodeURIComponent(first)).then(function(r){ folderHides = r && r.ok ? (r.hides || '') : null; })
+      .catch(function(){ /* older service: guess from the picture below */ });
   }
   /* the files by folder, in their order: folder.jpg of each folder goes into its own files (album over CD1/CD2) */
   var byDir = {}, dirOrder = [];
@@ -968,7 +971,7 @@ function tagCoverSection(good) {
     emb.show('data:image/jpeg;base64,' + r.b64, label + ' · ' + r.w + '×' + r.h + ' · ' + Math.round(r.b64.length * 0.75 / 1024) + ' KB');
     /* the player would keep showing the old image: an image file in the folder comes before the embedded cover, and
        Volumio without its "embedded covers" setting reads only image files. Then the new one goes into the folder too */
-    var folderHas = !fol.classList.contains('empty');
+    var folderHas = folderHides !== null ? !!folderHides : !fol.classList.contains('empty');   /* MPD alone: only cover.* */
     var off = typeof coverEmbeddedShown !== 'undefined' && !coverEmbeddedShown;
     cFolder.checked = folderHas || off;
     why.textContent = folderHas ? T('tag.cover.folderWins') : off ? T('tag.cover.embeddedOff') : '';
