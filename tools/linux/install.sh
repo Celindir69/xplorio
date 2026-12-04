@@ -50,7 +50,7 @@ ask() {   # question, default (j/n) -> 0 for yes
   case "$a" in [jJyY]*) return 0 ;; *) return 1 ;; esac
 }
 
-[ "$(uname -s)" = Linux ] || fail "Dieses Skript ist für Linux. Für den Mac: tools/mac/make-app.sh, für Windows: tools/win/xplorio-start.bat"
+[ "$(uname -s)" = Linux ] || fail "Dieses Skript ist für Linux. Für den Mac: tools/mac/install.sh, für Windows: tools/win/xplorio-start.bat"
 [ "$(id -u)" -ne 0 ] || [ -n "${XPLORIO_ALLOW_ROOT:-}" ] || fail "Bitte als normaler Benutzer starten, nicht mit sudo oder als root (das Skript fragt selbst nach sudo, wenn es etwas installieren muss)."
 
 # ---------- remove ----------

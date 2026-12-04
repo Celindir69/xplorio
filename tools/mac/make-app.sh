@@ -17,8 +17,8 @@ SUPPORT="${XPLORIO_SUPPORT:-$HOME/Library/Application Support/Xplorio}"
 [ -f "$SRC/xplorio.html" ] && [ -d "$SRC/tags" ] || { echo "make-app: $SRC is not the Xplorio folder" >&2; exit 1; }
 
 fail() { echo; echo "make-app: $1" >&2; exit 1; }
-command -v node >/dev/null || fail "node fehlt. Bitte zuerst: brew install mpd mpc node"
-command -v mpd >/dev/null  || fail "mpd fehlt. Bitte zuerst: brew install mpd mpc node"
+command -v node >/dev/null || fail "node fehlt. Am einfachsten installiert tools/mac/install.sh alles, sonst: brew install mpd mpc node"
+command -v mpd >/dev/null  || fail "mpd fehlt. Am einfachsten installiert tools/mac/install.sh alles, sonst: brew install mpd mpc node"
 if [ -z "$XPLORIO_NO_SWIFT" ]; then
   command -v swiftc >/dev/null || fail "swiftc fehlt. Bitte zuerst: xcode-select --install"
 fi

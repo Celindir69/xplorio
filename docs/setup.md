@@ -2,7 +2,7 @@
 
 Xplorio was first developed as a plugin for Volumio and has since become a standalone frontend for MPD. There are four
 ways to run it:
-- **Mac:** as a program of its own, Xplorio4Mac ([As a Mac program](#as-a-mac-program)).
+- **Mac:** as a program of its own, Xplorio4Mac, set up by an install script ([As a Mac program](#as-a-mac-program)).
 - **Windows 10 and 11:** Xplorio4Win ([On Windows](#on-windows)).
 - **Linux:** Xplorio4Linux, an install script ([On Linux](#on-linux)).
 - **Volumio:** as a plugin, described below.
@@ -940,7 +940,31 @@ set up by hand, these are set directly in `mpd.conf` and `config.local.js`. Not 
 TIDAL (Qobuz, HIGHRESAUDIO, Spotify). With Volumio (the default) nothing changes.
 
 ### As a Mac program
-`bash tools/mac/make-app.sh` (in the downloaded Xplorio folder, after `brew install mpd mpc node`; on Macs Homebrew no longer supports, with MacPorts: `sudo port install mpd mpc nodejs18`) builds **Xplorio.app**
+**Install:** once in the Terminal, as your normal user (not with `sudo`):
+
+```
+curl -fsSL -o xplorio-mac.sh https://raw.githubusercontent.com/Celindir69/xplorio/main/tools/mac/install.sh
+bash xplorio-mac.sh
+```
+
+(macOS comes with `curl` but not `wget`; with `wget` from Homebrew or MacPorts use `wget -O xplorio-mac.sh …` with the
+same address.) The script
+1. checks Apple's command line tools (swiftc, to build the program) and starts their installation if needed (window
+   “Install”, the script waits),
+2. checks MPD, mpc and Node.js (18 or newer) and installs what is missing: with Homebrew or MacPorts, whichever is there.
+   If both are there it asks which (Enter takes the better fit). If neither is there it offers the one that fits and
+   installs it after asking: **Homebrew** on Macs with Apple silicon and macOS 15 or newer, **MacPorts** on Intel Macs
+   and older macOS (Homebrew no longer properly supports either). With MacPorts it takes the newest Node.js that
+   installs (`nodejs22`, else `nodejs20`, `nodejs18`),
+3. downloads Xplorio from GitHub and runs `tools/mac/make-app.sh` (see below): the first time a window asks for the
+   music folder, then **Xplorio.app** is built in Applications. At the end it opens Xplorio.
+
+Options: `--music <folder>` (no folder window), `--brew` or `--port` (install with this one, no question), `--yes` (no
+questions), `--branch <branch>` (another branch on GitHub), `--no-open`. If ffmpeg is missing the script says so (TIDAL
+then plays AAC only; add it with `brew install ffmpeg` or `sudo port install ffmpeg`). Running the script again updates
+Xplorio; the settings stay. Later, updating also works on the settings page (card “Update Xplorio”).
+
+**By hand:** `bash tools/mac/make-app.sh` (in the downloaded Xplorio folder, after `brew install mpd mpc node`; on Macs Homebrew no longer supports, with MacPorts: `sudo port install mpd mpc nodejs22`) builds **Xplorio.app**
 in Applications: its own window with Xplorio and its own icon. Opening it starts MPD, the tag service and the web
 server; closing the window (or ⌘ Q) stops all three. The first time the script asks for the music folder; a test setup
 in `~/xplorio-mpd` is taken over with its library and history. Settings live in `~/Library/Application Support/Xplorio`
