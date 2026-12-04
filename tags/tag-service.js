@@ -52,6 +52,7 @@ var JOB_TIMEOUT = 180000;
 var KILL_GRACE  = 120000;                               /* after SIGTERM: time the current file may take to finish */
 var COVER_DIR   = path.join(DATA_DIR, 'covers');   /* backups of old covers (for undo) */
 var FOLDER_JPG  = 'folder.jpg';
+var coverfresh  = require('./coverfresh.js');              /* new covers show at once: Volumio's copies, stamps for the browser */
 
 /* ---------- Paths ---------- */
 
@@ -3022,7 +3023,38 @@ function dirsOf(paths) {
   return out;
 }
 
-/* GET /image?uri=…&src=embedded|folder: embedded cover of the file, or folder.jpg of its folder */
+/* the folder's image file the player shows instead of the embedded cover (cover.jpg, folder.jpg, …), or null */
+function folderCoverName(dirFull) {
+  try { return coverfresh.folderCover(fs.readdirSync(dirFull)); } catch (e) { return null; }
+}
+/* the file a new folder image goes to (coverfresh.coverTarget) */
+function folderCoverTarget(dirFull) {
+  try { return coverfresh.coverTarget(fs.readdirSync(dirFull)); } catch (e) { return FOLDER_JPG; }
+}
+/* stamps of the last cover change per folder (the interface puts them into cover addresses) */
+var coverStamps = new coverfresh.Stamps(path.join(DATA_DIR, 'cover-stamps.json'));
+/* covers of these folders (relative) changed: Volumio forgets its copies, the stamp changes */
+function coverChanged(relDirs) {
+  if (!relDirs.length) return;
+  coverStamps.touch(relDirs);
+  if (!playerIsMpd()) coverfresh.clearVolumio(relDirs, process.env.VOLUMIO_ALBUMART || '/data/albumart', MUSIC_ROOT);
+}
+/* does the player show embedded covers at all? MPD alone: yes (readpicture). Volumio only with its setting "metadataimage"
+   (default off): otherwise only image files in the folder, else a cover from the internet */
+var VOLUMIO_ALBUMART_CONF = process.env.VOLUMIO_ALBUMART_CONF || '/data/configuration/miscellanea/albumart/config.json';
+function embeddedShown() {
+  if (playerIsMpd()) return true;
+  try {
+    var c = JSON.parse(fs.readFileSync(VOLUMIO_ALBUMART_CONF, 'utf8'));
+    var v = c && c.metadataimage;
+    if (v && typeof v === 'object') v = v.value;
+    return v === true || v === 'true';
+  } catch (e) { return false; }
+}
+function relDirOf(rel) { return path.dirname(rel).split(path.sep).join('/'); }
+
+/* GET /image?uri=…&src=embedded|folder: embedded cover of the file, or the image file of its folder the player shows
+   (cover.jpg, folder.jpg, …) */
 function doImage(query, res) {
   var p = resolveUri(query.uri);
   function none(code) { res.writeHead(code || 404, {'Access-Control-Allow-Origin': '*'}); res.end(); }
@@ -3033,7 +3065,12 @@ function doImage(query, res) {
     res.end(buf);
   }
   if (query.src === 'folder') {
-    fs.readFile(path.join(path.dirname(p.full), FOLDER_JPG), function(e, buf){ if (e) return none(); img('image/jpeg', buf); });
+    var name = folderCoverName(path.dirname(p.full));
+    if (!name) return none();
+    fs.readFile(path.join(path.dirname(p.full), name), function(e, buf){
+      if (e) return none();
+      img(/\.png$/i.test(name) ? 'image/png' : 'image/jpeg', buf);
+    });
     return;
   }
   runPy({op: 'cover_get', path: p.full}, function(r){
@@ -3060,7 +3097,8 @@ function doCover(body, cb) {
   uris.forEach(function(u){ var p = resolveUri(u); if (p && !p.missing) { p.uri = u; paths.push(p); } else bad.push(u); });
   if (!paths.length) return cb(400, {ok: false, error: 'no valid files'});
   var dirs = body.folder ? dirsOf(paths) : [];
-  var exists = dirs.filter(function(d){ return fs.existsSync(path.join(d.full, FOLDER_JPG)); });
+  dirs.forEach(function(d){ d.name = folderCoverTarget(d.full); });   /* cover.jpg if the player shows that one, else folder.jpg */
+  var exists = dirs.filter(function(d){ return fs.existsSync(path.join(d.full, d.name)); });
   if (exists.length && !body.overwrite) return cb(200, {ok: false, exists: exists.map(function(d){ return d.rel; })});
 
   var batch = body.batch ? String(body.batch) : newBatch(), bdir = path.join(COVER_DIR, batch), tmp = path.join(bdir, 'neu.jpg');
@@ -3070,15 +3108,15 @@ function doCover(body, cb) {
   var results = bad.map(function(u){ return {uri: u, ok: false, error: 'path not allowed or file missing'}; });
   var changedRel = [], folders = [];
   dirs.forEach(function(d, i){                                  /* folder.jpg first (fast, no Python) */
-    var target = path.join(d.full, FOLDER_JPG), backup = null;
+    var target = path.join(d.full, d.name), backup = null;
     try {
       var lst = null;
       try { lst = fs.lstatSync(target); } catch (e) { /* none yet */ }
-      if (lst && !lst.isFile()) throw new Error(FOLDER_JPG + ' is a link or folder');
+      if (lst && !lst.isFile()) throw new Error(d.name + ' is a link or folder');
       if (lst) { backup = path.join(bdir, 'folder-' + part + '-' + i + '.jpg'); fs.writeFileSync(backup, fs.readFileSync(target)); }
       writeFolderJpg(target, buf);
-      logEntry({batch: batch, time: new Date().toISOString(), folder: d.rel, cover: {backup: backup}});
-      folders.push({dir: d.rel, ok: true});
+      logEntry({batch: batch, time: new Date().toISOString(), folder: d.rel, file: d.name, cover: {backup: backup}});
+      folders.push({dir: d.rel, file: d.name, ok: true});
     } catch (e) { folders.push({dir: d.rel, ok: false, error: e.message}); }
   });
   if (!body.embed) return finish();
@@ -3095,7 +3133,9 @@ function doCover(body, cb) {
   }, function(rs){ results = results.concat(rs); finish(); });
 
   function finish() {
-    var changed = changedRel.length + folders.filter(function(f){ return f.ok; }).length;
+    var okDirs = folders.filter(function(f){ return f.ok; }).map(function(f){ return f.dir; });
+    var changed = changedRel.length + okDirs.length;
+    coverChanged(okDirs.concat(changedRel.map(relDirOf)));
     var out = {ok: true, batch: changed ? batch : null, items: results, folders: folders};
     if (!changedRel.length) return cb(200, out);
     mpdUpdate(changedRel, function(scanned){ out.scan = scanned; cb(200, out); });
@@ -3130,6 +3170,7 @@ function doCoverStrip(body, cb) {
     });
   }, function(rs){
     results = results.concat(rs);
+    coverChanged(changedRel.map(relDirOf));
     var out = {ok: true, batch: changedRel.length ? batch : null, items: results, saved: saved};
     if (!changedRel.length) return cb(200, out);
     mpdUpdate(changedRel, function(scanned){ out.scan = scanned; cb(200, out); });
@@ -3146,11 +3187,13 @@ function doUndo(body, cb) {
   var results = [], changedRel = [];
 
   folderEntries.forEach(function(e){
-    var dir = path.join(MUSIC_ROOT, e.folder), target = path.join(dir, FOLDER_JPG);
+    var name = typeof e.file === 'string' && /^[^\/\\]+\.(jpe?g|png)$/i.test(e.file) ? e.file : FOLDER_JPG;
+    var dir = path.join(MUSIC_ROOT, e.folder), target = path.join(dir, name);
     try {
       if (e.folder.split('/').indexOf('..') >= 0) throw new Error('path not allowed');
       if (e.cover.backup) writeFolderJpg(target, fs.readFileSync(e.cover.backup)); else fs.unlinkSync(target);
       results.push({folder: e.folder, ok: true, changed: true});
+      coverChanged([e.folder]);
     } catch (err) { results.push({folder: e.folder, ok: false, error: err.message}); }
   });
   mapSeq(coverEntries, function(e, done){
@@ -3169,6 +3212,7 @@ function doUndo(body, cb) {
     });
   }, function(rs){
     results = results.concat(rs);
+    coverChanged(changedRel.map(relDirOf));
     if (!textEntries.length) {
       if (!changedRel.length) return cb(200, {ok: true, batch: null, items: results, undone: body.batch});
       return mpdUpdate(changedRel, function(scanned){ cb(200, {ok: true, batch: null, items: results, scan: scanned, undone: body.batch}); });
@@ -4412,6 +4456,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfmapi') return doLastfmApi(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/history') return doHistory(function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/image')   return doImage(url.parse(req.url, true).query, res);
+  if (req.method === 'GET' && route === '/coverstamps') return send(res, 200, {ok: true, stamps: coverStamps.all(), embedded: embeddedShown()});
   if (req.method === 'GET' && route === '/coverimage') return doCoverImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/coverbestimage') return doCoverBestImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/coversearch') return doCoverSearch(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
