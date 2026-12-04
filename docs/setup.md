@@ -937,7 +937,7 @@ playlists) live in the data folder, TIDAL signs in on its own.
 
 Only with the Mac program, on Windows and with Xplorio4Linux: the settings page (music folders, audio output, backup, update, audio analysis and so on);
 set up by hand, these are set directly in `mpd.conf` and `config.local.js`. Not included: streaming services other than
-TIDAL (Qobuz, HIGHRESAUDIO, Spotify). With Volumio (the default) nothing changes.
+TIDAL, Qobuz and HIGHRESAUDIO (i.e. Spotify). With Volumio (the default) nothing changes.
 
 ### As a Mac program
 **Install:** once in the Terminal, as your normal user (not with `sudo`):
@@ -1000,9 +1000,9 @@ from the new folder; the settings stay. The program is compiled on the Mac itsel
   and the settings (`xplorio.conf`, `config.local.js`, `mpd.conf`, MPD's playlists) to
   `<target folder>/Xplorio-Sicherung/<date>`, with a button or every night at 1 am. Unchanged files are hard links to the
   previous backup, yet each one is complete; the last 7 are kept. Caches (artist photos, radio covers, TIDAL cache,
-  track lists) and sign-ins (`tidal.json`, `lastfm.json`, `keys.json`, `admin.json`) are left out. To restore: quit
+  track lists) and sign-ins (`tidal.json`, `qobuz.json`, `hra.json`, `lastfm.json`, `keys.json`, `admin.json`) are left out. To restore: quit
   Xplorio, copy `daten/` of a backup into the data folder (`TAGS_DATA` in `xplorio.conf`), start Xplorio and sign in to
-  TIDAL and Last.fm again.
+  TIDAL, Qobuz, HIGHRESAUDIO and Last.fm again.
 - **Update Xplorio:** shows the installed version (commit, from `update.json` in the settings folder) and the newest
   commit of the branch on GitHub. "Update now" runs `xplorio-update.sh` (inside the app): downloads the zip, quits
   Xplorio, rebuilds the app and starts it again. The log is in `~/Library/Logs/Xplorio/update.log`; if something fails,
@@ -1062,6 +1062,23 @@ Without Volumio Xplorio also takes over:
   AAC 320) and the number of search hits (10/20/50) on the card. Needs Node 18 or newer and ffmpeg (`brew install
   ffmpeg` or `sudo port install ffmpeg`); without ffmpeg AAC only. Of the login only the refresh token is kept, in `tidal.json` in the data
   folder (readable by the user only); access token, account ID and country stay in memory.
+- **Qobuz:** with your own Qobuz subscription (card “Qobuz”: **Sign in to Qobuz**, then open Qobuz' sign-in page and sign
+  in there; Qobuz sends the browser back to the tag service (`/mpd/qobuz/oauth`), which completes the sign-in. If that
+  page does not load, copy its address from the address bar into the field on the card). No password in Xplorio.
+  Search, artist pages (albums, EPs and singles, appearances, similar artists), album and playlist pages, your own
+  collection and new releases. Qobuz no longer hands out keys of its own: like upmpdcli, qobuz-dl and streamrip, Xplorio
+  takes the app ID, signing secret and OAuth key from Qobuz' web player (play.qobuz.com) and remembers them. Playback:
+  MPD gets addresses of a small redirector on the computer (`127.0.0.1:7781`, `STREAMS_PORT`), which asks Qobuz for the
+  (signed, short-lived) address of the FLAC file only when the track plays and sends MPD there. No ffmpeg, no cache,
+  seeking works right away. Quality (hi-res up to 192 kHz, up to 96 kHz, CD, MP3 320) and search hits on the card. Qobuz'
+  token is kept in `qobuz.json` in the data folder (readable by the user only). MPD's own Qobuz plugin is not needed (it
+  can only play, not search, and is missing from most builds).
+- **HIGHRESAUDIO:** with your own HIGHRESAUDIO subscription (card “HIGHRESAUDIO”: e-mail and password, **Sign in**).
+  Through the same interface as HIGHRESAUDIO's apps, Volumio and upmpdcli. Search (finds albums; HIGHRESAUDIO has no artist
+  pages), album pages, categories, HIGHRESAUDIO's playlists and your own collection (albums, tracks, playlists). Playback
+  through the same redirector (`127.0.0.1:7781`) in original quality. HIGHRESAUDIO ends a session after 30 minutes
+  without use; Xplorio keeps it alive and otherwise signs in again. For that, e-mail and password stay in `hra.json` in
+  the data folder (readable by the user only, not in the backup).
 
 ### On Windows
 Xplorio4Win starts the same as the Mac program on Windows 10 and 11: MPD (`mpd.exe`), tag service and web server, and opens

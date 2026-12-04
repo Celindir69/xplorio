@@ -4,7 +4,7 @@
    complete but only changed files take space. The newest `keep` backups stay. Optionally every night at 01:00 (before
    rsgain at 02:00 and the analysis at 03:00).
    Left out: caches that are loaded again by themselves (artist photos, radio covers, TIDAL cache, track lists) and the
-   sign-ins (TIDAL, Last.fm, the password): they are like passwords and are simply made again after a restore.
+   sign-ins (TIDAL, Qobuz, HIGHRESAUDIO, Last.fm, the password): they are like passwords and are simply made again after a restore.
    Node 8, ES5 only.
    opts: dataDir, settings: [{from (file or folder), as (name in the backup)}], stateFile, now(), log(text), onDone() */
 var fs = require('fs'), path = require('path');
@@ -15,7 +15,7 @@ var KEEP = 7;
 var FOLDER = 'Xplorio-Sicherung';
 var PART = '.unvollstaendig';
 var SKIP = ['tidal-cache', 'artists', 'radio-covers', 'stations', 'library-tracks.json', 'albums.json', 'check-files.json',
-            'tidal.json', 'lastfm.json', 'keys.json', 'admin.json', 'run'];
+            'tidal.json', 'qobuz.json', 'hra.json', 'lastfm.json', 'keys.json', 'admin.json', 'run'];
 
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 function stamp(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()); }

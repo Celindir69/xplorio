@@ -1,6 +1,6 @@
 /* "Settings" page on the Mac (gear menu, only with PLAYER 'mpd'): what the Volumio plugin's settings page does on the player.
    Music folders (links in the music folder), audio output, the audio analysis file (essentia.jsonl: link or upload), Last.fm
-   access, TIDAL (own account, POST /mpd/tidal, tags/tidal/), endless playback (AutoDJ, POST /mpd/autodj, tags/autodj.js) and the interface settings (written to config.local.js, the page loads again after saving).
+   access, TIDAL (own account, POST /mpd/tidal, tags/tidal/), Qobuz and HIGHRESAUDIO (POST /mpd/qobuz, /mpd/hra), endless playback (AutoDJ, POST /mpd/autodj, tags/autodj.js) and the interface settings (written to config.local.js, the page loads again after saving).
    Tag service: GET/POST /mac/settings (tags/macsettings.js), POST /essentia (upload). The folder and file dialog comes from the
    Mac program (message handler "xplorioChoose", tools/mac/Xplorio.swift), otherwise from the tag service (osascript).
    Classic script, shared global scope; see xplorio.html for load order. */
@@ -9,6 +9,7 @@ var msBody = document.getElementById('msBody');
 var msAudio = null, msAudioMsg = '', msAudioBusy = false, msAudioBad = false, msAudioExpert = false;
 var msAdj = null, msAdjMsg = '', msAdjBad = false;
 var msTidal = null, msTidalMsg = '', msTidalBad = false, msTidalWas = null;
+var msSvc = {qobuz: {}, hra: {}};                          /* Qobuz and HIGHRESAUDIO: {st, msg, bad, was} each */
 var msAna = null, msAnaMsg = '', msAnaBad = false, msAnaTimer = null;
 var msRg = null, msRgMsg = '', msRgBad = false, msRgTimer = null;
 var msImpWasRunning = false;
@@ -39,6 +40,7 @@ function openMacSettings(focus) {
   msAdjSend({});
   msTidal = null; msTidalMsg = ''; msTidalBad = false; msTidalWas = null;
   msTidalSend({});
+  ['qobuz', 'hra'].forEach(function(id){ msSvc[id] = {st: null, msg: '', bad: false, was: null}; msSvcSend(id, {}); });
   msAna = null; msAnaMsg = ''; msAnaBad = false;
   msAnaSend({});
   msRg = null; msRgMsg = ''; msRgBad = false;
@@ -306,6 +308,8 @@ function msDraw() {
   grid.appendChild(msListenbrainzCard(d));
   grid.appendChild(msDiscogsCard(d));
   grid.appendChild(msTidalCard());
+  grid.appendChild(msQobuzCard());
+  grid.appendChild(msHraCard());
   grid.appendChild(msAdjCard());
   grid.appendChild(msRotelCard(d));
   grid.appendChild(msMarantzCard(d));
@@ -1091,6 +1095,98 @@ function msTidalCard() {
   }
   if (msTidalMsg) c.appendChild(histEl('div', 'syNote' + (msTidalBad ? ' syWarn' : ''), msTidalMsg));
   return c;
+}
+
+/* ---------- Qobuz and HIGHRESAUDIO with the user's own account (POST /mpd/qobuz, /mpd/hra; tags/qobuz/, tags/hra/):
+   {} = state, {action: login|code|logout}, Qobuz also {format}, {searchLimit}. While the Qobuz sign-in is open the state is
+   asked every 3 s (Qobuz sends the browser back to the tag service, which finishes the sign-in there) ---------- */
+var MS_SVC_ERRORS = {auth: 'mac.err.auth', value: 'mac.err.value', login: 'mac.svcErrLogin', free: 'mac.qobuzFree', keys: 'mac.qobuzKeys'};
+function msSvcSend(id, body, okText) {
+  var seq = msSeq, m = msSvc[id];
+  if (Object.keys(body).length) body.token = msToken();
+  tagPostJson('/mpd/' + id, body).then(function(r){
+    if (seq !== msSeq) return;
+    if (r && (r.ok || r.error === 'node')) {
+      m.st = r; m.bad = false; m.msg = okText ? T(okText) : '';
+      if (r.error && MS_SVC_ERRORS[r.error] && r.error !== 'node') { m.msg = T(MS_SVC_ERRORS[r.error]); m.bad = true; }
+      if (r.error === 'expired') { m.msg = T('mac.qobuzExpired'); m.bad = true; }
+      if (m.was !== null && m.was !== !!r.loggedIn && typeof streamMpdSources === 'function') streamMpdSources();
+      m.was = !!r.loggedIn;
+      if (r.login) setTimeout(function(){ if (seq === msSeq && overlayMacSettings.classList.contains('on')) msSvcSend(id, {}); }, 3000);
+    } else { m.bad = true; m.msg = T(MS_SVC_ERRORS[r && r.error] || 'mac.err.fs'); }
+    if (msData) msRender();
+  }).catch(function(){ if (seq === msSeq) { m.bad = true; m.msg = T('mac.err.fs'); if (msData) msRender(); } });
+}
+/* top of both cards: note, Node missing, signed in as … */
+function msSvcHead(c, id, note) {
+  var a = msSvc[id].st;
+  c.appendChild(histEl('div', 'syNote', T(note)));
+  if (!a) { if (!msSvc[id].msg) c.appendChild(browseNote(T('hist.loading'))); return null; }
+  if (!a.available) { c.appendChild(histEl('div', 'syNote syWarn', T('mac.svcNode'))); return null; }
+  var kv = histEl('div', 'syKv');
+  kv.appendChild(histEl('span', 'syK', T('mac.lfState')));
+  kv.appendChild(histEl('span', 'syV', a.loggedIn ? (a.username ? T('mac.tidalAs', {user: a.username}) : T('mac.tidalIn')) + (a.plan ? ' · ' + a.plan : '') : T('mac.tidalOut')));
+  c.appendChild(kv);
+  return a;
+}
+function msSvcLine(c, label, ctl) {
+  var r = histEl('div', 'msSetRow');
+  r.appendChild(histEl('div', 'msSetLabel', label));
+  r.appendChild(ctl);
+  c.appendChild(r);
+}
+function msSvcLogout(c, id, name) {
+  var row = histEl('div', 'pbRow msAddRow');
+  row.appendChild(msButton(T('mac.tidalLogout'), function(){
+    xpConfirm(T('mac.svcLogoutAsk', {name: name})).then(function(yes){ if (yes) msSvcSend(id, {action: 'logout'}, 'mac.tidalLoggedOut'); });
+  }));
+  c.appendChild(row);
+}
+function msSvcFoot(c, id) { var m = msSvc[id]; if (m.msg) c.appendChild(histEl('div', 'syNote' + (m.bad ? ' syWarn' : ''), m.msg)); return c; }
+function msQobuzCard() {
+  var c = sysCard('Qobuz', 'syWide'), a = msSvcHead(c, 'qobuz', 'mac.qobuzNote');
+  if (!a) return msSvcFoot(c, 'qobuz');
+  if (a.loggedIn) {
+    msSvcLogout(c, 'qobuz', 'Qobuz');
+    msSvcLine(c, T('mac.tidalQuality'), pbChips([[27, T('mac.qobuz192')], [7, T('mac.qobuz96')], [6, T('mac.qobuzCd')], [5, 'MP3 320']],
+      a.format, function(v){ msSvcSend('qobuz', {format: v}, 'mac.tidalSaved'); }));
+    msSvcLine(c, T('mac.tidalHits'), pbChips([[10, '10'], [20, '20'], [50, '50']], a.searchLimit, function(v){ msSvcSend('qobuz', {searchLimit: v}, 'mac.tidalSaved'); }));
+  } else if (a.login) {
+    c.appendChild(histEl('div', 'syNote', T('mac.qobuzStep')));
+    var link = histEl('a', 'sHint listLink pbLink', T('mac.qobuzOpen'));
+    link.href = a.login.url; link.target = '_blank'; link.rel = 'noopener';
+    c.appendChild(link);
+    c.appendChild(histEl('div', 'syNote', T('mac.qobuzWait')));
+    c.appendChild(histEl('div', 'syNote', T('mac.qobuzPaste')));
+    var inp = msInput('', 'http://…/mpd/qobuz/oauth?code=…');
+    var row = histEl('div', 'pbRow msAddRow');
+    row.appendChild(inp);
+    row.appendChild(msButton(T('mac.svcLogin'), function(){ if (inp.value.trim()) msSvcSend('qobuz', {action: 'code', code: inp.value.trim()}); }, 'on'));
+    c.appendChild(row);
+  } else {
+    var r2 = histEl('div', 'pbRow msAddRow');
+    r2.appendChild(msButton(T('mac.qobuzLogin'), function(){
+      msSvcSend('qobuz', {action: 'login', redirect: new URL(TAGS + '/mpd/qobuz/oauth', location.href).href});
+    }, 'on'));
+    c.appendChild(r2);
+  }
+  return msSvcFoot(c, 'qobuz');
+}
+function msHraCard() {
+  var c = sysCard('HIGHRESAUDIO', 'syWide'), a = msSvcHead(c, 'hra', 'mac.hraNote');
+  if (!a) return msSvcFoot(c, 'hra');
+  if (a.loggedIn) msSvcLogout(c, 'hra', 'HIGHRESAUDIO');
+  else {
+    var u = msInput('', T('mac.hraUser'), 'email'), pw = msInput('', T('mac.hraPass'), 'password');
+    msSvcLine(c, T('mac.hraUser'), u);
+    msSvcLine(c, T('mac.hraPass'), pw);
+    var row = histEl('div', 'pbRow msAddRow');
+    row.appendChild(msButton(T('mac.svcLogin'), function(){
+      if (u.value.trim() && pw.value) msSvcSend('hra', {action: 'login', username: u.value.trim(), password: pw.value});
+    }, 'on'));
+    c.appendChild(row);
+  }
+  return msSvcFoot(c, 'hra');
 }
 
 /* ---------- endless playback (AutoDJ): {} = state, {enabled}, {excludes, maxMinutes} ---------- */
