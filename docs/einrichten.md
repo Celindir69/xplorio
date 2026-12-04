@@ -1270,11 +1270,11 @@ Wiedergabe, Warteschlange, Lautstärke, Zufall und Wiederholen laufen dann über
 `/mpd/queue`, `/mpd/cmd`, Änderungen live über `/mpd/events`), die Cover kommen von MPD selbst (Bild im Ordner oder in
 der Datei), der Verlauf zählt mit. Suche, Künstler-, Album-, Genre- und Ordneransichten sowie MPD-Playlisten liefert der
 Tag-Dienst aus MPD (`/mpd/browse`, `/mpd/search`, in der Form von Volumios Antworten). Eigene Listen (Lieblingstitel,
-„Meine Sender“, Smart Playlists) liegen im Datenordner, TIDAL meldet sich selbst an.
+„Meine Sender“, Smart Playlists) liegen im Datenordner, TIDAL, Qobuz und HIGHRESAUDIO melden sich selbst an.
 
 Nur mit dem Mac-Programm, unter Windows und mit Xplorio4Linux: die Einstellungsseite (Musikordner, Audio-Ausgabe, Sicherung, Update, Audioanalyse usw.); von
 Hand eingerichtet stellt man diese Dinge direkt in `mpd.conf` und `config.local.js` ein. Nicht dabei sind
-Streamingdienste außer TIDAL (Qobuz, HIGHRESAUDIO, Spotify). Mit Volumio (Voreinstellung) ändert sich nichts.
+Streamingdienste außer TIDAL, Qobuz und HIGHRESAUDIO (also Spotify). Mit Volumio (Voreinstellung) ändert sich nichts.
 
 ### Als Mac-Programm
 **Installieren:** einmal im Terminal, als normaler Benutzer (nicht mit `sudo`):
@@ -1341,9 +1341,9 @@ Einstellungen bleiben. Das Programm wird auf dem Mac selbst übersetzt (swiftc a
   Prüfergebnissen) und die Einstellungen (`xplorio.conf`, `config.local.js`, `mpd.conf`, MPDs Playlists) nach
   `<Zielordner>/Xplorio-Sicherung/<Datum>`, per Knopf oder jede Nacht um 1 Uhr. Unveränderte Dateien sind harte Links
   auf die vorige Sicherung, jede ist trotzdem vollständig; die letzten 7 bleiben. Nicht gesichert werden Zwischenspeicher
-  (Künstlerfotos, Radio-Cover, TIDAL-Cache, Titellisten) und die Anmeldungen (`tidal.json`, `lastfm.json`, `keys.json`,
-  `admin.json`). Wiederherstellen: Xplorio beenden, `daten/` einer Sicherung in den Datenordner (`TAGS_DATA` in
-  `xplorio.conf`) kopieren, Xplorio starten und bei TIDAL und Last.fm neu anmelden.
+  (Künstlerfotos, Radio-Cover, TIDAL-Cache, Titellisten) und die Anmeldungen (`tidal.json`, `qobuz.json`, `hra.json`,
+  `lastfm.json`, `keys.json`, `admin.json`). Wiederherstellen: Xplorio beenden, `daten/` einer Sicherung in den Datenordner (`TAGS_DATA` in
+  `xplorio.conf`) kopieren, Xplorio starten und bei TIDAL, Qobuz, HIGHRESAUDIO und Last.fm neu anmelden.
 - **Xplorio aktualisieren:** zeigt die installierte Fassung (Commit, aus `update.json` im Einstellungsordner) und den
   neuesten Commit des Zweigs auf GitHub. „Jetzt aktualisieren“ startet `xplorio-update.sh` (liegt in der App): lädt das
   Zip, beendet Xplorio, baut die App neu und startet sie wieder. Das Protokoll steht in
@@ -1407,6 +1407,23 @@ Ohne Volumio übernimmt Xplorio außerdem selbst:
   sobald ein Titel ganz geladen ist. Qualität (Max/Hi-Res, HiFi, AAC 320) und Zahl der Suchtreffer (10/20/50) auf der
   Karte. Braucht Node 18 oder neuer und ffmpeg (`brew install ffmpeg` bzw. `sudo port install ffmpeg`), ohne ffmpeg
   nur AAC. Von der Anmeldung speichert Xplorio nur den Refresh-Token, in `tidal.json` im Datenordner (nur für den Benutzer lesbar); Access-Token, Konto-ID und Land bleiben nur im Speicher.
+- **Qobuz:** mit dem eigenen Qobuz-Abo (Karte „Qobuz“: **Bei Qobuz anmelden**, dann die Anmeldeseite von Qobuz öffnen
+  und dort anmelden; Qobuz schickt den Browser zurück an den Tag-Dienst (`/mpd/qobuz/oauth`), damit ist die Anmeldung
+  fertig. Lädt diese Seite nicht, ihre Adresse aus der Adresszeile in das Feld auf der Karte kopieren). Kein Passwort in
+  Xplorio. Suche, Künstler- (Alben, EPs und Singles, Mitwirkung, ähnliche Künstler), Album- und Playlistseiten, die
+  eigene Sammlung und Neuerscheinungen. Qobuz vergibt keine eigenen Schlüssel mehr: wie upmpdcli, qobuz-dl und streamrip
+  holt Xplorio App-ID, Signatur-Schlüssel und OAuth-Schlüssel aus Qobuz' Web-Player (play.qobuz.com) und merkt sie sich.
+  Abspielen: MPD bekommt Adressen eines kleinen Umleiters auf dem Rechner (`127.0.0.1:7781`, `STREAMS_PORT`), der erst
+  beim Abspielen bei Qobuz die (signierte, kurzlebige) Adresse der FLAC-Datei holt und MPD dorthin schickt. Kein ffmpeg,
+  kein Zwischenspeicher, Spulen geht sofort. Qualität (Hi-Res bis 192 kHz, bis 96 kHz, CD, MP3 320) und Suchtreffer auf
+  der Karte. Gespeichert wird der Token von Qobuz in `qobuz.json` im Datenordner (nur für den Benutzer lesbar). MPDs
+  eigenes Qobuz-Plugin wird nicht gebraucht (es kann nur abspielen, nicht suchen, und fehlt den meisten Builds).
+- **HIGHRESAUDIO:** mit dem eigenen HIGHRESAUDIO-Abo (Karte „HIGHRESAUDIO“: E-Mail und Passwort, **Anmelden**). Über
+  dieselbe Schnittstelle wie die HIGHRESAUDIO-Apps, Volumio und upmpdcli. Suche (findet Alben; Künstlerseiten gibt es
+  bei HIGHRESAUDIO nicht), Albumseiten, Kategorien, Playlists von HIGHRESAUDIO und die eigene Sammlung (Alben, Titel,
+  Playlists). Abspielen über denselben Umleiter (`127.0.0.1:7781`) in Originalqualität. HIGHRESAUDIO beendet eine Sitzung
+  nach 30 Minuten ohne Nutzung; Xplorio hält sie am Leben und meldet sich sonst neu an. Dafür bleiben E-Mail und Passwort
+  in `hra.json` im Datenordner (nur für den Benutzer lesbar, nicht in der Datensicherung).
 
 ### Unter Windows
 Xplorio4Win startet unter Windows 10 und 11 dasselbe wie das Mac-Programm: MPD (`mpd.exe`), Tag-Dienst und Webserver,

@@ -146,10 +146,14 @@ var appCfg = window.APP_CONFIG || {};
 if (appCfg.EFFECTS === 'lite') document.documentElement.classList.add('fxLite');
 var tidalOn = false;                                   /* shorthand for places that concern TIDAL only */
 function streamCap(s) { return s.id.charAt(0).toUpperCase() + s.id.slice(1); }
+/* without Volumio: the services the tag service is signed in to (TIDAL, Qobuz, HIGHRESAUDIO) */
 function streamMpdSources() {
-  fetch(player.base + '/mpd/tidal', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: '{}'})
+  fetch(player.base + '/mpd/streams')
     .then(function(r){ return r.json(); })
-    .then(function(r){ streamConfigure(appCfg, r && r.loggedIn ? [{plugin_name: 'tidal'}] : []); streamsApply(); })
+    .then(function(r){
+      streamConfigure(appCfg, ((r && r.on) || []).map(function(id){ return {plugin_name: id}; }));
+      streamsApply();
+    })
     .catch(function(){});
 }
 function streamsApply() {
@@ -168,7 +172,7 @@ function streamsApply() {
   }
 }
 streamConfigure(appCfg, null);
-if (player.kind === 'mpd') {                           /* no Volumio: TIDAL when the tag service is logged in (tags/tidal/) */
+if (player.kind === 'mpd') {                           /* no Volumio: the services the tag service is signed in to (tags/tidal/, qobuz/, hra/) */
   streamConfigure(appCfg, []);
   if (streamNeedsSources(appCfg)) streamMpdSources();
 } else if (streamNeedsSources(appCfg)) {

@@ -3682,6 +3682,33 @@ function tidalGet() {
   } catch (e) { console.error('TIDAL: ' + e.message); tidal = false; }
   return tidal || null;
 }
+/* Qobuz and HIGHRESAUDIO without Volumio (tags/qobuz/, tags/hra/): the user's own sign-in; MPD gets addresses of a small
+   redirector on 127.0.0.1:7781 (tags/streamkit.js) that sends it on to the service's file. Loaded like TIDAL */
+var STREAM_LIBS = {qobuz: './qobuz/service.js', hra: './hra/service.js'};
+var STREAM_CLASSES = {qobuz: 'QobuzService', hra: 'HraService'};
+var streamSvcs = {}, streamRedirector = null;
+function streamSvcGet(id) {
+  if (streamSvcs[id] !== undefined) return streamSvcs[id] || null;
+  if (!playerIsMpd() || !STREAM_LIBS[id]) return null;
+  streamSvcs[id] = false;
+  if (typeof fetch !== 'function') return null;
+  var log = {info: function(t){ console.error(t); }, warn: function(t){ console.error(t); }, error: function(t){ console.error(t); }};
+  try {
+    if (!streamRedirector) streamRedirector = new (require('./streamkit.js').Redirector)({port: parseInt(process.env.STREAMS_PORT, 10) || 7781, logger: log});
+    var lib = require(STREAM_LIBS[id]);
+    streamSvcs[id] = new lib[STREAM_CLASSES[id]]({dataDir: DATA_DIR, redirector: streamRedirector, logger: log});
+    streamSvcs[id].start();
+  } catch (e) { console.error(id + ': ' + e.message); streamSvcs[id] = false; }
+  return streamSvcs[id] || null;
+}
+/* all services of this kind that are loaded, TIDAL first (the order of the search lists) */
+function streamAll() {
+  var l = [];
+  var t = tidalGet(); if (t) l.push(t);
+  Object.keys(STREAM_LIBS).forEach(function(id){ var s = streamSvcGet(id); if (s) l.push(s); });
+  return l;
+}
+function streamFor(item) { return streamAll().filter(function(s){ return s.handles(item); })[0] || null; }
 /* radio addresses that are playlists (TuneIn from Volumio's favourites, .pls, .m3u): the stream address to MPD */
 var radioresolve = require('./radioresolve.js');
 var radioResolver = new radioresolve.Resolver({log: function(t){ console.error(t); }, file: path.join(DATA_DIR, 'radiostations.json')});
@@ -3691,16 +3718,37 @@ mpdPlayer.expand = function(item, cb){
     radioResolver.remember(String(item.uri), item);      /* plain stream address: MPD plays it as it is, name and logo from here */
     return false;
   }
-  var t = tidalGet();
-  if (!t || !t.handles(item)) return false;
-  t.expand(item).then(function(files){ cb(null, files); }, function(e){ console.error('TIDAL: ' + e.message); cb(e); });
+  var t = streamFor(item);
+  if (!t) return false;
+  t.expand(item).then(function(files){ cb(null, files); }, function(e){ console.error(String(item.uri).split(':')[0] + ': ' + e.message); cb(e); });
   return true;
 };
 mpdPlayer.decorate = function(file, o){
   if (radioResolver.decorate(file, o)) return;
-  var t = tidal || null; if (t && /^http:/.test(file)) t.decorate(file, o);
+  if (!/^http:/.test(file)) return;
+  var l = [tidal || null].concat(Object.keys(streamSvcs).map(function(k){ return streamSvcs[k] || null; }));
+  l.some(function(t){ return t && t.decorate(file, o); });
 };
-setTimeout(tidalGet, 3000).unref();
+setTimeout(streamAll, 3000).unref();
+/* POST body of a service's sign-in and settings -> cb(body) or an error answer already sent */
+function streamBody(req, res, cb) {
+  var td = '';
+  req.setEncoding('utf8');
+  req.on('data', function(d){ td += d; if (td.length > MAX_BODY) req.destroy(); });
+  req.on('end', function(){
+    var b;
+    try { b = JSON.parse(td || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
+    cb(fromWhere(b, req));
+  });
+}
+function oauthPage(res, ok) {
+  res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+  res.end('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Xplorio · Qobuz</title>' +
+    '<body style="font:17px -apple-system,system-ui,sans-serif;background:#111;color:#eee;padding:3em 1.5em;text-align:center">' +
+    (ok ? '<h2>Qobuz ✓</h2><p>Angemeldet. Du kannst dieses Fenster schließen und zu Xplorio zurückkehren.</p><p style="opacity:.6">Signed in. You can close this window and return to Xplorio.</p>'
+        : '<h2>Qobuz</h2><p>Die Anmeldung hat nicht geklappt. Starte sie in Xplorio unter Einstellungen noch einmal.</p><p style="opacity:.6">Sign-in failed. Please start it again in Xplorio\'s settings.</p>') +
+    '</body>');
+}
 function doMpd(req, res, route) {
   if (!playerIsMpd()) return send(res, 404, {ok: false, error: 'player is volumio'});
   function reply(e, o) { send(res, e ? 502 : 200, e ? {ok: false, error: 'mpd', detail: e.message} : o); }
@@ -3716,6 +3764,12 @@ function doMpd(req, res, route) {
       if (!tb) return send(res, 404, {ok: false, error: 'tidal'});
       return tb.browse(bu).then(function(j){ reply(null, j); }, function(e){ reply(e); });
     }
+    var sm = /^(qobuz|hra)(:\/\/|$)/.exec(bu);
+    if (sm) {
+      var sb = streamSvcGet(sm[1]);
+      if (!sb) return send(res, 404, {ok: false, error: sm[1]});
+      return sb.browse(bu).then(function(j){ reply(null, j); }, function(e){ reply(e); });
+    }
     return mpdlibrary.browse(mpdPlayer.mpd, bu, reply);
   }
   if (req.method === 'GET' && route === '/mpd/radiosearch') {
@@ -3724,15 +3778,41 @@ function doMpd(req, res, route) {
   if (req.method === 'GET' && route === '/mpd/search') {
     var sq = String(query.query || '');
     return mpdlibrary.search(mpdPlayer.mpd, sq, function(e, r){
-      var ts = tidalGet();
-      if (e || !ts || !ts.loggedIn()) return reply(e, r);
-      var late = false, wait = setTimeout(function(){ late = true; reply(null, r); }, 10000);   /* TIDAL slow: own hits only */
-      ts.search(sq).then(function(lists){
-        if (late) return;
-        clearTimeout(wait);
-        r.navigation.lists = r.navigation.lists.concat(lists || []);
+      var on = streamAll().filter(function(s){ return s.loggedIn(); });
+      if (e || !on.length) return reply(e, r);
+      /* all services at once; one that is slow (10 s) or fails is left out, the others and the own hits come */
+      var got = on.map(function(){ return null; }), left = on.length, done = false;
+      function finish() {
+        if (done) return;
+        done = true; clearTimeout(wait);
+        got.forEach(function(lists){ if (lists) r.navigation.lists = r.navigation.lists.concat(lists); });
         reply(null, r);
-      }, function(e2){ if (late) return; clearTimeout(wait); console.error('TIDAL search: ' + e2.message); reply(null, r); });
+      }
+      var wait = setTimeout(finish, 10000);
+      on.forEach(function(s, i){
+        s.search(sq).then(function(lists){ got[i] = lists || []; }, function(e2){ console.error('search ' + (s.constructor && s.constructor.name) + ': ' + e2.message); })
+          .then(function(){ if (--left === 0) finish(); });
+      });
+    });
+  }
+  if (req.method === 'GET' && route === '/mpd/streams') {     /* which services are signed in (web/js/core.js) */
+    return send(res, 200, {ok: true, on: ['tidal'].concat(Object.keys(STREAM_LIBS)).filter(function(id){
+      var s = id === 'tidal' ? tidalGet() : streamSvcGet(id); return s && s.loggedIn();
+    })});
+  }
+  if (req.method === 'GET' && route === '/mpd/qobuz/oauth') {  /* Qobuz sends the browser back here after the sign-in */
+    var qo = streamSvcGet('qobuz');
+    if (!qo) return oauthPage(res, false);
+    return qo.oauthCallback(query).then(function(ok){ oauthPage(res, ok); }, function(){ oauthPage(res, false); });
+  }
+  if (req.method === 'POST' && (route === '/mpd/qobuz' || route === '/mpd/hra')) {
+    return streamBody(req, res, function(sbody){
+      var ss = streamSvcGet(route.slice(5));
+      if (!ss) return send(res, 200, {ok: false, available: false, error: 'node'});
+      var changes = sbody.action || sbody.format !== undefined || sbody.searchLimit !== undefined;
+      if (changes && authFail(sbody)) return send(res, 200, {ok: false, error: authFail(sbody)});   /* password like the settings */
+      delete sbody.token;
+      ss.handle(sbody).then(function(o){ send(res, 200, o); }, function(e){ console.error(route.slice(5) + ': ' + e.message); send(res, 200, {ok: false, error: 'login'}); });
     });
   }
   if (req.method === 'POST' && route === '/mpd/tidal') {
