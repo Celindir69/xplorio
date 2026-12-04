@@ -7,13 +7,13 @@
 Xplorio is a custom web interface for the music player MPD, running directly in the browser without a build step.
 
 **Origin:** Xplorio was first developed as a plugin for Volumio, built for a Musical Fidelity MX-Stream (Volumio 2,
-Raspberry Pi CM3). It has since grown into a standalone frontend for MPD that runs without Volumio on the Mac and on Windows:
+Raspberry Pi CM3). It has since grown into a standalone frontend for MPD that runs without Volumio on the Mac, on Windows and on Linux:
 - **Xplorio4Mac:** a Mac program of its own with a settings page, installed by a script ([As a Mac program](docs/setup.md#as-a-mac-program)).
-- **Xplorio4Win:** for Windows 10 and 11, still being tested ([On Windows](docs/setup.md#on-windows-test-phase)).
+- **Xplorio4Win:** for Windows 10 and 11 ([On Windows](docs/setup.md#on-windows)).
 - **Volumio plugin:** still available, tested on Volumio 2 and 4 (for differences, see [Setup](docs/setup.md#volumio-2));
   it probably runs on Volumio 3 as well, but this has not been tested.
-- **Xplorio4Linux:** for Linux without Volumio (Raspberry Pi too), one install script via `wget`, still being tested
-  ([On Linux](docs/setup.md#on-linux-test-phase)).
+- **Xplorio4Linux:** for Linux without Volumio (Raspberry Pi too), one install script via `wget`
+  ([On Linux](docs/setup.md#on-linux)).
 
 In addition to the files that run on the player, the repository only contains tests (`tests/`) and the setup documentation.
 
@@ -164,7 +164,7 @@ progress of the mood tags.
 | `tools/tidal-watchdog.sh`, `tools/tidal-reconnect.js` | optional, not part of the plugin: restarts Volumio or reconnects TIDAL if the TIDAL plugin hangs (only tested on Volumio 2) | `/data/xplorio/tools/` |
 | `tools/essentia/` | optional audio analysis on a Mac or Windows PC; results are uploaded to the Tag Service | not on the player |
 | `tools/mac/` | Xplorio4Mac: install script (installs MPD, mpc, Node.js with Homebrew or MacPorts), builds Xplorio.app (window, services, audio devices, update), see [As a Mac program](docs/setup.md#as-a-mac-program) | on the Mac |
-| `tools/win/` | Xplorio4Win (test phase): start script for mpd.exe, tag service and web server, desktop shortcut, see [On Windows](docs/setup.md#on-windows-test-phase) | on the Windows PC |
+| `tools/win/` | Xplorio4Win: start script for mpd.exe, tag service and web server, desktop shortcut, see [On Windows](docs/setup.md#on-windows) | on the Windows PC |
 
 Requirements: Volumio 2 (Node 8, Python 2.7, `mpc`) or Volumio 4 (Node and Python 3 are included). Install from Volumio's plugin
 store or with `sudo xplorio-deploy`, see [docs/setup.md](docs/setup.md#installing).

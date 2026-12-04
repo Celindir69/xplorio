@@ -3,8 +3,8 @@
 Xplorio was first developed as a plugin for Volumio and has since become a standalone frontend for MPD. There are four
 ways to run it:
 - **Mac:** as a program of its own, Xplorio4Mac, set up by an install script ([As a Mac program](#as-a-mac-program)).
-- **Windows 10 and 11:** Xplorio4Win, still being tested ([On Windows](#on-windows-test-phase)).
-- **Linux:** Xplorio4Linux, an install script, still being tested ([On Linux](#on-linux-test-phase)).
+- **Windows 10 and 11:** Xplorio4Win ([On Windows](#on-windows)).
+- **Linux:** Xplorio4Linux, an install script ([On Linux](#on-linux)).
 - **Volumio:** as a plugin, described below.
 
 Linux without Volumio can also be set up by hand ([Without Volumio: MPD only](#without-volumio-mpd-only)). Most sections
@@ -918,7 +918,7 @@ there it is installed and updated with [`xplorio-deploy`](#installing). Differen
 ## Without Volumio: MPD only
 Xplorio can drive MPD on its own instead of Volumio. For the Mac there is a ready-made program
 ([As a Mac program](#as-a-mac-program), the recommended way): it starts everything itself and has a settings page.
-For Windows there is a start script, still in the test phase ([On Windows](#on-windows-test-phase)).
+For Windows there is a ready-made start script ([On Windows](#on-windows)).
 This section describes the mode underneath, for your own systems set up by hand, such as a Linux computer or Raspberry Pi
 with MPD and without Volumio, or for development.
 
@@ -1063,9 +1063,9 @@ Without Volumio Xplorio also takes over:
   ffmpeg` or `sudo port install ffmpeg`); without ffmpeg AAC only. Of the login only the refresh token is kept, in `tidal.json` in the data
   folder (readable by the user only); access token, account ID and country stay in memory.
 
-### On Windows (test phase)
+### On Windows
 Xplorio4Win starts the same as the Mac program on Windows 10 and 11: MPD (`mpd.exe`), tag service and web server, and opens
-Xplorio in the browser. Tested so far on Windows 11 (ARM) in a virtual machine.
+Xplorio in the browser. Tested on Windows 10 and 11 x86 on a MacBook Air (Boot Camp) and on Windows 11 (ARM) in a virtual machine.
 
 **Set up once:**
 1. Install **Node.js** (LTS) from [nodejs.org](https://nodejs.org).
@@ -1123,10 +1123,10 @@ there is no Essentia for Windows, but the Linux one runs in WSL. Install it once
 “Analyse on this PC (through WSL)” then starts, stops and schedules it like on the Mac (other Python: `XPLORIO_WSL_PYTHON`;
 the music must be on a drive with a letter; a mapped network drive such as `Z:` is mounted in WSL by Xplorio itself before the run, shares without a letter do not work). On the System page MPD, tag service, web server and the amplifier bridge can be restarted as on the Mac. When a USB DAC is switched off and on again, Xplorio opens its output again by itself (Windows audio devices checked every 5 s with `reg query`).
 
-### On Linux (test phase)
+### On Linux
 Xplorio4Linux runs on a Linux computer without Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE), also
-on a Raspberry Pi without a screen, with the same settings page and update as the Mac program and Xplorio4Win. So far
-only tried in a test environment (Ubuntu 24.04).
+on a Raspberry Pi without a screen, with the same settings page and update as the Mac program and Xplorio4Win. Tested
+on Ubuntu 24.04 (in a virtual machine).
 
 **Install:** once in a terminal, as your normal user (not with `sudo`):
 

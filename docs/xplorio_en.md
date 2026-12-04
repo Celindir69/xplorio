@@ -106,8 +106,8 @@ lyrics. Light or dark, in English or German. And if you use Volumio, its familia
 ## Try it
 
 Xplorio is free and open source. It started as a plugin for Volumio, developed on a Musical Fidelity MX-Stream, and
-has since grown into a standalone frontend for MPD: a program of its own for the Mac (Xplorio4Mac) and, still being
-tested, for Windows (Xplorio4Win). The Volumio plugin is still available. How to get it onto your player or computer is described in the [setup guide](setup.md).
+has since grown into a standalone frontend for MPD: a program of its own for the Mac (Xplorio4Mac), for Windows
+(Xplorio4Win) and for Linux (Xplorio4Linux). The Volumio plugin is still available. How to get it onto your player or computer is described in the [setup guide](setup.md).
 
 **Your collection is waiting. Start exploring.**
 

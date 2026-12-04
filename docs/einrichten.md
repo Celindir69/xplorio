@@ -3,8 +3,8 @@
 Xplorio wurde ursprünglich als Plugin für Volumio entwickelt und ist inzwischen ein eigenständiges Frontend für MPD.
 Es gibt vier Wege:
 - **Mac:** als eigenes Programm, Xplorio4Mac, eingerichtet von einem Installationsskript ([Als Mac-Programm](#als-mac-programm)).
-- **Windows 10 und 11:** Xplorio4Win, noch in der Testphase ([Unter Windows](#unter-windows-testphase)).
-- **Linux:** Xplorio4Linux, ein Installationsskript, noch in der Testphase ([Unter Linux](#unter-linux-testphase)).
+- **Windows 10 und 11:** Xplorio4Win ([Unter Windows](#unter-windows)).
+- **Linux:** Xplorio4Linux, ein Installationsskript ([Unter Linux](#unter-linux)).
 - **Volumio:** als Plugin, wie im Folgenden beschrieben.
 
 Linux ohne Volumio lässt sich auch von Hand einrichten ([Ohne Volumio: nur MPD](#ohne-volumio-nur-mpd)). Die meisten
@@ -1255,7 +1255,7 @@ ebenfalls; installiert und aktualisiert wird es dort mit [`xplorio-deploy`](#ins
 ## Ohne Volumio: nur MPD
 Xplorio kann statt Volumio auch einen MPD allein steuern. Für den Mac gibt es dafür ein fertiges Programm
 ([Als Mac-Programm](#als-mac-programm), der empfohlene Weg): es startet alles selbst und bringt eine Einstellungsseite mit.
-Für Windows gibt es ein Startskript, noch in der Testphase ([Unter Windows](#unter-windows-testphase)).
+Für Windows gibt es ein fertiges Startskript ([Unter Windows](#unter-windows)).
 Dieser Abschnitt beschreibt den Betriebsmodus darunter, für eigene Systeme, die man von Hand einrichtet, etwa einen
 Linux-Rechner oder Raspberry Pi mit MPD ohne Volumio, oder zum Entwickeln.
 
@@ -1408,9 +1408,9 @@ Ohne Volumio übernimmt Xplorio außerdem selbst:
   Karte. Braucht Node 18 oder neuer und ffmpeg (`brew install ffmpeg` bzw. `sudo port install ffmpeg`), ohne ffmpeg
   nur AAC. Von der Anmeldung speichert Xplorio nur den Refresh-Token, in `tidal.json` im Datenordner (nur für den Benutzer lesbar); Access-Token, Konto-ID und Land bleiben nur im Speicher.
 
-### Unter Windows (Testphase)
+### Unter Windows
 Xplorio4Win startet unter Windows 10 und 11 dasselbe wie das Mac-Programm: MPD (`mpd.exe`), Tag-Dienst und Webserver,
-und öffnet Xplorio im Browser. Getestet bisher in Windows 10 und 11 x86 auf Macbook Air (BootCamp) und Windows 11 (ARM) in einer virtuellen Maschine.
+und öffnet Xplorio im Browser. Getestet in Windows 10 und 11 x86 auf Macbook Air (BootCamp) und Windows 11 (ARM) in einer virtuellen Maschine.
 
 **Einmal einrichten:**
 1. **Node.js** (LTS) von [nodejs.org](https://nodejs.org) installieren.
@@ -1472,10 +1472,10 @@ speichern. Die Audio-Analyse läuft über WSL (siehe
 Verstärker-Bridge neu starten wie auf dem Mac. Wird ein USB-DAC aus- und wieder eingeschaltet, öffnet Xplorio seinen
 Ausgang von selbst wieder (Abfrage der Windows-Audiogeräte alle 5 s mit `reg query`).
 
-### Unter Linux (Testphase)
+### Unter Linux
 Xplorio4Linux läuft auf einem Linux-Rechner ohne Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE),
 auch auf einem Raspberry Pi ohne Bildschirm. Es bringt dieselbe Einstellungsseite und dieselbe Aktualisierung mit wie
-das Mac-Programm und Xplorio4Win. Erprobt bisher nur in einer Testumgebung (Ubuntu 24.04).
+das Mac-Programm und Xplorio4Win. Getestet unter Ubuntu 24.04 (in einer virtuellen Maschine).
 
 **Installieren:** einmal im Terminal, als normaler Benutzer (nicht mit `sudo`):
 
