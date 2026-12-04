@@ -327,6 +327,7 @@ function tracksRowTools(row, x, list, onRemove, onPlay) {
   row.appendChild(del);
   row.style.cursor = 'pointer';
   row.addEventListener('click', function(){ (onPlay || tracksPlay)(list.slice(list.indexOf(x))); });
+  if (typeof plHold === 'function') plHold(row, {uri: 'music-library/' + x.f, service: 'mpd', title: x.ti || '', artist: x.ar || '', album: x.al || ''});
 }
 /* thumbs (rating.js) before the pen; alive() false: list redrawn in the meantime */
 function tracksRateRows(list, rows, alive) {

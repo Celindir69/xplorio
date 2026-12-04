@@ -18,6 +18,10 @@ function fakeMpd() {
       }
       if ((x = /^playlistadd "(.*)" "(.*)"$/.exec(c))) { (pls[x[1]] = pls[x[1]] || []).push(x[2]); return []; }
       if ((x = /^playlistdelete "(.*)" (\d+)$/.exec(c))) { pls[x[1]].splice(+x[2], 1); return []; }
+      if (c === 'listplaylists') return Object.keys(pls).map(function(k){ return 'playlist: ' + k; });
+      if ((x = /^playlistclear "(.*)"$/.exec(c))) { pls[x[1]] = []; return []; }
+      if ((x = /^rm "(.*)"$/.exec(c))) { if (!pls[x[1]]) err = new Error('No such playlist'); delete pls[x[1]]; return []; }
+      if ((x = /^rename "(.*)" "(.*)"$/.exec(c))) { pls[x[2]] = pls[x[1]]; delete pls[x[1]]; return []; }
       return [];
     });
     setImmediate(function(){ cb(err, res); });
@@ -62,4 +66,55 @@ ta('radio stations: add (http only, no duplicates), list as web radio, remove', 
   l.radioRemove('http://swr3/live');
   assert.deepStrictEqual(items(l.radio()), []);
   done();
+});
+
+ta('classic playlists: names, create, add (other playlists too), smart ones untouched, remove, rename, delete', function(done){
+  var mpd = fakeMpd(), l = new ml.Lists({mpd: mpd, radioFile: '/nonexistent/x.json', isSmart: function(n){ return n === 'Rock 80er'; }});
+  ['', ' ', 'a/b', 'a\\b', 'x:y', 'what?', '.hidden', ml.FAV, new Array(122).join('x')].forEach(function(bad){ assert.strictEqual(ml.plName(bad), '', bad); });
+  assert.strictEqual(ml.plName('  Sommer   2026 '), 'Sommer 2026');
+  function api(b) { return new Promise(function(res){ assert.ok(l.plApi(b, res)); }); }
+  assert.strictEqual(l.plApi({action: 'play'}, function(){}), false);
+  mpd.pls['Rock 80er'] = ['X/1.flac']; mpd.pls[ml.FAV] = ['X/2.flac'];
+  api({action: 'plCreate', name: 'Leer'}).then(function(r){
+    assert.ok(r.ok);
+    assert.deepStrictEqual(mpd.pls.Leer, []);
+    return api({action: 'plCreate', name: 'Leer'});
+  }).then(function(r){
+    assert.strictEqual(r.error, 'exists');
+    return api({action: 'plAdd', name: 'Mix', items: [{uri: 'music-library/A/1.flac', service: 'mpd', type: 'song'},
+                                                      {uri: 'mnt/A/2.flac', service: 'mpd', type: 'song'}]});
+  }).then(function(r){
+    assert.deepStrictEqual(r, {ok: true, name: 'Mix', added: 2, skipped: 0});
+    assert.deepStrictEqual(mpd.pls.Mix, ['A/1.flac', 'A/2.flac']);
+    return api({action: 'plAdd', name: 'Mix', items: [{uri: 'playlists/Rock 80er', service: 'mpd'}]});
+  }).then(function(r){
+    assert.strictEqual(r.added, 1);
+    assert.deepStrictEqual(mpd.pls.Mix, ['A/1.flac', 'A/2.flac', 'X/1.flac']);
+    return api({action: 'plAdd', name: 'Rock 80er', items: [{uri: 'music-library/A/1.flac', service: 'mpd', type: 'song'}]});
+  }).then(function(r){
+    assert.strictEqual(r.error, 'smart');
+    return api({action: 'plList'});
+  }).then(function(r){
+    assert.deepStrictEqual(r.lists, [{name: 'Leer', smart: false}, {name: 'Mix', smart: false}, {name: 'Rock 80er', smart: true}]);
+    return api({action: 'plRemove', name: 'Mix', pos: 0, uri: 'music-library/A/2.flac'});   /* moved meanwhile: by the file */
+  }).then(function(r){
+    assert.ok(r.ok);
+    assert.deepStrictEqual(mpd.pls.Mix, ['A/1.flac', 'X/1.flac']);
+    return api({action: 'plRemove', name: 'Mix', pos: 0, uri: 'music-library/A/9.flac'});
+  }).then(function(r){
+    assert.strictEqual(r.error, 'gone');
+    return api({action: 'plRename', name: 'Mix', to: 'Leer'});
+  }).then(function(r){
+    assert.strictEqual(r.error, 'exists');
+    return api({action: 'plRename', name: 'Mix', to: 'Sommer'});
+  }).then(function(r){
+    assert.ok(r.ok && mpd.pls.Sommer && !mpd.pls.Mix);
+    return api({action: 'plDelete', name: 'Rock 80er'});
+  }).then(function(r){
+    assert.strictEqual(r.error, 'smart');
+    return api({action: 'plDelete', name: 'Sommer'});
+  }).then(function(r){
+    assert.ok(r.ok && !mpd.pls.Sommer);
+    done();
+  }).catch(function(e){ console.error(e); process.exit(1); });
 });

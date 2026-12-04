@@ -174,7 +174,13 @@ function playRow(label, sub, onPlay, extras) {
   lbl.appendChild(t1); lbl.appendChild(t2);
   head.appendChild(lbl);
   head.sub = t2;
-  (extras || []).forEach(function(x){ if (x) head.appendChild(x); });
+  (extras || []).forEach(function(x){
+    if (!x) return;
+    /* without Volumio: "to playlist" before "add to queue", with the same tracks (playlists.js) */
+    var pl = x._plItems && typeof playlistAddButton === 'function' ? playlistAddButton(x._plItems, x._plN) : null;
+    if (pl) head.appendChild(pl);
+    head.appendChild(x);
+  });
   head.addEventListener('click', onPlay);
   return head;
 }
@@ -194,6 +200,7 @@ function queueAddButton(items, n) {
     player.add(list);
     showToast(n ? T('mix.added', {n: n}) : T('queue.added'));
   });
+  b._plItems = items; b._plN = n;                           /* for "to playlist" next to it (playRow) */
   return b;
 }
 /* note above the track list (below the line of tabs or the play row), so it is visible even with long lists */
@@ -232,6 +239,7 @@ function browseTrackRow(t, e, showAlbum) {
     browsePlay({uri:t.uri, service:t.service || 'mpd', type:'song',
                 title:t.title || t.name || '', artist:t.artist || e.artist || '', album:t.album || ''});
   });
+  if (typeof plHold === 'function') plHold(row, {uri:t.uri, service:t.service || 'mpd', title:t.title || t.name || '', artist:t.artist || e.artist || '', album:t.album || ''});
   return row;
 }
 
@@ -568,6 +576,7 @@ function browseAlbum(e, seq) {
       row.addEventListener('click', function(){            /* album from this track on (as with playlists) */
         playlistPlay({uri:e.uri, name:e.album, service:info.service || e.service || 'mpd', type:'folder'}, tracks, i);
       });
+      if (typeof plHold === 'function') plHold(row, {uri:t.uri, service:t.service || info.service || e.service || 'mpd', title:t.title || t.name || '', artist:t.artist || who, album:t.album || e.album});
       pane.appendChild(row);
       rows.push(row);
     });
@@ -791,15 +800,21 @@ function browsePlaylist(e, seq) {
     if (seq !== browseSeq) return;
     var tracks = browseItems(j).filter(function(it){ return it.uri && !/^folder/.test(it.type || ''); });
     while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);
-    if (!tracks.length) { browseBody.appendChild(browseNote(T('browse.playlistEmpty'))); return; }
+    var alive = function(){ return seq === browseSeq; }, rows = [];
+    if (!tracks.length) {
+      browseBody.appendChild(browseNote(T('browse.playlistEmpty')));
+      if (typeof plEditTools === 'function') plEditTools(e, [], [], null, alive);   /* own playlist: rename, delete */
+      return;
+    }
 
     var tile = document.createElement('div');        /* tile made of artist photos, as in the playlist list */
     plTileDraw(tile, plTileArtists(tracks));
     if (tile.firstChild) { tile.id = 'browsePlTile'; browseBody.appendChild(tile); }
 
-    browseBody.appendChild(playRow(T('browse.playPlaylist'), playRowSub(tracks, function(t){ return t.duration; }),
+    var play = playRow(T('browse.playPlaylist'), playRowSub(tracks, function(t){ return t.duration; }),
       function(){ playlistPlay(e, tracks, 0); },
-      [queueAddButton(tracks.map(function(t){ return {uri:t.uri, service:t.service || 'mpd', type:'song', title:t.title || t.name || '', artist:t.artist || '', album:t.album || ''}; }), tracks.length)]));
+      [queueAddButton(tracks.map(function(t){ return {uri:t.uri, service:t.service || 'mpd', type:'song', title:t.title || t.name || '', artist:t.artist || '', album:t.album || ''}; }), tracks.length)]);
+    browseBody.appendChild(play);
     browseBody.appendChild(listHint(T('browse.hintPlaylist')));
 
     tracks.forEach(function(t, i){
@@ -823,8 +838,11 @@ function browsePlaylist(e, seq) {
       var pen = tagTrackButton(t);
       if (pen) row.appendChild(pen);
       row.addEventListener('click', function(){ playlistPlay(e, tracks, i); });
+      if (typeof plHold === 'function') plHold(row, {uri:t.uri, service:t.service || 'mpd', title:t.title || t.name || '', artist:t.artist || '', album:t.album || ''});
       browseBody.appendChild(row);
+      rows.push(row);
     });
+    if (typeof plEditTools === 'function') plEditTools(e, tracks, rows, play, alive);   /* own playlist: rename, delete, ✕ per track */
   }).catch(function(){
     if (seq !== browseSeq) return;
     while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);

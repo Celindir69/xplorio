@@ -1,9 +1,13 @@
 /* Own lists without Volumio (PLAYER 'mpd'): favourite tracks ("thumbs up") as an MPD playlist, favourite radio
-   stations as a file (MPD playlists keep no names or logos). Answers in the shape of Volumio's browse, so the
-   interface shows them as before. Node 8, ES5 only.
-   Favourites: playlist FAV (hidden in the playlist list by mpdlibrary.js). Stations: [{title, uri, albumart}]. */
+   stations as a file (MPD playlists keep no names or logos), classic playlists (MPD's stored playlists: create,
+   add tracks, take a track out, rename, delete). Answers in the shape of Volumio's browse, so the interface shows
+   them as before. Node 8, ES5 only.
+   Favourites: playlist FAV (hidden in the playlist list by mpdlibrary.js). Stations: [{title, uri, albumart}].
+   Smart playlists (smartlists.js) are MPD playlists too, but rewritten by their rules: opts.isSmart(name) keeps them
+   out of the hand-made editing. */
 var fs = require('fs');
 var path = require('path');
+var mpdplayer = require('./mpdplayer.js');
 
 var FAV = 'Xplorio Favoriten';
 var RADIO_MAX = 500;
@@ -19,7 +23,7 @@ function lines2songs(lines) {
   return out;
 }
 
-/* opts: mpd(cmds, cb), radioFile */
+/* opts: mpd(cmds, cb), radioFile, isSmart(name) (optional) */
 function Lists(opts) { this.o = opts; }
 
 /* ---------- favourite tracks ---------- */
@@ -84,4 +88,136 @@ Lists.prototype.radioRemove = function(uri) {
   return {ok: true};
 };
 
-module.exports = {Lists: Lists, FAV: FAV};
+/* ---------- classic playlists ---------- */
+var NAME_MAX = 120, PL_MAX = 10000, CHUNK = 500;
+/* a name MPD stores as "<name>.m3u": no characters a file name on Windows cannot have, no line breaks or leading dot;
+   not the favourites */
+function plName(n) {
+  n = String(n === undefined || n === null ? '' : n).replace(/\s+/g, ' ').replace(/^ | $/g, '');
+  if (!n || n.length > NAME_MAX || /[\/\\:*?"<>|\x00-\x1f]/.test(n) || n.charAt(0) === '.' || n === FAV) return '';
+  return n;
+}
+Lists.prototype.smart = function(name) { return !!(this.o.isSmart && this.o.isSmart(name)); };
+/* commands one chunk after another (a long artist would make one huge command list) */
+Lists.prototype.runChunks = function(cmds, cb) {
+  var self = this, i = 0;
+  (function next(){
+    if (i >= cmds.length) return cb(null);
+    var part = cmds.slice(i, i + CHUNK);
+    i += CHUNK;
+    self.o.mpd(part, function(e){ if (e) return cb(e); next(); });
+  })();
+};
+/* own playlists (without favourites), names sorted, smart ones marked -> cb(err, [{name, smart}]) */
+Lists.prototype.plList = function(cb) {
+  var self = this;
+  this.o.mpd(['listplaylists'], function(err, lists){
+    if (err) return cb(err);
+    var names = (lists[0] || []).filter(function(l){ return l.indexOf('playlist: ') === 0; }).map(function(l){ return l.slice(10); })
+      .filter(function(n){ return n !== FAV; })
+      .sort(function(a, b){ return a.localeCompare(b, undefined, {sensitivity: 'base', numeric: true}); });
+    cb(null, names.map(function(n){ return {name: n, smart: self.smart(n)}; }));
+  });
+};
+Lists.prototype.plExists = function(name, cb) {
+  this.plList(function(err, l){ cb(err, !err && l.some(function(x){ return x.name === name; })); });
+};
+/* empty playlist -> cb(null, {ok}) or {ok: false, error: name|exists} */
+Lists.prototype.plCreate = function(name, cb) {
+  var self = this, n = plName(name);
+  if (!n) return cb(null, {ok: false, error: 'name'});
+  this.plExists(n, function(err, have){
+    if (err) return cb(err);
+    if (have) return cb(null, {ok: false, error: 'exists'});
+    /* MPD has no "create": one entry added (an address needs no database) and taken out again */
+    self.o.mpd(['playlistadd ' + quote(n) + ' "http://localhost/"', 'playlistclear ' + quote(n)], function(e){ cb(e, e ? null : {ok: true, name: n}); });
+  });
+};
+/* Xplorio items (songs, albums, artists, genres, other playlists, as for the queue) appended; a new name creates the
+   playlist. Streaming services' tracks are skipped (their addresses do not last). -> {ok, name, added, skipped} */
+Lists.prototype.plAdd = function(name, items, cb) {
+  var self = this, n = plName(name);
+  if (!n) return cb(null, {ok: false, error: 'name'});
+  if (this.smart(n)) return cb(null, {ok: false, error: 'smart'});
+  if (!Array.isArray(items) || !items.length) return cb(null, {ok: false, error: 'items'});
+  mpdplayer.addCommands(this.o.mpd, items, function(err, adds, skipped){
+    var files = [], loads = [];
+    adds.forEach(function(c){
+      var m = /^(add|load) "((?:[^"\\]|\\.)*)"$/.exec(c);
+      if (!m) return;
+      var v = m[2].replace(/\\(.)/g, '$1');
+      if (m[1] === 'add') files.push(v); else loads.push(v);
+    });
+    (function nextLoad(){                                  /* another playlist: its tracks */
+      if (!loads.length) return write();
+      self.o.mpd(['listplaylist ' + quote(loads.shift())], function(e, l){
+        if (e) skipped++;
+        else (l[0] || []).forEach(function(x){ if (x.indexOf('file: ') === 0) files.push(x.slice(6)); });
+        nextLoad();
+      });
+    })();
+    function write() {
+      if (!files.length) return cb(null, {ok: false, error: 'nothing', skipped: skipped});
+      self.o.mpd(['listplaylist ' + quote(n)], function(e, l){
+        var have = e ? 0 : (l[0] || []).filter(function(x){ return x.indexOf('file: ') === 0; }).length;
+        if (have + files.length > PL_MAX) return cb(null, {ok: false, error: 'full'});
+        self.runChunks(files.map(function(f){ return 'playlistadd ' + quote(n) + ' ' + quote(f); }), function(e2){
+          if (e2) return cb(e2);
+          self.o.mpd(['listplaylist ' + quote(n)], function(e3, l3){   /* a folder counts with all its tracks */
+            var now = e3 ? have + files.length : (l3[0] || []).filter(function(x){ return x.indexOf('file: ') === 0; }).length;
+            cb(null, {ok: true, name: n, added: now - have, skipped: skipped});
+          });
+        });
+      });
+    }
+  });
+};
+/* one track out: its position and file (the file guards against a list changed in the meantime) */
+Lists.prototype.plRemove = function(name, pos, file, cb) {
+  var self = this, n = plName(name), p = /^\d{1,6}$/.test(String(pos)) ? +pos : -1, f = fileOf(file);
+  if (!n || p < 0) return cb(null, {ok: false, error: 'pos'});
+  if (this.smart(n)) return cb(null, {ok: false, error: 'smart'});
+  this.o.mpd(['listplaylist ' + quote(n)], function(err, lists){
+    if (err) return cb(err);
+    var files = (lists[0] || []).filter(function(x){ return x.indexOf('file: ') === 0; }).map(function(x){ return x.slice(6); });
+    if (f && files[p] !== f) {                             /* moved meanwhile: the nearest position with this file */
+      var best = -1;
+      files.forEach(function(x, i){ if (x === f && (best < 0 || Math.abs(i - p) < Math.abs(best - p))) best = i; });
+      if (best < 0) return cb(null, {ok: false, error: 'gone'});
+      p = best;
+    }
+    if (p >= files.length) return cb(null, {ok: false, error: 'gone'});
+    self.o.mpd(['playlistdelete ' + quote(n) + ' ' + p], function(e){ cb(e, e ? null : {ok: true}); });
+  });
+};
+Lists.prototype.plRename = function(name, to, cb) {
+  var self = this, n = plName(name), t = plName(to);
+  if (!n || !t) return cb(null, {ok: false, error: 'name'});
+  if (this.smart(n) || this.smart(t)) return cb(null, {ok: false, error: 'smart'});
+  if (n === t) return cb(null, {ok: true, name: t});
+  this.plExists(t, function(err, have){
+    if (err) return cb(err);
+    if (have) return cb(null, {ok: false, error: 'exists'});
+    self.o.mpd(['rename ' + quote(n) + ' ' + quote(t)], function(e){ cb(e, e ? null : {ok: true, name: t}); });
+  });
+};
+Lists.prototype.plDelete = function(name, cb) {
+  var n = plName(name);
+  if (!n) return cb(null, {ok: false, error: 'name'});
+  if (this.smart(n)) return cb(null, {ok: false, error: 'smart'});
+  this.o.mpd(['rm ' + quote(n)], function(e){ cb(e, e ? null : {ok: true}); });
+};
+/* body {action: plList|plCreate|plAdd|plRemove|plRename|plDelete, …} -> cb(answer); null = not a playlist action */
+Lists.prototype.plApi = function(b, cb) {
+  var a = b && b.action;
+  function done(err, r) { cb(err ? {ok: false, error: 'mpd'} : r); }
+  if (a === 'plList') return this.plList(function(err, l){ cb(err ? {ok: false, error: 'mpd'} : {ok: true, lists: l}); }), true;
+  if (a === 'plCreate') return this.plCreate(b.name, done), true;
+  if (a === 'plAdd') return this.plAdd(b.name, b.items, done), true;
+  if (a === 'plRemove') return this.plRemove(b.name, b.pos, b.uri, done), true;
+  if (a === 'plRename') return this.plRename(b.name, b.to, done), true;
+  if (a === 'plDelete') return this.plDelete(b.name, done), true;
+  return false;
+};
+
+module.exports = {Lists: Lists, FAV: FAV, plName: plName};
