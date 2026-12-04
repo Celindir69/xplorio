@@ -150,7 +150,16 @@ class QobuzService {
     return this.loggedIn();
   }
 
-  async finishLogin(code) {
+  /* the same code can arrive twice (page loaded again, pasted as well): one sign-in at a time, a late failure after a
+     success shows no error */
+  finishLogin(code) {
+    if (this.finishing && this.finishing.code === code) return this.finishing.p;
+    const p = this.doFinishLogin(code).then(() => { if (this.finishing && this.finishing.p === p) this.finishing = null; });
+    this.finishing = { code, p };
+    return p;
+  }
+
+  async doFinishLogin(code) {
     this.loginError = '';
     try {
       await this.api.loginWithCode(code);
@@ -159,7 +168,7 @@ class QobuzService {
       this.redir.start().catch(() => {});
     } catch (e) {
       this.log.warn('Qobuz: sign-in failed: ' + e.message);
-      this.loginError = e.code === 'free' ? 'free' : 'login';
+      if (!this.loggedIn() || e.code === 'free') this.loginError = e.code === 'free' ? 'free' : 'login';
     }
   }
 
@@ -304,10 +313,7 @@ class QobuzService {
     if (!this.loggedIn()) throw new Error('not logged in');
     if (!/^\d+$/.test(String(id))) throw new Error('bad id');
     try { return (await this.api.fileUrl(id, this.format())).url; } catch (e) {
-      if (e && e.status === 400 && /signature/i.test(JSON.stringify(e.body || ''))) {      /* secret changed: find it again */
-        this.store.set('secret', '');
-        return (await this.api.fileUrl(id, this.format())).url;
-      }
+      this.log.warn('Qobuz: no address for track ' + id + ': ' + e.message);
       throw e;
     }
   }
