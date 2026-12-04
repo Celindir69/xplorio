@@ -9,7 +9,7 @@ Xplorio ist eine eigene Weboberfläche für den Musikplayer MPD und läuft ohne 
 **Herkunft:** Xplorio wurde ursprünglich als Plugin für Volumio entwickelt, gebaut für einen Musical Fidelity MX-Stream
 (Volumio 2, Raspberry-Pi-CM3). Daraus ist inzwischen ein eigenständiges Frontend für MPD entstanden, das ohne Volumio auf
 dem Mac und unter Windows läuft:
-- **Xplorio4Mac:** ein eigenes Mac-Programm mit Einstellungsseite ([Als Mac-Programm](docs/einrichten.md#als-mac-programm)).
+- **Xplorio4Mac:** ein eigenes Mac-Programm mit Einstellungsseite, installiert von einem Skript ([Als Mac-Programm](docs/einrichten.md#als-mac-programm)).
 - **Xplorio4Win:** für Windows 10 und 11, noch in der Testphase ([Unter Windows](docs/einrichten.md#unter-windows-testphase)).
 - **Volumio-Plugin:** weiterhin erhältlich, erprobt auf Volumio 2 und 4 (Unterschiede siehe
   [Einrichtung](docs/einrichten.md#volumio-2)); auf Volumio 3 vermutlich auch, aber nicht getestet.
@@ -159,13 +159,13 @@ Fortschritt der Stimmungs-Tags.
 | `tools/make-plugin.sh`, `tools/xplorio-deploy.sh`, `tools/plugin-install.js` | stellt das Plugin zusammen; installiert und aktualisiert es ohne Plugin-Store (Volumio 2, Test-Branches) | `xplorio-deploy` in `/usr/local/bin/` |
 | `tools/tidal-watchdog.sh`, `tools/tidal-reconnect.js` | optional, nicht Teil des Plugins: startet Volumio neu bzw. verbindet TIDAL neu, wenn das TIDAL-Plugin hängt (nur unter Volumio 2 erprobt) | `/data/xplorio/tools/` |
 | `tools/essentia/` | optionale Audio-Analyse auf Mac oder Windows-PC, Ergebnis wird zum Tag-Dienst hochgeladen | nicht auf dem Player |
-| `tools/mac/` | Xplorio4Mac: baut Xplorio.app (Fenster, Dienste, Audiogeräte, Update), siehe [Als Mac-Programm](docs/einrichten.md#als-mac-programm) | auf dem Mac |
+| `tools/mac/` | Xplorio4Mac: Installationsskript (installiert MPD, mpc, Node.js mit Homebrew oder MacPorts), baut Xplorio.app (Fenster, Dienste, Audiogeräte, Update), siehe [Als Mac-Programm](docs/einrichten.md#als-mac-programm) | auf dem Mac |
 | `tools/linux/` | Xplorio4Linux (Testphase): Installations- und Update-Skript, systemd-Dienste des Benutzers, siehe [Unter Linux](docs/einrichten.md#unter-linux-testphase) | auf dem Linux-Rechner |
 | `tools/win/` | Xplorio4Win (Testphase): Startskript für mpd.exe, Tag-Dienst und Webserver, Desktop-Verknüpfung, siehe [Unter Windows](docs/einrichten.md#unter-windows-testphase) | auf dem Windows-PC |
 
 Voraussetzungen: Volumio 2 (Node 8, Python 2.7, `mpc`) oder Volumio 4 (Node und Python 3 sind dabei). Installieren über den
 Plugin-Store von Volumio oder mit `sudo xplorio-deploy`, siehe [docs/einrichten.md](docs/einrichten.md#installieren).
-Ohne Volumio: auf dem Mac MPD, mpc und Node.js aus Homebrew oder MacPorts; unter Windows Node.js, Python 3 und mpd.exe
+Ohne Volumio: auf dem Mac MPD, mpc und Node.js aus Homebrew oder MacPorts (installiert das Skript `tools/mac/install.sh`); unter Windows Node.js, Python 3 und mpd.exe
 (MPD 0.23.9 von musicpd.org).
 
 Rotel-Verstärker und TIDAL-Wächter sind optional (siehe Einrichtung). 
