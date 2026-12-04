@@ -470,26 +470,53 @@ function msImpPart(c, d) {
 /* album recognition after the import (tag service: albumid.js): exact matches already written (Undo), other matches as
    a suggestion to take over with one tap or to check in the tag editor. msImpRecDone[dir]: what was done here since */
 var msImpRecDone = {};
+var MS_REC_COVER = {saved: 'mac.recCoverSaved', had: 'mac.recCoverHad', none: 'mac.recCoverNone', error: 'mac.recCoverError'};
+var MS_MBID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/* small cover of the recognised release (Cover Art Archive via the tag service) next to the match; a tap shows it large.
+   No cover at the archive: the place stays empty */
+function msRecCover(best) {
+  var img = histEl('img', 'msRecCover');
+  img.alt = '';
+  if (!MS_MBID_RE.test(String(best.release || '')) || typeof TAGS === 'undefined' || !TAGS) { img.style.visibility = 'hidden'; return img; }
+  var base = TAGS + '/releasecover?release=' + encodeURIComponent(best.release) + '&size=';
+  img.onerror = function(){ img.style.visibility = 'hidden'; img.style.cursor = ''; };
+  img.src = base + 250;
+  img.title = T('mac.recCoverZoom');
+  img.style.cursor = 'zoom-in';
+  img.addEventListener('click', function(ev){
+    if (!img.naturalWidth || typeof imgZoom !== 'function') return;
+    ev.stopPropagation();
+    imgZoom(base + 1200, tagAlbumIdText(best));
+  });
+  return img;
+}
 function msImpRecognized(c, j) {
   (j.recognized || []).forEach(function(r){
     var folder = String(r.dir || '').split('/').slice(-1)[0], done = msImpRecDone[j.start + '|' + r.dir] || {};
     var box = histEl('div', 'msItem'), tx = histEl('div', 'msItemText'), row = histEl('div', 'pbRow');
     var best = r.best || (r.candidates && r.candidates[0]);
     function files() { return (r.files || []).map(function(u){ return {uri: u}; }); }
-    function mark(state, batch) { msImpRecDone[j.start + '|' + r.dir] = {state: state, batch: batch}; msRender(); }
-    var state = done.state || r.state, batch = done.batch || r.batch;
+    function mark(state, batch, cover) { msImpRecDone[j.start + '|' + r.dir] = {state: state, batch: batch, cover: cover}; msRender(); }
+    var state = done.state || r.state, batch = done.batch || r.batch, cover = done.state ? done.cover : r.cover;
+    if ((state === 'written' || state === 'suggest') && best) box.appendChild(msRecCover(best));
     if (state === 'written' && best) {
       tx.appendChild(histEl('div', 'msItemName', T('mac.recWritten', {folder: folder})));
       tx.appendChild(histEl('div', 'msItemSub', tagAlbumIdText(best) + ' · ' + tagAlbumIdWhy(best)));
+      if (MS_REC_COVER[cover]) tx.appendChild(histEl('div', 'msItemSub', T(MS_REC_COVER[cover])));
       if (batch) row.appendChild(msButton(T('html.undo'), function(){
-        tagPost('/undo', {batch: batch}).then(function(res){ mark(res.ok ? 'undone' : 'written', res.ok ? '' : batch); }).catch(function(){});
+        tagPost('/undo', {batch: batch}).then(function(res){ mark(res.ok ? 'undone' : 'written', res.ok ? '' : batch, res.ok ? '' : cover); }).catch(function(){});
       }));
     } else if (state === 'suggest' && best) {
       tx.appendChild(histEl('div', 'msItemName', T('mac.recSuggest', {folder: folder})));
       tx.appendChild(histEl('div', 'msItemSub', tagAlbumIdText(best) + ' · ' + tagAlbumIdWhy(best)));
       row.appendChild(msButton(T('tag.rec.use'), function(){
         tagPost('/write', {items: best.items}).then(function(res){
-          if (res.ok) mark('written', res.batch); else { msImpBad = true; msImpMsg = T('tag.error', {error: res.error || T('tag.unknown')}); msRender(); }
+          if (!res.ok) { msImpBad = true; msImpMsg = T('tag.error', {error: res.error || T('tag.unknown')}); msRender(); return; }
+          /* with the tags the release's cover, when the album has none yet (same batch: Undo takes both back) */
+          if (!best.release || !(r.files || []).length) return mark('written', res.batch);
+          tagPost('/releasecover', {uris: r.files, release: best.release, batch: res.batch})
+            .then(function(c){ mark('written', res.batch, c.ok ? c.cover : 'error'); })
+            .catch(function(){ mark('written', res.batch, 'error'); });
         }).catch(function(){ msImpBad = true; msImpMsg = T('tag.serviceDown'); msRender(); });
       }, 'on'));
     } else if (state === 'undone') {

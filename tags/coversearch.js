@@ -172,4 +172,12 @@ function image(u, cb) {
   load(u, 0);
 }
 
-module.exports = {search: search, image: image, key: key, fetchUrl: fetchUrl, getJson: getJson, privateIp: privateIp};
+/* front cover of one MusicBrainz release at the Cover Art Archive (size 250, 500 or 1200 px; image() falls back to 500) */
+var MBID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function releaseFront(release, size) {
+  release = String(release || '').toLowerCase();
+  if (!MBID_RE.test(release)) return null;
+  return BASE.caa + '/release/' + release + '/front-' + ([250, 500, 1200].indexOf(+size) >= 0 ? +size : 1200);
+}
+
+module.exports = {search: search, image: image, releaseFront: releaseFront, key: key, fetchUrl: fetchUrl, getJson: getJson, privateIp: privateIp};
