@@ -3569,7 +3569,10 @@ setInterval(function(){                                  /* nobody watching, but
    /mpd/art?file=… (cover), /mpd/albumart?path=…&web=… (cover for Volumio's /albumart addresses), /mpd/browse?uri=…,
    /mpd/search?query=… (like Volumio's browse and search; mpdlibrary.js), POST /mpd/cmd {action, …} */
 var mpdlists = require('./mpdlists.js');
-var mpdLists = new mpdlists.Lists({mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, radioFile: path.join(DATA_DIR, 'radio-favourites.json')});
+var mpdLists = new mpdlists.Lists({mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, radioFile: path.join(DATA_DIR, 'radio-favourites.json'),
+  isSmart: function(name){                                 /* playlists of the smart rules: not edited by hand */
+    return smartLists.manifest().indexOf(name) >= 0 || smartLists.rules().some(function(l){ return smartlists.checkLine(l) === '' && smartlists.playlistOf(l) === name; });
+  }});
 var smartlists = require('./smartlists.js');            /* smart playlists without Volumio: rules of the plugin, MPD playlists */
 var smartLists = new smartlists.Smart({mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, dir: path.join(DATA_DIR, 'smart-playlists'),
                                        log: function(t){ console.error(t); }});
@@ -3745,6 +3748,7 @@ function doMpd(req, res, route) {
           mpdPlayer.command(body, function(c, o){ send(res, c, o); });
         }, function(e){ send(res, 200, {ok: false, error: e.code || 'seek'}); });
       }
+      if (mpdLists.plApi(body, function(r){ send(res, r.ok || r.error !== 'mpd' ? 200 : 502, r); })) return;   /* classic playlists */
       if (la === 'favAdd') return mpdLists.favAdd(body.uri, done);
       if (la === 'favRemove') return mpdLists.favRemove(body.uri, done);
       try {

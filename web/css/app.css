@@ -1499,6 +1499,51 @@ html.remoteVol #vSlider { pointer-events:none; }
   background:transparent; color:#fff; cursor:pointer; }
 .amSheetBtn.ok { background:#fff; border-color:transparent; color:#111; font-weight:600; }
 
+/* classic playlists without Volumio (playlists.js): sheet with the own playlists and a field for a new one */
+#plSheet { position:fixed; z-index:22; inset:0; display:flex; align-items:flex-end; justify-content:center;
+  background:rgba(0,0,0,.35); opacity:0; pointer-events:none; transition:opacity .2s; }
+#plSheet.on { opacity:1; pointer-events:auto; }
+.plShBox { width:min(92%, 28em); max-height:min(78vh, 40em); box-sizing:border-box; display:flex; flex-direction:column;
+  margin-bottom:max(env(safe-area-inset-bottom,0px), 16px); padding:1em 1.1em; border-radius:16px; font-size:15px;
+  background:var(--sheet-solid); color:var(--fg); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
+  box-shadow:0 10px 40px rgba(0,0,0,.4); transform:translateY(20px); transition:transform .2s; }
+#plSheet.on .plShBox { transform:none; }
+.plShBox.busy { opacity:.6; pointer-events:none; }
+.plShTitle { font-weight:700; font-size:1.1em; }
+.plShSub { opacity:.6; font-size:.85em; margin-top:.2em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.plShSub:empty { display:none; }
+.plShList { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; margin:.7em -.4em 0; min-height:2.5em; }
+.plShRow { display:flex; align-items:center; gap:.7em; padding:.6em .4em; border-radius:10px; cursor:pointer; }
+.plShRow:hover, .plShRow:active { background:rgba(var(--fg-rgb),.08); }
+.plShIcon svg { display:block; width:1.4em; height:1.4em; fill:var(--fg); opacity:.7; }
+.plShName { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.plShNote { opacity:.6; font-size:.9em; padding:.6em .4em; }
+.plShNew { display:flex; gap:.5em; margin-top:.8em; }
+.plShInput { flex:1 1 auto; min-width:0; font:inherit; font-size:16px; padding:.55em .8em; border-radius:999px;
+  border:1px solid rgba(var(--fg-rgb),.25); background:rgba(var(--fg-rgb),.06); color:var(--fg); }
+.plShMsg { color:var(--err); font-size:.85em; margin-top:.5em; }
+.plShMsg:empty { display:none; }
+.plShBtns { display:flex; gap:.6em; justify-content:flex-end; margin-top:.8em; }
+.plShBtn { font:inherit; padding:.55em 1.1em; border-radius:999px; border:1px solid rgba(var(--fg-rgb),.3);
+  background:transparent; color:var(--fg); cursor:pointer; white-space:nowrap; }
+.plShBtn.ok { background:var(--fg); border-color:transparent; color:var(--ink); font-weight:600; }
+.plShBtn.danger { color:var(--err); border-color:currentColor; }
+.plShBtn.ok.danger { background:var(--err); color:#fff; }
+/* a playlist's page: rename / delete and ✕ per track only while editing (pen in the play row) */
+.plEditBar { display:none; gap:.6em; padding:0 0 calc(3 * var(--vw)); font-size:14px; }
+.plEditing .plEditBar { display:flex; }
+.plTrackDel { display:none; }
+.plEditing .plTrackDel { display:flex; }
+.plTrackDel.busy { opacity:.15; pointer-events:none; }
+.plEditing .plEditBtn { opacity:1; background:rgba(var(--fg-rgb),.2); border-radius:50%; }
+.plNewRow .plIcon svg { opacity:.8; }
+.plNewRow .plName { opacity:.85; }
+.plHoldable { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.plQueueBtn { margin-left:auto; margin-right:8px; }
+/* album page with three round buttons: "Play" keeps its room, the play count gives way */
+.playRow:has(.plAddBtn):has(.bPlays) .sMeta { flex:0 0 auto; max-width:45%; }
+.plQueueBtn + .amExport { margin-left:0; }
+
 /* signal path panel (signalpath.js): the steps from the file to the sound output */
 #spSheet { position:fixed; z-index:21; left:50%; bottom:max(env(safe-area-inset-bottom,0px), 24px); transform:translate(-50%, 20px);
   opacity:0; pointer-events:none; width:min(92%, 30em); max-height:80vh; overflow-y:auto; box-sizing:border-box; padding:1em 1.2em;
