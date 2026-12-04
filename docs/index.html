@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xplorio · Rediscover your music</title>
+<meta name="description" content="Xplorio is a free, open-source interface for MPD that takes you on a journey of discovery through your own music collection. On the Mac, on Windows, on Linux and on Volumio.">
+<meta property="og:title" content="Xplorio · Rediscover your music">
+<meta property="og:description" content="The music collection you already own is bigger than the one you listen to. A free, open-source explorer for MPD.">
+<meta property="og:image" content="https://celindir69.github.io/xplorio/bilder/en/display-ipad.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#14152b">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #12132a;
+    --bg2: #1a1b38;
+    --card: rgba(255,255,255,.045);
+    --line: rgba(255,255,255,.09);
+    --fg: #f3ece6;
+    --muted: #b4adb8;
+    --peach: #f6c9a8;
+    --coral: #e0775a;
+    --plum: #6c3d63;
+    --radius: 22px;
+    --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--peach); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  img { max-width: 100%; display: block; }
+  h1, h2, h3 { line-height: 1.15; margin: 0 0 .5em; letter-spacing: -.01em; }
+  h1 { font-size: clamp(2.4rem, 6vw, 4.4rem); font-weight: 750; }
+  h2 { font-size: clamp(1.7rem, 3.6vw, 2.5rem); font-weight: 700; }
+  h3 { font-size: 1.12rem; font-weight: 650; }
+  p { margin: 0 0 1em; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+
+  /* Language switch: elements carry lang="en" or lang="de"; only the active one shows */
+  html[data-lang="en"] [lang="de"]:not(html), html[data-lang="de"] [lang="en"]:not(html) { display: none !important; }
+
+  /* Header */
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(18,19,42,.78); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  header.top .wrap { display: flex; align-items: center; gap: 18px; height: 62px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); font-weight: 700; font-size: 1.15rem; }
+  .brand:hover { text-decoration: none; }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  nav.links { display: flex; gap: 22px; margin-left: auto; font-size: .95rem; }
+  nav.links a { color: var(--muted); }
+  nav.links a:hover { color: var(--fg); text-decoration: none; }
+  .langsw { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex-shrink: 0; }
+  .langsw button {
+    background: none; border: 0; color: var(--muted); font: inherit; font-size: .85rem; font-weight: 600;
+    padding: 5px 12px; cursor: pointer;
+  }
+  .langsw button[aria-pressed="true"] { background: var(--peach); color: #1b1630; }
+  @media (max-width: 760px) { nav.links { display: none; } .langsw { margin-left: auto; } }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; padding: 84px 0 40px; text-align: center; }
+  .hero::before {
+    content: ""; position: absolute; inset: -20% -10% auto; height: 120%; z-index: -1;
+    background:
+      radial-gradient(40% 50% at 25% 30%, rgba(224,119,90,.28), transparent 70%),
+      radial-gradient(45% 55% at 75% 20%, rgba(108,61,99,.55), transparent 70%),
+      radial-gradient(50% 50% at 50% 80%, rgba(246,201,168,.12), transparent 70%);
+  }
+  .hero .logo { width: 96px; height: 96px; margin: 0 auto 22px; border-radius: 24px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+  .eyebrow { color: var(--peach); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: .8rem; margin-bottom: 14px; }
+  .hero h1 .grad { background: linear-gradient(90deg, var(--peach), var(--coral)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .lead { max-width: 680px; margin: 18px auto 30px; font-size: 1.2rem; color: var(--muted); }
+  .hero .lead em { color: var(--fg); font-style: italic; }
+  .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 999px;
+    font-weight: 650; font-size: 1rem; border: 1px solid transparent; transition: transform .15s, background .15s;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(90deg, var(--peach), var(--coral)); color: #1b1630; }
+  .btn.ghost { border-color: rgba(255,255,255,.22); color: var(--fg); }
+  .btn.ghost:hover { background: rgba(255,255,255,.06); }
+  .btn svg { width: 18px; height: 18px; }
+  .chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+  .chip { font-size: .85rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--card); }
+  .shot-hero { width: 100%; height: auto; margin: 56px auto 0; max-width: 1000px; border-radius: 20px; overflow: hidden;
+    box-shadow: 0 40px 120px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); }
+
+  /* Story sections */
+  section { padding: 80px 0; }
+  section.alt { background: linear-gradient(180deg, var(--bg2), var(--bg)); }
+  .intro { text-align: center; max-width: 760px; margin: 0 auto; }
+  .intro p { color: var(--muted); font-size: 1.12rem; }
+  .story { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+  .story.flip .text { order: 2; }
+  .story .text p { color: var(--muted); }
+  .story .text strong { color: var(--fg); }
+  .story ul { padding-left: 0; list-style: none; margin: 0 0 1em; }
+  .story li { position: relative; padding-left: 22px; margin-bottom: .55em; color: var(--muted); }
+  .story li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
+  .phones { display: flex; gap: 16px; justify-content: center; min-width: 0; }
+  .story > * { min-width: 0; }
+  .phones img {
+    flex: 1 1 0; min-width: 0; width: 100%; max-width: 230px; border-radius: 26px; aspect-ratio: 600 / 1298; object-fit: cover;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.1);
+  }
+  .phones.three img { max-width: 190px; }
+  .phones img:nth-child(2) { transform: translateY(28px); }
+  @media (max-width: 860px) {
+    .story { grid-template-columns: 1fr; gap: 36px; }
+    .story.flip .text { order: 0; }
+    .phones img:nth-child(2) { transform: none; }
+    .phones.three img:nth-child(3) { display: none; }
+  }
+  .wide { width: 100%; height: auto; border-radius: 18px; overflow: hidden; margin-top: 40px; box-shadow: 0 30px 90px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); }
+
+  /* Feature grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; margin-top: 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+  .card .ic { font-size: 1.6rem; line-height: 1; margin-bottom: 12px; }
+  .card p { color: var(--muted); font-size: .95rem; margin: 0; }
+
+  /* Gallery */
+  .gallery { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 24px 30px; margin: 30px -24px 0; }
+  .gallery figure { margin: 0; flex: 0 0 200px; scroll-snap-align: center; }
+  .gallery img { border-radius: 22px; aspect-ratio: 600 / 1298; object-fit: cover; box-shadow: 0 16px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.1); }
+  .gallery figcaption { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 10px; }
+
+  /* Platforms */
+  .platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin-top: 40px; }
+  .platform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; display: flex; flex-direction: column; }
+  .platform h3 { display: flex; align-items: center; gap: 10px; }
+  .platform p { color: var(--muted); font-size: .95rem; flex: 1; }
+  .badge { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; }
+  .badge.stable { background: rgba(246,201,168,.18); color: var(--peach); }
+  .badge.test { background: rgba(255,255,255,.08); color: var(--muted); }
+
+  .cta { text-align: center; padding: 100px 0; }
+  .cta h2 { font-size: clamp(2rem, 4.5vw, 3rem); }
+  .cta p { color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--muted); font-size: .88rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+  footer p { margin: 0 0 .4em; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="assets/icon.png" alt="">Xplorio</a>
+    <nav class="links">
+      <a href="#discover"><span lang="en">Discover</span><span lang="de">Entdecken</span></a>
+      <a href="#features"><span lang="en">Features</span><span lang="de">Funktionen</span></a>
+      <a href="#get"><span lang="en">Get Xplorio</span><span lang="de">Installieren</span></a>
+      <a href="https://github.com/Celindir69/xplorio">GitHub</a>
+    </nav>
+    <div class="langsw" role="group" aria-label="Language / Sprache">
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-set-lang="de" aria-pressed="false">DE</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="wrap">
+    <img class="logo" src="assets/icon.png" alt="Xplorio logo">
+    <div class="eyebrow"><span lang="en">The Explorer for MPD</span><span lang="de">Der Explorer für MPD</span></div>
+    <h1>
+      <span lang="en">Rediscover <span class="grad">your music</span></span>
+      <span lang="de">Entdecke <span class="grad">deine Musik</span></span>
+    </h1>
+    <p class="lead">
+      <span lang="en"><em>The music collection you already own is bigger than the one you listen to.</em>
+        Xplorio is a free, open-source interface for your music player that takes you on a journey of discovery through your own music.</span>
+      <span lang="de"><em>Die Musiksammlung, die du schon hast, ist größer als die, die du hörst.</em>
+        Xplorio ist eine kostenlose, quelloffene Oberfläche für deinen Musikplayer, die dich auf Entdeckungsreise durch deine eigene Musik mitnimmt.</span>
+    </p>
+    <div class="btns">
+      <a class="btn primary" href="#get"><span lang="en">Get Xplorio</span><span lang="de">Xplorio holen</span></a>
+      <a class="btn ghost" href="https://github.com/Celindir69/xplorio">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span lang="en">View on GitHub</span><span lang="de">Auf GitHub ansehen</span>
+      </a>
+    </div>
+    <div class="chips">
+      <span class="chip">macOS</span><span class="chip">Windows</span><span class="chip">Linux · Raspberry Pi</span><span class="chip">Volumio</span>
+      <span class="chip"><span lang="en">Free &amp; open source (MIT)</span><span lang="de">Kostenlos &amp; quelloffen (MIT)</span></span>
+    </div>
+    <img class="shot-hero" data-img="display-ipad.jpg" src="bilder/en/display-ipad.jpg" width="1400" height="973"
+         alt="Xplorio on the iPad: cover, album info and synced lyrics" data-alt-de="Xplorio auf dem iPad: Cover, Albuminfos und mitlaufende Lyrics">
+  </div>
+</div>
+
+<!-- Intro -->
+<section>
+  <div class="wrap intro">
+    <p lang="en">At some point it's there: a collection of hundreds of albums, lovingly gathered over the years. And yet you keep
+      coming back to the same twenty records. Not because the rest is worse, but because long lists from A to Z don't make you curious.</p>
+    <p lang="de">Irgendwann ist sie da: die Sammlung mit Hunderten Alben, liebevoll zusammengetragen über Jahre. Und trotzdem landest du
+      immer wieder bei denselben zwanzig Alben. Nicht, weil der Rest schlechter wäre, sondern weil lange Listen von A bis Z keine Lust auf Neues machen.</p>
+    <p lang="en"><strong>Xplorio</strong> is made for exactly these collections. Instead of making you scroll through endless lists,
+      it takes you on a journey of discovery through your own music.</p>
+    <p lang="de"><strong>Xplorio</strong> ist für genau diese Sammlungen gemacht. Statt dich durch endlose Listen scrollen zu lassen,
+      nimmt es dich mit auf Entdeckungsreise durch deine eigene Musikwelt.</p>
+  </div>
+</section>
+
+<!-- Can't decide -->
+<section class="alt" id="discover">
+  <div class="wrap story">
+    <div class="text">
+      <h2><span lang="en">Can't decide?</span><span lang="de">Du bist unschlüssig?</span></h2>
+      <p lang="en">Just type what you want and it plays: search finds artists, albums, tracks and genres in your collection and,
+        if you like, on TIDAL, Qobuz or HIGHRESAUDIO too. Or leave the search field empty and let yourself be inspired:</p>
+      <p lang="de">Weißt du, was du hören willst, tipp es einfach ein: Die Suche findet Künstler, Alben, Titel und Genres in deiner Sammlung
+        und auf Wunsch auch bei TIDAL, Qobuz oder HIGHRESAUDIO. Oder lass das Suchfeld leer und dich inspirieren:</p>
+      <ul lang="en">
+        <li><strong>Album of the day</strong> and <strong>birthdays</strong> of albums released today, with round anniversaries in gold.</li>
+        <li><strong>Random discoveries</strong> brings up albums that haven't played in a long time.</li>
+        <li><strong>Played a year ago</strong> and <strong>once played a lot</strong> bring back old favourites.</li>
+        <li><strong>Never heard</strong> shows what has been sitting unplayed on the shelf for years.</li>
+        <li><strong>Hidden gems</strong> finds music you barely know that matches what you love, and tells you why.</li>
+      </ul>
+      <ul lang="de">
+        <li><strong>Album des Tages</strong> und <strong>Geburtstage</strong> von Alben, die heute erschienen sind, runde Jubiläen in Gold.</li>
+        <li><strong>Zufällige Entdeckungen</strong> bringen Alben nach oben, die schon lange nicht mehr liefen.</li>
+        <li><strong>Vor einem Jahr gehört</strong> und <strong>Früher oft gehört</strong> holen alte Lieblinge zurück.</li>
+        <li><strong>Noch nie gehört</strong> zeigt, was seit Jahren ungespielt im Regal steht.</li>
+        <li><strong>Versteckte Perlen</strong> findet Musik, die du kaum kennst, die aber zu dem passt, was du liebst, und sagt dir, warum.</li>
+      </ul>
+      <p lang="en">Or tap a mood, an energy level, a style or a decade: <em>Dreamy</em>, <em>High energy</em>, <em>Soulful</em>, <em>the 80s</em>.
+        One tap on the dice plays 25 random tracks from them.</p>
+      <p lang="de">Oder tipp auf eine Stimmung, eine Energie, einen Stil oder ein Jahrzehnt: <em>Verträumt</em>, <em>Energiegeladen</em>, <em>Soulful</em>, <em>die 80er</em>.
+        Ein Tipp auf den Würfel spielt 25 zufällige Titel daraus.</p>
+    </div>
+    <div class="phones">
+      <img data-img="begruessung.jpg" src="bilder/en/begruessung.jpg" alt="Welcome screen" data-alt-de="Begrüßung" loading="lazy">
+      <img data-img="entdecken.jpg" src="bilder/en/entdecken.jpg" alt="Discover" data-alt-de="Entdecken" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- Mood Mix -->
+<section>
+  <div class="wrap story flip">
+    <div class="text">
+      <h2><span lang="en">Music for exactly this moment</span><span lang="de">Musik für genau diesen Moment</span></h2>
+      <p lang="en">The <strong>Mood Mix</strong> puts together a playlist for you: pick one or more moods, how much energy you want,
+        which genres and how adventurous the mix should be, from your favourites to the hidden gems. Before anything plays,
+        you see every track with the reason it was picked. Don't like one? Out it goes.</p>
+      <p lang="de">Der <strong>Mood Mix</strong> stellt dir eine Playlist zusammen: Wähle eine oder mehrere Stimmungen, wie viel Energie es sein darf,
+        welche Genres und wie mutig der Mix sein soll, von deinen Favoriten bis zu den versteckten Perlen. Bevor etwas spielt,
+        siehst du jeden Titel mit dem Grund, warum er dabei ist. Gefällt dir einer nicht, fliegt er raus.</p>
+      <p lang="en">And when the mix is over? With the optional <strong>AutoDJ</strong>, the journey simply continues, with music that fits what was just playing.
+        Optional audio analysis with Essentia on a Mac or PC detects energy, tempo and mood straight from the sound.</p>
+      <p lang="de">Und wenn der Mix zu Ende ist? Mit dem optionalen <strong>AutoDJ</strong> geht die Reise einfach weiter, mit Musik, die zu dem passt, was gerade lief.
+        Die optionale Audio-Analyse mit Essentia auf Mac oder PC erkennt Energie, Tempo und Stimmung direkt aus dem Klang.</p>
+    </div>
+    <div class="phones">
+      <img data-img="mix-auswahl.jpg" src="bilder/en/mix-auswahl.jpg" alt="Mood Mix: selection" data-alt-de="Mood Mix: Auswahl" loading="lazy">
+      <img data-img="mix-vorschau.jpg" src="bilder/en/mix-vorschau.jpg" alt="Mood Mix: preview" data-alt-de="Mood Mix: Vorschau" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- Now playing -->
+<section class="alt">
+  <div class="wrap story">
+    <div class="text">
+      <h2><span lang="en">Like what's playing?</span><span lang="de">Du magst, was gerade läuft?</span></h2>
+      <p lang="en">Then start right there. Tap the artist and see what of theirs is in your collection. Look at similar artists you also own.
+        Read who played on the album and what there is to know about it. Every album page offers similar albums from your collection,
+        even for albums you are only streaming.</p>
+      <p lang="de">Dann fang genau dort an. Tipp auf den Künstler und sieh, was von ihm in deiner Sammlung liegt. Schau dir ähnliche Künstler an, die du auch besitzt.
+        Lies, wer an dem Album mitgewirkt hat und was es darüber zu wissen gibt. Auf jeder Albumseite warten ähnliche Alben aus deiner Sammlung,
+        auch zu Alben, die du gerade nur streamst.</p>
+      <p lang="en">Meanwhile the <strong>lyrics</strong> scroll along in sync, the colours adapt to the cover, and a badge shows the quality of
+        what's playing, whether 2.0 or 5.1, and whether the music reaches your DAC <strong>bit-perfect</strong>.</p>
+      <p lang="de">Dazu laufen die <strong>Lyrics</strong> synchron mit, die Farben passen sich dem Cover an, und ein Abzeichen zeigt dir, in welcher Qualität
+        gerade gespielt wird, ob 2.0 oder 5.1, und ob die Musik <strong>Bit für Bit</strong> unverändert bei deinem DAC ankommt.</p>
+    </div>
+    <div class="phones three">
+      <img data-img="wiedergabe.jpg" src="bilder/en/wiedergabe.jpg" alt="Now playing" data-alt-de="Wiedergabe" loading="lazy">
+      <img data-img="lyrics.jpg" src="bilder/en/lyrics.jpg" alt="Synced lyrics" data-alt-de="Mitlaufende Lyrics" loading="lazy">
+      <img data-img="info.jpg" src="bilder/en/info.jpg" alt="Album info" data-alt-de="Albuminfos" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- History -->
+<section>
+  <div class="wrap story flip">
+    <div class="text">
+      <h2><span lang="en">Your music, your story</span><span lang="de">Deine Musik, deine Geschichte</span></h2>
+      <p lang="en">Xplorio remembers what you listen to, and can combine it with your Last.fm history. From that come your charts,
+        statistics by time of day and weekday, and a <strong>year in review</strong>: which artists did you discover this year?
+        Which genre got you through the winter?</p>
+      <p lang="de">Xplorio merkt sich, was du hörst, auf Wunsch auch zusammen mit deinem Last.fm-Verlauf. Daraus entstehen deine Ranglisten,
+        Statistiken nach Tageszeit und Wochentag und ein <strong>Jahresrückblick</strong>: Welche Künstler hast du dieses Jahr neu entdeckt?
+        Welches Genre hat dich durch den Winter gebracht?</p>
+      <p lang="en">With a heart for artists, stars for albums and a thumb for single tracks, you tell Xplorio what you like.
+        What you don't want to hear no longer shows up in random mixes.</p>
+      <p lang="de">Mit einem Herz für Künstler, Sternen für Alben und dem Daumen für einzelne Titel sagst du Xplorio, was dir gefällt.
+        Was du nicht hören willst, taucht in Zufallsmixen nicht mehr auf.</p>
+    </div>
+    <div class="phones">
+      <img data-img="statistik.jpg" src="bilder/en/statistik.jpg" alt="Statistics" data-alt-de="Statistik" loading="lazy">
+      <img data-img="rueckblick.jpg" src="bilder/en/rueckblick.jpg" alt="Year in review" data-alt-de="Jahresrückblick" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- Good data -->
+<section class="alt">
+  <div class="wrap story">
+    <div class="text">
+      <h2><span lang="en">Good data, good discoveries</span><span lang="de">Gute Daten, gute Entdeckungen</span></h2>
+      <p lang="en">The better your collection is tagged, the more Xplorio has to tell. That's why a <strong>tag editor</strong> is built in:
+        for single tracks, whole albums or everything by an artist, including cover search.</p>
+      <p lang="de">Je besser deine Sammlung beschriftet ist, desto mehr hat Xplorio zu erzählen. Deshalb ist ein <strong>Tag-Editor</strong> gleich mit dabei:
+        für einzelne Titel, ganze Alben oder alles von einem Künstler, samt Cover-Suche.</p>
+      <p lang="en">The <strong>library check</strong> finds missing covers, different spellings of the same artist, duplicate albums,
+        inconsistent years and albums without a genre, and takes you straight to the fix with one tap.</p>
+      <p lang="de">Der <strong>Bibliotheks-Check</strong> findet fehlende Cover, verschiedene Schreibweisen desselben Künstlers, doppelte Alben,
+        uneinheitliche Jahre und Alben ohne Genre, und führt dich mit einem Tipp direkt zur Korrektur.</p>
+    </div>
+    <div class="phones">
+      <img data-img="tag-editor.jpg" src="bilder/en/tag-editor.jpg" alt="Tag editor" data-alt-de="Tag-Editor" loading="lazy">
+      <img data-img="check.jpg" src="bilder/en/check.jpg" alt="Library check" data-alt-de="Bibliotheks-Check" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- At home everywhere -->
+<section>
+  <div class="wrap">
+    <div class="intro">
+      <h2><span lang="en">At home everywhere</span><span lang="de">Überall zu Hause</span></h2>
+      <p lang="en">On your phone in your hand, on the iPad as a stage next to the hi-fi, on the TV as a pure display with cover, lyrics
+        and VU meters. Light or dark, in English, German, French, Spanish or Italian.</p>
+      <p lang="de">Auf dem Handy in der Hand, auf dem iPad als Bühne neben der Anlage, auf dem Fernseher als reine Anzeige mit Cover, Lyrics
+        und VU-Metern. Hell oder dunkel, auf Deutsch, Englisch, Französisch, Spanisch oder Italienisch.</p>
+    </div>
+    <img class="wide" data-img="display-desktop.jpg" src="bilder/en/display-desktop.jpg" width="1400" height="875" loading="lazy"
+         alt="Display layout on the desktop" data-alt-de="Display-Layout am Desktop">
+  </div>
+</section>
+
+<!-- Feature grid -->
+<section class="alt" id="features">
+  <div class="wrap">
+    <div class="intro">
+      <h2><span lang="en">Everything at a glance</span><span lang="de">Alles auf einen Blick</span></h2>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="ic">🔎</div>
+        <h3><span lang="en">Search &amp; streaming</span><span lang="de">Suche &amp; Streaming</span></h3>
+        <p lang="en">Artists, albums, tracks and genres in your library and on TIDAL, Qobuz and HIGHRESAUDIO, each in its own section.</p>
+        <p lang="de">Künstler, Alben, Titel und Genres in der Sammlung und bei TIDAL, Qobuz und HIGHRESAUDIO, jeweils in eigenen Abschnitten.</p></div>
+      <div class="card"><div class="ic">🎚️</div>
+        <h3><span lang="en">Signal path</span><span lang="de">Signalweg</span></h3>
+        <p lang="en">Badges for Hi-Res, channels and format, plus BIT-PERFECT or ALTERED, with every step explained.</p>
+        <p lang="de">Abzeichen für Hi-Res, Kanäle und Format, dazu BIT-PERFECT oder VERÄNDERT, mit jedem Schritt erklärt.</p></div>
+      <div class="card"><div class="ic">🎤</div>
+        <h3><span lang="en">Synced lyrics</span><span lang="de">Mitlaufende Lyrics</span></h3>
+        <p lang="en">From LRCLIB, shiftable in half-second steps; the offset is remembered for that track on all devices.</p>
+        <p lang="de">Von LRCLIB, in halben Sekunden verschiebbar; der Versatz gilt für diesen Titel auf allen Geräten.</p></div>
+      <div class="card"><div class="ic">📺</div>
+        <h3><span lang="en">Display layout &amp; VU meter</span><span lang="de">Display-Layout &amp; VU-Meter</span></h3>
+        <p lang="en">For iPad, desktop and TV: cover, info and lyrics side by side, backlit needle meters or a 32-band spectrum.</p>
+        <p lang="de">Für iPad, Desktop und Fernseher: Cover, Infos und Lyrics nebeneinander, hinterleuchtete Zeiger oder ein Spektrum mit 32 Bändern.</p></div>
+      <div class="card"><div class="ic">🎧</div>
+        <h3><span lang="en">Listen on the phone</span><span lang="de">Auf dem Handy hören</span></h3>
+        <p lang="en">With a stream output in MPD, one tap moves playback from the hi-fi to your phone and back.</p>
+        <p lang="de">Mit einem Stream-Ausgang in MPD wechselt ein Tipp die Wiedergabe von der Anlage aufs Handy und zurück.</p></div>
+      <div class="card"><div class="ic">💿</div>
+        <h3><span lang="en">Your records from Discogs</span><span lang="de">Deine Platten aus Discogs</span></h3>
+        <p lang="en">Your Discogs collection shows up in search as "Vinyl", on album and artist pages and in the album birthdays.</p>
+        <p lang="de">Deine Discogs-Sammlung erscheint in der Suche als „Vinyl“, auf Album- und Künstlerseiten und bei den Album-Geburtstagen.</p></div>
+      <div class="card"><div class="ic">📊</div>
+        <h3><span lang="en">Last.fm &amp; ListenBrainz</span><span lang="de">Last.fm &amp; ListenBrainz</span></h3>
+        <p lang="en">Scrobbling, import of your listening history, charts, statistics and a yearly review.</p>
+        <p lang="de">Scrobbeln, Import des bisherigen Verlaufs, Ranglisten, Statistiken und ein Jahresrückblick.</p></div>
+      <div class="card"><div class="ic">🗂️</div>
+        <h3><span lang="en">File manager &amp; trash</span><span lang="de">Dateimanager &amp; Papierkorb</span></h3>
+        <p lang="en">Copy and move files and folders, protected by a password; moved albums can be put back.</p>
+        <p lang="de">Dateien und Ordner kopieren und verschieben, mit Passwort; verschobene Alben lassen sich zurücklegen.</p></div>
+      <div class="card"><div class="ic">📋</div>
+        <h3><span lang="en">Smart playlists</span><span lang="de">Smarte Playlists</span></h3>
+        <p lang="en">Edit playlists of the Smart Playlists plugin, with a live count of matching tracks.</p>
+        <p lang="de">Playlists des Smart-Playlists-Plugins bearbeiten, mit Vorschau, wie viele Titel passen.</p></div>
+      <div class="card"><div class="ic">🖥️</div>
+        <h3><span lang="en">System at a glance</span><span lang="de">System im Blick</span></h3>
+        <p lang="en">CPU, temperature, memory, drives, services and logs, with warnings for drive errors or full disks.</p>
+        <p lang="de">CPU, Temperatur, Speicher, Laufwerke, Dienste und Logs, mit Warnungen bei Laufwerksfehlern oder vollen Platten.</p></div>
+      <div class="card"><div class="ic">🔊</div>
+        <h3><span lang="en">Amplifier control</span><span lang="de">Verstärker-Steuerung</span></h3>
+        <p lang="en">Optional remote for network-connected Rotel amplifiers; other amps via SerialAmpControl.</p>
+        <p lang="de">Optionale Fernbedienung für Rotel-Verstärker im Netzwerk; andere Verstärker über SerialAmpControl.</p></div>
+      <div class="card"><div class="ic">🌗</div>
+        <h3><span lang="en">Light, dark, five languages</span><span lang="de">Hell, dunkel, fünf Sprachen</span></h3>
+        <p lang="en">Follows your device or set it yourself. English, German, French, Spanish and Italian, more as a simple file.</p>
+        <p lang="de">Folgt dem Gerät oder fest eingestellt. Deutsch, Englisch, Französisch, Spanisch und Italienisch, weitere als einfache Datei.</p></div>
+    </div>
+
+    <div class="gallery" aria-label="Screenshots">
+      <figure><img data-img="warteschlange.jpg" src="bilder/en/warteschlange.jpg" alt="Queue" data-alt-de="Warteschlange" loading="lazy"><figcaption><span lang="en">Queue</span><span lang="de">Warteschlange</span></figcaption></figure>
+      <figure><img data-img="album.jpg" src="bilder/en/album.jpg" alt="Album page" data-alt-de="Albumseite" loading="lazy"><figcaption><span lang="en">Album with rating</span><span lang="de">Album mit Bewertung</span></figcaption></figure>
+      <figure><img data-img="album-entdecken.jpg" src="bilder/en/album-entdecken.jpg" alt="Album: discover" data-alt-de="Album: Entdecken" loading="lazy"><figcaption><span lang="en">Similar albums</span><span lang="de">Ähnliche Alben</span></figcaption></figure>
+      <figure><img data-img="verlauf.jpg" src="bilder/en/verlauf.jpg" alt="Recent" data-alt-de="Verlauf" loading="lazy"><figcaption><span lang="en">Recently played</span><span lang="de">Zuletzt gehört</span></figcaption></figure>
+      <figure><img data-img="menue.jpg" src="bilder/en/menue.jpg" alt="Menu" data-alt-de="Menü" loading="lazy"><figcaption><span lang="en">Menu</span><span lang="de">Menü</span></figcaption></figure>
+      <figure><img data-img="stimmungs-tags.jpg" src="bilder/en/stimmungs-tags.jpg" alt="Mood tags" data-alt-de="Stimmungs-Tags" loading="lazy"><figcaption><span lang="en">Mood tags</span><span lang="de">Stimmungs-Tags</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- Get it -->
+<section id="get">
+  <div class="wrap">
+    <div class="intro">
+      <h2><span lang="en">Try it</span><span lang="de">Ausprobieren</span></h2>
+      <p lang="en">Xplorio started as a plugin for Volumio, developed on a Musical Fidelity MX-Stream, and has since grown into a standalone frontend for MPD.</p>
+      <p lang="de">Xplorio ist als Plugin für Volumio entstanden, entwickelt auf einem Musical Fidelity MX-Stream, und ist inzwischen ein eigenständiges Frontend für MPD.</p>
+    </div>
+    <div class="platforms">
+      <div class="platform">
+        <h3>Xplorio4Mac <span class="badge stable"><span lang="en">Ready</span><span lang="de">Fertig</span></span></h3>
+        <p lang="en">A Mac program of its own with a settings page, services and audio device selection.</p>
+        <p lang="de">Ein eigenes Mac-Programm mit Einstellungsseite, Diensten und Auswahl des Audiogeräts.</p>
+        <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#as-a-mac-program">Setup guide →</a>
+        <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#als-mac-programm">Anleitung →</a>
+      </div>
+      <div class="platform">
+        <h3>Volumio <span class="badge stable"><span lang="en">Plugin</span><span lang="de">Plugin</span></span></h3>
+        <p lang="en">Tested on Volumio 2 and 4. All settings on the plugin's settings page, no ssh needed.</p>
+        <p lang="de">Erprobt auf Volumio 2 und 4. Alle Einstellungen auf der Einstellungsseite des Plugins, kein ssh nötig.</p>
+        <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#installing">Setup guide →</a>
+        <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#installieren">Anleitung →</a>
+      </div>
+      <div class="platform">
+        <h3>Xplorio4Win <span class="badge test"><span lang="en">Testing</span><span lang="de">Im Test</span></span></h3>
+        <p lang="en">For Windows 10 and 11, with mpd.exe, a start script and a desktop shortcut.</p>
+        <p lang="de">Für Windows 10 und 11, mit mpd.exe, Startskript und Desktop-Verknüpfung.</p>
+        <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#on-windows-test-phase">Setup guide →</a>
+        <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#unter-windows-testphase">Anleitung →</a>
+      </div>
+      <div class="platform">
+        <h3>Xplorio4Linux <span class="badge test"><span lang="en">Testing</span><span lang="de">Im Test</span></span></h3>
+        <p lang="en">For Linux without Volumio, Raspberry Pi included: one install script via wget.</p>
+        <p lang="de">Für Linux ohne Volumio, auch Raspberry Pi: ein Installationsskript per wget.</p>
+        <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#on-linux-test-phase">Setup guide →</a>
+        <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#unter-linux-testphase">Anleitung →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="cta">
+  <div class="wrap">
+    <h2><span lang="en">Your collection is waiting.</span><span lang="de">Deine Sammlung wartet.</span></h2>
+    <p><span lang="en">Start exploring.</span><span lang="de">Fang an, sie zu entdecken.</span></p>
+    <div class="btns" style="margin-top:26px">
+      <a class="btn primary" href="https://github.com/Celindir69/xplorio"><span lang="en">Xplorio on GitHub</span><span lang="de">Xplorio auf GitHub</span></a>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><strong style="color:var(--fg)">Xplorio</strong> · <span lang="en">The Explorer for MPD</span><span lang="de">Der Explorer für MPD</span></p>
+      <p lang="en">MIT licence. Developed with the help of AI (Claude Code).</p>
+      <p lang="de">MIT-Lizenz. Entwickelt mit Hilfe von KI (Claude Code).</p>
+    </div>
+    <div>
+      <p lang="en">All images show a fictional sample library. Artists, covers and texts are made up.</p>
+      <p lang="de">Alle Bilder zeigen eine erfundene Beispiel-Bibliothek. Künstler, Cover und Texte sind ausgedacht.</p>
+      <p lang="en">Some features were designed for a specific setup (Rotel amp, iPad, iPhone) and may not work everywhere.</p>
+      <p lang="de">Manche Funktionen sind für ein bestimmtes Setup gebaut (Rotel-Verstärker, iPad, iPhone) und funktionieren nicht überall.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var meta = {
+    en: { title: "Xplorio · Rediscover your music" },
+    de: { title: "Xplorio · Entdecke deine Musik" }
+  };
+  function setLang(lang, save) {
+    if (lang !== "de") lang = "en";
+    root.setAttribute("data-lang", lang);
+    root.setAttribute("lang", lang);
+    document.title = meta[lang].title;
+    document.querySelectorAll("[data-set-lang]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-set-lang") === lang ? "true" : "false");
+    });
+    document.querySelectorAll("img[data-img]").forEach(function (img) {
+      if (!img.dataset.altEn) img.dataset.altEn = img.alt;
+      img.src = (lang === "de" ? "bilder/" : "bilder/en/") + img.dataset.img;
+      img.alt = lang === "de" ? (img.dataset.altDe || img.dataset.altEn) : img.dataset.altEn;
+    });
+    if (save) {
+      try { localStorage.setItem("xplorio-lang", lang); } catch (e) {}
+      var u = new URL(location.href); u.searchParams.set("lang", lang); history.replaceState(null, "", u);
+    }
+  }
+  var q = new URLSearchParams(location.search).get("lang");
+  var stored = null; try { stored = localStorage.getItem("xplorio-lang"); } catch (e) {}
+  var nav = (navigator.language || "en").toLowerCase().slice(0, 2);
+  setLang(q || stored || (nav === "de" ? "de" : "en"), false);
+  document.querySelectorAll("[data-set-lang]").forEach(function (b) {
+    b.addEventListener("click", function () { setLang(b.getAttribute("data-set-lang"), true); });
+  });
+})();
+</script>
+</body>
+</html>
