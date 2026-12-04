@@ -34,27 +34,30 @@ t('linuxaudio: playback devices with ALSA ids and kinds, loopback left out', fun
     ['HDA Intel PCH (ALC3246 Analog)', 'hw:CARD=PCH,DEV=0', 'builtin'],
     ['HDA Intel PCH (HDMI 0)', 'hw:CARD=PCH,DEV=3', 'hdmi']]);
 });
-t('linuxaudio: list() reads a folder like /proc/asound; none -> nodevices', function(){
+t('linuxaudio: list() reads a folder like /proc/asound; none -> no devices', function(){
   var dir = tmp();
   fs.writeFileSync(path.join(dir, 'cards'), CARDS); fs.writeFileSync(path.join(dir, 'pcm'), PCM);
   fs.mkdirSync(path.join(dir, 'card1')); fs.writeFileSync(path.join(dir, 'card1', 'usbid'), '2972:0047\n');
   var got = null, err = null;
   linuxaudio.list(function(e, r){ got = r; }, dir);
-  linuxaudio.list(function(e){ err = e; }, path.join(dir, 'nichts'));
+  linuxaudio.list(function(e, r){ err = [e, r]; }, path.join(dir, 'nichts'));
   later('linuxaudio: list results', function(done){
     setTimeout(function(){
       assert.strictEqual(got.devices.length, 4);
       assert.strictEqual(got.devices[1].transport, 'usb');
-      assert.strictEqual(err.message, 'nodevices');
+      assert.deepStrictEqual(err, [null, {devices: []}]);   /* WSL: no sound card, only the system output */
       done();
     }, 200);
   });
 });
 t('linuxaudio: system output pulse with a PulseAudio/PipeWire socket, else alsa', function(){
   var dir = tmp();
-  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}), 'alsa');
+  var none = path.join(dir, 'keinwslg');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}, none), 'alsa');
+  fs.writeFileSync(path.join(dir, 'PulseServer'), '');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}, path.join(dir, 'PulseServer')), 'pulse');   /* WSLg */
   fs.mkdirSync(path.join(dir, 'pulse')); fs.writeFileSync(path.join(dir, 'pulse', 'native'), '');
-  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}), 'pulse');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}, none), 'pulse');
   assert.strictEqual(linuxaudio.systemType({PULSE_SERVER: 'tcp:x'}), 'pulse');
 });
 t('macaudio: alsa outputs carry the ALSA id as device, no exclusive line, settings kept per device', function(){

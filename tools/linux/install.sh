@@ -172,7 +172,8 @@ if [ ! -f "$MPD_CONF" ]; then
   fi
   # the system output: PulseAudio/PipeWire if this user has one, else ALSA's default device
   RUNDIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-  if [ -S "$RUNDIR/pulse/native" ]; then OUT='  type       "pulse"'; else OUT='  type       "alsa"'; fi
+  # WSL (Linux in Windows 11) has no sound card of its own: the sound goes through WSLg's PulseAudio server to Windows
+  if [ -S "$RUNDIR/pulse/native" ] || [ -S /mnt/wslg/PulseServer ]; then OUT='  type       "pulse"'; else OUT='  type       "alsa"'; fi
   cat >"$MPD_CONF" <<EOF
 music_directory    "$BASE/musik"
 db_file            "$BASE/mpd/db"
@@ -231,6 +232,9 @@ fi
 
 # ---------- systemd services of the user ----------
 NODE=$(command -v node); MPD_BIN=$(command -v mpd)
+# WSL: MPD reaches WSLg's PulseAudio server only when told where it is (the user's services do not get it otherwise)
+PULSE_ENV=""
+[ -S /mnt/wslg/PulseServer ] && [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pulse/native" ] && PULSE_ENV="Environment=PULSE_SERVER=unix:/mnt/wslg/PulseServer"
 PY=$(command -v python3 || echo python3)
 ESS_PY="$BASE/essentia/bin/python"          # audio analysis: a venv with Essentia (settings page shows how)
 ENVS="Environment=PATH=$(dirname "$NODE"):/usr/local/bin:/usr/bin:/bin
@@ -249,6 +253,7 @@ After=sound.target network.target
 
 [Service]
 ExecStart=$MPD_BIN "$MPD_CONF" --no-daemon
+$PULSE_ENV
 Restart=on-failure
 RestartSec=3
 StandardOutput=append:$BASE/logs/mpd.log
