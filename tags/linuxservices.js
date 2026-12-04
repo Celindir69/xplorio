@@ -79,4 +79,18 @@ LinuxServices.prototype.act = function(id, action, selfId, cb) {
   });
 };
 
-module.exports = {LinuxServices: LinuxServices, UNITS: UNITS};
+/* /proc/net/route -> the default gateway ("172.20.48.1"), '' without one. In WSL that is the Windows side
+   (tag-service.js: the Windows browser counts as this computer) */
+function wslGateway(routeText) {
+  var gw = '';
+  String(routeText || '').split('\n').some(function(l){
+    var f = l.trim().split(/\s+/);
+    if (f[1] !== '00000000' || !/^[0-9A-Fa-f]{8}$/.test(f[2] || '') || f[2] === '00000000') return false;
+    var n = parseInt(f[2], 16);
+    gw = [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255].join('.');
+    return true;
+  });
+  return gw;
+}
+
+module.exports = {LinuxServices: LinuxServices, UNITS: UNITS, wslGateway: wslGateway};

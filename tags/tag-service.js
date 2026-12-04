@@ -446,9 +446,22 @@ function albumRecognize(dir, uris, cb) {
    once one could be set; without one only this Mac itself may change settings, import, update and move files.
    _local is always overwritten here, a client cannot send it */
 var os = require('os');
+/* Xplorio4Linux in WSL (the Linux of Windows): the Windows browser reaches it through WSL's network, from the address of
+   the Windows side, the default gateway of WSL. Only that address counts as this computer: devices in the network do
+   not reach WSL directly (Windows forwards only its own localhost). Read once */
+var wslHost = null;
+function wslHostAddress() {
+  if (wslHost !== null) return wslHost;
+  wslHost = '';
+  try {
+    if (/microsoft|wsl/i.test(fs.readFileSync('/proc/sys/kernel/osrelease', 'utf8'))) wslHost = linuxservices.wslGateway(fs.readFileSync('/proc/net/route', 'utf8'));
+  } catch (e) { /* not WSL */ }
+  return wslHost;
+}
 function thisMacAddress(a) {
   a = String(a || '').replace(/^::ffff:/, '');
   if (a === '127.0.0.1' || a === '::1') return true;
+  if (process.platform === 'linux' && process.env.XPLORIO_LINUX && a && a === wslHostAddress()) return true;
   var ifs = os.networkInterfaces();
   return Object.keys(ifs).some(function(k){ return (ifs[k] || []).some(function(x){ return String(x.address).replace(/^::ffff:/, '') === a; }); });
 }

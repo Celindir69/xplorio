@@ -34,27 +34,30 @@ t('linuxaudio: playback devices with ALSA ids and kinds, loopback left out', fun
     ['HDA Intel PCH (ALC3246 Analog)', 'hw:CARD=PCH,DEV=0', 'builtin'],
     ['HDA Intel PCH (HDMI 0)', 'hw:CARD=PCH,DEV=3', 'hdmi']]);
 });
-t('linuxaudio: list() reads a folder like /proc/asound; none -> nodevices', function(){
+t('linuxaudio: list() reads a folder like /proc/asound; none -> no devices', function(){
   var dir = tmp();
   fs.writeFileSync(path.join(dir, 'cards'), CARDS); fs.writeFileSync(path.join(dir, 'pcm'), PCM);
   fs.mkdirSync(path.join(dir, 'card1')); fs.writeFileSync(path.join(dir, 'card1', 'usbid'), '2972:0047\n');
   var got = null, err = null;
   linuxaudio.list(function(e, r){ got = r; }, dir);
-  linuxaudio.list(function(e){ err = e; }, path.join(dir, 'nichts'));
+  linuxaudio.list(function(e, r){ err = [e, r]; }, path.join(dir, 'nichts'));
   later('linuxaudio: list results', function(done){
     setTimeout(function(){
       assert.strictEqual(got.devices.length, 4);
       assert.strictEqual(got.devices[1].transport, 'usb');
-      assert.strictEqual(err.message, 'nodevices');
+      assert.deepStrictEqual(err, [null, {devices: []}]);   /* WSL: no sound card, only the system output */
       done();
     }, 200);
   });
 });
 t('linuxaudio: system output pulse with a PulseAudio/PipeWire socket, else alsa', function(){
   var dir = tmp();
-  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}), 'alsa');
+  var none = path.join(dir, 'keinwslg');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}, none), 'alsa');
+  fs.writeFileSync(path.join(dir, 'PulseServer'), '');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}, path.join(dir, 'PulseServer')), 'pulse');   /* WSLg */
   fs.mkdirSync(path.join(dir, 'pulse')); fs.writeFileSync(path.join(dir, 'pulse', 'native'), '');
-  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}), 'pulse');
+  assert.strictEqual(linuxaudio.systemType({XDG_RUNTIME_DIR: dir}, none), 'pulse');
   assert.strictEqual(linuxaudio.systemType({PULSE_SERVER: 'tcp:x'}), 'pulse');
 });
 t('macaudio: alsa outputs carry the ALSA id as device, no exclusive line, settings kept per device', function(){
@@ -107,6 +110,13 @@ t('linuxservices: without systemd the ports tell', function(){
   var st = null;
   s.status(function(r){ st = r; });
   assert.deepStrictEqual(st.units.map(function(u){ return u.id + ':' + u.active; }), ['mpd:active', 'xplorio-tags:active', 'xplorio-web:inactive']);
+});
+t('linuxservices: default gateway from /proc/net/route (WSL: the Windows side)', function(){
+  var route = 'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n' +
+              'eth0\t0030A8C0\t00000000\t0001\t0\t0\t0\t00F0FFFF\t0\t0\t0\n' +
+              'eth0\t00000000\t013014AC\t0003\t0\t0\t0\t00000000\t0\t0\t0\n';
+  assert.strictEqual(linuxservices.wslGateway(route), '172.20.48.1');
+  assert.strictEqual(linuxservices.wslGateway('Iface\tDestination\tGateway\n'), '');
 });
 t('macupdate: on Linux the script runs through systemd-run --user with its settings', function(){
   var dir = tmp(), script = path.join(dir, 'xplorio-update.sh'), got = null;

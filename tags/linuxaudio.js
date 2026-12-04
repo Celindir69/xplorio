@@ -59,7 +59,7 @@ function build(cardsText, pcmText, usb) {
 function list(cb, dir) {
   dir = dir || '/proc/asound';
   fs.readFile(path.join(dir, 'cards'), 'utf8', function(e1, cards){
-    if (e1) return cb(new Error('nodevices'));
+    if (e1) return cb(null, {devices: []});   /* no sound card (e.g. WSL in Windows 11): only the system output */
     fs.readFile(path.join(dir, 'pcm'), 'utf8', function(e2, pcm){
       if (e2) pcm = '';
       cb(null, build(cards, pcm, function(i){ return fs.existsSync(path.join(dir, 'card' + i, 'usbid')); }));
@@ -68,12 +68,15 @@ function list(cb, dir) {
 }
 
 /* PulseAudio or PipeWire (pipewire-pulse) answers for this user: MPD's "pulse" output then follows the desktop's choice */
-function pulseSocket(env) {
+/* WSL (Linux in Windows 11): WSLg's PulseAudio server, the sound goes to Windows */
+var WSLG = '/mnt/wslg/PulseServer';
+function pulseSocket(env, wslg) {
   env = env || process.env;
   if (env.PULSE_SERVER) return true;
+  if (fs.existsSync(wslg === undefined ? WSLG : wslg)) return true;
   var run = env.XDG_RUNTIME_DIR || (process.getuid ? '/run/user/' + process.getuid() : '');
   return !!run && fs.existsSync(path.join(run, 'pulse', 'native'));
 }
-function systemType(env) { return pulseSocket(env) ? 'pulse' : 'alsa'; }
+function systemType(env, wslg) { return pulseSocket(env, wslg) ? 'pulse' : 'alsa'; }
 
 module.exports = {parseCards: parseCards, parsePcm: parsePcm, build: build, list: list, kindOf: kindOf, pulseSocket: pulseSocket, systemType: systemType};
