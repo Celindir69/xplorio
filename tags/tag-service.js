@@ -445,24 +445,53 @@ function albumRecognize(dir, uris, cb) {
     });
   });
 }
-/* the album's front cover from the Cover Art Archive (the recognised MusicBrainz release) as the folder's image file
-   (cover.jpg/folder.jpg, as the player reads it), only when the album has none yet: no image file in the folder and no
-   embedded cover. batch: the one of the tags just written, so that Undo takes both back.
-   cb('saved' | 'had' (already a cover) | 'none' (none at the archive or not loadable) | 'error') */
+/* the album's front cover from the Cover Art Archive (the recognised MusicBrainz release): as the folder's image file
+   (cover.jpg/folder.jpg, as the player reads it) and embedded into all files. An existing cover (image file in the folder
+   or embedded) stays when it is at least as large (pixels); then it is only embedded where no cover is embedded yet (JPEG).
+   DSF files get no image over 800 KB (MPD 0.20 drops all tags of a DSF file whose ID3 block is over 1 MB).
+   batch: the one of the tags just written, so that Undo takes everything back.
+   cb('saved' (new) | 'replaced' (larger than the old one) | 'embedded' (the existing one embedded) | 'had' (left as it was)
+      | 'none' (none at the archive, nothing to embed) | 'error') */
+var RELEASE_COVER_DSF_MAX = 800 * 1024;
 function releaseCover(uris, release, batch, cb) {
   var u = coversearch.releaseFront(release, 1200);
-  var paths = (uris || []).map(function(x){ return resolveUri(x); }).filter(function(p){ return p && !p.missing; });
+  var paths = (uris || []).map(function(x){ var p = resolveUri(x); if (p && !p.missing) p.uri = x; return p; })
+                          .filter(function(p){ return p && !p.missing; });
   if (!u || !paths.length) return cb('none');
-  if (dirsOf(paths).some(function(d){ return folderCoverName(d.full); })) return cb('had');
+  batch = batch || newBatch();
+  function area(buf) { var d = filecheck.imageDims(buf); return d ? d.w * d.h : 0; }
+  var folder = null;                                          /* the largest image file in the album's folders */
+  dirsOf(paths).forEach(function(d){
+    var name = folderCoverName(d.full);
+    if (!name) return;
+    try { var b = fs.readFileSync(path.join(d.full, name)); if (!folder || area(b) > folder.area) folder = {buf: b, area: area(b)}; } catch (e) { /* unreadable */ }
+  });
   runPy({op: 'cover_get', path: paths[0].full}, function(r){
-    if (r && r.ok && r.data) return cb('had');
+    var emb = r && r.ok && r.data ? Buffer.from(r.data, 'base64') : null;
+    var have = Math.max(folder ? folder.area : 0, emb ? area(emb) : 0), had = !!(folder || emb);
     coversearch.image(u, function(e, img){
-      if (e || img.mime !== 'image/jpeg') return cb('none');
-      doCover({uris: uris, image: img.body.toString('base64'), folder: true, batch: batch || undefined}, function(code, res){
-        cb(code === 200 && res.ok && (res.folders || []).some(function(f){ return f.ok; }) ? 'saved' : 'error');
-      });
+      var found = !e && img.mime === 'image/jpeg' ? img.body : null;
+      if (found && area(found) > have) return write(found, true, had ? 'replaced' : 'saved');
+      if (!emb && folder && folder.buf[0] === 0xff && folder.buf[1] === 0xd8) return write(folder.buf, false, 'embedded');
+      cb(had ? 'had' : 'none');
     });
   });
+  function write(buf, toFolder, state) {
+    var b64 = buf.toString('base64'), ok = true;
+    var embedUris = paths.filter(function(p){ return buf.length <= RELEASE_COVER_DSF_MAX || !/\.dsf$/i.test(p.full); }).map(function(p){ return p.uri; });
+    function embed() {
+      if (!embedUris.length) return cb(ok ? state : 'error');
+      doCover({uris: embedUris, image: b64, embed: true, batch: batch}, function(code, res){
+        if (!(code === 200 && res.ok && !(res.items || []).some(function(x){ return !x.ok; }))) ok = false;
+        cb(ok ? state : 'error');
+      });
+    }
+    if (!toFolder) return embed();
+    doCover({uris: paths.map(function(p){ return p.uri; }), image: b64, folder: true, overwrite: true, batch: batch}, function(code, res){
+      if (!(code === 200 && res.ok && !(res.folders || []).some(function(f){ return !f.ok; }))) ok = false;
+      embed();
+    });
+  }
 }
 /* POST /releasecover {uris, release, batch}: releaseCover after a suggestion was taken over -> {ok, cover} */
 function doReleaseCover(body, cb) {
