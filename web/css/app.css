@@ -1326,6 +1326,7 @@ html.light.stage #cover { box-shadow:0 10px 30px rgba(0,0,0,.25); }
 .msItem { display:flex; align-items:center; gap:calc(3 * var(--vw)); padding:calc(1.6 * var(--vw)) 0; border-bottom:1px solid rgba(var(--fg-rgb),.08); }
 .msItemText { flex:1 1 auto; min-width:0; }
 .msItemName { font-weight:600; }
+.msRecCover { flex:0 0 auto; width:calc(11 * var(--vw)); height:calc(11 * var(--vw)); max-width:56px; max-height:56px; object-fit:cover; border-radius:4px; background:rgba(var(--fg-rgb),.08); }
 .msItemSub { font-size:calc(3 * var(--vw)); color:rgba(var(--fg-rgb),.6); overflow-wrap:anywhere; }
 .msSetRow { display:flex; align-items:center; gap:calc(3 * var(--vw)); padding:calc(1.4 * var(--vw)) 0; flex-wrap:wrap; }
 .msSetHead { margin-top:calc(3 * var(--vw)); font-size:calc(3.3 * var(--vw)); font-weight:600; color:rgba(var(--fg-rgb),.85); }

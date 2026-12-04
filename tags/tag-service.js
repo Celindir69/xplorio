@@ -438,8 +438,48 @@ function albumRecognize(dir, uris, cb) {
     if (c[0].match !== 'exact') return cb({dir: dir, state: 'suggest', candidates: c.slice(0, 3).map(brief)});
     writeItems(c[0].items, newBatch(), false, function(code, r){
       var ok = code === 200 && r && r.ok !== false && !(r.items || []).some(function(x){ return !x.ok; });
-      cb(ok ? {dir: dir, state: 'written', batch: r.batch, best: brief(c[0])} : {dir: dir, state: 'suggest', candidates: [brief(c[0])]});
+      if (!ok) return cb({dir: dir, state: 'suggest', candidates: [brief(c[0])]});
+      releaseCover(uris, c[0].release, r.batch, function(cover){
+        cb({dir: dir, state: 'written', batch: r.batch, best: brief(c[0]), cover: cover});
+      });
     });
+  });
+}
+/* the album's front cover from the Cover Art Archive (the recognised MusicBrainz release) as the folder's image file
+   (cover.jpg/folder.jpg, as the player reads it), only when the album has none yet: no image file in the folder and no
+   embedded cover. batch: the one of the tags just written, so that Undo takes both back.
+   cb('saved' | 'had' (already a cover) | 'none' (none at the archive or not loadable) | 'error') */
+function releaseCover(uris, release, batch, cb) {
+  var u = coversearch.releaseFront(release, 1200);
+  var paths = (uris || []).map(function(x){ return resolveUri(x); }).filter(function(p){ return p && !p.missing; });
+  if (!u || !paths.length) return cb('none');
+  if (dirsOf(paths).some(function(d){ return folderCoverName(d.full); })) return cb('had');
+  runPy({op: 'cover_get', path: paths[0].full}, function(r){
+    if (r && r.ok && r.data) return cb('had');
+    coversearch.image(u, function(e, img){
+      if (e || img.mime !== 'image/jpeg') return cb('none');
+      doCover({uris: uris, image: img.body.toString('base64'), folder: true, batch: batch || undefined}, function(code, res){
+        cb(code === 200 && res.ok && (res.folders || []).some(function(f){ return f.ok; }) ? 'saved' : 'error');
+      });
+    });
+  });
+}
+/* POST /releasecover {uris, release, batch}: releaseCover after a suggestion was taken over -> {ok, cover} */
+function doReleaseCover(body, cb) {
+  var uris = body.uris;
+  if (!Array.isArray(uris) || !uris.length || uris.length > MAX_ITEMS) return cb(400, {ok: false, error: 'uris missing or too many'});
+  if (!coversearch.releaseFront(body.release)) return cb(400, {ok: false, error: 'invalid release'});
+  if (body.batch !== undefined && body.batch !== null && body.batch !== '' && !BATCH_RE.test(String(body.batch))) return cb(400, {ok: false, error: 'invalid batch'});
+  releaseCover(uris.map(String), String(body.release), body.batch ? String(body.batch) : null, function(cover){ cb(200, {ok: true, cover: cover}); });
+}
+/* GET /releasecover?release=…&size=250|500|1200: the release's front cover (preview next to the suggestion) */
+function doReleaseCoverImage(query, res) {
+  var u = coversearch.releaseFront(query.release, query.size || 250);
+  if (!u) return send(res, 400, {ok: false, error: 'invalid release'});
+  coversearch.image(u, function(e, img){
+    if (e) return send(res, 404, {ok: false, error: e.message});
+    res.writeHead(200, {'Content-Type': img.mime, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=86400'});
+    res.end(img.body);
   });
 }
 
@@ -4474,6 +4514,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/folderimage') return doFolderImage(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/coverstamps') return send(res, 200, {ok: true, stamps: coverStamps.all(), embedded: embeddedShown()});
   if (req.method === 'GET' && route === '/coverimage') return doCoverImage(url.parse(req.url, true).query, res);
+  if (req.method === 'GET' && route === '/releasecover') return doReleaseCoverImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/coverbestimage') return doCoverBestImage(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/coversearch') return doCoverSearch(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/scan')    return doScanGet(function(c, o){ send(res, c, o); });
@@ -4518,7 +4559,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
   if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
-  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
+  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl', '/releasecover'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;
   req.setEncoding('utf8');
   req.on('data', function(d){ data += d; if (data.length > MAX_BODY) { tooBig = true; req.destroy(); } });
@@ -4527,7 +4568,7 @@ function handle(req, res) {
     var body;
     try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost}[route];
+    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost, '/releasecover': doReleaseCover}[route];
     try { fn(body || {}, function(c, o){ send(res, c, o); }); }
     catch (e) { console.error('request ' + route + ' failed: ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'}); }
   });
