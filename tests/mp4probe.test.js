@@ -35,6 +35,13 @@ var FILES = {
 };
 var requests = [], noRange = false;
 var srv = http.createServer(function(q, r){
+  var tq = /^\/tags\/m4acodec\?uri=(.*)$/.exec(q.url);     /* the tag service (GET /m4acodec) */
+  if (tq) {
+    requests.push('tags ' + decodeURIComponent(tq[1]));
+    var known = {'music-library/USB/mac-aac.m4a': {ok: true, codec: 'aac', bits: 0, rate: 0}};
+    r.setHeader('content-type', 'application/json');
+    return r.end(JSON.stringify(known[decodeURIComponent(tq[1])] || {ok: true, codec: null}));
+  }
   var path = decodeURIComponent(q.url), f = FILES[path];
   if (!f) { r.statusCode = 404; return r.end(); }
   var m = /bytes=(\d+)-(\d+)/.exec(q.headers.range || '');
@@ -116,6 +123,16 @@ srv.listen(0, function(){
     var st = {trackType:'m4a', uri:'mnt/USB/video-first.m4a'};
     return new Promise(function(res){ mp4Attach(st, res); assert(st.hasOwnProperty('fileCodec') && st.fileCodec === undefined); })
       .then(function(){ var again = {trackType:'m4a', uri:'mnt/USB/video-first.m4a'}; mp4Attach(again, function(){}); assert.strictEqual(again.fileCodec.codec, 'alac'); });
+  });
+  add('tag service first (Mac, Linux, Windows: no /music/…): AAC without a file request', function(){
+    global.TAGS = MP4_BASE + '/tags'; requests.length = 0;
+    return mp4Codec('music-library/USB/mac-aac.m4a').then(function(r){
+      assert.deepStrictEqual(r, {codec: 'aac'}); assert.deepStrictEqual(requests, ['tags music-library/USB/mac-aac.m4a']);
+    });
+  });
+  add('tag service knows nothing: falls back to /music/…', function(){
+    delete mp4Cache['mnt/USB/alac-front.m4a'];
+    return mp4Codec('mnt/USB/alac-front.m4a').then(function(r){ delete global.TAGS; assert.deepStrictEqual(r, {codec:'alac', bits:24, rate:96000}); });
   });
   steps.then(function(){ srv.close(); process.exit(fail ? 1 : 0); });
 });

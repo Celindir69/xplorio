@@ -47,11 +47,13 @@ function classifyQuality(st, cfg) {
   }
 
   var lossless = null;                      /* true, false or null = unknown */
+  var unsure = false;                       /* m4a without probe result: bit depth not from the file */
   if (Q_DSD.indexOf(type) > -1 || rate >= 2.8e6) { kind = 'dsd'; label = qDsdName(rate || 2822400); }
   else if (Q_LOSSLESS.indexOf(type) > -1) lossless = true;
   else if (Q_LOSSY.indexOf(type) > -1 || service === 'spotify' || service === 'spop') lossless = false;
   else if (type === 'm4a' || type === 'mp4') {
     var fc = st.fileCodec;
+    unsure = !(fc && fc.codec === 'alac');  /* without the probe's ALAC result MPD's bit depth says nothing (AAC decodes to 32 bit float) */
     if (fc && fc.codec === 'alac') { lossless = true; if (fc.bits) bits = fc.bits; }
     else if (fc && fc.codec === 'aac') { lossless = false; fmt = 'AAC'; }
     else if (fc === undefined && st.hasOwnProperty('fileCodec')) lossless = null;       /* probe still running */
@@ -63,7 +65,7 @@ function classifyQuality(st, cfg) {
 
   if (!kind && lossless === true && st.fileMqa) { kind = 'mqa'; label = 'MQA'; }   /* FLAC with MQA tags (poll.js mqaFetch) */
   if (!kind) {
-    if (lossless === true)  { kind = (bits > 16 || rate > 48000) ? 'hires' : 'lossless'; label = (kind === 'hires') ? 'Hi-Res' : 'Lossless'; }
+    if (lossless === true)  { kind = ((bits > 16 && !unsure) || rate > 48000) ? 'hires' : 'lossless'; label = (kind === 'hires') ? 'Hi-Res' : 'Lossless'; }
     else if (lossless === false) { kind = 'lossy'; label = 'Lossy'; }
   }
 
@@ -72,7 +74,7 @@ function classifyQuality(st, cfg) {
   if (chText) tech.push(chText);
   if (st.samplerate) tech.push(st.samplerate);
   if (bits && kind !== 'lossy' && kind !== 'dsd' && bits !== qParseBits(st.bitdepth)) tech.push(bits + ' bit');
-  else if (st.bitdepth && kind !== 'lossy') tech.push(st.bitdepth);
+  else if (st.bitdepth && kind !== 'lossy' && !(unsure && bits > 16)) tech.push(st.bitdepth);
   if (fmt) tech.push(fmt);
   /* lossy: bitrate from the file (st.fileKbps, poll.js bitrateAttach: average, VBR marked), else what the player reports */
   if (kind === 'lossy') {
