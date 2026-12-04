@@ -1114,6 +1114,12 @@ function msSvcSend(id, body, okText) {
       m.was = !!r.loggedIn;
       if (r.login) setTimeout(function(){ if (seq === msSeq && overlayMacSettings.classList.contains('on')) msSvcSend(id, {}); }, 3000);
     } else { m.bad = true; m.msg = T(MS_SVC_ERRORS[r && r.error] || 'mac.err.fs'); }
+    /* the 3 s check while the Qobuz sign-in is open draws the page again only when something changed and nobody is
+       typing in the field for the address (it would be emptied and lose the focus) */
+    var shown = JSON.stringify([m.st, m.msg, m.bad]);
+    if (!Object.keys(body).length && m.shown === shown) return;
+    if (m.pasteBox && document.activeElement === m.pasteBox && r && r.login) return;
+    m.shown = shown;
     if (msData) msRender();
   }).catch(function(){ if (seq === msSeq) { m.bad = true; m.msg = T('mac.err.fs'); if (msData) msRender(); } });
 }
@@ -1158,10 +1164,15 @@ function msQobuzCard() {
     c.appendChild(link);
     c.appendChild(histEl('div', 'syNote', T('mac.qobuzWait')));
     c.appendChild(histEl('div', 'syNote', T('mac.qobuzPaste')));
-    var inp = msInput('', 'http://…/mpd/qobuz/oauth?code=…');
+    var m = msSvc.qobuz, inp = msInput(m.paste || '', 'http://…/mpd/qobuz/oauth?code=…');
+    inp.addEventListener('input', function(){ m.paste = inp.value; });   /* kept when the card is drawn again */
+    m.pasteBox = inp;
     var row = histEl('div', 'pbRow msAddRow');
     row.appendChild(inp);
-    row.appendChild(msButton(T('mac.svcLogin'), function(){ if (inp.value.trim()) msSvcSend('qobuz', {action: 'code', code: inp.value.trim()}); }, 'on'));
+    row.appendChild(msButton(T('mac.svcLogin'), function(){
+      var v = inp.value.trim();
+      if (v) { m.paste = ''; msSvcSend('qobuz', {action: 'code', code: v}); }
+    }, 'on'));
     c.appendChild(row);
   } else {
     var r2 = histEl('div', 'pbRow msAddRow');
