@@ -515,8 +515,10 @@ function vinylSetup(box, seq, st, e) {
   if (st.configured) {
     var off = histEl('div', 'mxChips');
     off.appendChild(msButton(T('vinyl.turnOff'), function(){
-      if (!confirm(T('vinyl.turnOffAsk'))) return;
-      chosen = {}; save();
+      xpConfirm(T('vinyl.turnOffAsk')).then(function(yes){
+        if (!yes) return;
+        chosen = {}; save();
+      });
     }));
     box.appendChild(off);
   }

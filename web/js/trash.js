@@ -76,12 +76,14 @@ function trashRender(r, note) {
     dh.appendChild(histEl('div', 'trDriveName', '/mnt/' + d.drive + ' · ' + trashSize(d.bytes)));
     var all = histEl('button', 'ckBtn', T('trash.emptyDrive'));
     all.addEventListener('click', function(){
-      if (!confirm(T('trash.confirmEmpty', {n: d.entries.length, size: trashSize(d.bytes), drive: '/mnt/' + d.drive}))) return;
-      all.disabled = true;
-      tagPostJson('/trashdelete', {drive: d.drive, token: trashToken()}).then(function(x){
-        if (x && x.ok) return trashLoad(T('trash.emptied', {drive: '/mnt/' + d.drive}));
-        all.disabled = false; alert(trashError(x));
-      }).catch(function(){ all.disabled = false; alert(trashError(null)); });
+      xpConfirm(T('trash.confirmEmpty', {n: d.entries.length, size: trashSize(d.bytes), drive: '/mnt/' + d.drive})).then(function(yes){
+        if (!yes) return;
+        all.disabled = true;
+        tagPostJson('/trashdelete', {drive: d.drive, token: trashToken()}).then(function(x){
+          if (x && x.ok) return trashLoad(T('trash.emptied', {drive: '/mnt/' + d.drive}));
+          all.disabled = false; xpAlert(trashError(x));
+        }).catch(function(){ all.disabled = false; xpAlert(trashError(null)); });
+      });
     });
     dh.appendChild(all);
     trashBody.appendChild(dh);
@@ -107,7 +109,7 @@ function trashFilterField(groups) {
   inp.value = trashFilter;
   var clr = histEl('div', 'spClear');
   clr.title = T('html.searchClear'); clr.setAttribute('role', 'button'); clr.setAttribute('aria-label', T('html.searchClear'));
-  clr.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
+  clr.innerHTML = ICON_CLOSE;
   function paint() { clr.style.display = inp.value ? 'block' : 'none'; }
   inp.addEventListener('input', function(){ trashFilter = inp.value; paint(); trashApplyFilter(groups); });
   clr.addEventListener('click', function(){ inp.value = ''; trashFilter = ''; paint(); trashApplyFilter(groups); inp.focus(); });
@@ -127,7 +129,7 @@ function trashApplyFilter(groups) {
     g.head.style.display = shown ? '' : 'none';
     if (shown) any = true;
   });
-  if (groups.none) groups.none.style.display = any ? 'none' : '';
+  if (groups.none) groups.none.style.display = any || !groups.some(function(g){ return g.rows.length; }) ? 'none' : '';   /* empty trash: "Der Papierkorb ist leer" says it */
 }
 
 /* the buttons of an entry or of a single file: put back, delete for good; messages under the name */
@@ -151,12 +153,14 @@ function trashActions(e, meta, name) {
   });
   del.addEventListener('click', function(ev){
     ev.stopPropagation();
-    if (!confirm(T('trash.confirmDelete', {name: name, size: trashSize(e.bytes)}))) return;
-    busy(true);
-    tagPostJson('/trashdelete', {path: e.path, token: trashToken()}).then(function(x){
-      if (x && x.ok) return trashLoad(T('trash.deleted', {name: name}));
-      fail(x);
-    }).catch(function(){ fail(null); });
+    xpConfirm(T('trash.confirmDelete', {name: name, size: trashSize(e.bytes)})).then(function(yes){
+      if (!yes) return;
+      busy(true);
+      tagPostJson('/trashdelete', {path: e.path, token: trashToken()}).then(function(x){
+        if (x && x.ok) return trashLoad(T('trash.deleted', {name: name}));
+        fail(x);
+      }).catch(function(){ fail(null); });
+    });
   });
   var btns = histEl('div', 'trBtns');
   btns.appendChild(back); btns.appendChild(del);
@@ -224,5 +228,5 @@ function trashFiles(e, list) {
   });
 }
 
-document.getElementById('closeTrash').addEventListener('click', function(){ trashSeq++; closeAllOverlays(); });
-document.getElementById('trashBack').addEventListener('click', function(){ trashSeq++; openMenu(); });
+document.getElementById('closeTrash').addEventListener('click', function(){ trashSeq++; navClose(); });
+document.getElementById('trashBack').addEventListener('click', function(){ trashSeq++; navBackOrMenu(); });

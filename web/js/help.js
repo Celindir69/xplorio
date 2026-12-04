@@ -53,5 +53,5 @@ function helpRender() {
   helpBody.appendChild(grid);
 }
 
-document.getElementById('closeHelp').addEventListener('click', closeAllOverlays);
-document.getElementById('helpBack').addEventListener('click', function(){ openMenu(); });
+document.getElementById('closeHelp').addEventListener('click', navClose);
+document.getElementById('helpBack').addEventListener('click', navBackOrMenu);

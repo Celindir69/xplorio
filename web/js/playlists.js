@@ -121,7 +121,7 @@ function plSheetOpen(o) {
   }
   box.appendChild(msg);
   var btns = plEl('div', 'plShBtns');
-  var cancel = plEl('button', 'plShBtn', T('pl.cancel'));
+  var cancel = plEl('button', 'plShBtn', T('dlg.cancel'));
   cancel.type = 'button';
   cancel.addEventListener('click', plSheetClose);
   btns.appendChild(cancel);
@@ -291,7 +291,7 @@ function plEditTools(e, tracks, rows, play, alive) {
     rows.forEach(function(row, i){
       var x = plEl('div', 'qTrash plTrackDel');
       x.title = T('pl.removeTrack');
-      x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+      x.innerHTML = TRASH_SVG;
       x.addEventListener('click', function(ev){
         ev.stopPropagation();
         if (x.classList.contains('busy')) return;

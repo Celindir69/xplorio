@@ -118,13 +118,15 @@ function menuAbout() {
 /* Xplorio4Linux: quit Xplorio (MPD, tag service, web server; POST /power {action: quit}), then a page that says the
    browser may be closed. With a password set (or from another device without one) the System page asks for it */
 function xplorioQuit() {
-  if (!window.confirm(T('sys.power.ask.quit'))) return;
-  var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem !== 'undefined' && sysSvcMem) || '';
-  tagPostJson('/power', {action: 'quit', token: token}).then(function(r){
-    if (r && r.ok) return xplorioQuitDone();
-    closeAllOverlays();
-    openSystem();                                        /* login there, then "Beenden" in the row "Xplorio" */
-  }).catch(function(){ xplorioQuitDone(); });            /* already gone */
+  xpConfirm(T('sys.power.ask.quit')).then(function(yes){
+    if (!yes) return;
+    var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem !== 'undefined' && sysSvcMem) || '';
+    tagPostJson('/power', {action: 'quit', token: token}).then(function(r){
+      if (r && r.ok) return xplorioQuitDone();
+      closeAllOverlays();
+      openSystem();                                        /* login there, then "Beenden" in the row "Xplorio" */
+    }).catch(function(){ xplorioQuitDone(); });            /* already gone */
+  });
 }
 function xplorioQuitDone() {
   closeAllOverlays();

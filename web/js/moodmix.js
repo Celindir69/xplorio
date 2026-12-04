@@ -39,14 +39,6 @@ function mixEnergyDots(e) {
   return s;
 }
 
-/* from outside: open the Mood Mix tab, optionally with a mood preselected */
-function openMoodMix(mood) {
-  closeAllOverlays();
-  if (mood) { mixCrit.moods = [mood]; mixState.view = 'pick'; }
-  overlayPlaylists.classList.add('on');
-  plShowTab(0);
-}
-
 function mixRender() {
   mixClear();
   if (mixState.view === 'preview' && mixState.result) return mixPreview();

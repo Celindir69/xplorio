@@ -120,7 +120,7 @@ function tagFetchRetry(url, opts) {
   var n = 0;
   function attempt() {
     return fetch(url, opts).catch(function(e){
-      if (!(e instanceof TypeError) || n >= TAG_FETCH_RETRY.length) throw e;
+      if (!(e instanceof TypeError) || n >= TAG_FETCH_RETRY.length || (opts && opts.signal && opts.signal.aborted)) throw e;
       return new Promise(function(ok){ setTimeout(ok, TAG_FETCH_RETRY[n++]); }).then(attempt);
     });
   }
@@ -412,7 +412,7 @@ function tagAnalyseSection(good) {
       note.textContent = T('tag.ana.started') + ' ';
       if (typeof openMacSettings === 'function') {
         var a = histEl('a', 'tagRecLink', T('tag.ana.progress'));
-        a.href = '#'; a.addEventListener('click', function(e){ e.preventDefault(); openMacSettings(T('mac.essentia')); });
+        a.href = '#'; a.addEventListener('click', function(e){ e.preventDefault(); navChild(function(){ openMacSettings(T('mac.essentia')); }); });
         note.appendChild(a);
       }
     }).catch(function(){ btn.disabled = false; note.textContent = T('tag.serviceDown'); });
@@ -688,9 +688,7 @@ function tagPathBar(dir) {
   p.className = 'tagPathText'; p.textContent = '\u200e/mnt/' + dir + '\u200e';   /* LRM: the slashes stay in place despite rtl */ p.title = '/mnt/' + dir;
   b.className = 'tagBtn tagPathBtn'; b.textContent = T('tag.fileManager'); b.title = T('tag.fileManagerHint');
   b.addEventListener('click', function(){
-    var back = tagLastOpen;
-    openFiles(dir, dir.slice(0, dir.lastIndexOf('/')), back ? function(){ openTagEditor(back[0], back[1], back[2]); } : null,
-              T('files.backToEditor'));
+    navChild(function(){ openFiles(dir, dir.slice(0, dir.lastIndexOf('/'))); });   /* back arrow and X: this editor again (read anew) */
   });
   bar.appendChild(p); bar.appendChild(b);
   return bar;
@@ -709,20 +707,22 @@ function tagMoveSection(dirs) {
   note.textContent = T('tag.moveHint', {folder: TAG_TRASH});
   b.addEventListener('click', function(){
     var from = dirs.map(function(d){ return '/mnt/' + d; }).join(' + '), to = dirs.map(function(d){ return '/mnt/' + tagTrashPath(d); }).join(' + ');
-    if (!confirm(T('check.dup.confirm', {dir: from, to: to}))) return;
-    b.disabled = true;
-    var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
-    tagPostJson('/dupmove', {dirs: dirs, token: token}).then(function(r){
-      if (r && r.ok) {
-        overlayTags.classList.remove('on');
-        showToast(T('check.dup.moved', {to: r.moved.map(function(m){ return '/mnt/' + m.to; }).join(' + ')}));
-        if (typeof checkMovedElsewhere === 'function') checkMovedElsewhere(dirs);
-        tagLeaveMoved(dirs);
-        return;
-      }
-      b.disabled = false;
-      note.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
-    }).catch(function(){ b.disabled = false; note.textContent = T('check.dup.error', {error: '?'}); });
+    xpConfirm(T('check.dup.confirm', {dir: from, to: to})).then(function(yes){
+      if (!yes) return;
+      b.disabled = true;
+      var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
+      tagPostJson('/dupmove', {dirs: dirs, token: token}).then(function(r){
+        if (r && r.ok) {
+          overlayTags.classList.remove('on');
+          showToast(T('check.dup.moved', {to: r.moved.map(function(m){ return '/mnt/' + m.to; }).join(' + ')}));
+          if (typeof checkMovedElsewhere === 'function') checkMovedElsewhere(dirs);
+          tagLeaveMoved(dirs);
+          return;
+        }
+        b.disabled = false;
+        note.textContent = r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded') : T('check.dup.error', {error: (r && r.error) || '?'});
+      }).catch(function(){ b.disabled = false; note.textContent = T('check.dup.error', {error: '?'}); });
+    });
   });
   box.appendChild(b); box.appendChild(note);
   return box;
@@ -1058,9 +1058,11 @@ function tagCoverSection(good) {
   function post(body) {
     return tagPost('/cover', body).then(function(res){
       if (res.ok || !res.exists) return res;
-      if (!window.confirm(T('tag.cover.exists', {n: res.exists.length}))) return null;
-      body.overwrite = true;
-      return tagPost('/cover', body);
+      return xpConfirm(T('tag.cover.exists', {n: res.exists.length})).then(function(yes){
+        if (!yes) return null;
+        body.overwrite = true;
+        return tagPost('/cover', body);
+      });
     });
   }
   /* more than TAG_PART_FIRST files: in parts under one batch (one Undo), sized by tagParts; folder.jpg once, with one
@@ -1154,10 +1156,10 @@ function tagCoverSection(good) {
       if (!jobs.length) { tagStatus.textContent = T('tag.cover.noFolder'); return; }
       var list = [];
       jobs.forEach(function(j){ list = list.concat(j.uris); });
-      if (list.length < n && !window.confirm(T('tag.cover.fromFolderSome', {n: list.length, k: n - list.length}))) {
-        tagStatus.textContent = ''; return;
-      }
-      send({uris: list, embed: true, folder: false, jobs: jobs});
+      (list.length < n ? xpConfirm(T('tag.cover.fromFolderSome', {n: list.length, k: n - list.length})) : Promise.resolve(true)).then(function(yes){
+        if (!yes) { tagStatus.textContent = ''; return; }
+        send({uris: list, embed: true, folder: false, jobs: jobs});
+      });
     }).catch(function(e){
       fromFolder.disabled = false;
       tagStatus.textContent = e instanceof TypeError ? T('tag.serviceDown') : e.message;
@@ -1167,34 +1169,36 @@ function tagCoverSection(good) {
   /* all embedded images out of the files; the tag service saves each into the folder first (folder.jpg, back.jpg, …).
      DSF: MPD 0.20 drops all tags of a file whose tag block is larger than 1 MB, which big covers cause */
   strip.addEventListener('click', function(){
-    if (!window.confirm(T('tag.cover.stripConfirm', {n: n}))) return;
-    var batch = Date.now().toString(36), files = 0, saved = 0, errs = [];
-    pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = strip.disabled = true;
-    tagStatus.textContent = T('tag.cover.stripping');
-    function next() {
-      return tagParts(uris, function(part, before, total){
-        if (total > part.length) tagStatus.textContent = T('tag.cover.strippingFiles', {done: langNum(before), total: langNum(total)});
-        return tagPost('/cover', {uris: part, strip: true, batch: batch}).then(function(res){
-          if (!res.ok) throw new Error(res.error || T('tag.unknown'));
-          files += (res.items || []).filter(function(r){ return r.ok && r.changed; }).length;
-          saved += (res.saved || []).length;
-          errs = errs.concat((res.items || []).filter(function(r){ return !r.ok; }));
+    xpConfirm(T('tag.cover.stripConfirm', {n: n})).then(function(yes){
+      if (!yes) return;
+      var batch = Date.now().toString(36), files = 0, saved = 0, errs = [];
+      pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = strip.disabled = true;
+      tagStatus.textContent = T('tag.cover.stripping');
+      function next() {
+        return tagParts(uris, function(part, before, total){
+          if (total > part.length) tagStatus.textContent = T('tag.cover.strippingFiles', {done: langNum(before), total: langNum(total)});
+          return tagPost('/cover', {uris: part, strip: true, batch: batch}).then(function(res){
+            if (!res.ok) throw new Error(res.error || T('tag.unknown'));
+            files += (res.items || []).filter(function(r){ return r.ok && r.changed; }).length;
+            saved += (res.saved || []).length;
+            errs = errs.concat((res.items || []).filter(function(r){ return !r.ok; }));
+          });
         });
+      }
+      function end() {
+        pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = strip.disabled = false;
+        tagBatch = files ? batch : null;
+        tagUndo.style.display = tagBatch ? '' : 'none';
+        if (files) { refresh(); tagRefreshView(); }
+      }
+      next().then(function(){
+        end();
+        tagStatus.textContent = (files ? T('tag.cover.stripped', {n: files, k: saved}) : T('tag.cover.stripNone')) +
+          (errs.length ? T('tag.errSuffix', {n: errs.length, error: errs[0].error}) : '');
+      }).catch(function(e){
+        end();
+        tagStatus.textContent = e instanceof TypeError ? T('tag.serviceDown') : T('tag.error', {error: e.message});
       });
-    }
-    function end() {
-      pick.disabled = toFolder.disabled = fromFolder.disabled = apply.disabled = strip.disabled = false;
-      tagBatch = files ? batch : null;
-      tagUndo.style.display = tagBatch ? '' : 'none';
-      if (files) { refresh(); tagRefreshView(); }
-    }
-    next().then(function(){
-      end();
-      tagStatus.textContent = (files ? T('tag.cover.stripped', {n: files, k: saved}) : T('tag.cover.stripNone')) +
-        (errs.length ? T('tag.errSuffix', {n: errs.length, error: errs[0].error}) : '');
-    }).catch(function(e){
-      end();
-      tagStatus.textContent = e instanceof TypeError ? T('tag.serviceDown') : T('tag.error', {error: e.message});
     });
   });
 
@@ -1240,7 +1244,12 @@ function tagSelect(list, value) {
 
 var TAG_GET_TIMEOUT = 45000;                         /* a hanging service does not leave the page spinning forever */
 function tagGetJson(route) {
-  return withTimeout(tagFetchRetry(TAGS + route).then(tagJson), TAG_GET_TIMEOUT);
+  /* after the time limit the request itself is dropped too, not only the wait for it (it would hold one of the browser's
+     few connections to the player) */
+  var ac = typeof AbortController === 'function' ? new AbortController() : null;
+  var p = withTimeout(tagFetchRetry(TAGS + route, ac ? {signal: ac.signal} : undefined).then(tagJson), TAG_GET_TIMEOUT);
+  if (ac) p.catch(function(e){ if (e && e.message === 'timeout') ac.abort(); });
+  return p;
 }
 
 /* whenTags(fn): fn(health) as soon as the tag service answers. One shared request for all parts; without an answer

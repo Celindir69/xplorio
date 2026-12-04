@@ -92,18 +92,22 @@ function openBrowse(entry) {
   var cur = document.querySelector('.overlay.on') || (ow && ow.classList.contains('on') ? ow : null);
   /* already in the view (e.g. mood, year, similar album under Discover): page further, back leads here */
   if (cur === overlayBrowse) { browseStack.push(entry); browseRender(); return; }
-  if (cur) browseOrigin = cur;
-  else if (!cur) browseOrigin = null;
-  closeAllOverlays();
-  browseStack = [entry];
-  overlayBrowse.classList.add('on');
-  browseRender();
+  function show() {
+    closeAllOverlays();
+    browseStack = [entry];
+    overlayBrowse.classList.add('on');
+    browseRender();
+  }
+  /* from a page of the gear menu (history, welcome, records …): a layer above it, back arrow and X lead back (ui.js) */
+  if (cur && NAV_PAGES.indexOf(cur.id) >= 0) { browseOrigin = null; return navChild(show); }
+  browseOrigin = cur || null;
+  show();
 }
 
 function browseRender() {
   var e = browseStack[browseStack.length - 1];
   var seq = ++browseSeq;
-  browseBack.style.display = (browseStack.length > 1 || browseOrigin) ? '' : 'none';
+  browseBack.style.display = (browseStack.length > 1 || browseOrigin || navStack.length) ? '' : 'none';
   browseTitle.textContent = e.kind === 'artist' ? e.artist : e.kind === 'playlist' ? e.name : e.kind === 'genre' ? e.genre + (e.sub ? ' · ' + e.sub : '') : e.kind === 'decade' ? T('disc.decade', {d: e.decade}) : e.kind === 'year' ? String(e.year) : e.kind === 'moodset' ? e.title : e.kind === 'similar' ? T('similar.title', {ti: e.title}) : e.kind === 'together' ? togetherName(e.artists) : e.kind === 'records' ? (e.setup ? T('vinyl.setupTitle') : e.artist ? e.artist + ' · ' + T('vinyl.source') : T('vinyl.myRecords')) : e.album;
   browseBody.scrollTop = 0;
   while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);
@@ -874,5 +878,6 @@ browseBack.addEventListener('click', function(){
     var o = browseOrigin; browseOrigin = null;
     closeAllOverlays(); o.classList.add('on');
   }
+  else navBack();                                 /* opened from a page of the gear menu */
 });
-document.getElementById('closeBrowse').addEventListener('click', function(){ closeAllOverlays(); });
+document.getElementById('closeBrowse').addEventListener('click', function(){ navClose(); });   /* ui.js loads later */

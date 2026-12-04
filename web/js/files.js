@@ -37,17 +37,13 @@ function filesError(r) {
   return T('trash.error', {error: e});
 }
 
-/* openFiles(): from the menu, the panes as last left. openFiles(left, right, back): these two folders (library check:
-   album split over folders), the back arrow then calls back() instead of opening the menu */
-var filesBackTo = null;
-function openFiles(left, right, back, backTitle) {
+/* openFiles(): from the menu, the panes as last left. openFiles(left, right): these two folders (library check: album split
+   over folders). Opened from another page with navChild (ui.js): the back arrow and the X lead back there */
+function openFiles(left, right) {
   closeAllOverlays();
-  filesBackTo = typeof back === 'function' ? back : null;
   if (typeof left === 'string') {
     filesPanes[0] = {path: left, sel: {}}; filesPanes[1] = {path: right || '', sel: {}}; filesActive = 0;
   }
-  var b = document.getElementById('filesBack');
-  if (b) b.title = filesBackTo ? backTitle || T('files.backToCheck') : T('html.backToMenu');
   overlayFiles.classList.add('on');
   filesStart();
 }
@@ -474,56 +470,63 @@ function filesTransfer(mode, items, dest) {
   if (!items.length || !dest) return;
   var what = items.length === 1 ? '„' + filesName(items[0]) + '“' : T('files.entries', {n: items.length});
   var cross = mode === 'move' && items.some(function(it){ return filesDrive(it) !== filesDrive(dest); });
-  if (!confirm(T(mode === 'copy' ? 'files.confirmCopy' : 'files.confirmMove', {what: what, dir: filesShown(dest)}) +
-               (cross ? '\n\n' + T('files.crossHint') : ''))) return;
-  filesNote('');
-  filesPost({op: mode, items: items, dest: dest}).then(function(r){
-    if (!r || !r.ok) return filesNote(filesError(r));
-    filesPanes[0].sel = {}; filesPanes[1].sel = {};
-    filesMine = r.job && r.job.id;                          /* a move within a drive is often done before the answer comes */
-    filesShowJob(r.job);
-  }).catch(function(){ filesNote(filesError(null)); });
+  xpConfirm(T(mode === 'copy' ? 'files.confirmCopy' : 'files.confirmMove', {what: what, dir: filesShown(dest)}) +
+            (cross ? '\n\n' + T('files.crossHint') : '')).then(function(yes){
+    if (!yes) return;
+    filesNote('');
+    filesPost({op: mode, items: items, dest: dest}).then(function(r){
+      if (!r || !r.ok) return filesNote(filesError(r));
+      filesPanes[0].sel = {}; filesPanes[1].sel = {};
+      filesMine = r.job && r.job.id;                        /* a move within a drive is often done before the answer comes */
+      filesShowJob(r.job);
+    }).catch(function(){ filesNote(filesError(null)); });
+  });
 }
 
 function filesMkdir(i) {
   var dest = filesPanes[i].path;
   if (!dest) return;
-  var name = prompt(T('files.newDirName', {dir: filesShown(dest)}), '');
-  if (name === null) return;
-  name = name.trim();
-  if (!name) return;
-  filesPost({op: 'mkdir', dest: dest, name: name}).then(function(r){
-    if (!r || !r.ok) return filesNote(filesError(r));
-    filesNote('');
-    filesLoad(i);
-  }).catch(function(){ filesNote(filesError(null)); });
+  xpPrompt(T('files.newDirName', {dir: filesShown(dest)}), '').then(function(name){
+    if (name === null) return;
+    name = name.trim();
+    if (!name) return;
+    filesPost({op: 'mkdir', dest: dest, name: name}).then(function(r){
+      if (!r || !r.ok) return filesNote(filesError(r));
+      filesNote('');
+      filesLoad(i);
+    }).catch(function(){ filesNote(filesError(null)); });
+  });
 }
 
 function filesRename(i) {
   var it = filesItems(i)[0];
   if (!it) return;
-  var old = filesName(it), name = prompt(T('files.renameTo', {name: old}), old);
-  if (name === null) return;
-  name = name.trim();
-  if (!name || name === old) return;
-  filesPost({op: 'rename', path: it, name: name}).then(function(r){
-    if (!r || !r.ok) return filesNote(filesError(r));
-    filesNote('');
-    filesPanes[i].sel = {}; filesPanes[i].sel[name] = true;          /* stays ticked under its new name */
-    filesReload();
-  }).catch(function(){ filesNote(filesError(null)); });
+  var old = filesName(it);
+  xpPrompt(T('files.renameTo', {name: old}), old).then(function(name){
+    if (name === null) return;
+    name = name.trim();
+    if (!name || name === old) return;
+    filesPost({op: 'rename', path: it, name: name}).then(function(r){
+      if (!r || !r.ok) return filesNote(filesError(r));
+      filesNote('');
+      filesPanes[i].sel = {}; filesPanes[i].sel[name] = true;        /* stays ticked under its new name */
+      filesReload();
+    }).catch(function(){ filesNote(filesError(null)); });
+  });
 }
 
 function filesTrash(i) {
   var items = filesItems(i);
   if (!items.length) return;
   var what = items.length === 1 ? '„' + filesName(items[0]) + '“' : T('files.entries', {n: items.length});
-  if (!confirm(T('files.confirmTrash', {what: what}))) return;
-  filesPost({op: 'trash', items: items}).then(function(r){
-    filesPanes[i].sel = {};
-    filesNote(r && r.ok ? T('files.trashed', {n: r.moved.length}) : filesError(r));
-    filesReload();
-  }).catch(function(){ filesNote(filesError(null)); });
+  xpConfirm(T('files.confirmTrash', {what: what})).then(function(yes){
+    if (!yes) return;
+    filesPost({op: 'trash', items: items}).then(function(r){
+      filesPanes[i].sel = {};
+      filesNote(r && r.ok ? T('files.trashed', {n: r.moved.length}) : filesError(r));
+      filesReload();
+    }).catch(function(){ filesNote(filesError(null)); });
+  });
 }
 
 /* hide from the library: the names into the folder's .mpdignore; MPD then reads the folder again (a whole drive when the
@@ -532,14 +535,16 @@ function filesHide(i, items) {
   if (!items.length) return;
   var what = items.length === 1 ? '„' + filesName(items[0]) + '“' : T('files.entries', {n: items.length});
   var dir = filesPanes[i].path, onDrive = filesDrive(dir) === dir;
-  if (!confirm(T('files.confirmHide', {what: what, file: filesShown(dir) + '/.mpdignore'}) + (onDrive ? '\n\n' + T('files.hideDrive') : ''))) return;
-  filesPost({op: 'hide', items: items}).then(function(r){
-    if (!r || !r.ok) return filesNote(filesError(r));
-    filesPanes[i].sel = {};
-    filesNote(T('files.hiddenDone', {n: r.done.length + r.skipped.length}));
-    filesIgnoredDirty = true;
-    filesReload();
-  }).catch(function(){ filesNote(filesError(null)); });
+  xpConfirm(T('files.confirmHide', {what: what, file: filesShown(dir) + '/.mpdignore'}) + (onDrive ? '\n\n' + T('files.hideDrive') : '')).then(function(yes){
+    if (!yes) return;
+    filesPost({op: 'hide', items: items}).then(function(r){
+      if (!r || !r.ok) return filesNote(filesError(r));
+      filesPanes[i].sel = {};
+      filesNote(T('files.hiddenDone', {n: r.done.length + r.skipped.length}));
+      filesIgnoredDirty = true;
+      filesReload();
+    }).catch(function(){ filesNote(filesError(null)); });
+  });
 }
 function filesUnhide(i, items) {
   if (!items.length) return;
@@ -671,7 +676,7 @@ function filesShowJob(job) {
     barEl.appendChild(fill);
     box.appendChild(barEl);
     if (job.current) box.appendChild(histEl('div', 'sSub fmCur', job.current));
-    var stop = histEl('button', 'ckBtn', T('files.cancel'));
+    var stop = histEl('button', 'ckBtn', T('dlg.cancel'));
     stop.addEventListener('click', function(){ stop.disabled = true; filesPost({op: 'cancel'}).catch(function(){}); });
     box.appendChild(stop);
     filesJobTimer = setTimeout(filesPoll, 1000);
@@ -700,14 +705,14 @@ function filesPoll() {
 }
 
 function filesClose() { filesSeq++; clearTimeout(filesJobTimer); filesEls = null; }
-document.getElementById('closeFiles').addEventListener('click', function(){ filesClose(); closeAllOverlays(); });
-document.getElementById('filesBack').addEventListener('click', function(){ var to = filesBackTo; filesClose(); if (to) to(); else openMenu(); });
+document.getElementById('closeFiles').addEventListener('click', function(){ filesClose(); navClose(); });
+document.getElementById('filesBack').addEventListener('click', function(){ filesClose(); navBackOrMenu(); });
 
 /* ---------- overview "Ausgeblendet": every .mpdignore below the drives with its lines (System › Laufwerke on Volumio,
    Mac settings › Musikordner). A line Xplorio's trash needs stays; any other can be removed here. A tap on the folder
-   opens it in the file manager. back(): where the file manager's back arrow leads ---------- */
+   opens it in the file manager; its back arrow leads back to the page of the overview (navChild) ---------- */
 var filesIgnoredDirty = false;                             /* hidden or shown in the file manager: ask for a fresh list */
-function filesIgnoredBox(back, backTitle) {
+function filesIgnoredBox() {
   var box = histEl('div', 'fmIgn');
   box.appendChild(histEl('div', 'syK msLabel', T('ign.title')));
   box.appendChild(histEl('div', 'syNote', T('ign.note')));
@@ -778,7 +783,7 @@ function filesIgnoredBox(back, backTitle) {
   function open(label, dir) {
     var b = histEl('div', 'mxChip mxSmall msBtn', label);
     b.addEventListener('click', function(){
-      if (dir) openFiles(dir, filesPanes[1].path, back, backTitle); else openFiles(undefined, undefined, back, backTitle);
+      navChild(function(){ if (dir) openFiles(dir, filesPanes[1].path); else openFiles(); });
     });
     return b;
   }

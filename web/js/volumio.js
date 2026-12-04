@@ -70,7 +70,7 @@ function openVolumio() {                       /* from the menu (menu.js) */
   closeAllOverlays();
   overlayVolumio.classList.add('on');
 }
-document.getElementById('volumioBack').addEventListener('click', function(){ openMenu(); });
-document.getElementById('closeVolumio').addEventListener('click', closeAllOverlays);
+document.getElementById('volumioBack').addEventListener('click', navBackOrMenu);
+document.getElementById('closeVolumio').addEventListener('click', navClose);
 
 buildVolumioTabs();

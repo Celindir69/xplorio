@@ -306,7 +306,6 @@ function albumInfoLookup(items, withStyle, withFiles) {
     return {genres: all('genres'), years: all('years'), styles: all('styles'), versions: all('versions'), infos: all('infos')};
   });
 }
-function genreLookup(items) { return albumInfoLookup(items).then(function(r){ return r.genres; }); }
 
 /* "(1984)" after an album title; a tap opens the albums of that year (click does not reach the row) */
 function yearSpan(y) {
