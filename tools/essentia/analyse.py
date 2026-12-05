@@ -20,7 +20,10 @@ Optional ffmpeg (brew install ffmpeg): reads files on which Essentia fails or cr
 "python3 analyse.py --retry-errors …" catches up on the files that failed so far.
 Also checks lossless files for their real quality ("hr" in each line, for the library check on the player):
 bit depth only padded (24 bit holding 16), hi-res upsampled from CD, or made from an MP3/AAC (estimates from the
-spectrum, except the padding, which is exact). Reads three 10 s excerpts at the file's own rate, with ffmpeg if present.
+spectrum, except the padding, which is exact). For MP3, AAC and Ogg files only where the music stops: a 320 kbps
+file that stops at 16 kHz was probably re-encoded from a weaker one (estimate). Reads the encoder from the header
+("en": LAME version, settings and its lowpass, iTunes, libFLAC …); music that stops well below LAME's own lowpass
+was re-encoded from a weaker file. Reads three 10 s excerpts at the file's own rate, with ffmpeg if present.
 Also measures how each track begins and ends ("ed": silence before and after the music, length of fade-in and
 fade-out), for the crossfade "Automatic" on the player: the overlap per transition follows the two tracks.
 Files already analysed get only these two checks on the next run (fast, no models).
@@ -94,28 +97,39 @@ def ffmpeg_load(ffmpeg, path):
 
 HR_VERSION = 1
 LOSSLESS_EXT = {'.flac', '.wav', '.aif', '.aiff', '.m4a', '.alac', '.wv', '.ape'}
+LOSSY_EXT = {'.mp3', '.mp4', '.aac', '.ogg', '.oga', '.opus'}     # (and m4a with AAC): only the cut-off, against the bitrate
 HR_EXCERPT = 10                  # seconds per excerpt, three of them (at 25, 50 and 75 % of the track)
 HR_WHOLE_MAX = 30_000_000        # without ffmpeg Essentia reads the whole file: at most this many samples per channel
 HR_CLIFF_DB = 25                 # a drop this deep within half a kHz, with nothing louder above, is a filter
 
 
 def needs_hr(path):
-    return os.path.splitext(path)[1].lower() in LOSSLESS_EXT
+    e = os.path.splitext(path)[1].lower()
+    return e in LOSSLESS_EXT or e in LOSSY_EXT
+
+
+def hr_stale(path, hr):
+    """the quality check of this file is missing or from an older version (lossy m4a were left out before: 'na')"""
+    hr = hr or {}
+    return needs_hr(path) and (hr.get('v') != HR_VERSION or bool(hr.get('na')))
 
 
 def file_format(path):
-    """-> (sample rate, bits, channels, seconds, lossless?) from the file's header (mutagen)"""
+    """-> (sample rate, bits, channels, seconds, lossless?, kbps) from the file's header (mutagen)"""
     import mutagen
     f = mutagen.File(path)
     if f is None or not f.info:
-        return 0, 0, 0, 0.0, False
+        return 0, 0, 0, 0.0, False, 0
     i = f.info
     codec = str(getattr(i, 'codec', '') or '').lower()
     lossless = not codec or codec == 'alac' or path.lower().endswith(('.flac', '.wav', '.aif', '.aiff', '.wv', '.ape', '.alac'))
     if path.lower().endswith(('.m4a', '.mp4')) and codec != 'alac':
         lossless = False
+    if os.path.splitext(path)[1].lower() in LOSSY_EXT and not path.lower().endswith('.mp4'):
+        lossless = False
     return (int(getattr(i, 'sample_rate', 0) or 0), int(getattr(i, 'bits_per_sample', 0) or 0),
-            int(getattr(i, 'channels', 0) or 0), float(getattr(i, 'length', 0) or 0), lossless)
+            int(getattr(i, 'channels', 0) or 0), float(getattr(i, 'length', 0) or 0), lossless,
+            int(round((getattr(i, 'bitrate', 0) or 0) / 1000.0)))
 
 
 def hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds):
@@ -205,15 +219,21 @@ def cutoff(parts, rate):
 
 
 def hires_check(path, ffmpeg=''):
-    """-> {'v', 'sr', 'b', 'eb' (bits in use), 'cut' (Hz, 0 = none)}; {'v', 'na': 1} for lossy m4a; {'v', 'err'}"""
+    """-> {'v', 'sr', 'b', 'eb' (bits in use), 'cut' (Hz, 0 = none)}; lossy files (MP3, AAC, Ogg):
+    {'v', 'lossy': 1, 'sr', 'kbps' (average), 'cut'}, the player compares the cut-off with the bitrate; {'v', 'err'}"""
     rec = {'v': HR_VERSION}
     try:
-        rate, bits, chans, seconds, lossless = file_format(path)
-        if not lossless:
-            rec['na'] = 1
-            return rec
+        rate, bits, chans, seconds, lossless, kbps = file_format(path)
         if not rate or not chans:
             rec['err'] = 'format unknown'
+            return rec
+        if not lossless:
+            rec.update({'lossy': 1, 'sr': rate, 'kbps': kbps})
+            parts = hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds) if ffmpeg else hr_excerpts_essentia(path, rate, chans, seconds)
+            if not parts:
+                rec['err'] = 'too long without ffmpeg' if parts is None else 'not readable'
+                return rec
+            rec['cut'] = cutoff(parts, rate)
             return rec
         rec.update({'sr': rate, 'b': bits})
         parts = hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds) if ffmpeg else hr_excerpts_essentia(path, rate, chans, seconds)
@@ -225,6 +245,91 @@ def hires_check(path, ffmpeg=''):
     except Exception as e:
         rec['err'] = (str(e) or e.__class__.__name__)[:120]
     return rec
+
+
+# ---------- Which encoder made the file ("en") ----------
+
+EN_VERSION = 1
+EN_MAX = 60                      # characters kept of a name or settings
+
+
+def lame_tag(path):
+    """MP3: (encoder string, lowpass in Hz) from the Xing/Info frame's LAME tag; lowpass only from LAME itself, 0 = none"""
+    import struct
+    with open(path, 'rb') as fh:
+        head = fh.read(10)
+        skip = 0
+        if head[:3] == b'ID3' and len(head) == 10:          # ID3v2 in front: its size is synchsafe
+            skip = 10 + ((head[6] & 127) << 21 | (head[7] & 127) << 14 | (head[8] & 127) << 7 | (head[9] & 127))
+        fh.seek(skip)
+        d = fh.read(4096)
+    k = d.find(b'\xff')
+    while k >= 0 and (k + 1 >= len(d) or d[k + 1] & 0xe0 != 0xe0):  # the first frame
+        k = d.find(b'\xff', k + 1)
+    if k < 0:
+        return '', 0
+    i = -1
+    for tag in (b'Xing', b'Info'):
+        i = d.find(tag, k, k + 200)
+        if i >= 0:
+            break
+    if i < 0 or i + 8 > len(d):
+        return '', 0
+    flags = struct.unpack('>I', d[i + 4:i + 8])[0]
+    p = i + 8
+    for bit, size in ((1, 4), (2, 4), (4, 100), (8, 4)):
+        if flags & bit:
+            p += size
+    if p + 11 > len(d):
+        return '', 0
+    raw = d[p:p + 9]
+    name = raw.decode('latin-1') if all(32 <= c < 127 for c in raw) else ''
+    lp = d[p + 10] * 100 if name.startswith('LAME') or name.startswith('L3.') else 0
+    return name.strip(), lp
+
+
+def encoder_check(path):
+    """-> {'v', 'n': encoder name, 's': settings (MP3 from LAME), 'lp': lowpass Hz the encoder was set to (MP3 from LAME)};
+    from the file's header only (mutagen): MP3 LAME tag or ID3 TSSE, m4a ©too, FLAC/Ogg/Opus vendor string"""
+    rec = {'v': EN_VERSION}
+    try:
+        import mutagen
+        f = mutagen.File(path)
+        if f is None:
+            return rec
+        ext = os.path.splitext(path)[1].lower()
+        name, sett, lp = '', '', 0
+        if ext in ('.mp3', '.mp2'):
+            i = f.info
+            name = str(getattr(i, 'encoder_info', '') or '')
+            sett = str(getattr(i, 'encoder_settings', '') or '')
+            raw, lp = lame_tag(path)
+            if not name and f.tags is not None and 'TSSE' in f.tags:
+                name = str(f.tags['TSSE'])
+            if not name:
+                name = raw
+        elif ext in ('.m4a', '.mp4', '.m4b', '.alac'):
+            t = f.tags or {}
+            if '\xa9too' in t and t['\xa9too']:
+                name = str(t['\xa9too'][0])
+        else:
+            name = str(getattr(f.tags, 'vendor', '') or '') if f.tags is not None else ''
+            if not name and f.tags is not None and hasattr(f.tags, 'get'):
+                e = f.tags.get('encoder') or f.tags.get('ENCODER')
+                name = str(e[0]) if e else ''
+        if name:
+            rec['n'] = name.strip()[:EN_MAX]
+        if sett:
+            rec['s'] = sett.strip()[:EN_MAX]
+        if lp:
+            rec['lp'] = lp
+    except Exception as e:
+        rec['err'] = (str(e) or e.__class__.__name__)[:120]
+    return rec
+
+
+def en_stale(path, en):
+    return needs_hr(path) and (en or {}).get('v') != EN_VERSION
 
 
 # ---------- How a track begins and ends ("ed") ----------
@@ -312,16 +417,18 @@ def edges_check(path, ffmpeg=''):
 
 
 def needs_extra(path, o):
-    """an analysed line without the checks of this version (quality for lossless files, the ends for all)"""
-    return (needs_hr(path) and (o.get('hr') or {}).get('v') != HR_VERSION) or (o.get('ed') or {}).get('v') != ED_VERSION
+    """an analysed line without the checks of this version (quality and encoder, the ends for all)"""
+    return hr_stale(path, o.get('hr')) or en_stale(path, o.get('en')) or (o.get('ed') or {}).get('v') != ED_VERSION
 
 
 def extras_only(job):
     """an analysed file without the newer checks: only those, the rest of its line stays"""
     rec = dict(job[4])
     ff = W.get('ffmpeg', '')
-    if needs_hr(job[0]) and (rec.get('hr') or {}).get('v') != HR_VERSION:
+    if hr_stale(job[0], rec.get('hr')):
         rec['hr'] = hires_check(job[0], ff)
+    if en_stale(job[0], rec.get('en')):
+        rec['en'] = encoder_check(job[0])                   # the header only: fast
     if (rec.get('ed') or {}).get('v') != ED_VERSION:
         rec['ed'] = edges_check(job[0], ff)
     return rec
@@ -542,6 +649,7 @@ def analyse_file(rec, path, use_ffmpeg=False):
         rec['nomix'] = 1
     if needs_hr(path):
         rec['hr'] = hires_check(path, W.get('ffmpeg', ''))
+        rec['en'] = encoder_check(path)
     lim = W.get('max_minutes') or 0
     if lim:
         ln = length_of(path)                           # the whole file is loaded: very long recordings blow the memory

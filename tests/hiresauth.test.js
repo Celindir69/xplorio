@@ -53,6 +53,44 @@ t('essentia.jsonl: hr kept, the version with the same format found', function(){
   fs.unlinkSync(f);
 });
 
+/* measured with analyse.py on pink noise (LAME, ffmpeg's AAC): honest encodes and a 128 kbps MP3 re-encoded */
+var M320 = {v: 1, lossy: 1, sr: 44100, kbps: 320, cut: 19750}, M192 = {v: 1, lossy: 1, sr: 44100, kbps: 192, cut: 18250};
+var M128 = {v: 1, lossy: 1, sr: 44100, kbps: 128, cut: 16250}, FAKE320 = {v: 1, lossy: 1, sr: 44100, kbps: 320, cut: 16250};
+var FAKE256 = {v: 1, lossy: 1, sr: 44100, kbps: 240, cut: 16250}, AAC256 = {v: 1, lossy: 1, sr: 44100, kbps: 221, cut: 0};
+
+t('lossy files: the content against the bitrate', function(){
+  assert.deepStrictEqual(ha.fromLine(FAKE320), {lossy: true, sr: 44100, kbps: 320, cut: 16250});
+  assert.deepStrictEqual(ha.verdict(song('a.mp3', '44100:24:2'), ha.fromLine(FAKE320)), {why: 'transcoded', kbps: 320, cut: 16250, rate: 44100});
+  assert.strictEqual(ha.verdict(song('a.m4a', '44100:f:2'), ha.fromLine(FAKE256)).why, 'transcoded');
+  [M320, M192, M128, AAC256].forEach(function(h){ assert.strictEqual(ha.verdict(song('a.mp3', '44100:24:2'), ha.fromLine(h)), null); });
+  assert.strictEqual(ha.verdict(song('a.flac', '44100:16:2'), ha.fromLine(FAKE320)), null);   /* the analysis heard the MP3 version */
+  assert.strictEqual(ha.verdict(song('a.mp3', '48000:24:2'), ha.fromLine(FAKE320)), null);    /* another rate: another file */
+  assert.strictEqual(ha.transcoded(192, 16250), true); assert.strictEqual(ha.transcoded(160, 15000), false);
+  assert.deepStrictEqual(ha.now(song('a.mp3', '44100:24:2'), FAKE320), {lossyFile: true, sr: 44100, kbps: 320, cut: 16250, transcoded: true});
+  assert.strictEqual(ha.now(song('a.mp3', '44100:24:2'), M320).transcoded, false);
+  assert.strictEqual(ha.now(song('a.flac', '44100:16:2'), M320), null);
+});
+
+t('encoder in the line: kept with hr, LAME filter in the library check', function(){
+  var h = ha.fromLine(FAKE320, {v: 1, n: 'LAME 3.100.0+', s: '-b 320', lp: 20500});
+  assert.deepStrictEqual(h, {lossy: true, sr: 44100, kbps: 320, cut: 16250, enc: 'LAME 3.100.0+', encs: '-b 320', lp: 20500});
+  assert.deepStrictEqual(ha.verdict(song('a.mp3', '44100:24:2'), h), {why: 'transcoded', kbps: 320, cut: 16250, rate: 44100, lp: 20500});
+  assert.strictEqual(ha.verdict(song('a.mp3', '44100:24:2'), ha.fromLine(M320, {v: 1, lp: 20500})), null);
+  assert.deepStrictEqual(ha.fromLine(CD, {v: 1, err: 'x'}), {b: 16, eb: 16, sr: 44100, cut: 0});
+});
+
+t('essentia.jsonl: MP3 and FLAC of the same track, each finds its own', function(){
+  var f = path.join(os.tmpdir(), 'hiresauth-test2-' + process.pid + '.jsonl');
+  fs.writeFileSync(f, [JSON.stringify({v: 2, p: 'x/a.mp3', ar: 'A', ti: 'T', al: 'B', hr: FAKE320}),
+                       JSON.stringify({v: 2, p: 'x/a.flac', ar: 'A', ti: 'T', al: 'B', hr: {v: 1, sr: 44100, b: 24, eb: 24, cut: 0}})].join('\n') + '\n');
+  var st = new essentia.Store(f);
+  assert.strictEqual(st.hrFor('A', 'T', '44100:24:2', 'y/a.mp3').kbps, 320);
+  assert.strictEqual(st.hrFor('A', 'T', '44100:24:2', 'y/a.flac').b, 24);
+  assert.strictEqual(st.hrFor('A', 'T', '44100:f:2', 'y/a.m4a').lossy, true);                 /* AAC */
+  assert.strictEqual(st.hrFor('A', 'T', '44100:24:2', 'y/a.m4a').b, 24);                      /* ALAC */
+  fs.unlinkSync(f);
+});
+
 t('library check: category hiresAuth per album', function(){
   var songs = [song('USB/A/B/01.flac', '96000:24:2', {track: '1', title: 'One'}), song('USB/A/B/02.flac', '96000:24:2', {track: '2', title: 'Two'})];
   var res = libcheck.analyze(songs, function(){ return true; }, null, {hrOf: function(s){ return s.track === '1' ? ha.fromLine(UP) : ha.fromLine(REAL); }});

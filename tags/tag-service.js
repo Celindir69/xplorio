@@ -869,7 +869,7 @@ function checkCovers(songs, cand, cache, extra) {
   })();
   function finish() {
     /* in portions (libcheck SLICE_MS): the service keeps answering covers, lyrics and history meanwhile */
-    extra.hrOf = function(s){ return audioStore.hrFor(s.artist, s.title, s.format); };   /* real quality (hiresauth.js) */
+    extra.hrOf = function(s){ return audioStore.hrFor(s.artist, s.title, s.format, s.file); };   /* real quality (hiresauth.js) */
     extra.cdOf = function(dir, discs){ return cdCheck.state(dir, discs); };          /* checked against CD (cdcheck.js) */
     libcheck.analyze(songs, function(d){ return !noCover[d]; },
       function(s){ return audioStore.get(s.artist, s.title, s.album); }, extra, saved);
@@ -2816,7 +2816,7 @@ function doReplayGain(query, cb) {
 }
 /* GET /signalpath?uri=: what happens to the music between the file and the sound output (player view, badge
    "Bit-perfect"): MPD status, outputs and mpd.conf, ReplayGain of this file (tags/signalpath.js; judged in the browser) */
-var signalpath = require('./signalpath.js');
+var signalpath = require('./signalpath.js'), hiresauth = require('./hiresauth.js');
 function doSignalPath(query, cb) {
   var r = resolveUri(query.uri);
   signalpath.collect({
@@ -2825,6 +2825,10 @@ function doSignalPath(query, cb) {
     confText: function(){ try { return fs.readFileSync(MPD_CONF, 'utf8'); } catch (e) { return null; } },
     normalization: function(){ return playback.normalization({mpdConf: MPD_CONF, volumioMpd: '/data/configuration/music_service/mpd/config.json'}); },
     hw: function(){ return process.platform === 'linux' ? signalpath.hwStreams() : null; },   /* Linux, Volumio: what the card gets */
+    hr: function(song, st){                                  /* audio analysis: are 24 bit / 96 kHz real? (quality panel) */
+      var s = {file: song.file || '', format: song.Format || st.audio || ''};
+      try { return hiresauth.now(s, audioStore.hrFor(song.Artist, song.Title, s.format, s.file)); } catch (e) { return null; }
+    },
     gain: r && !r.missing ? function(done){
       playCtl.gain(function(fin){ fileRgTags(r.full, function(p){ fin(p.ok ? null : new Error(p.error), p); }); }, done);
     } : null

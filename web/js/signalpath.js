@@ -169,6 +169,7 @@ function spPaint(st) {
   el.textContent = j ? T('sp.badge.' + j.verdict) : '';
   if (el.parentNode && el.parentNode.classList) el.parentNode.classList.toggle('twoLines', !!j);
   if (spSheet && spSheet.classList.contains('on')) spSheetFill(j);
+  if (typeof qiRefresh === 'function') qiRefresh();         /* quality panel: the analysis comes with these facts */
 }
 /* stop the badge when the player shows something else (record, amplifier input, listening on this device) */
 function spHide() { spPaint(null); }
@@ -195,6 +196,7 @@ function spSheetShow() {
     spSheet.addEventListener('click', function(ev){ ev.stopPropagation(); });
     document.body.appendChild(spSheet);
   }
+  if (typeof qiSheet !== 'undefined' && qiSheet) qiSheet.classList.remove('on');     /* one panel at a time */
   spSheet.querySelector('.spHead').textContent = T('sp.title');
   spSheet.querySelector('button').textContent = T('amexport.close');
   spSheetFill(qualityState ? spCurrent(qualityState) : null);

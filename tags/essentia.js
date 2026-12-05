@@ -40,7 +40,7 @@ function Entry(o, intern) {
   if (st.length > STYLES_MAX) st = st.sort(function(a, b){ return b[1] - a[1]; }).slice(0, STYLES_MAX);
   this.styles = st.map(function(x){ return [intern(String(x[0])), +x[1]]; });
   this.nomix = o.nomix === 1 || o.nomix === true;           /* NoMix in the comment tag (nomix.js) */
-  this.hr = hiresauth.fromLine(o.hr);                       /* real quality of a lossless file (hiresauth.js), else null */
+  this.hr = hiresauth.fromLine(o.hr, o.en);                         /* real quality of the file (hiresauth.js), else null */
   this.ed = edgesOf(o.ed);                                  /* silence and fades at both ends (xfauto.js), else null */
   this._c = null;                                           /* classify cache */
 }
@@ -104,17 +104,27 @@ Store.prototype.get = function(ar, ti, al) {
 
 /* real quality (hiresauth.js) of the analysed file with this sample rate and bit depth: of several versions of a track
    (CD and hi-res, same artist and title) the one that is this file. format: MPD's "96000:24:2"; null = none analysed */
-Store.prototype.hrFor = function(ar, ti, format) {
+Store.prototype.hrFor = function(ar, ti, format, file) {
   this.reload();
   var list = this.byKey[moodtags.trackKey(ar, ti)];
   if (!list) return null;
   var f = String(format || '').split(':'), rate = parseInt(f[0], 10) || 0, bits = parseInt(f[1], 10) || 0;
+  var lossy = lossyOf(file, f[1]);
   for (var i = 0; i < list.length; i++) {
     var h = list[i].hr;
-    if (h && (!rate || !h.sr || h.sr === rate) && (!bits || !h.b || h.b === bits)) return h;
+    if (h && (lossy === null || !!h.lossy === lossy) && (!rate || !h.sr || h.sr === rate) && (h.lossy || !bits || !h.b || h.b === bits)) return h;
   }
   return null;
 };
+/* file "a.mp3" -> true, "a.flac" -> false, m4a: AAC (MPD's bits "f") or ALAC; null = unknown (no file given) */
+function lossyOf(file, bits) {
+  var m = /\.([a-z0-9]+)$/i.exec(String(file || ''));
+  if (!m) return null;
+  var e = m[1].toLowerCase();
+  if (/^(mp3|mp2|aac|ogg|oga|opus|wma)$/.test(e)) return true;
+  if (/^(m4a|mp4|m4b)$/.test(e)) return bits === 'f';
+  return false;
+}
 
 /* entry -> {mood, energy, style, bpm, key, dance, voice} in the mood tag vocabulary (once per file version) */
 Store.prototype.classify = function(o) {
