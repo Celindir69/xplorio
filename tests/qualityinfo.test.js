@@ -32,9 +32,11 @@ function now(fmt, raw) { return ha.now({file: 'a.flac', format: fmt}, raw); }
 
 t('hi-res confirmed by the analysis', function(){
   var j = qiJudge(hires(), now('96000:24:2', REAL));
-  assert.deepStrictEqual(keys(j), ['info:qi.what.hires', 'info:qi.file', 'ok:qi.bitsAll', 'ok:qi.noCut']);
+  assert.deepStrictEqual(keys(j), ['info:qi.what.hires', 'info:qi.fileHead', 'ok:qi.bitsAll', 'ok:qi.noCut']);
   assert.strictEqual(j.sum, 'qi.sum.ok');
-  assert.strictEqual(j.steps[1].v.what, '2.0 · 96 kHz · 24 bit · FLAC');
+  assert.deepStrictEqual(j.steps[1].rows.map(function(r){ return [r.k, r.t, r.v]; }), [
+    ['qi.row.ch', 'qi.ch.stereo', {n: '2.0'}], ['qi.row.rate', 'qi.khz', {v: '96'}], ['qi.row.bits', 'qi.bits', {n: 24}],
+    ['qi.row.codec', 'qi.plain', {v: 'FLAC'}]]);
   j = qiJudge(hires(), now('96000:24:2', HI20));
   assert.deepStrictEqual(keys(j).slice(2), ['ok:qi.bitsUsed', 'ok:qi.cutHires']);
 });
@@ -64,22 +66,28 @@ t('not analysed, unreadable, not a local file', function(){
   assert.strictEqual(qiJudge(cd(), null).sum, 'qi.sum.none');
   assert.deepStrictEqual(keys(qiJudge(cd(), {err: 1})).slice(2), ['open:qi.err']);
   var j = qiJudge(cd(), undefined);
-  assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.file']);
+  assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.fileHead']);
   assert.strictEqual(j.sum, '');
 });
 
 t('lossy: does the content fit the bitrate?', function(){
-  var mp3 = classifyQuality({trackType: 'mp3', samplerate: '44.1 kHz', bitdepth: '24 bit', bitrate: '320 kbps'});
+  var mp3 = classifyQuality({trackType: 'mp3', samplerate: '44.1 kHz', bitdepth: '24 bit', bitrate: '320 kbps', channels: 2});
+  assert.deepStrictEqual(qiRows(mp3).map(function(r){ return r.k + '=' + JSON.stringify(r.v); }),
+    ['qi.row.ch={"n":"2.0"}', 'qi.row.rate={"v":"44.1"}', 'qi.row.codec={"v":"MP3"}', 'qi.row.kbps={"n":320}']);   /* no bit depth for MP3 */
+  var vbr = classifyQuality({trackType: 'mp3', samplerate: '44.1 kHz', fileKbps: {kbps: 245, vbr: true}});
+  assert.strictEqual(qiRows(vbr).pop().t, 'qi.kbpsVbr');
+  var dsd = qiRows(classifyQuality({trackType: 'dsf', samplerate: '2.82 MHz', channels: 6}));
+  assert.deepStrictEqual(dsd.map(function(r){ return r.t + '=' + JSON.stringify(r.v); }), ['qi.ch.surround={"n":"5.1"}', 'qi.mhz={"v":"2.82"}', 'qi.bits={"n":1}', 'qi.plain={"v":"DSF"}']);
   var fake = ha.now({file: 'a.mp3', format: '44100:24:2'}, {v: 1, lossy: 1, sr: 44100, kbps: 320, cut: 16250});
   var j = qiJudge(mp3, fake);
-  assert.deepStrictEqual(keys(j), ['info:qi.what.lossy', 'info:qi.file', 'bad:qi.transcoded']);
+  assert.deepStrictEqual(keys(j), ['info:qi.what.lossy', 'info:qi.fileHead', 'bad:qi.transcoded']);
   assert.deepStrictEqual(j.steps[2].v, {cut: '16.25', kbps: 320, lp: ''});
   assert.strictEqual(j.sum, 'qi.sum.badLossy');
   j = qiJudge(mp3, ha.now({file: 'a.mp3', format: '44100:24:2'}, {v: 1, lossy: 1, sr: 44100, kbps: 320, cut: 19750}));
   assert.deepStrictEqual(keys(j).slice(2), ['ok:qi.cutLossy']);
   assert.strictEqual(j.sum, 'qi.sum.okLossy');
   assert.deepStrictEqual(keys(qiJudge(mp3, null)).slice(2), ['open:qi.none']);
-  assert.deepStrictEqual(keys(qiJudge(mp3, undefined)), ['info:qi.what.lossy', 'info:qi.file']);
+  assert.deepStrictEqual(keys(qiJudge(mp3, undefined)), ['info:qi.what.lossy', 'info:qi.fileHead']);
   assert.deepStrictEqual(keys(qiJudge(cd(), fake)).slice(2), ['open:qi.none']);              /* MP3 analysis, FLAC playing */
 });
 
@@ -90,11 +98,11 @@ function lame(cut, kbps, en) { return ha.now({file: 'a.mp3', format: '44100:24:2
 t('encoder from the file: shown, and LAME\'s own filter judges the cut-off', function(){
   var mp3 = classifyQuality({trackType: 'mp3', samplerate: '44.1 kHz', bitdepth: '24 bit', bitrate: '320 kbps'});
   var j = qiJudge(mp3, lame(19750, 320, EN320));
-  assert.deepStrictEqual(keys(j), ['info:qi.what.lossy', 'info:qi.file', 'info:qi.encoderSet', 'ok:qi.cutLossyLp']);
-  assert.deepStrictEqual(j.steps[2].v, {name: 'LAME 3.100.0+', set: '-b 320'});
-  assert.deepStrictEqual(j.steps[3].v, {cut: '19.75', kbps: 320, lp: '20.5'});
+  assert.deepStrictEqual(keys(j), ['info:qi.what.lossy', 'info:qi.fileHead', 'ok:qi.cutLossyLp']);
+  assert.deepStrictEqual(j.steps[1].rows.pop(), {k: 'qi.row.enc', t: 'qi.encSet', v: {v: 'LAME 3.100.0+', set: '-b 320'}});
+  assert.deepStrictEqual(j.steps[2].v, {cut: '19.75', kbps: 320, lp: '20.5'});
   j = qiJudge(mp3, lame(16250, 320, EN320));
-  assert.deepStrictEqual(keys(j).slice(3), ['bad:qi.transcodedLp']);
+  assert.deepStrictEqual(keys(j).slice(2), ['bad:qi.transcodedLp']);
   assert.strictEqual(j.sum, 'qi.sum.badLossyLp');
   /* with the filter known, a low bitrate is judged too: 128 kbps set to 17 kHz, music to 16.25 = fine; to 13 = re-encoded */
   assert.strictEqual(lame(16250, 128, {v: 1, n: 'LAME 3.100.0+', s: '-b 128', lp: 17000}).transcoded, false);
@@ -103,17 +111,18 @@ t('encoder from the file: shown, and LAME\'s own filter judges the cut-off', fun
   assert.strictEqual(lame(0, 153, ENV0).transcoded, false); assert.strictEqual(lame(0, 153, ENV0).lp, undefined);
   /* ffmpeg's name, a FLAC's vendor */
   j = qiJudge(mp3, lame(19750, 320, {v: 1, n: 'Lavf60.16.100'}));
-  assert.deepStrictEqual(j.steps[2], {s: 'info', k: 'qi.encoder', v: {name: 'ffmpeg (Lavf60.16.100)', set: ''}});
+  assert.deepStrictEqual(j.steps[1].rows.pop().v, {v: 'ffmpeg (Lavf60.16.100)', set: ''});
   j = qiJudge(cd(), ha.now({file: 'a.flac', format: '44100:16:2'}, ha.fromLine({v: 1, sr: 44100, b: 16, eb: 16, cut: 0}, {v: 1, n: 'reference libFLAC 1.3.2 20170101'})));
-  assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.file', 'info:qi.encoder', 'ok:qi.noCut']);
+  assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.fileHead', 'ok:qi.noCut']);
+  assert.strictEqual(j.steps[1].rows.pop().v.v, 'reference libFLAC 1.3.2 20170101');
 });
 
 t('lossy, DSD, radio, stream: explanation only', function(){
   var dsd = classifyQuality({trackType: 'dsf', samplerate: '2.82 MHz', bitdepth: '1 bit'});
   var j = qiJudge(dsd, null);
-  assert.deepStrictEqual(keys(j), ['info:qi.what.dsd', 'info:qi.file']);
+  assert.deepStrictEqual(keys(j), ['info:qi.what.dsd', 'info:qi.fileHead']);
   assert.strictEqual(j.steps[0].v.label, 'DSD64');
-  assert.deepStrictEqual(keys(qiJudge(classifyQuality({trackType: 'webradio', bitrate: '128 kbps'}), undefined)), ['info:qi.what.radio', 'info:qi.stream']);
+  assert.deepStrictEqual(keys(qiJudge(classifyQuality({trackType: 'webradio', bitrate: '128 kbps'}), undefined)), ['info:qi.what.radio', 'info:qi.radioHead']);
   assert.deepStrictEqual(keys(qiJudge({kind: 'stream', label: 'Stream', tech: ['MP3', '320 kbps']}, undefined)), ['info:qi.what.stream', 'info:qi.stream']);
   assert.strictEqual(qiJudge({kind: '', label: '', tech: []}, null), null);
 });

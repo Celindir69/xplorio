@@ -1560,6 +1560,8 @@ html.remoteVol #vSlider { pointer-events:none; }
 .spStep.bad .spMark { color:#e0a030; }
 .spStep.open .spMark, .spStep.info .spMark { opacity:.6; }
 .spSum { margin-top:.8em; font-size:.9em; opacity:.8; line-height:1.4; }
+.qiRows { display:grid; grid-template-columns:auto 1fr; gap:.15em 1em; margin-top:.3em; }
+.qiKey { opacity:.65; }
 .spBtns { display:flex; justify-content:center; margin-top:.9em; }
 
 /* library check, duplicate tracks: album heading with pen, one line per group (title, why, Keep), files below */

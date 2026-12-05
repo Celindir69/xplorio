@@ -43,7 +43,7 @@ function classifyQuality(st, cfg) {
   if (type === 'webradio' || service === 'webradio') {
     kind = 'radio'; label = 'Radio';
     if (kbps) tech.push(kbps + ' kbps');
-    return { kind: kind, label: label, tech: tech };
+    return { kind: kind, label: label, tech: tech, info: {kbps: kbps} };
   }
 
   var lossless = null;                      /* true, false or null = unknown */
@@ -77,13 +77,16 @@ function classifyQuality(st, cfg) {
   else if (st.bitdepth && kind !== 'lossy' && !(unsure && bits > 16)) tech.push(st.bitdepth);
   if (fmt) tech.push(fmt);
   /* lossy: bitrate from the file (st.fileKbps, poll.js bitrateAttach: average, VBR marked), else what the player reports */
+  /* the same, one value each (quality panel, qualityinfo.js) */
+  var info = {ch: parseInt(st.channels, 10) || 0, rate: rate, rateText: st.samplerate || '', codec: fmt,
+              bits: kind === 'lossy' || kind === 'dsd' || (unsure && bits > 16) ? 0 : bits};
   if (kind === 'lossy') {
     var fk = st.fileKbps;
-    if (fk && fk.kbps) tech.push((fk.vbr ? 'VBR ' : '') + fk.kbps + ' kbps');
-    else if (kbps) tech.push(kbps + ' kbps');
+    if (fk && fk.kbps) { tech.push((fk.vbr ? 'VBR ' : '') + fk.kbps + ' kbps'); info.kbps = fk.kbps; info.vbr = !!fk.vbr; }
+    else if (kbps) { tech.push(kbps + ' kbps'); info.kbps = kbps; }
   }
-  if (kind === 'mqa' && st.fileMqa.orig) tech.push('Original ' + qRateText(st.fileMqa.orig));
-  return { kind: kind, label: label, tech: tech };
+  if (kind === 'mqa' && st.fileMqa.orig) { tech.push('Original ' + qRateText(st.fileMqa.orig)); info.orig = st.fileMqa.orig; }
+  return { kind: kind, label: label, tech: tech, info: info };
 }
 
 /* channel count -> layout as files carry it without a channel mask (FLAC, WAV): 1 Mono, 2 2.0, 3 3.0, 4 4.0, 5 5.0,

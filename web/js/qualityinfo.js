@@ -13,6 +13,21 @@ function qiKhz(hz) {
 /* "Lavf60.16.100" (ffmpeg's libraries) -> "ffmpeg (Lavf60.16.100)", else as written */
 function qiEncName(n) { n = String(n || ''); return /^Lav[fc]\d/.test(n) ? 'ffmpeg (' + n + ')' : n; }
 
+/* the file's details, one per row: [{k: label key, v: text vars}] (from classifyQuality's info; streams: none) */
+function qiRows(q) {
+  var i = q.info, rows = [];
+  if (!i || q.kind === 'stream') return rows;
+  function row(k, key, v) { rows.push({k: k, t: key, v: v || {}}); }
+  if (i.ch) row('qi.row.ch', i.ch === 1 ? 'qi.ch.mono' : i.ch === 2 ? 'qi.ch.stereo' : 'qi.ch.surround', {n: qChannels(i.ch)});
+  if (i.rate) row('qi.row.rate', i.rate >= 1e6 ? 'qi.mhz' : 'qi.khz', {v: i.rate >= 1e6 ? qiKhz(i.rate / 1000) : qiKhz(i.rate)});
+  if (q.kind === 'dsd') row('qi.row.bits', 'qi.bits', {n: 1});
+  else if (i.bits) row('qi.row.bits', 'qi.bits', {n: i.bits});
+  if (i.codec) row('qi.row.codec', 'qi.plain', {v: i.codec});
+  if (i.kbps) row('qi.row.kbps', i.vbr ? 'qi.kbpsVbr' : 'qi.kbps', {n: i.kbps});
+  if (i.orig) row('qi.row.orig', 'qi.khz', {v: qiKhz(i.orig)});
+  return rows;
+}
+
 /* q: classifyQuality / remoteQuality ({kind, label, tech}); hr: the analysis of this file (tag service /signalpath, field hr):
    undefined = not a file of the own collection (or not known yet), null = not analysed, {err: 1},
    {sr, b, eb, cut, padded, upsampled, lossy} or for MP3/AAC/Ogg {lossyFile: true, sr, kbps, cut, transcoded}
@@ -22,10 +37,14 @@ function qiJudge(q, hr) {
   var steps = [], k = q.kind;
   function step(s, key, v) { steps.push({s: s, k: key, v: v || {}}); }
   step('info', 'qi.what.' + (['hires', 'lossless', 'lossy', 'dsd', 'mqa', 'radio', 'stream'].indexOf(k) > -1 ? k : 'other'), {label: q.label});
-  if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
-
+  var rows = qiRows(q);
   /* the encoder, as written in the file (LAME tag, iTunes, libFLAC …) */
-  if (hr && hr.enc && (k === 'lossy' ? hr.lossyFile : !hr.lossyFile)) step('info', hr.encs ? 'qi.encoderSet' : 'qi.encoder', {name: qiEncName(hr.enc), set: hr.encs || ''});
+  if (hr && hr.enc && (k === 'lossy' ? hr.lossyFile : !hr.lossyFile) && rows.length) {
+    rows.push({k: 'qi.row.enc', t: hr.encs ? 'qi.encSet' : 'qi.plain', v: {v: qiEncName(hr.enc), set: hr.encs || ''}});
+  }
+  if (rows.length) steps.push({s: 'info', k: k === 'radio' ? 'qi.radioHead' : 'qi.fileHead', v: {}, rows: rows});
+  else if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
+
   var pcm = k === 'hires' || k === 'lossless' || k === 'mqa', sum = '';
   /* MP3, AAC, Ogg: does the content fit the bitrate? (a 320 kbps file that stops at 16 kHz like a 128 kbps one) */
   if (k === 'lossy' && hr !== undefined) {
@@ -85,6 +104,15 @@ function qiSheetFill(j) {
     var li = document.createElement('li'); li.className = 'spStep ' + x.s;
     var m = document.createElement('span'); m.className = 'spMark'; m.textContent = SP_MARK[x.s];
     var t = document.createElement('span'); t.className = 'spText'; t.textContent = T(x.k, x.v);
+    if (x.rows) {                                        /* "Laut Datei": one value per row */
+      var tb = document.createElement('div'); tb.className = 'qiRows';
+      x.rows.forEach(function(r){
+        var a = document.createElement('span'); a.className = 'qiKey'; a.textContent = T(r.k);
+        var b = document.createElement('span'); b.className = 'qiVal'; b.textContent = T(r.t, r.v);
+        tb.appendChild(a); tb.appendChild(b);
+      });
+      t.appendChild(tb);
+    }
     li.appendChild(m); li.appendChild(t); list.appendChild(li);
   });
   sum.textContent = j.sum ? T(j.sum) : '';
