@@ -8,7 +8,7 @@
 const http = require('http');
 const fs = require('fs');
 
-const PATH_RE = /^\/([a-z]+)\/([A-Za-z0-9_-]{1,64})\.flac$/;
+const PATH_RE = /^\/([a-z]+)\/([A-Za-z0-9_-]{1,160})\.flac$/;   /* HIGHRESAUDIO: two UUIDs joined by _ */
 const RESOLVED_TTL_MS = 4 * 60 * 1000;     /* Qobuz' addresses hold a few minutes; MPD asks again on every seek */
 
 class Redirector {

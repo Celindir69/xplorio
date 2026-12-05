@@ -208,7 +208,7 @@ function fakeHra(st) {
     st.session = ud.session_id;
     if (route === '/vault/search/quickSearch/') return ok({data: {'a-1': {title: 'Jazz at the Pawnshop', artist: 'Arne Domnérus', cover: {preview: {file_url: 'cdn.hra.example/a1.jpg'}}}, 'a-2': {}}});
     if (route === '/vault/album/') return ok({data: {results: {title: 'Jazz at the Pawnshop', artist: 'Arne Domnérus', cover: 'https://cdn.hra.example/a1.jpg',
-      tracks: [{playlistAdd: 't-1', title: 'Limehouse Blues', artist: 'Arne Domnérus', playtime: '6:12', trackNumber: 1, format: 'FLAC 24bit 176.4kHz'}, {title: 'no id'}]}}});
+      tracks: [{playlistAdd: '0555f7bc-e847-4c29-9c08-3218db833afa_8478befa-7d8f-4e61-b3b0-8f271f1f4a2b', title: 'Limehouse Blues', artist: 'Arne Domnérus', playtime: '6:12', trackNumber: 1, format: 'FLAC 24bit 176.4kHz'}, {title: 'no id'}]}}});
     if (route === '/vault/track/') return ok({data: {results: {tracks: {url: 'https://stream.hra.example/' + params.get('track_id') + '.flac'}}}});
     if (route === '/vault/categories/ListAllCategories/') return ok({data: {results: {x: {id: 1, title: 'Jazz', prefix: 'jazz/'}}}});
     if (route === '/vault/editorPlaylists/') return ok({data: {results: [{id: 'e1', title: 'Best of 2026', cover: 'cdn.hra.example/e1.jpg'}]}});
@@ -242,7 +242,7 @@ t('HIGHRESAUDIO search, album and queue; session renewed after 20 minutes, signe
   return s.handle({action: 'login', username: 'ich@example.org', password: 'geheim'}).then(function(){
     return s.search('pawnshop');
   }).then(function(lists){
-    assert.strictEqual(lists[0].title, 'HIGHRESAUDIO Albums');
+    assert.deepStrictEqual(lists.map(function(l){ return l.title; }), ['HIGHRESAUDIO Albums']);
     assert.strictEqual(lists[0].items.length, 1, 'the empty entry is left out');
     var d = streaming.streamSplitSearch(lists, 'pawnshop').stream.hra;
     assert.strictEqual(d.albums[0].uri, 'hra://album/a-1');
@@ -261,13 +261,23 @@ t('HIGHRESAUDIO search, album and queue; session renewed after 20 minutes, signe
   }).then(function(f){
     files = f;
     assert.strictEqual(st.session, 's2', 'signed in again with the saved password');
-    assert.ok(/\/hra\/t-1\.flac$/.test(files[0]));
+    assert.ok(/\/hra\/0555f7bc-e847-4c29-9c08-3218db833afa_8478befa-7d8f-4e61-b3b0-8f271f1f4a2b\.flac$/.test(files[0]));
     var o = {};
     assert.ok(s.decorate(files[0], o));
-    assert.deepStrictEqual([o.uri, o.title, o.service], ['hra://track/t-1', 'Limehouse Blues', 'hra']);
+    assert.deepStrictEqual([o.uri, o.title, o.service], ['hra://track/0555f7bc-e847-4c29-9c08-3218db833afa_8478befa-7d8f-4e61-b3b0-8f271f1f4a2b', 'Limehouse Blues', 'hra']);
     return get(files[0]);
   }).then(function(r){
-    assert.strictEqual(r.location, 'https://stream.hra.example/t-1.flac');
+    assert.strictEqual(r.location, 'https://stream.hra.example/0555f7bc-e847-4c29-9c08-3218db833afa_8478befa-7d8f-4e61-b3b0-8f271f1f4a2b.flac');
+    return s.search('arne');
+  }).then(function(lists){
+    var d = streaming.streamSplitSearch(lists, 'arne').stream.hra;
+    assert.strictEqual(d.artists.length, 1, 'artist made from the album artist');
+    assert.strictEqual(d.artists[0].title, 'Arne Domnérus');
+    assert.ok(streaming.streamIsArtist(d.artists[0]));
+    return s.browse(d.artists[0].uri);
+  }).then(function(j){
+    assert.strictEqual(j.navigation.info.title, 'Arne Domnérus');
+    assert.strictEqual(j.navigation.lists[0].items[0].uri, 'hra://album/a-1');
     return s.browse('hra');
   }).then(function(j){
     var cat = j.navigation.lists[1].items[0];
