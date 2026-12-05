@@ -20,7 +20,8 @@ Optional ffmpeg (brew install ffmpeg): reads files on which Essentia fails or cr
 "python3 analyse.py --retry-errors …" catches up on the files that failed so far.
 Also checks lossless files for their real quality ("hr" in each line, for the library check on the player):
 bit depth only padded (24 bit holding 16), hi-res upsampled from CD, or made from an MP3/AAC (estimates from the
-spectrum, except the padding, which is exact). Reads three 10 s excerpts at the file's own rate, with ffmpeg if present.
+spectrum, except the padding, which is exact). For MP3, AAC and Ogg files only where the music stops: a 320 kbps
+file that stops at 16 kHz was probably re-encoded from a weaker one (estimate). Reads three 10 s excerpts at the file's own rate, with ffmpeg if present.
 Also measures how each track begins and ends ("ed": silence before and after the music, length of fade-in and
 fade-out), for the crossfade "Automatic" on the player: the overlap per transition follows the two tracks.
 Files already analysed get only these two checks on the next run (fast, no models).
@@ -94,28 +95,39 @@ def ffmpeg_load(ffmpeg, path):
 
 HR_VERSION = 1
 LOSSLESS_EXT = {'.flac', '.wav', '.aif', '.aiff', '.m4a', '.alac', '.wv', '.ape'}
+LOSSY_EXT = {'.mp3', '.mp4', '.aac', '.ogg', '.oga', '.opus'}     # (and m4a with AAC): only the cut-off, against the bitrate
 HR_EXCERPT = 10                  # seconds per excerpt, three of them (at 25, 50 and 75 % of the track)
 HR_WHOLE_MAX = 30_000_000        # without ffmpeg Essentia reads the whole file: at most this many samples per channel
 HR_CLIFF_DB = 25                 # a drop this deep within half a kHz, with nothing louder above, is a filter
 
 
 def needs_hr(path):
-    return os.path.splitext(path)[1].lower() in LOSSLESS_EXT
+    e = os.path.splitext(path)[1].lower()
+    return e in LOSSLESS_EXT or e in LOSSY_EXT
+
+
+def hr_stale(path, hr):
+    """the quality check of this file is missing or from an older version (lossy m4a were left out before: 'na')"""
+    hr = hr or {}
+    return needs_hr(path) and (hr.get('v') != HR_VERSION or bool(hr.get('na')))
 
 
 def file_format(path):
-    """-> (sample rate, bits, channels, seconds, lossless?) from the file's header (mutagen)"""
+    """-> (sample rate, bits, channels, seconds, lossless?, kbps) from the file's header (mutagen)"""
     import mutagen
     f = mutagen.File(path)
     if f is None or not f.info:
-        return 0, 0, 0, 0.0, False
+        return 0, 0, 0, 0.0, False, 0
     i = f.info
     codec = str(getattr(i, 'codec', '') or '').lower()
     lossless = not codec or codec == 'alac' or path.lower().endswith(('.flac', '.wav', '.aif', '.aiff', '.wv', '.ape', '.alac'))
     if path.lower().endswith(('.m4a', '.mp4')) and codec != 'alac':
         lossless = False
+    if os.path.splitext(path)[1].lower() in LOSSY_EXT and not path.lower().endswith('.mp4'):
+        lossless = False
     return (int(getattr(i, 'sample_rate', 0) or 0), int(getattr(i, 'bits_per_sample', 0) or 0),
-            int(getattr(i, 'channels', 0) or 0), float(getattr(i, 'length', 0) or 0), lossless)
+            int(getattr(i, 'channels', 0) or 0), float(getattr(i, 'length', 0) or 0), lossless,
+            int(round((getattr(i, 'bitrate', 0) or 0) / 1000.0)))
 
 
 def hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds):
@@ -205,15 +217,21 @@ def cutoff(parts, rate):
 
 
 def hires_check(path, ffmpeg=''):
-    """-> {'v', 'sr', 'b', 'eb' (bits in use), 'cut' (Hz, 0 = none)}; {'v', 'na': 1} for lossy m4a; {'v', 'err'}"""
+    """-> {'v', 'sr', 'b', 'eb' (bits in use), 'cut' (Hz, 0 = none)}; lossy files (MP3, AAC, Ogg):
+    {'v', 'lossy': 1, 'sr', 'kbps' (average), 'cut'}, the player compares the cut-off with the bitrate; {'v', 'err'}"""
     rec = {'v': HR_VERSION}
     try:
-        rate, bits, chans, seconds, lossless = file_format(path)
-        if not lossless:
-            rec['na'] = 1
-            return rec
+        rate, bits, chans, seconds, lossless, kbps = file_format(path)
         if not rate or not chans:
             rec['err'] = 'format unknown'
+            return rec
+        if not lossless:
+            rec.update({'lossy': 1, 'sr': rate, 'kbps': kbps})
+            parts = hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds) if ffmpeg else hr_excerpts_essentia(path, rate, chans, seconds)
+            if not parts:
+                rec['err'] = 'too long without ffmpeg' if parts is None else 'not readable'
+                return rec
+            rec['cut'] = cutoff(parts, rate)
             return rec
         rec.update({'sr': rate, 'b': bits})
         parts = hr_excerpts_ffmpeg(ffmpeg, path, rate, chans, seconds) if ffmpeg else hr_excerpts_essentia(path, rate, chans, seconds)
@@ -313,14 +331,14 @@ def edges_check(path, ffmpeg=''):
 
 def needs_extra(path, o):
     """an analysed line without the checks of this version (quality for lossless files, the ends for all)"""
-    return (needs_hr(path) and (o.get('hr') or {}).get('v') != HR_VERSION) or (o.get('ed') or {}).get('v') != ED_VERSION
+    return hr_stale(path, o.get('hr')) or (o.get('ed') or {}).get('v') != ED_VERSION
 
 
 def extras_only(job):
     """an analysed file without the newer checks: only those, the rest of its line stays"""
     rec = dict(job[4])
     ff = W.get('ffmpeg', '')
-    if needs_hr(job[0]) and (rec.get('hr') or {}).get('v') != HR_VERSION:
+    if hr_stale(job[0], rec.get('hr')):
         rec['hr'] = hires_check(job[0], ff)
     if (rec.get('ed') or {}).get('v') != ED_VERSION:
         rec['ed'] = edges_check(job[0], ff)

@@ -1,7 +1,7 @@
 /* Quality panel in the player view: a tap on the quality badge ("Hi-Res", "Lossless", "Lossy", "DSD" …) explains what the
-   label means and, for lossless files of the own collection, what the audio analysis on the Mac heard in this file: are all
-   24 bits in use, does the music reach above CD height or stop behind a filter (the same check as "Real quality" in the
-   library check, tags/hiresauth.js now). Same look as the signal path panel (signalpath.js).
+   label means and, for files of the own collection, what the audio analysis on the Mac heard in this file: are all
+   24 bits in use, does the music reach above CD height or stop behind a filter, does an MP3's content fit its bitrate
+   (the same check as "Real quality" in the library check, tags/hiresauth.js now). Same look as the signal path panel (signalpath.js).
    qiJudge is a pure function (tests/qualityinfo.test.js). Classic script, shared global scope; load order see xplorio.html. */
 
 /* "21000" -> "21", 22050 -> "22.05" (in the language's number format if langNum is there) */
@@ -11,8 +11,8 @@ function qiKhz(hz) {
 }
 
 /* q: classifyQuality / remoteQuality ({kind, label, tech}); hr: the analysis of this file (tag service /signalpath, field hr):
-   undefined = not a file of the own collection (or not known yet), null = not analysed, {err: 1}, or
-   {sr, b, eb, cut, padded, upsampled, lossy}
+   undefined = not a file of the own collection (or not known yet), null = not analysed, {err: 1},
+   {sr, b, eb, cut, padded, upsampled, lossy} or for MP3/AAC/Ogg {lossyFile: true, sr, kbps, cut, transcoded}
    -> {title: {label}, steps: [{s: 'ok'|'bad'|'open'|'info', k, v}], sum: key or ''}, null = nothing to explain */
 function qiJudge(q, hr) {
   if (!q || !q.kind) return null;
@@ -22,8 +22,19 @@ function qiJudge(q, hr) {
   if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
 
   var pcm = k === 'hires' || k === 'lossless' || k === 'mqa', sum = '';
+  /* MP3, AAC, Ogg: does the content fit the bitrate? (a 320 kbps file that stops at 16 kHz like a 128 kbps one) */
+  if (k === 'lossy' && hr !== undefined) {
+    if (hr === null || !hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
+    else if (hr.err) { step('open', 'qi.err'); sum = 'qi.sum.none'; }
+    else {
+      if (hr.transcoded) step('bad', 'qi.transcoded', {cut: qiKhz(hr.cut), kbps: hr.kbps});
+      else if (hr.cut > 0) step('ok', hr.kbps ? 'qi.cutLossy' : 'qi.cutLossyNoRate', {cut: qiKhz(hr.cut), kbps: hr.kbps});
+      else step('ok', 'qi.noCutLossy');
+      sum = hr.transcoded ? 'qi.sum.badLossy' : 'qi.sum.okLossy';
+    }
+  }
   if (pcm && hr !== undefined) {
-    if (hr === null) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
+    if (hr === null || hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
     else if (hr.err) { step('open', 'qi.err'); sum = 'qi.sum.none'; }
     else {
       /* bit depth: 24 bit with the lowest 8 bits zero everywhere = 16 bit content (exact) */
