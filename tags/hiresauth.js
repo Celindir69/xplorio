@@ -30,6 +30,23 @@ function verdict(s, hr) {
   return null;
 }
 
+/* the playing track (player view, tap on the quality badge): song {file, format: MPD's "96000:24:2"}, raw hr from
+   essentia.jsonl (essentia.js hrFor) -> {sr, b, eb, cut, padded, upsampled, lossy} with the same limits as the library check;
+   {err: 1} if the analysis could not read the file; null = not analysed, another version, or not lossless PCM */
+function now(s, raw) {
+  if (!raw || raw.na) return null;
+  var q = duplicates.quality([s]);
+  if (q.rank !== 2 || q.bits === 1) return null;
+  if (raw.err) return {err: 1};
+  var hr = fromLine(raw);
+  if (!hr || !hr.sr) return null;
+  if ((q.rate && q.rate !== hr.sr) || (q.bits && hr.b && q.bits !== hr.b)) return null;    /* another version */
+  return {sr: hr.sr, b: hr.b, eb: hr.eb, cut: hr.cut,
+          padded: hr.b > 16 && hr.eb > 0 && hr.eb <= 16,
+          upsampled: hr.sr >= 88200 && hr.cut > 0 && hr.cut <= UPSAMPLED_MAX,
+          lossy: hr.cut > 0 && hr.cut <= LOSSY_MAX};
+}
+
 /* songs of one album, hrOf(song) -> hr ({b, eb, sr, cut}) or null -> {files: [{uri, name, track, disc, seconds, why, bits, used, rate, cut}],
    checked: n, why: {padded: n, upsampled: n, lossy: n}} or null if nothing suspicious */
 function album(list, hrOf) {
@@ -74,4 +91,4 @@ function cdDiscs(list) {
   return {discs: discs.map(function(x){ return x.files; })};
 }
 
-module.exports = {cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};
+module.exports = {cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, now: now, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};

@@ -130,7 +130,9 @@ function collect(opts, cb) {
         if (e3) return cb({ok: false, error: 'mpd'});
         var text = opts.confText(), conf = text === null ? null : parseConf(text);
         function done(rgMode, gain) {
-          cb({ok: true, path: facts(st, e2 ? {} : song, parseOutputs(lines), conf, rgMode, gain, opts.normalization(), opts.hw ? opts.hw() : null)});
+          var p = facts(st, e2 ? {} : song, parseOutputs(lines), conf, rgMode, gain, opts.normalization(), opts.hw ? opts.hw() : null);
+          if (opts.hr && !e2) p.hr = opts.hr(song, st);       /* real quality of this file (quality panel, hiresauth.js now) */
+          cb({ok: true, path: p});
         }
         if (!opts.gain) {
           return opts.fields('replay_gain_status', function(e4, rg){ done(!e4 && rg.replay_gain_mode || 'off', null); });
