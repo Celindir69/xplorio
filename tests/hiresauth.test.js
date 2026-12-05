@@ -71,6 +71,14 @@ t('lossy files: the content against the bitrate', function(){
   assert.strictEqual(ha.now(song('a.flac', '44100:16:2'), M320), null);
 });
 
+t('encoder in the line: kept with hr, LAME filter in the library check', function(){
+  var h = ha.fromLine(FAKE320, {v: 1, n: 'LAME 3.100.0+', s: '-b 320', lp: 20500});
+  assert.deepStrictEqual(h, {lossy: true, sr: 44100, kbps: 320, cut: 16250, enc: 'LAME 3.100.0+', encs: '-b 320', lp: 20500});
+  assert.deepStrictEqual(ha.verdict(song('a.mp3', '44100:24:2'), h), {why: 'transcoded', kbps: 320, cut: 16250, rate: 44100, lp: 20500});
+  assert.strictEqual(ha.verdict(song('a.mp3', '44100:24:2'), ha.fromLine(M320, {v: 1, lp: 20500})), null);
+  assert.deepStrictEqual(ha.fromLine(CD, {v: 1, err: 'x'}), {b: 16, eb: 16, sr: 44100, cut: 0});
+});
+
 t('essentia.jsonl: MP3 and FLAC of the same track, each finds its own', function(){
   var f = path.join(os.tmpdir(), 'hiresauth-test2-' + process.pid + '.jsonl');
   fs.writeFileSync(f, [JSON.stringify({v: 2, p: 'x/a.mp3', ar: 'A', ti: 'T', al: 'B', hr: FAKE320}),

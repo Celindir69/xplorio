@@ -40,7 +40,7 @@ function Entry(o, intern) {
   if (st.length > STYLES_MAX) st = st.sort(function(a, b){ return b[1] - a[1]; }).slice(0, STYLES_MAX);
   this.styles = st.map(function(x){ return [intern(String(x[0])), +x[1]]; });
   this.nomix = o.nomix === 1 || o.nomix === true;           /* NoMix in the comment tag (nomix.js) */
-  this.hr = hiresauth.fromLine(o.hr);                       /* real quality of the file (hiresauth.js), else null */
+  this.hr = hiresauth.fromLine(o.hr, o.en);                         /* real quality of the file (hiresauth.js), else null */
   this.ed = edgesOf(o.ed);                                  /* silence and fades at both ends (xfauto.js), else null */
   this._c = null;                                           /* classify cache */
 }

@@ -10,6 +10,9 @@ function qiKhz(hz) {
   return typeof langNum === 'function' ? langNum(v) : String(v);
 }
 
+/* "Lavf60.16.100" (ffmpeg's libraries) -> "ffmpeg (Lavf60.16.100)", else as written */
+function qiEncName(n) { n = String(n || ''); return /^Lav[fc]\d/.test(n) ? 'ffmpeg (' + n + ')' : n; }
+
 /* q: classifyQuality / remoteQuality ({kind, label, tech}); hr: the analysis of this file (tag service /signalpath, field hr):
    undefined = not a file of the own collection (or not known yet), null = not analysed, {err: 1},
    {sr, b, eb, cut, padded, upsampled, lossy} or for MP3/AAC/Ogg {lossyFile: true, sr, kbps, cut, transcoded}
@@ -21,16 +24,19 @@ function qiJudge(q, hr) {
   step('info', 'qi.what.' + (['hires', 'lossless', 'lossy', 'dsd', 'mqa', 'radio', 'stream'].indexOf(k) > -1 ? k : 'other'), {label: q.label});
   if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
 
+  /* the encoder, as written in the file (LAME tag, iTunes, libFLAC …) */
+  if (hr && hr.enc && (k === 'lossy' ? hr.lossyFile : !hr.lossyFile)) step('info', hr.encs ? 'qi.encoderSet' : 'qi.encoder', {name: qiEncName(hr.enc), set: hr.encs || ''});
   var pcm = k === 'hires' || k === 'lossless' || k === 'mqa', sum = '';
   /* MP3, AAC, Ogg: does the content fit the bitrate? (a 320 kbps file that stops at 16 kHz like a 128 kbps one) */
   if (k === 'lossy' && hr !== undefined) {
     if (hr === null || !hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
     else if (hr.err) { step('open', 'qi.err'); sum = 'qi.sum.none'; }
     else {
-      if (hr.transcoded) step('bad', 'qi.transcoded', {cut: qiKhz(hr.cut), kbps: hr.kbps});
-      else if (hr.cut > 0) step('ok', hr.kbps ? 'qi.cutLossy' : 'qi.cutLossyNoRate', {cut: qiKhz(hr.cut), kbps: hr.kbps});
+      var lp = hr.lp ? qiKhz(hr.lp) : '';                  /* LAME's own filter: the measured end is judged against it */
+      if (hr.transcoded) step('bad', lp ? 'qi.transcodedLp' : 'qi.transcoded', {cut: qiKhz(hr.cut), kbps: hr.kbps, lp: lp});
+      else if (hr.cut > 0) step('ok', lp ? 'qi.cutLossyLp' : hr.kbps ? 'qi.cutLossy' : 'qi.cutLossyNoRate', {cut: qiKhz(hr.cut), kbps: hr.kbps, lp: lp});
       else step('ok', 'qi.noCutLossy');
-      sum = hr.transcoded ? 'qi.sum.badLossy' : 'qi.sum.okLossy';
+      sum = hr.transcoded ? (lp ? 'qi.sum.badLossyLp' : 'qi.sum.badLossy') : 'qi.sum.okLossy';
     }
   }
   if (pcm && hr !== undefined) {
