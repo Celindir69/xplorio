@@ -254,7 +254,13 @@ if (-not (Test-Path $Local)) { [IO.File]::WriteAllText($Local, "window.APP_CONFI
 $procs = @()
 StopLeftovers
 try { $sf = Get-Item (Join-Path $Data 'state') -ErrorAction Stop; Note "MPD-Stand daten\state zuletzt gespeichert: $($sf.LastWriteTime)" } catch { Note 'MPD-Stand daten\state fehlt' }
-if (Up $MpdPort) { Say "Port $MpdPort ist schon belegt (laeuft noch ein anderes MPD?). Wer ihn belegt, steht in $StartLog"; Read-Host 'Enter zum Beenden'; exit 1 }
+if (Up $MpdPort) {
+  $id = ListenPid $MpdPort; $pr = $null; if ($id) { $pr = Get-Process -Id $id -ErrorAction SilentlyContinue }
+  if ($pr -and $pr.ProcessName -ieq 'wslrelay') {                         # WSL reicht 6600 an ein MPD in Linux weiter (z. B. Xplorio4Linux im Test)
+    Say "Port $MpdPort gehoert einem MPD im Linux unter WSL (wslrelay.exe), nicht diesem Xplorio. Sofort: 'wsl --shutdown'. Dauerhaft in WSL: 'systemctl --user disable --now xplorio-mpd xplorio-tags xplorio-web' (oder dort 'sudo systemctl disable --now mpd')."
+  } else { Say "Port $MpdPort ist schon belegt (laeuft noch ein anderes MPD?). Wer ihn belegt, steht in $StartLog" }
+  Read-Host 'Enter zum Beenden'; exit 1
+}
 foreach ($port in @($TagsPort, $WebPort)) {
   if (Up $port) { Say "Port $port ist schon belegt (ein anderes Programm?). Xplorio braucht ihn fuer Tag-Dienst und Webserver."; Read-Host 'Enter zum Beenden'; exit 1 }
 }
