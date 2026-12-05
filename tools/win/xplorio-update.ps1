@@ -27,6 +27,25 @@ function SaveState($ok, $sha, $err) {
   [IO.File]::WriteAllText("$State.neu", $j, (New-Object Text.UTF8Encoding($false)))
   Move-Item -Force "$State.neu" $State
 }
+# MPD sauber beenden ("kill"), damit es Warteschlange und Titel in den state_file schreibt. Hart beendet (Stop-Process
+# -Force) stuende nach dem Neustart der Stand einer frueheren Sitzung da
+$MpdPort = if ($env:MPD_PORT -match '^\d+$') { [int]$env:MPD_PORT } else { 6600 }
+function PortUp($port) {
+  $c = New-Object Net.Sockets.TcpClient
+  try { $c.Connect('127.0.0.1', $port); return $true } catch { return $false } finally { $c.Close() }
+}
+function MpdQuit($secs) {
+  if (-not (PortUp $MpdPort)) { return $true }
+  try {
+    $c = New-Object Net.Sockets.TcpClient('127.0.0.1', $MpdPort)
+    try {
+      $s = $c.GetStream(); $r = New-Object IO.StreamReader($s); $w = New-Object IO.StreamWriter($s)
+      [void]$r.ReadLine(); $w.Write("kill`n"); $w.Flush(); [void]$r.ReadLine()
+    } finally { $c.Close() }
+  } catch { }
+  for ($i = 0; $i -lt $secs * 4; $i++) { if (-not (PortUp $MpdPort)) { return $true }; Start-Sleep -Milliseconds 250 }
+  return $false
+}
 function StartXplorio {
   $bat = Join-Path $App 'tools\win\xplorio-start.bat'
   Log "Starte Xplorio: $bat"
@@ -52,6 +71,7 @@ try {
 
   $Step = 'quit'
   Log 'Beende Xplorio ...'
+  if (MpdQuit 10) { Log 'MPD beendet (Stand gespeichert)' } else { Log 'MPD antwortet nicht auf kill, wird hart beendet' }
   if (Test-Path $Pids) {
     foreach ($id in (Get-Content $Pids)) { if ($id -match '^\d+$' -and [int]$id -ne $PID) { Stop-Process -Id ([int]$id) -Force -ErrorAction SilentlyContinue } }
   }
