@@ -2,7 +2,7 @@
 /* HIGHRESAUDIO without Volumio (PLAYER 'mpd'): the tag service's side of it, the same shape as tags/tidal/service.js.
    HIGHRESAUDIO's streaming API ("vault3", the one its apps, Volumio and upmpdcli use): sign-in with e-mail and password,
    a session that ends after 30 minutes without use (kept alive here, signed in again with the saved password when gone).
-   HIGHRESAUDIO has no artist pages; its search finds albums. Every track is a plain FLAC file on the web:
+   HIGHRESAUDIO has no artist pages and its search finds albums; artists are made here from the albums' artist names. Every track is a plain FLAC file on the web:
    MPD gets http://127.0.0.1:7781/hra/<id>.flac and is sent on to it (tags/streamkit.js). Needs Node 18 (fetch). */
 const path = require('path');
 const { jsonFile } = require('../tidal/service');
@@ -13,7 +13,7 @@ const API = 'https://streaming.highresaudio.com:8182/vault3';
 const KEEPALIVE_MS = 20 * 60 * 1000;
 const TTL_MS = 10 * 60 * 1000;
 const ITEMS_MAX = 1000;
-const URI_RE = /^hra:\/\/(album|track|playlist|editor|category|my)\/([\w=.-]+)$/;
+const URI_RE = /^hra:\/\/(album|artist|track|playlist|editor|category|my)\/([\w=.-]+)$/;
 const MY = ['albums', 'tracks', 'playlists'];
 const T = { MY_COLLECTION: 'My collection', albums: 'Albums', tracks: 'Tracks', playlists: 'Playlists',
   CATEGORIES: 'Categories', EDITOR: 'Playlists from HIGHRESAUDIO' };
@@ -73,6 +73,11 @@ function trackItem(t, album) {
     album: t.album || album.title || '', albumart: cover(t) || cover(album), uri: uri('track', t.playlistAdd),
     duration: secs(t.playtime), trackType: SERVICE, tracknumber: t.trackNumber || undefined }, t.format);
 }
+/* HIGHRESAUDIO has no artist pages: an "artist" is its name; the page shows the albums the search finds under it */
+function artistItem(name) {
+  return { service: SERVICE, type: 'folder', title: name, albumart: '', icon: 'fa fa-user', uri: uri('artist', b64(name)) };
+}
+function same(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
 function tracks(arr, album) { return (arr || []).filter((t) => t && t.playlistAdd).map((t) => trackItem(t, album)); }
 function vals(x) { return Array.isArray(x) ? x : (x && typeof x === 'object' ? Object.keys(x).map((k) => Object.assign({ id: k }, x[k])) : []); }
 
@@ -201,6 +206,12 @@ class HraService {
       const r = this.results(await this.get('/vault/categories/ListCategorieContent/', { category: unb64(p.id) }));
       return kit.nav([kit.list(vals(r).map(albumItem))], { prev: 'hra' });
     }
+    if (p.kind === 'artist') {
+      const name = unb64(p.id);
+      const albums = (await this.searchAlbums(name)).filter((a) => same(a.artist, name) || String(a.artist || '').toLowerCase().split(/\s*[,&/]\s*|\s+(?:and|und|feat\.?)\s+/).some((x) => same(x, name)));
+      const info = { uri: uri('artist', p.id), service: SERVICE, type: 'artist', title: name, albumart: (albums[0] && albums[0].albumart) || '' };
+      return kit.nav([kit.list(albums, { title: T.albums })], { info, prev: 'hra' });
+    }
     if (p.kind === 'album') {
       const a = await this.albumRaw(p.id);
       const info = Object.assign(albumItem(Object.assign({}, a, { id: p.id })), { type: 'album' });
@@ -262,9 +273,24 @@ class HraService {
   async search(q) {
     q = String(q || '').trim();
     if (!this.loggedIn() || q.length < 2 || q === '*') return [];
+    const albums = await this.searchAlbums(q);
+    /* artists: the album artists the words of the search are in (HIGHRESAUDIO's search finds albums only) */
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), artists = [];
+    albums.forEach((a) => {
+      const n = String(a.artist || '').trim();
+      if (!n || seen.has(n.toLowerCase()) || !words.every((w) => n.toLowerCase().indexOf(w) >= 0)) return;
+      seen.add(n.toLowerCase());
+      artists.push(artistItem(n));
+    });
+    const lists = [];
+    if (artists.length) lists.push({ type: 'title', title: 'HIGHRESAUDIO Artists', availableListViews: ['list', 'grid'], items: artists });
+    if (albums.length) lists.push({ type: 'title', title: 'HIGHRESAUDIO Albums', availableListViews: ['list', 'grid'], items: albums });
+    return lists;
+  }
+
+  async searchAlbums(q) {
     const j = await this.get('/vault/search/quickSearch/', { search: q });
-    const albums = vals(j && j.data).filter((a) => a && a.title).map(albumItem);
-    return albums.length ? [{ type: 'title', title: 'HIGHRESAUDIO Albums', availableListViews: ['list', 'grid'], items: albums }] : [];
+    return vals(j && j.data).filter((a) => a && a.title).map(albumItem);
   }
 
   async explode(u) {
