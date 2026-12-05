@@ -93,6 +93,8 @@
   .btn svg { width: 18px; height: 18px; }
   .chips { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
   .chip { font-size: .85rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--card); }
+  a.chip { transition: color .15s, border-color .15s; }
+  a.chip:hover, a.chip:focus-visible { color: var(--fg); border-color: var(--peach); text-decoration: none; }
 
   /* Tour carousel */
   .tour { margin: 56px auto 0; max-width: 1040px; }
@@ -158,7 +160,8 @@
 
   /* Platforms */
   .platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; margin-top: 40px; }
-  .platform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; display: flex; flex-direction: column; }
+  .platform { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; display: flex; flex-direction: column; scroll-margin-top: 90px; transition: border-color .3s, box-shadow .3s; }
+  .platform:target { border-color: var(--peach); box-shadow: 0 0 0 3px color-mix(in srgb, var(--peach) 30%, transparent); }
   .platform h3 { display: flex; align-items: center; gap: 10px; }
   .platform p { color: var(--muted); font-size: .95rem; flex: 1; }
   .badge { font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-radius: 999px; padding: 2px 8px; }
@@ -217,8 +220,7 @@
       </a>
     </div>
     <div class="chips">
-      <span class="chip">macOS</span><span class="chip">Windows</span><span class="chip">Linux · Raspberry Pi</span><span class="chip">Volumio</span>
-      <span class="chip"><span lang="en">Free &amp; open source (MIT)</span><span lang="de">Kostenlos &amp; quelloffen (MIT)</span></span>
+      <a class="chip" href="#get-mac">macOS</a><a class="chip" href="#get-windows">Windows</a><a class="chip" href="#get-linux">Linux · Raspberry Pi</a><a class="chip" href="#get-volumio">Volumio</a>
     </div>
     <div class="tour" aria-roledescription="carousel" aria-label="Tour">
       <div class="tourFrame">
@@ -517,28 +519,28 @@
       <p lang="de">Xplorio ist als Plugin für Volumio entstanden, entwickelt auf einem Musical Fidelity MX-Stream, und ist inzwischen ein eigenständiges Frontend für MPD.</p>
     </div>
     <div class="platforms">
-      <div class="platform">
+      <div class="platform" id="get-mac">
         <h3>Xplorio4Mac <span class="badge stable"><span lang="en">Ready</span><span lang="de">Fertig</span></span></h3>
         <p lang="en">A Mac program of its own with a settings page, services and audio device selection.</p>
         <p lang="de">Ein eigenes Mac-Programm mit Einstellungsseite, Diensten und Auswahl des Audiogeräts.</p>
         <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#as-a-mac-program">Setup guide →</a>
         <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#als-mac-programm">Anleitung →</a>
       </div>
-      <div class="platform">
+      <div class="platform" id="get-volumio">
         <h3>Volumio <span class="badge stable"><span lang="en">Plugin</span><span lang="de">Plugin</span></span></h3>
         <p lang="en">Tested on Volumio 2 and 4. All settings on the plugin's settings page.</p>
         <p lang="de">Erprobt auf Volumio 2 und 4. Alle Einstellungen auf der Einstellungsseite des Plugins.</p>
         <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#installing">Setup guide →</a>
         <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#installieren">Anleitung →</a>
       </div>
-      <div class="platform">
+      <div class="platform" id="get-windows">
         <h3>Xplorio4Win <span class="badge stable"><span lang="en">Ready</span><span lang="de">Fertig</span></span></h3>
         <p lang="en">For Windows 10 and 11, with mpd.exe, a start script and a desktop shortcut.</p>
         <p lang="de">Für Windows 10 und 11, mit mpd.exe, Startskript und Desktop-Verknüpfung.</p>
         <a lang="en" href="https://github.com/Celindir69/xplorio/blob/main/docs/setup.md#on-windows">Setup guide →</a>
         <a lang="de" href="https://github.com/Celindir69/xplorio/blob/main/docs/einrichten.md#unter-windows">Anleitung →</a>
       </div>
-      <div class="platform">
+      <div class="platform" id="get-linux">
         <h3>Xplorio4Linux <span class="badge stable"><span lang="en">Ready</span><span lang="de">Fertig</span></span></h3>
         <p lang="en">For Linux without Volumio, Raspberry Pi included: one install script via wget.</p>
         <p lang="de">Für Linux ohne Volumio, auch Raspberry Pi: ein Installationsskript per wget.</p>
@@ -644,6 +646,25 @@
   window.xplorioTourCaption = function () { show(cur); };
   show(0); auto();
 })();
+// Platform chips: lazy images above the install cards load while scrolling and push
+// the target down, so re-aim at the card until it holds still.
+document.querySelectorAll("a.chip[href^='#get-']").forEach(function (a) {
+  a.addEventListener("click", function () {
+    var el = document.getElementById(a.getAttribute("href").slice(1));
+    if (!el) return;
+    var last = null, steady = 0, tries = 0;
+    (function check() {
+      var top = Math.round(el.getBoundingClientRect().top);
+      if (top === last) steady++; else steady = 0;
+      last = top;
+      if (steady > 8) {
+        if (Math.abs(top - 90) > 6 && tries++ < 4) { steady = 0; el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+        else return;
+      }
+      requestAnimationFrame(check);
+    })();
+  });
+});
 </script>
 </body>
 </html>
