@@ -56,6 +56,43 @@ function MpdSay($cmd) {                                                 # ein Be
     return ($out -join "`n")
   } finally { $c.Close() }
 }
+# MPD sauber beenden ("kill"): nur so schreibt es seinen Stand (Warteschlange, Titel, Position) in daten\state. Mit
+# Stop-Process -Force stirbt es ohne zu speichern, und beim naechsten Start stehen Titel und Cover einer frueheren Sitzung da
+function MpdQuit($secs) {
+  if (-not (Up $MpdPort)) { return $true }
+  try { [void](MpdSay 'kill') } catch { }                               # MPD schliesst die Verbindung ohne Antwort
+  for ($i = 0; $i -lt $secs * 4; $i++) { if (-not (Up $MpdPort)) { return $true }; Start-Sleep -Milliseconds 250 }
+  return $false
+}
+# Reste einer frueheren Sitzung: Startfenster, Tag-Dienst, Webserver und MPD von Xplorio, die noch laufen (Fenster mit X
+# geschlossen, Update mit alter Fassung, Absturz). Sonst bleiben die Ports belegt und der Start bricht ab, oder der alte
+# Tag-Dienst und Webserver laufen mit dem alten Code weiter. Fremde Programme bleiben unberuehrt
+function XplorioLeftovers() {
+  $all = @()
+  try { $all = @(Get-CimInstance Win32_Process -ErrorAction Stop) } catch { try { $all = @(Get-WmiObject Win32_Process -ErrorAction Stop) } catch { return @() } }
+  $mpdPath = ''; try { $mpdPath = [IO.Path]::GetFullPath($Mpd) } catch { }
+  return @($all | Where-Object {
+    $n = "$($_.Name)".ToLower(); $cl = "$($_.CommandLine)"
+    if ($_.ProcessId -eq $PID) { return $false }
+    if ($n -eq 'mpd.exe') { return (("$($_.ExecutablePath)" -ieq $mpdPath) -or ($cl.IndexOf($Conf, [StringComparison]::OrdinalIgnoreCase) -ge 0)) }
+    if ($n -eq 'node.exe') { return ($cl -match 'tags[\\/]tag-service\.js|server[\\/]xplorio-server\.js') }
+    if ($n -eq 'powershell.exe' -or $n -eq 'pwsh.exe') { return ($cl -match 'xplorio-start\.ps1') }
+    return $false
+  })
+}
+function StopLeftovers() {
+  $left = @(XplorioLeftovers)
+  if (-not $left.Count) { return }
+  Say 'Xplorio lief noch (alte Sitzung oder vor dem Update), wird beendet ...'
+  if ($left | Where-Object { "$($_.Name)" -ieq 'mpd.exe' }) { [void](MpdQuit 10) }   # erst sauber, damit der Stand gespeichert ist
+  foreach ($kind in @('powershell.exe', 'pwsh.exe', 'node.exe', 'mpd.exe')) {    # das alte Startfenster zuerst: es soll nichts mehr beenden
+    foreach ($p in ($left | Where-Object { "$($_.Name)" -ieq $kind })) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+  }
+  for ($i = 0; $i -lt 40; $i++) {                                       # bis Windows die Ports freigegeben hat
+    if (-not ((Up $MpdPort) -or (Up $TagsPort) -or (Up $WebPort))) { break }
+    Start-Sleep -Milliseconds 250
+  }
+}
 
 # --- Desktop-Verknuepfung (einmal automatisch, mit -Desktop erneut) ---
 $LinkDone = Join-Path $Base 'desktop-verknuepfung.txt'
@@ -117,7 +154,9 @@ Remove-Item (Join-Path $Base 'musikordner.txt') -ErrorAction SilentlyContinue   
 if (-not (Get-ChildItem $Root -ErrorAction SilentlyContinue)) { Say 'Noch kein Musikordner: in Xplorio unter Zahnrad -> Einstellungen -> Musikordner eintragen.' }
 
 # --- mpd.conf: bei jedem Start neu, damit -Exclusive und -Device wirken. Hat die Einstellungsseite die Ausgaenge
-#     uebernommen ("Geraete suchen", Markierung "Xplorio: audio outputs"), bleibt die Datei, wie sie ist ---
+#     uebernommen ("Geraete suchen", Markierung "Xplorio: audio outputs"), bleibt die Datei, wie sie ist.
+#     state_file_interval 10: MPD sichert Warteschlange und Titel 10 s nach jeder Aenderung (Standard 2 min), damit auch
+#     nach einem harten Ende (PC aus, Fenster mit X) der letzte Stand da ist ---
 $Conf = Join-Path $Base 'mpd.conf'
 $Managed = (Test-Path $Conf) -and ((Get-Content $Conf -Raw -Encoding UTF8) -match 'Xplorio: audio outputs')
 if ($Managed -and ($Device -or $Exclusive)) { Say 'Hinweis: Die Ausgaenge stellt jetzt die Einstellungsseite ein (Audio-Ausgabe); -Device und -Exclusive gelten nicht mehr.' }
@@ -141,6 +180,7 @@ $text = @"
 music_directory    "$(Fwd $Root)"
 db_file            "$(Fwd (Join-Path $Data 'db'))"
 state_file         "$(Fwd (Join-Path $Data 'state'))"
+state_file_interval "10"
 sticker_file       "$(Fwd (Join-Path $Data 'sticker.sql'))"
 playlist_directory "$(Fwd (Join-Path $Data 'playlists'))"
 log_file           "$(Fwd (Join-Path $Logs 'mpd.log'))"
@@ -158,8 +198,16 @@ $dev  exclusive       "$excl"
 $Vu
 "@
 if (-not $Managed) { [IO.File]::WriteAllText($Conf, $text, (New-Object Text.UTF8Encoding($false))) }
-elseif ((Get-Content $Conf -Raw -Encoding UTF8) -notmatch 'name\s+"VU"') {     # aeltere Datei der Einstellungsseite: VU-Ausgang ergaenzen
-  [IO.File]::AppendAllText($Conf, "`n$Vu`n", (New-Object Text.UTF8Encoding($false)))
+else {
+  $cur = Get-Content $Conf -Raw -Encoding UTF8
+  if ($cur -notmatch 'name\s+"VU"') {                                    # aeltere Datei der Einstellungsseite: VU-Ausgang ergaenzen
+    [IO.File]::AppendAllText($Conf, "`n$Vu`n", (New-Object Text.UTF8Encoding($false)))
+  }
+  if ($cur -notmatch '(?m)^\s*state_file_interval\b') {                 # dazu: Stand alle 10 s sichern (siehe oben)
+    $cur = Get-Content $Conf -Raw -Encoding UTF8
+    $cur = $cur -replace '(?m)^(\s*state_file\s+"[^"]*"[ \t]*)\r?$', "`$1`nstate_file_interval `"10`""
+    [IO.File]::WriteAllText($Conf, $cur, (New-Object Text.UTF8Encoding($false)))
+  }
 }
 
 # --- Xplorio als MPD-Player (wie Xplorio4Mac) ---
@@ -168,7 +216,11 @@ if (-not (Test-Path $Local)) { [IO.File]::WriteAllText($Local, "window.APP_CONFI
 
 # --- starten ---
 $procs = @()
+StopLeftovers
 if (Up $MpdPort) { Say "Port $MpdPort ist schon belegt (laeuft noch ein anderes MPD?)."; Read-Host 'Enter zum Beenden'; exit 1 }
+foreach ($port in @($TagsPort, $WebPort)) {
+  if (Up $port) { Say "Port $port ist schon belegt (ein anderes Programm?). Xplorio braucht ihn fuer Tag-Dienst und Webserver."; Read-Host 'Enter zum Beenden'; exit 1 }
+}
 Say 'MPD startet ...'
 $procs += Start-Process -FilePath $Mpd -ArgumentList "`"$Conf`"" -WindowStyle Hidden -PassThru `
   -RedirectStandardError (Join-Path $Logs 'mpd-start.log') -RedirectStandardOutput (Join-Path $Logs 'mpd-out.log')
@@ -197,6 +249,7 @@ if ($ok) {
 }
 Say ''
 Read-Host 'Enter beendet Xplorio'
+[void](MpdQuit 10)                                                      # MPD zuerst sauber, damit es seinen Stand speichert
 foreach ($p in $procs) { try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {} }
 $PidFile = Join-Path $Run 'pids.txt'                                     # dazu ein MPD, den die Einstellungen neu gestartet haben
 if (Test-Path $PidFile) {
