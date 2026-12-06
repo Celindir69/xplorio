@@ -157,4 +157,20 @@ t('main style first: a chosen style that is only second counts less and stays ou
   assert.strictEqual(mm.fit({mood: ['dark'], energy: 3, style: ['ambient', 'synthpop'], src: 'track'}, both, 0, 'mood') > 0, true);
 });
 
+t('chosen mood far down: main hits first, second place fills up, third place only below the minimum', function(){
+  var D = {I: ['sensual'], J: ['sensual', 'happy'], K: ['happy', 'sensual'], L: ['happy', 'uplifting', 'sensual'], M: ['uplifting', 'happy', 'sensual']};
+  var lb = [];
+  Object.keys(D).forEach(function(a){ for (var i = 1; i <= 8; i++) lb.push({ar: a, ti: a + i, k: a + '|' + i, f: a + '/' + i, d: 200}); });
+  var cl = {libAt: 2, fetched: 1, loadLib: function(){ return lb; }, moodOf: function(ar){ return {mood: D[ar], energy: 3, style: [], src: 'track'}; }};
+  function rank(x){ return x.mood.indexOf('sensual'); }
+  var m = mm.build(cl, {}, mm.parse({moods: 'sensual', n: 25}), rnd);      /* 16 main + 8 second = 24 >= 20: no third place */
+  assert.strictEqual(m.tracks.length, 24);
+  assert.ok(m.tracks.every(function(x){ return rank(x) <= 1; }));
+  assert.ok(m.tracks.slice(0, 16).every(function(x){ return rank(x) === 0; }));   /* main hits play first */
+  var big = mm.build(cl, {}, mm.parse({moods: 'sensual', n: 50}), rnd);    /* 24 >= MIN_MATCHES: rather a shorter mix */
+  assert.strictEqual(big.tracks.length, 24);
+  var few = mm.build(cl, {}, mm.parse({moods: 'sensual', n: 12}), rnd);    /* main hits suffice */
+  assert.ok(few.tracks.every(function(x){ return rank(x) === 0; }));
+});
+
 console.log(n + ' checks passed');

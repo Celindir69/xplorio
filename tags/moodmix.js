@@ -134,6 +134,14 @@ function playCounts(plays) {
   return pc;
 }
 
+/* best place of a chosen mood (else style) in the track's list, capped at 2 */
+function tierOf(r, c) {
+  var want = c.moods.length ? c.moods : c.styles, have = c.moods.length ? r.mood : r.style;
+  if (!want.length) return 0;
+  for (var i = 0; i < have.length && i < 2; i++) if (want.indexOf(have[i]) >= 0) return i;
+  return 2;
+}
+
 /* build the mix. pc: playCounts(); rnd: random number 0..1 (tests) */
 function build(coll, pc, c, rnd) {
   rnd = rnd || Math.random;
@@ -149,13 +157,23 @@ function build(coll, pc, c, rnd) {
     if (cand.length >= Math.min(c.n, MIN_MATCHES) || level === 2) break;   /* slightly fewer exact hits: rather a shorter mix */
     level++;
   }
+  /* tier: where the chosen mood stands in the track's list (0 main, 1 second, 2 further down); without moods the style.
+     Second-place tracks only fill up a mix that main hits cannot fill; tracks where the mood is only third or later
+     only come in when the mix would otherwise be shorter than MIN_MATCHES. The mix plays main hits first. */
+  cand.forEach(function(x){ x.tier = tierOf(x.r, c); });
+  var keep = 0, have = 0, need = Math.min(c.n, MIN_MATCHES);
+  for (; keep < 2; keep++) {
+    have += cand.filter(function(x){ return x.tier === keep; }).length;
+    if (have >= (keep === 0 ? c.n : need)) break;
+  }
+  cand = cand.filter(function(x){ return x.tier <= keep; });
   /* weighted sample: favorites (disc 0) prefer often played, hidden gems (disc 1) rarely played */
   var ex = 1 - 2 * c.disc;
   cand.forEach(function(x){
     var w = x.s * Math.pow(1 + (pc[x.it.k] || 0), ex);
     x.key = Math.pow(rnd() || 1e-9, 1 / w);
   });
-  cand.sort(function(a, b){ return b.key - a.key; });
+  cand.sort(function(a, b){ return a.tier - b.tier || b.key - a.key; });
   /* only a few tracks per artist; if that is not enough, fill up with the rest */
   var maxPer = Math.max(2, Math.ceil(c.n / 12)), per = {}, picked = [], skipped = [];
   for (var i = 0; i < cand.length && picked.length < c.n; i++) {
@@ -165,22 +183,25 @@ function build(coll, pc, c, rnd) {
     picked.push(cand[i]);
   }
   picked = picked.concat(skipped.slice(0, c.n - picked.length));
-  /* order: never the same artist twice in a row if it can be avoided */
-  var ordered = [], rest = picked.slice(), prev = null;
-  while (rest.length) {
-    var left = {}, top = null, j = 0;
-    rest.forEach(function(x){ var k = moodtags.artistKey(x.it.ar); left[k] = (left[k] || 0) + 1; });
-    Object.keys(left).forEach(function(k){ if (k !== prev && (!top || left[k] > left[top])) top = k; });
-    if (top && left[top] * 2 >= rest.length) {                   /* one artist dominates the rest: insert now */
-      while (moodtags.artistKey(rest[j].it.ar) !== top) j++;
-    } else {
-      while (j < rest.length && moodtags.artistKey(rest[j].it.ar) === prev) j++;
-      if (j === rest.length) j = 0;
+  /* order per tier (main hits first): never the same artist twice in a row if it can be avoided */
+  var ordered = [], prev = null;
+  [0, 1, 2].forEach(function(tier){
+    var rest = picked.filter(function(x){ return x.tier === tier; });
+    while (rest.length) {
+      var left = {}, top = null, j = 0;
+      rest.forEach(function(x){ var k = moodtags.artistKey(x.it.ar); left[k] = (left[k] || 0) + 1; });
+      Object.keys(left).forEach(function(k){ if (k !== prev && (!top || left[k] > left[top])) top = k; });
+      if (top && left[top] * 2 >= rest.length) {                   /* one artist dominates the rest: insert now */
+        while (moodtags.artistKey(rest[j].it.ar) !== top) j++;
+      } else {
+        while (j < rest.length && moodtags.artistKey(rest[j].it.ar) === prev) j++;
+        if (j === rest.length) j = 0;
+      }
+      var x = rest.splice(j, 1)[0];
+      prev = moodtags.artistKey(x.it.ar);
+      ordered.push(x);
     }
-    var x = rest.splice(j, 1)[0];
-    prev = moodtags.artistKey(x.it.ar);
-    ordered.push(x);
-  }
+  });
   return {level: level, matches: cand.length, tracks: ordered.map(function(x){
     return {f: x.it.f, ar: x.it.ar, ti: x.it.ti, al: x.it.al, ge: x.it.ge || '', d: x.it.d, mood: x.r.mood, energy: x.r.energy,
             style: x.r.style, src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0};
