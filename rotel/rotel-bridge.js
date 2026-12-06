@@ -230,6 +230,8 @@ function queryFor(p, c) {
 }
 /* the model's source query ("source?" or "get_current_source"; Denon: "SI?") */
 function sourceQuery(p) { if (isDenon(p)) return 'SI?'; return p.queries.filter(function(q){ return /source/.test(q); })[0] || 'source?'; }
+/* the model's power query ("power?" or "get_current_power"; Denon: "PW?"): also the heartbeat */
+function powerQuery(p) { if (isDenon(p)) return 'PW?'; return p.queries.filter(function(q){ return /power/.test(q); })[0] || 'power?'; }
 /* a query as it goes to the amplifier: "power?" as it is, "get_volume" with "!"; Denon: "PW?" with CR */
 function wire(q) { if (/^[A-Z]{2}\?$/.test(q)) return q + '\r'; return /\?$/.test(q) ? q : q + '!'; }
 
@@ -251,6 +253,20 @@ var POWER_ON_SOURCE = PROFILE.powerOnSource;
 var state = {connected:false, power:null, volume:null, mute:null, source:null,
              bypass:null, bass:null, treble:null, balance:null, speakerA:null, speakerB:null};
 var sock = null, buf = '', retry = null, connectTimer = null, sourceTimer = null;
+/* Heartbeat: an amplifier that goes to standby (or is switched off at the mains) often drops off the network without
+   closing the connection. TCP keepalive notices that only after about ten minutes (75 s x 9 probes), so until then
+   the interface still showed "on", and after switching on again the bridge did not reconnect either.
+   Now: after HEARTBEAT_IDLE ms without anything from the amplifier, ask for the power state; nothing back for
+   HEARTBEAT_DEAD ms: drop the connection (state unknown = off in the interface) and connect again */
+var HEARTBEAT_EVERY = parseInt(process.env.ROTEL_HEARTBEAT_MS, 10) || 5000;   /* (environment: tests only) */
+var HEARTBEAT_IDLE = 2 * HEARTBEAT_EVERY, HEARTBEAT_DEAD = 4 * HEARTBEAT_EVERY;
+var lastRx = 0, heartbeat = null;
+function beat(mine) {
+  if (mine !== sock || !state.connected) return;
+  var idle = Date.now() - lastRx;
+  if (idle >= HEARTBEAT_DEAD) { mine.destroy(); return; }
+  if (idle >= HEARTBEAT_IDLE) ask(powerQuery(PROFILE));
+}
 
 function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
@@ -345,11 +361,15 @@ function connect() {
   sock.on('connect', function(){
     clearTimeout(connectTimer);
     state.connected = true;
+    lastRx = Date.now();
+    clearInterval(heartbeat);
+    heartbeat = setInterval(function(){ beat(mine); }, HEARTBEAT_EVERY);
     if (isDenon(PROFILE)) { PROFILE.queries.forEach(ask); return; }   /* the receiver reports changes by itself */
     send('rs232_update_on');          /* Rotel reports changes by itself */
     queries(PROFILE).forEach(function(q){ sock.write(wire(q)); });
   });
   sock.on('data', function(d){
+    lastRx = Date.now();
     buf += d;
     var parts = buf.split(PROFILE.delimiter);
     buf = parts.pop();
@@ -360,6 +380,7 @@ function connect() {
   sock.on('close', function(){
     clearTimeout(connectTimer);
     clearTimeout(sourceTimer);
+    clearInterval(heartbeat); heartbeat = null;
     clearTimeout(denonTimer); denonTimer = null; denonQueue = [];
     state.connected = false;
     state.power = null;               /* unknown rather than a stale value */
@@ -486,5 +507,5 @@ if (require.main === module) {
     if (!alive || process.ppid === 1) process.exit(0);
   }, 5000).unref();
 }
-module.exports = {MODELS: MODELS, MARANTZ_MODELS: MARANTZ_MODELS, denonWire: denonWire, parseDenon: parseDenon, isPlayer: isPlayer, volCmd: volCmd, volSetCmd: volSetCmd, queryFor: queryFor, server: server, check: check, hostOk: hostOk, makeProfile: makeProfile, allowedCmds: allowedCmds, queries: queries,
+module.exports = {powerQuery: powerQuery, MODELS: MODELS, MARANTZ_MODELS: MARANTZ_MODELS, denonWire: denonWire, parseDenon: parseDenon, isPlayer: isPlayer, volCmd: volCmd, volSetCmd: volSetCmd, queryFor: queryFor, server: server, check: check, hostOk: hostOk, makeProfile: makeProfile, allowedCmds: allowedCmds, queries: queries,
   parseMsg: parseMsg, state: state};
