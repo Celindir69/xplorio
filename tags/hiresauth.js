@@ -89,6 +89,16 @@ function now(s, raw) {
           lossy: hr.cut > 0 && hr.cut <= LOSSY_MAX}, raw);
 }
 
+/* the playing track from MPD's currentsong as libcheck.mpdCommand gives it (field names in lower case: file, artist, title,
+   format), st its status (audio = the decoder's format, if currentsong has no format); store: essentia.Store
+   -> now(…) for the quality panel */
+function forSong(store, song, st) {
+  var s = {file: song.file || '', format: song.format || (st && st.audio) || ''};
+  return now(s, store.hrFor(song.artist, song.title, s.format, s.file));
+}
+/* why forSong gives null: essentia.Store hrWhy */
+function whyForSong(store, song) { return store.hrWhy(song.artist, song.title); }
+
 /* songs of one album, hrOf(song) -> hr ({b, eb, sr, cut}) or null -> {files: [{uri, name, track, disc, seconds, why, bits, used, rate, cut}],
    checked: n, why: {padded: n, upsampled: n, lossy: n}} or null if nothing suspicious */
 function album(list, hrOf) {
@@ -133,4 +143,4 @@ function cdDiscs(list) {
   return {discs: discs.map(function(x){ return x.files; })};
 }
 
-module.exports = {LP_GAP: LP_GAP, transcoded: transcoded, TRANSCODED: TRANSCODED, cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, now: now, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};
+module.exports = {LP_GAP: LP_GAP, transcoded: transcoded, TRANSCODED: TRANSCODED, cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, now: now, forSong: forSong, whyForSong: whyForSong, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};

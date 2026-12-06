@@ -2825,11 +2825,8 @@ function doSignalPath(query, cb) {
     confText: function(){ try { return fs.readFileSync(MPD_CONF, 'utf8'); } catch (e) { return null; } },
     normalization: function(){ return playback.normalization({mpdConf: MPD_CONF, volumioMpd: '/data/configuration/music_service/mpd/config.json'}); },
     hw: function(){ return process.platform === 'linux' ? signalpath.hwStreams() : null; },   /* Linux, Volumio: what the card gets */
-    hr: function(song, st){                                  /* audio analysis: are 24 bit / 96 kHz real? (quality panel) */
-      var s = {file: song.file || '', format: song.Format || st.audio || ''};
-      try { return hiresauth.now(s, audioStore.hrFor(song.Artist, song.Title, s.format, s.file)); } catch (e) { return null; }
-    },
-    hrWhy: function(song){ try { return audioStore.hrWhy(song.Artist, song.Title); } catch (e) { return ''; } },
+    hr: function(song, st){ try { return hiresauth.forSong(audioStore, song, st); } catch (e) { return null; } },   /* quality panel */
+    hrWhy: function(song){ try { return hiresauth.whyForSong(audioStore, song); } catch (e) { return ''; } },
     gain: r && !r.missing ? function(done){
       playCtl.gain(function(fin){ fileRgTags(r.full, function(p){ fin(p.ok ? null : new Error(p.error), p); }); }, done);
     } : null
