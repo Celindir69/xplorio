@@ -50,6 +50,21 @@ t('essentia.jsonl: hr kept, the version with the same format found', function(){
   assert.deepStrictEqual(st.hrFor('Pink Floyd', 'Time', '44100:16:2'), {b: 16, eb: 16, sr: 44100, cut: 0});
   assert.strictEqual(st.hrFor('Pink Floyd', 'Time', '192000:24:2'), null);
   assert.strictEqual(st.hrFor('Old', 'Song', '44100:16:2'), null);                            /* analysed before the check existed */
+  /* why none (quality panel): not in the file, only older lines, another version checked */
+  assert.strictEqual(st.hrWhy('Nobody', 'Nothing'), 'track');
+  assert.strictEqual(st.hrWhy('Old', 'Song'), 'old');
+  assert.strictEqual(st.hrWhy('Pink Floyd', 'Time'), 'version');
+  fs.unlinkSync(f);
+});
+
+t('essentia.jsonl: a failed quality check is told apart from an older analysis', function(){
+  var f = path.join(os.tmpdir(), 'hiresauth-why-' + process.pid + '.jsonl');
+  fs.writeFileSync(f, [JSON.stringify({v: 2, p: 'x/a.flac', ar: 'A', ti: 'T', hr: {v: 1, err: 'not readable'}}),
+                       JSON.stringify({v: 2, p: 'x/b.flac', ar: 'B', ti: 'T', hr: {v: 1, na: 1}})].join('\n') + '\n');
+  var st = new essentia.Store(f);
+  assert.strictEqual(st.hrFor('A', 'T', '44100:16:2', 'x/a.flac'), null);
+  assert.strictEqual(st.hrWhy('A', 'T'), 'err');
+  assert.strictEqual(st.hrWhy('B', 'T'), 'old');
   fs.unlinkSync(f);
 });
 

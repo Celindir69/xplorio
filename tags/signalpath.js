@@ -132,6 +132,7 @@ function collect(opts, cb) {
         function done(rgMode, gain) {
           var p = facts(st, e2 ? {} : song, parseOutputs(lines), conf, rgMode, gain, opts.normalization(), opts.hw ? opts.hw() : null);
           if (opts.hr && !e2) p.hr = opts.hr(song, st);       /* real quality of this file (quality panel, hiresauth.js now) */
+          if (opts.hrWhy && !e2 && p.hr === null) p.hrWhy = opts.hrWhy(song);   /* and why there is none: 'track' | 'old' | 'err' | 'version' */
           cb({ok: true, path: p});
         }
         if (!opts.gain) {

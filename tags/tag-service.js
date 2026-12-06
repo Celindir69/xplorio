@@ -2829,6 +2829,7 @@ function doSignalPath(query, cb) {
       var s = {file: song.file || '', format: song.Format || st.audio || ''};
       try { return hiresauth.now(s, audioStore.hrFor(song.Artist, song.Title, s.format, s.file)); } catch (e) { return null; }
     },
+    hrWhy: function(song){ try { return audioStore.hrWhy(song.Artist, song.Title); } catch (e) { return ''; } },
     gain: r && !r.missing ? function(done){
       playCtl.gain(function(fin){ fileRgTags(r.full, function(p){ fin(p.ok ? null : new Error(p.error), p); }); }, done);
     } : null

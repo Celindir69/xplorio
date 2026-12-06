@@ -31,8 +31,10 @@ function qiRows(q) {
 /* q: classifyQuality / remoteQuality ({kind, label, tech}); hr: the analysis of this file (tag service /signalpath, field hr):
    undefined = not a file of the own collection (or not known yet), null = not analysed, {err: 1},
    {sr, b, eb, cut, padded, upsampled, lossy} or for MP3/AAC/Ogg {lossyFile: true, sr, kbps, cut, transcoded}
+   why: when hr is null, why there is none (tag service hrWhy): 'track' = not in the analysis file, 'old' = analysed before the
+   quality check existed, 'err' = the check could not read the file, 'version' = another version was checked; '' = unknown
    -> {title: {label}, steps: [{s: 'ok'|'bad'|'open'|'info', k, v}], sum: key or ''}, null = nothing to explain */
-function qiJudge(q, hr) {
+function qiJudge(q, hr, why) {
   if (!q || !q.kind) return null;
   var steps = [], k = q.kind;
   function step(s, key, v) { steps.push({s: s, k: key, v: v || {}}); }
@@ -46,9 +48,11 @@ function qiJudge(q, hr) {
   else if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
 
   var pcm = k === 'hires' || k === 'lossless' || k === 'mqa', sum = '';
+  var none = hr === null && QI_WHY[why] ? QI_WHY[why] : 'qi.none';
   /* MP3, AAC, Ogg: does the content fit the bitrate? (a 320 kbps file that stops at 16 kHz like a 128 kbps one) */
   if (k === 'lossy' && hr !== undefined) {
-    if (hr === null || !hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
+    if (hr === null) { step('open', none); sum = why === 'old' ? 'qi.sum.old' : 'qi.sum.none'; }
+    else if (!hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
     else if (hr.err) { step('open', 'qi.err'); sum = 'qi.sum.none'; }
     else {
       var lp = hr.lp ? qiKhz(hr.lp) : '';                  /* LAME's own filter: the measured end is judged against it */
@@ -59,7 +63,8 @@ function qiJudge(q, hr) {
     }
   }
   if (pcm && hr !== undefined) {
-    if (hr === null || hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
+    if (hr === null) { step('open', none); sum = why === 'old' ? 'qi.sum.old' : 'qi.sum.none'; }
+    else if (hr.lossyFile) { step('open', 'qi.none'); sum = 'qi.sum.none'; }
     else if (hr.err) { step('open', 'qi.err'); sum = 'qi.sum.none'; }
     else {
       /* bit depth: 24 bit with the lowest 8 bits zero everywhere = 16 bit content (exact) */
@@ -79,6 +84,9 @@ function qiJudge(q, hr) {
   return {title: {label: q.label}, steps: steps, sum: sum};
 }
 
+/* hr null: the line for each reason the tag service gives (hrWhy) */
+var QI_WHY = {track: 'qi.notIn', old: 'qi.old', err: 'qi.err', version: 'qi.otherVersion'};
+
 /* ---------- page ---------- */
 var qiSheet = null;
 /* the analysis of the playing file from the signal path facts (signalpath.js fetches them for local tracks) */
@@ -88,12 +96,17 @@ function qiHr(st) {
   if (!f || spState.uri !== st.uri || spNorm(st.uri) !== f.file) return undefined;
   return f.hr === undefined ? undefined : f.hr;      /* older tag service without the field: say nothing about the analysis */
 }
+/* why the playing file has no analysis result (same facts; '' = older tag service) */
+function qiWhy(st) {
+  if (typeof spState === 'undefined' || !st || !spState.facts || spState.uri !== st.uri) return '';
+  return spState.facts.hrWhy || '';
+}
 function qiCurrent() {
   var st = typeof qualityState !== 'undefined' ? qualityState : null;
   if (!st) return null;
   var rq = typeof remoteQuality === 'function' ? remoteQuality() : null;
   var q = rq || classifyQuality(st, window.APP_CONFIG);
-  return qiJudge(q, rq ? undefined : qiHr(st));
+  return qiJudge(q, rq ? undefined : qiHr(st), rq ? '' : qiWhy(st));
 }
 function qiSheetFill(j) {
   var list = qiSheet.querySelector('.spSteps'), sum = qiSheet.querySelector('.spSum');

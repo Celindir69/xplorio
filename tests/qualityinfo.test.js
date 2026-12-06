@@ -65,6 +65,13 @@ t('not analysed, unreadable, not a local file', function(){
   assert.deepStrictEqual(keys(qiJudge(cd(), null)).slice(2), ['open:qi.none']);
   assert.strictEqual(qiJudge(cd(), null).sum, 'qi.sum.none');
   assert.deepStrictEqual(keys(qiJudge(cd(), {err: 1})).slice(2), ['open:qi.err']);
+  /* why there is no result (tag service hrWhy) */
+  assert.deepStrictEqual(keys(qiJudge(cd(), null, 'old')).slice(2), ['open:qi.old']);
+  assert.strictEqual(qiJudge(cd(), null, 'old').sum, 'qi.sum.old');
+  assert.deepStrictEqual(keys(qiJudge(cd(), null, 'track')).slice(2), ['open:qi.notIn']);
+  assert.deepStrictEqual(keys(qiJudge(cd(), null, 'err')).slice(2), ['open:qi.err']);
+  assert.deepStrictEqual(keys(qiJudge(cd(), null, 'version')).slice(2), ['open:qi.otherVersion']);
+  assert.strictEqual(qiJudge(cd(), null, 'version').sum, 'qi.sum.none');
   var j = qiJudge(cd(), undefined);
   assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.fileHead']);
   assert.strictEqual(j.sum, '');
