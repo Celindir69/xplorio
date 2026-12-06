@@ -57,6 +57,19 @@ t('essentia.jsonl: hr kept, the version with the same format found', function(){
   fs.unlinkSync(f);
 });
 
+t('playing track: MPD fields as mpdCommand gives them (lower case) find the analysis', function(){
+  var f = path.join(os.tmpdir(), 'hiresauth-song-' + process.pid + '.jsonl');
+  fs.writeFileSync(f, JSON.stringify({v: 2, p: 'x/03 From Under The Covers.m4a', ar: 'The Beautiful South', ti: 'From Under The Covers',
+                                      hr: {v: 1, sr: 44100, b: 16, eb: 16, cut: 0}}) + '\n');
+  var st = new essentia.Store(f);
+  var song = {file: 'USB/Musik/x/03 From Under The Covers.m4a', artist: 'The Beautiful South', title: 'From Under The Covers', format: '44100:16:2'};
+  var r = ha.forSong(st, song, {audio: '44100:16:2'});
+  assert.strictEqual(r.sr, 44100); assert.strictEqual(r.b, 16); assert.strictEqual(r.padded, false);
+  assert.strictEqual(ha.forSong(st, {file: song.file, artist: song.artist, title: song.title}, {audio: '44100:16:2'}).b, 16);   /* no format: status */
+  assert.strictEqual(ha.whyForSong(st, {artist: 'Nobody', title: 'X'}), 'track');
+  fs.unlinkSync(f);
+});
+
 t('essentia.jsonl: a failed quality check is told apart from an older analysis', function(){
   var f = path.join(os.tmpdir(), 'hiresauth-why-' + process.pid + '.jsonl');
   fs.writeFileSync(f, [JSON.stringify({v: 2, p: 'x/a.flac', ar: 'A', ti: 'T', hr: {v: 1, err: 'not readable'}}),

@@ -92,6 +92,16 @@ t('Python: one with mutagen preferred (quality check, encoder), else the first w
   });
 });
 
+t('mutagen that comes with Xplorio (tags/vendor) is on the analysis Python path, behind an existing one', function(done){
+  var m = make(), save = process.env.PYTHONPATH;
+  process.env.PYTHONPATH = '/own';
+  var p = m.r.env().PYTHONPATH.split(path.delimiter);
+  if (save === undefined) delete process.env.PYTHONPATH; else process.env.PYTHONPATH = save;
+  assert.strictEqual(p[0], '/own');
+  assert.strictEqual(p[1], path.join(__dirname, '..', 'tags', 'vendor'));
+  done();
+});
+
 t('errors: no Python, no script, no music folder', function(done){
   var m = make({execFile: function(p, a, o, cb){ cb(new Error('no')); }});
   m.r.start(function(e){

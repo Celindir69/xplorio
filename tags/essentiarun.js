@@ -15,7 +15,7 @@
    opts: script (analyse.py), out() -> result file, roots() -> [music folders], stateFile, spawn, execFile, now(),
          pythons ([candidates]), busy() (ReplayGain running), log(text), onDone(), wsl, exists (tests),
          throttleFile (path of the flag file), prio(bin, args) -> [bin, args] (default lowprio.wrap) */
-var fs = require('fs'), cp = require('child_process');
+var fs = require('fs'), cp = require('child_process'), path = require('path');
 var lowprio = require('./lowprio.js');
 
 var CHECK_MS = 10 * 60 * 1000;            /* "no Python with Essentia" is remembered this long */
@@ -81,6 +81,10 @@ Runner.prototype.env = function() {
   Object.keys(process.env).forEach(function(k){ env[k] = process.env[k]; });
   env.DYLD_FALLBACK_LIBRARY_PATH = libPath() + (env.DYLD_FALLBACK_LIBRARY_PATH ? ':' + env.DYLD_FALLBACK_LIBRARY_PATH : '');
   env.PYTHONUNBUFFERED = '1';
+  /* mutagen comes with Xplorio (tags/vendor, like for tags.py): the analysis uses it when its Python has none of its own
+     (behind the Python's own paths, so an installed one wins) */
+  var vendor = path.join(__dirname, 'vendor');
+  if (fs.existsSync(path.join(vendor, 'mutagen'))) env.PYTHONPATH = (env.PYTHONPATH ? env.PYTHONPATH + path.delimiter : '') + vendor;
   return env;
 };
 
