@@ -41,8 +41,15 @@ function Entry(o, intern) {
   this.styles = st.map(function(x){ return [intern(String(x[0])), +x[1]]; });
   this.nomix = o.nomix === 1 || o.nomix === true;           /* NoMix in the comment tag (nomix.js) */
   this.hr = hiresauth.fromLine(o.hr, o.en);                         /* real quality of the file (hiresauth.js), else null */
+  this.hq = hrState(o.hr);                                  /* why hr is null: 'old', 'err' (Store.hrWhy) */
   this.ed = edgesOf(o.ed);                                  /* silence and fades at both ends (xfauto.js), else null */
   this._c = null;                                           /* classify cache */
+}
+
+/* "hr" of a line -> '' (checked), 'err' (the check could not read the file), 'old' (line from an analysis before the check) */
+function hrState(hr) {
+  if (!hr || typeof hr !== 'object' || hr.na) return 'old';
+  return hr.err ? 'err' : '';
 }
 
 /* "ed" of a line -> {li, lo, fi, fo} in seconds, or null (not measured, silent, error) */
@@ -115,6 +122,20 @@ Store.prototype.hrFor = function(ar, ti, format, file) {
     if (h && (lossy === null || !!h.lossy === lossy) && (!rate || !h.sr || h.sr === rate) && (h.lossy || !bits || !h.b || h.b === bits)) return h;
   }
   return null;
+};
+/* why hrFor gives null for this track (quality panel): 'track' = not in the analysis file at all (other tags, not analysed
+   yet), 'old' = only lines from an analysis before the quality check (the file needs a newer analysis or upload),
+   'err' = the quality check could not read the file, 'version' = checked, but another version (rate, bits, MP3 vs FLAC) */
+Store.prototype.hrWhy = function(ar, ti) {
+  this.reload();
+  var list = this.byKey[moodtags.trackKey(ar, ti)];
+  if (!list) return 'track';
+  var err = false, checked = false;
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].hq === 'err') err = true;
+    else if (!list[i].hq) checked = true;
+  }
+  return checked ? 'version' : err ? 'err' : 'old';
 };
 /* file "a.mp3" -> true, "a.flac" -> false, m4a: AAC (MPD's bits "f") or ALAC; null = unknown (no file given) */
 function lossyOf(file, bits) {
