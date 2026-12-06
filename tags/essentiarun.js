@@ -96,10 +96,16 @@ Runner.prototype.python = function(force, cb) {
   }
   var list = (this.o.pythons || findPythons(process.env.PATH, fs.existsSync)).slice();
   if (process.env.XPLORIO_PYTHON) list.unshift(process.env.XPLORIO_PYTHON);
+  /* first one with Essentia and mutagen (the quality check and the encoder need it), else the first with Essentia */
+  var fallback = '';
   (function next(){
     var p = list.shift();
-    if (!p) return finish('');
-    self.execFile(p, ['-c', 'import essentia.standard'], {timeout: 60000, env: self.env()}, function(e){ if (e) next(); else finish(p); });
+    if (!p) return finish(fallback);
+    self.execFile(p, ['-c', 'import essentia.standard'], {timeout: 60000, env: self.env()}, function(e){
+      if (e) return next();
+      if (!fallback) fallback = p;
+      self.execFile(p, ['-c', 'import mutagen'], {timeout: 30000, env: self.env()}, function(e2){ if (e2) next(); else finish(p); });
+    });
   })();
   function finish(p) {
     self.py = p; self.pyAt = self.now();

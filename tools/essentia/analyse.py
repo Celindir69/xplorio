@@ -108,10 +108,16 @@ def needs_hr(path):
     return e in LOSSLESS_EXT or e in LOSSY_EXT
 
 
+def setup_err(rec):
+    """the check failed because of this computer, not the file (a module missing, e.g. mutagen): try again next run"""
+    return bool(rec.get('setup')) or 'No module named' in str(rec.get('err') or '')
+
+
 def hr_stale(path, hr):
-    """the quality check of this file is missing or from an older version (lossy m4a were left out before: 'na')"""
+    """the quality check of this file is missing or from an older version (lossy m4a were left out before: 'na'),
+    or it failed for want of a module (mutagen not installed then)"""
     hr = hr or {}
-    return needs_hr(path) and (hr.get('v') != HR_VERSION or bool(hr.get('na')))
+    return needs_hr(path) and (hr.get('v') != HR_VERSION or bool(hr.get('na')) or setup_err(hr))
 
 
 def file_format(path):
@@ -242,6 +248,8 @@ def hires_check(path, ffmpeg=''):
             return rec
         rec['eb'] = used_bits(parts)
         rec['cut'] = cutoff(parts, rate)
+    except ImportError as e:                       # mutagen or numpy missing: retried once it is installed
+        rec.update({'err': (str(e) or 'ImportError')[:120], 'setup': 1})
     except Exception as e:
         rec['err'] = (str(e) or e.__class__.__name__)[:120]
     return rec
@@ -323,13 +331,15 @@ def encoder_check(path):
             rec['s'] = sett.strip()[:EN_MAX]
         if lp:
             rec['lp'] = lp
+    except ImportError as e:
+        rec.update({'err': (str(e) or 'ImportError')[:120], 'setup': 1})
     except Exception as e:
         rec['err'] = (str(e) or e.__class__.__name__)[:120]
     return rec
 
 
 def en_stale(path, en):
-    return needs_hr(path) and (en or {}).get('v') != EN_VERSION
+    return needs_hr(path) and ((en or {}).get('v') != EN_VERSION or setup_err(en or {}))
 
 
 # ---------- How a track begins and ends ("ed") ----------
@@ -942,6 +952,11 @@ def main():
 
     if a.roots:
         fetch_models(a.models)
+        try:
+            import mutagen  # noqa: F401  (the quality check and the encoder need it; tags fall back to Essentia)
+        except ImportError:
+            print('Error: mutagen is missing in this Python (%s): no quality check and no encoder. '
+                  'Install it with: %s -m pip install --user mutagen' % (sys.executable, sys.executable), flush=True)
         ffmpeg = find_ffmpeg(a.ffmpeg)
         print('ffmpeg as fallback: ' + (ffmpeg or 'none (brew install ffmpeg)'), flush=True)
         roots = [os.path.abspath(os.path.expanduser(r)) for r in a.roots]

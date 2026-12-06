@@ -44,9 +44,9 @@ t('Python: the first that can import Essentia, with the MacPorts library path; n
   var m = make();
   m.r.status(function(st){
     assert.strictEqual(st.python, '/b/python3'); assert.strictEqual(st.script, true); assert.strictEqual(st.running, false);
-    assert.deepStrictEqual(m.log, ['check /a/python3.11 true', 'check /b/python3 true']);
+    assert.deepStrictEqual(m.log, ['check /a/python3.11 true', 'check /b/python3 true', 'check /b/python3 true']);   /* Essentia, then mutagen */
     m.r.status(function(){
-      assert.strictEqual(m.log.length, 2);                /* remembered */
+      assert.strictEqual(m.log.length, 3);                /* remembered */
       var found = er.findPythons('/usr/bin:/opt/local/bin:/bin', function(f){ return /python3(\.11)?$/.test(f); });
       assert.deepStrictEqual(found, ['/opt/local/bin/python3.11', '/opt/local/bin/python3']);
       done();
@@ -79,6 +79,16 @@ t('start: nice, the script, the result file, only existing music folders; progre
         });
       });
     });
+  });
+});
+
+t('Python: one with mutagen preferred (quality check, encoder), else the first with Essentia', function(done){
+  var m = make({pythons: ['/a/python3', '/b/python3'], execFile: function(p, a, o, cb){
+    cb(a[1] === 'import mutagen' && p === '/a/python3' ? new Error('no mutagen') : null); }});
+  m.r.status(function(st){
+    assert.strictEqual(st.python, '/b/python3');
+    var m2 = make({pythons: ['/a/python3'], execFile: function(p, a, o, cb){ cb(a[1] === 'import mutagen' ? new Error('no') : null); }});
+    m2.r.status(function(st2){ assert.strictEqual(st2.python, '/a/python3'); done(); });
   });
 });
 
