@@ -171,6 +171,18 @@ t('chosen mood far down: main hits first, second place fills up, third place onl
   assert.strictEqual(big.tracks.length, 24);
   var few = mm.build(cl, {}, mm.parse({moods: 'sensual', n: 12}), rnd);    /* main hits suffice */
   assert.ok(few.tracks.every(function(x){ return rank(x) === 0; }));
+  /* explanation sheet: place of the chosen mood, exact hit, energy source */
+  assert.ok(m.tracks.every(function(x){ return x.place === rank(x) && x.exact === true && x.esrc === 'tags'; }));
+});
+
+t('explanation fields: relaxed tracks are not exact, energy source from the audio analysis', function(){
+  var m = mm.build(coll, {}, mm.parse({moods: 'relaxed', emin: 1, emax: 1, n: 30}), rnd);   /* nothing at energy 1: relaxed */
+  assert.ok(m.level >= 1 && m.tracks.length);
+  assert.ok(m.tracks.every(function(x){ return x.exact === false; }));
+  assert.ok(m.tracks.filter(function(x){ return x.energy === null; }).every(function(x){ return x.esrc === null; }));
+  var es = require('../tags/essentia.js');
+  assert.strictEqual(es.merge({mood: ['happy'], energy: 2, style: [], src: 'track'}, {mood: [], energy: 4, style: []}).esrc, 'audio');
+  assert.strictEqual(es.merge({mood: ['happy'], energy: 2, style: [], src: 'track'}, {mood: ['calm'], energy: null, style: []}).esrc, 'tags');
 });
 
 console.log(n + ' checks passed');

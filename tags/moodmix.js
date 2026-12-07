@@ -136,10 +136,14 @@ function playCounts(plays) {
 
 /* best place of a chosen mood (else style) in the track's list, capped at 2 */
 function tierOf(r, c) {
+  var p = placeOf(r, c);
+  return p < 0 ? 0 : Math.min(p, 2);
+}
+/* exact place of the best placed chosen mood (else style) in the track's list; -1 without choice or hit */
+function placeOf(r, c) {
   var want = c.moods.length ? c.moods : c.styles, have = c.moods.length ? r.mood : r.style;
-  if (!want.length) return 0;
-  for (var i = 0; i < have.length && i < 2; i++) if (want.indexOf(have[i]) >= 0) return i;
-  return 2;
+  for (var i = 0; want.length && i < have.length; i++) if (want.indexOf(have[i]) >= 0) return i;
+  return -1;
 }
 
 /* build the mix. pc: playCounts(); rnd: random number 0..1 (tests) */
@@ -204,7 +208,10 @@ function build(coll, pc, c, rnd) {
   });
   return {level: level, matches: cand.length, tracks: ordered.map(function(x){
     return {f: x.it.f, ar: x.it.ar, ti: x.it.ti, al: x.it.al, ge: x.it.ge || '', d: x.it.d, mood: x.r.mood, energy: x.r.energy,
-            style: x.r.style, src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0};
+            style: x.r.style, src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0,
+            /* why in the mix (explanation sheet): place of the chosen mood (0 = main), exact hit or relaxed,
+               energy from the audio analysis or the tags */
+            place: placeOf(x.r, c), exact: !!fit(x.r, c, 0), esrc: x.r.energy === null ? null : x.r.esrc || 'tags'};
   })};
 }
 

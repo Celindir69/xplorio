@@ -1254,6 +1254,7 @@ html:not(.light) .wCard { background:rgba(40,40,46,.86); }   /* dark: lighter th
 .mxNo { flex:0 0 calc(5 * var(--vw)); text-align:right; font-size:calc(3 * var(--vw)); opacity:.45; }
 .mxWhy { font-size:calc(2.8 * var(--vw)); opacity:.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:calc(.4 * var(--vw)); }
 .mxDots { flex:0 0 auto; font-size:calc(2.6 * var(--vw)); letter-spacing:.05em; opacity:.6; }
+#mixBody .mxDots { cursor:pointer; padding:calc(2 * var(--vw)) calc(1.5 * var(--vw)); margin:calc(-2 * var(--vw)) 0; }   /* tap: why in the mix */
 .mxDel { flex:0 0 auto; cursor:pointer; opacity:.4; padding:calc(1.5 * var(--vw)); display:flex; }
 .mxDel svg { width:calc(4.5 * var(--vw)); height:calc(4.5 * var(--vw)); max-width:20px; max-height:20px; fill:var(--fg); }
 
@@ -1548,10 +1549,10 @@ html.remoteVol #vSlider { pointer-events:none; }
 .plQueueBtn + .amExport { margin-left:0; }
 
 /* signal path panel (signalpath.js): the steps from the file to the sound output */
-#spSheet, #qiSheet { position:fixed; z-index:21; left:50%; bottom:max(env(safe-area-inset-bottom,0px), 24px); transform:translate(-50%, 20px);
+#spSheet, #qiSheet, #mixWhySheet { position:fixed; z-index:21; left:50%; bottom:max(env(safe-area-inset-bottom,0px), 24px); transform:translate(-50%, 20px);
   opacity:0; pointer-events:none; width:min(92%, 30em); max-height:80vh; overflow-y:auto; box-sizing:border-box; padding:1em 1.2em;
   border-radius:14px; background:rgba(30,30,30,.97); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); color:#fff; font-size:15px; transition:opacity .25s, transform .25s; }
-#spSheet.on, #qiSheet.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+#spSheet.on, #qiSheet.on, #mixWhySheet.on { opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
 .spHead { font-weight:700; text-align:center; margin-bottom:.6em; }
 .spSteps { list-style:none; margin:0; padding:0; }
 .spStep { display:flex; gap:.7em; align-items:baseline; padding:.3em 0; line-height:1.35; }
