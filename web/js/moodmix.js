@@ -312,9 +312,14 @@ function mixCount() {
         return;
       }
       mixState.go.disabled = false;
-      if (!r.count) { h.textContent = mixCrit.ymin || mixCrit.ymax ? T('mix.hits.noneYears') : mixCrit.bmin || mixCrit.bmax ? T('mix.hits.noneTempo') : T('mix.hits.none'); h.className += ' warn'; }
-      else if (r.count < Math.min(mixCrit.n, 20)) { h.textContent = T('mix.hits.few', {n: r.count}); h.className += ' warn'; }
-      else if (r.count < mixCrit.n) h.textContent = T('mix.hits.short', {n: r.count});
+      var few = r.count < Math.min(mixCrit.n, 20);
+      if (mixCrit.moods.length) {                        /* the count is main hits only (mood at first place) */
+        var m = mixCrit.moods.map(mixName).join(' / ');
+        h.textContent = !r.count ? T('mix.hits.mainNone', {m: m}) : r.count < mixCrit.n ? T('mix.hits.mainFill', {n: r.count, m: m}) : T('mix.hits.main', {n: r.count, m: m});
+        if (few) h.className += ' warn';
+      }
+      else if (!r.count) { h.textContent = mixCrit.ymin || mixCrit.ymax ? T('mix.hits.noneYears') : mixCrit.bmin || mixCrit.bmax ? T('mix.hits.noneTempo') : T('mix.hits.none'); h.className += ' warn'; }
+      else if (r.count < mixCrit.n) { h.textContent = T('mix.hits.few', {n: r.count}); if (few) h.className += ' warn'; }
       else h.textContent = T('mix.hits.ok', {n: r.count});
     }).catch(function(){ if (seq === mixCountSeq && mixState.hits) mixState.hits.textContent = T('mix.offline'); });
   }, 200);

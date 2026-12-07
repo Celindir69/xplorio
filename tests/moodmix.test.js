@@ -88,10 +88,12 @@ t('too few hits: criteria are relaxed', function(){
   assert.strictEqual(none.tracks.length, 0);
 });
 
-t('enough exact hits (20 or more): shorter mix instead of relaxing', function(){
+t('not enough exact hits: energy and tempo widen for the main mood first, exact hits play first', function(){
   var m = mm.build(coll, {}, mm.parse({moods: 'relaxed,dreamy,happy', emin: 2, emax: 4, n: 50}), rnd);
-  assert.strictEqual(m.level, 0);
-  assert.strictEqual(m.tracks.length, 24);
+  assert.strictEqual(m.level, 1);                         /* E (no energy) comes in through level 1 */
+  assert.strictEqual(m.tracks.length, 30);
+  assert.ok(m.tracks.slice(0, 24).every(function(x){ return x.exact; }));
+  assert.ok(m.tracks.slice(24).every(function(x){ return x.ar === 'E' && !x.exact; }));
 });
 
 t('discovery level: favorites prefer played, hidden gems unplayed', function(){
@@ -183,6 +185,18 @@ t('explanation fields: relaxed tracks are not exact, energy source from the audi
   var es = require('../tags/essentia.js');
   assert.strictEqual(es.merge({mood: ['happy'], energy: 2, style: [], src: 'track'}, {mood: [], energy: 4, style: []}).esrc, 'audio');
   assert.strictEqual(es.merge({mood: ['happy'], energy: 2, style: [], src: 'track'}, {mood: ['calm'], energy: null, style: []}).esrc, 'tags');
+});
+
+t('order of filling: main mood with wider energy before the mood at second place; count shows main hits only', function(){
+  var D = {I: [['sensual'], 3], N: [['sensual'], 4], J: [['happy', 'sensual'], 3]};
+  var lb = [];
+  Object.keys(D).forEach(function(a){ for (var i = 1; i <= 8; i++) lb.push({ar: a, ti: a + i, k: a + '#' + i, f: a + '#' + i, d: 200}); });
+  var cl = {libAt: 3, fetched: 1, loadLib: function(){ return lb; }, moodOf: function(ar){ return {mood: D[ar][0], energy: D[ar][1], style: [], src: 'track'}; }};
+  var m = mm.build(cl, {}, mm.parse({moods: 'sensual', emin: 3, emax: 3, n: 16}), rnd);
+  assert.deepStrictEqual(m.tracks.map(function(x){ return x.ar; }).sort().join(''), 'IIIIIIIINNNNNNNN');   /* no J yet */
+  var all = mm.build(cl, {}, mm.parse({moods: 'sensual', emin: 3, emax: 3, n: 24}), rnd);
+  assert.deepStrictEqual(all.tracks.map(function(x){ return x.ar; }).join('').replace(/(.)\1*/g, '$1'), 'INJ');   /* blocks in this order */
+  assert.strictEqual(mm.count(cl, mm.parse({moods: 'sensual', emin: 3, emax: 3})).count, 8);
 });
 
 console.log(n + ' checks passed');

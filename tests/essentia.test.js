@@ -86,7 +86,7 @@ t('Mood Mix: tracks with only audio analysis count, tempo narrows down', functio
   assert.deepStrictEqual([c.bmin, c.bmax], [100, 130]);
   assert.strictEqual(mm.count(coll, c).count, 4);                      /* 100, 110, 120, 130 */
   var m = mm.build(coll, {}, mm.parse({bmin: 100, bmax: 130, n: 6}), Math.random);
-  assert.strictEqual(m.level, 2);                                      /* 4 exact hits for 6 tracks: relaxed, tempo stays ±8 */
+  assert.strictEqual(m.level, 1);                                      /* 4 exact hits for 6 tracks: relaxed, tempo stays ±8 (no styles to drop) */
   m.tracks.forEach(function(x){ assert.ok(x.bpm === null || (x.bpm >= 92 && x.bpm <= 138), x.ti + ' ' + x.bpm); });
   assert.deepStrictEqual(mm.parse({bmin: 300, bmax: 10}), mm.parse({}));
 });
