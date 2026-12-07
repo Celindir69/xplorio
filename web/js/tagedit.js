@@ -733,7 +733,7 @@ function tagLeaveMoved(dirs) {
   var rel = top && top.kind === 'album' ? histRel(top.uri || '') : '';
   if (rel && overlayBrowse.classList.contains('on') && dirs.some(function(d){ return rel === d || rel.indexOf(d + '/') === 0; })) {
     browseStack.pop();
-    if (browseStack.length) browseRender(); else overlayBrowse.classList.remove('on');
+    if (browseStack.length) browseRender(true); else overlayBrowse.classList.remove('on');
   }
   tagRefreshView();
 }
@@ -1784,7 +1784,7 @@ function tagSaveParts(items) {
 /* after changes, reload the view as soon as MPD has rescanned the files */
 function tagRefreshView() {
   setTimeout(function(){
-    if (overlayBrowse.classList.contains('on') && browseStack.length) browseRender();
+    if (overlayBrowse.classList.contains('on') && browseStack.length) browseRender(true);   /* stay at the position */
     if (overlayQueue.classList.contains('on')) loadQueue();
     if (overlaySearch.classList.contains('on') && searchQuery) doSearch(searchQuery);
     lastKey = null; lastLyrKey = null;               /* player: fetch info and lyrics again with the new tags */
