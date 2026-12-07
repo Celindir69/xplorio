@@ -196,8 +196,10 @@ function histTopRow(kind, it, i, byTime) {
   var row = histRow(title, sub, right, function(){
     if (kind === 'track') return histPlay({ti: it.ti, ar: it.ar, al: it.al, u: it.u});
     if (kind === 'artist') return openBrowse({kind: 'artist', artist: it.ar});
+    /* streamed album (TIDAL and co.): looked up at the service, not in the own collection */
+    var svc = !it.u && it.su && typeof streamOf === 'function' ? streamOf({service: it.ss, uri: it.su}) : null;
     openBrowse({kind: 'album', artist: it.ar === 'Verschiedene' ? '' : it.ar, album: it.ti, uri: it.u ? 'music-library/' + it.u : undefined,
-                albumart: art});
+                stream: svc ? svc.id : undefined, albumart: art});
   }, histImg(art, kind === 'artist'));
   if (kind === 'artist') histArtistFallback(row.querySelector('img'), it.ar);
   row.insertBefore(histEl('div', 'hRank', String(i + 1)), row.firstChild);
