@@ -402,7 +402,10 @@ function mixPreview() {
     if (x.src === 'artist') why.push(T('mix.why.artist'));
     meta.appendChild(histEl('div', 'mxWhy', why.join(' · ')));
     row.appendChild(meta);
-    row.appendChild(histEl('div', 'mxDots', mixEnergyDots(x.energy)));
+    var dots = histEl('div', 'mxDots', mixEnergyDots(x.energy) || '\u24d8');   /* without energy: (i), the sheet stays reachable */
+    dots.title = T('mix.why.open');
+    dots.addEventListener('click', function(ev){ ev.stopPropagation(); mixWhyShow(x); });
+    row.appendChild(dots);
     tracksRowTools(row, x, tracks, function(){                /* pen, ✕, tap: from this track (discover.js) */
       var keep = mixBody.scrollTop;
       mixRender();                                             /* numbers and play row anew */
@@ -413,6 +416,71 @@ function mixPreview() {
   });
   mixBody.appendChild(list);
   tracksRateRows(tracks.slice(), rows, function(){ return list.isConnected; });
+}
+
+/* ---------- Why is this track in the mix? (tap on the energy dots) ---------- */
+/* one line per criterion, marks as in the signal path panel (SP_MARK): ok fits, bad only through relaxing, info neutral */
+function mixWhySteps(x) {
+  var c = mixCrit, out = [];
+  function step(s, k, v) { out.push({s: s, t: T(k, v)}); }
+  var range = c.emin > 1 || c.emax < 5;
+  if (c.moods.length) {
+    var p = typeof x.place === 'number' ? x.place : -1, m = p >= 0 ? mixName(x.mood[p]) : '';
+    if (p === 0) step('ok', 'mix.why.mood.main', {m: m});
+    else if (p === 1) step('info', 'mix.why.mood.second', {m: m, first: mixName(x.mood[0])});
+    else if (p > 1) step('bad', 'mix.why.mood.later', {m: m, n: p + 1});
+    if (x.mood.length > 1) step('info', 'mix.why.moods', {list: x.mood.map(mixName).join(' · ')});
+  }
+  var src = x.esrc === 'audio' ? T('mix.why.esrc.audio') : T('mix.why.esrc.tags');
+  if (!x.energy) step(range ? 'bad' : 'info', range ? 'mix.why.energy.noneWide' : 'mix.why.energy.none');
+  else if (!range) step('info', 'mix.why.energy', {e: x.energy, src: src});
+  else if (x.energy >= c.emin && x.energy <= c.emax) step('ok', 'mix.why.energy', {e: x.energy, src: src});
+  else step('bad', 'mix.why.energy.wide', {e: x.energy, src: src, a: c.emin, b: c.emax});
+  if (c.bmin || c.bmax) {
+    var lo = c.bmin || 0, hi = c.bmax || 999;
+    if (!x.bpm) step('bad', 'mix.why.bpm.none');
+    else step(x.bpm >= lo && x.bpm <= hi ? 'ok' : 'bad', x.bpm >= lo && x.bpm <= hi ? 'mix.why.bpm' : 'mix.why.bpm.wide', {b: x.bpm});
+  }
+  if (c.styles.length) {
+    var hits = x.style.filter(function(s){ return c.styles.indexOf(s) >= 0; });
+    if (hits.length) step('ok', 'mix.why.style', {s: hits.join(' · ')});
+    else step('bad', 'mix.why.style.none');
+  }
+  if (c.genres.length && x.ge) step('ok', 'mix.why.genre', {g: x.ge});
+  if ((c.ymin || c.ymax) && x.y) step('ok', 'mix.why.year', {y: x.y});
+  var plays = x.plays ? T('mix.why.plays', {n: x.plays}) : T('mix.why.plays.none');
+  if (c.disc === 0) plays += ' ' + T('mix.why.disc.favorites');
+  else if (c.disc === 1) plays += ' ' + T('mix.why.disc.hidden');
+  out.push({s: 'info', t: plays});
+  if (x.src === 'artist') step('bad', 'mix.why.src.artist');
+  else if (x.src === 'audio') step('info', 'mix.why.src.audio');
+  else step('ok', 'mix.why.src.track');
+  return out;
+}
+var mixWhySheet = null;
+function mixWhyShow(x) {
+  if (!mixWhySheet) {
+    mixWhySheet = document.createElement('div'); mixWhySheet.id = 'mixWhySheet';
+    mixWhySheet.innerHTML = '<div class="spHead"></div><ul class="spSteps"></ul><div class="spSum"></div><div class="spBtns"><button class="amSheetBtn ok"></button></div>';
+    mixWhySheet.querySelector('button').addEventListener('click', function(ev){ ev.stopPropagation(); mixWhySheet.classList.remove('on'); });
+    mixWhySheet.addEventListener('click', function(ev){ ev.stopPropagation(); });
+    document.addEventListener('click', function(ev){
+      if (mixWhySheet.classList.contains('on') && !ev.target.closest('#mixWhySheet, .mxDots')) mixWhySheet.classList.remove('on');
+    });
+    document.body.appendChild(mixWhySheet);
+  }
+  mixWhySheet.querySelector('.spHead').textContent = T('mix.why.title', {t: x.ti, a: x.ar});
+  var list = mixWhySheet.querySelector('.spSteps');
+  while (list.firstChild) list.removeChild(list.firstChild);
+  mixWhySteps(x).forEach(function(st){
+    var li = document.createElement('li'); li.className = 'spStep ' + st.s;
+    var mk = document.createElement('span'); mk.className = 'spMark'; mk.textContent = SP_MARK[st.s];
+    var tx = document.createElement('span'); tx.className = 'spText'; tx.textContent = st.t;
+    li.appendChild(mk); li.appendChild(tx); list.appendChild(li);
+  });
+  mixWhySheet.querySelector('.spSum').textContent = T('mix.why.dots');
+  mixWhySheet.querySelector('button').textContent = T('amexport.close');
+  mixWhySheet.classList.add('on');
 }
 
 /* replace: replace the queue and play from track 1; otherwise append at the end */

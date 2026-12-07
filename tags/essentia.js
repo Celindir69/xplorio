@@ -208,6 +208,7 @@ function merge(lf, au) {
     lf.style.forEach(function(x){ if (r.style.indexOf(x) < 0 && r.style.length < 5) r.style.push(x); });
     if (r.energy === null) r.energy = lf.energy;
   }
+  if (r.energy !== null) r.esrc = au.energy !== null ? 'audio' : 'tags';   /* for the Mood Mix explanation */
   return r.mood.length || r.energy !== null || r.style.length || r.bpm ? r : lf;
 }
 
