@@ -281,7 +281,7 @@ Endung), z. B. `%TRACK% - %ARTIST% - %TITLE%`. Beim Pfad zählen nur so viele Or
 enthält: `%ARTIST%/%ALBUM%/%TRACK% %TITLE%` nimmt Künstler- und Albumordner, davor liegende Ordner brauchen kein %DUMMY%.
 %TRACK%, %DISC% und %YEAR% nehmen nur Zahlen (Tracknummer auch „3/12“ oder „B2“, Jahr auch „1999-05-01“); so
 zerlegt `%TRACK% %TITLE%` „01 A Day In the Life“ eindeutig, obwohl das Leerzeichen auch im Titel vorkommt.
-Muster, mit denen gespeichert wurde, merkt sich der Player (`patterns.json` im Datenordner, die letzten 20); die Auswahl
+Muster, mit denen gespeichert wurde, merkt sich Xplorio (`patterns.json` im Datenordner, die letzten 20); die Auswahl
 „Gespeichert“ neben dem Musterfeld setzt eines davon ein. Eigene Muster lassen sich immer eintippen. Unter den Textfunktionen
 (Aa) machen „_ zu Leerzeichen“ und „- zu Leerzeichen“ aus `Tears_For_Fears` oder `Tears-For-Fears` wieder „Tears For
 Fears“, etwa nach dem Aufteilen eines Dateinamens; doppelte Leerzeichen werden dabei bereinigt.
@@ -543,7 +543,7 @@ ob dessen Automatik für Crossfade und Angleichen an ist: Wer beides hier einste
 stellt AutoDJ die Werte beim nächsten neuen Mix um. Ob Volumio Crossfade und ReplayGain-Modus nach einem Neustart
 zurücksetzt, ist noch nicht geprüft.
 
-Ist ReplayGain an, zeigt der Player neben dem Dateiformat den Wert, den MPD gerade auf den Titel anwendet (etwa „−6.5 dB“);
+Ist ReplayGain an, zeigt Xplorio neben dem Dateiformat den Wert, den MPD gerade auf den Titel anwendet (etwa „−6.5 dB“);
 der Tooltip sagt, ob es der Titel- oder der Album-Wert ist. Ohne ReplayGain-Tags in der Datei bleibt die Anzeige leer.
 
 **Radio, Streaming und Dateien ohne Tags:** Titel mit ReplayGain-Tags landen bei etwa −18 LUFS, Radio und Streams sind
@@ -865,7 +865,7 @@ python3 analyse.py --upload http://<player>:8766
   auf dem Mac sind egal. Titel, die es auf dem Player nicht gibt, werden dort einfach nicht verwendet.
 - Mehrere Ordner lassen sich angeben, Symlinks werden verfolgt; `--exclude "*/Hörbücher/*"` lässt Pfade aus.
 - Einträge unter Pfaden, die nicht mehr angegeben sind (anderer Laufwerksname, alte Ordner), bleiben in `essentia.jsonl`
-  stehen, damit ein gerade nicht verbundenes Laufwerk seine Ergebnisse behält. Der Player lädt sie trotzdem in den
+  stehen, damit ein gerade nicht verbundenes Laufwerk seine Ergebnisse behält. Xplorio lädt sie trotzdem in den
   Speicher. `--prune` entfernt beim Lauf alles außerhalb der angegebenen Ordner; vorher legt es `essentia.jsonl.bak` an.
   Dafür alle Musikordner angeben, sonst fallen die Ergebnisse der fehlenden weg.
 - In Xplorio auf dem Mac geht das ohne Befehl: Einstellungen, Abschnitt „Auf diesem Mac analysieren“, Knopf „Analyse bereinigen“. Es zählt zuerst und
@@ -879,20 +879,20 @@ python3 analyse.py --upload http://<player>:8766
   den Player kopieren (z. B. `rsync -av ~/Music/<Import-Ordner>/ volumio@<player>:/mnt/USB/<Ordner>/`). Ohne
   `--keep-missing` hält der nächste Lauf die inzwischen weggeräumten Dateien für gelöscht und entfernt ihre Ergebnisse.
   Ein späterer Lauf über die ganze Bibliothek erkennt sie an Dateiname und Größe wieder und analysiert sie nicht erneut.
-- Ist in den Xplorio-Einstellungen ein Passwort für die Dienste gesetzt, nimmt der Player das Ergebnis nur damit an:
+- Ist in den Xplorio-Einstellungen ein Passwort für die Dienste gesetzt, nimmt Xplorio das Ergebnis nur damit an:
   Das Skript fragt beim Start einmal danach (oder nimmt es aus der Umgebungsvariable `XPLORIO_PASSWORD`).
 - Unveränderte Dateien werden beim nächsten Lauf übersprungen; Ctrl-C bricht ab, der nächste Aufruf macht weiter.
   Mit `--upload` oder `--player` lädt es beim Abbrechen den bisherigen Stand hoch (ein zweites Ctrl-C bricht auch das ab;
-  spielt der Player gerade, holt das der nächste Lauf nach).
+  läuft gerade Musik, holt das der nächste Lauf nach).
   Liegt die Sammlung inzwischen woanders (anderes Laufwerk, Freigabe, andere Ordnerstruktur), erkennt das Skript bereits
   analysierte Dateien an Dateiname und Größe wieder und analysiert sie nicht noch einmal.
 - **Musik auf dem Player selbst:** Liegen die Dateien auf dem Player (USB-Platte oder interner Speicher), die Freigabe im
   Finder verbinden (⌘K, `smb://<player>`, nur Lesen genügt) und mit `--player` analysieren:
   `caffeinate -i python3 analyse.py --player http://<player> /Volumes/<Freigabe>/<Musikordner>`.
-  Das Skript fängt dann nur eine neue Datei an, solange der Player erreichbar ist und nicht spielt; startet die
+  Das Skript fängt dann nur eine neue Datei an, solange der Player erreichbar ist und gerade keine Musik läuft; startet die
   Wiedergabe, wird Laufendes noch fertig, danach fragt es alle 10 Minuten nach (`--player-wait 20` für 20 Minuten).
   Am Ende lädt es das Ergebnis selbst zum Tag-Dienst hoch (`--upload` ist dann nicht nötig), zwischendurch alle 2 Stunden
-  den bisherigen Stand, wenn der Player gerade nicht spielt (`--upload-every 60` für jede Stunde, `0` nur am Ende). Ist die Freigabe beim
+  den bisherigen Stand, wenn gerade keine Musik läuft (`--upload-every 60` für jede Stunde, `0` nur am Ende). Ist die Freigabe beim
   Start nicht verbunden, bricht es ab, statt die bisherigen Ergebnisse dieses Ordners zu verwerfen.
 - `--seconds 120` (Standard) hört nur die mittleren zwei Minuten an (Valenz/Erregung davon die mittleren 45 s), `--jobs` legt die Zahl paralleler Prozesse fest.
 - Dauer: auf einem älteren Intel-Mac rund 9 s je Datei, also etwa 5 Tage für 50.000 Titel (auf Apple-Silicon-Macs
@@ -1082,12 +1082,12 @@ geänderte Inhalte einer Smart-Playlist überschreibt der nächste Lauf.
 Hat MPD einen Stream-Ausgang (`httpd`), erscheint oben rechts ein Kopfhörer-Knopf. Ein Tipp schaltet zwischen
 **Anlage** und **nur dieses Gerät** um: Der Verstärker-Ausgang geht aus, und die Musik kommt aus dem Handy, Tablet oder
 Rechner, auf dem Xplorio gerade offen ist. Der nächste Tipp schaltet zurück auf die Anlage. Bedient wird wie gewohnt:
-Warteschlange, Abspielen, Pause und Lautstärke am Gerät. Die Einstellung gehört zum Player; jedes offene Xplorio zeigt
+Warteschlange, Abspielen, Pause und Lautstärke am Gerät. Die Einstellung gilt für Xplorio als Ganzes; jedes offene Xplorio zeigt
 sie an (spätestens nach 10 s). Ton gibt es aber nur auf Geräten, die es selbst gewählt haben; auf den anderen ist der
 Knopf gedimmt, und ein Tipp dort hört mit, ohne etwas umzuschalten. Auf iPhone und iPad startet der Ton erst nach einem
 Tipp irgendwo in Xplorio. Reißt die Verbindung ab (Funkloch, Wechsel zwischen WLAN und Mobilfunk) oder bleibt der Ton
 stehen, verbindet sich das Gerät von selbst neu, erst nach einer Sekunde, dann in wachsenden Abständen bis 15 s, bis wieder
-Ton kommt; der Player läuft dabei weiter. Hört drei Minuten lang niemand zu, schaltet der Player von selbst zurück auf die
+Ton kommt; die Wiedergabe läuft dabei weiter. Hört drei Minuten lang niemand zu, schaltet Xplorio von selbst zurück auf die
 Anlage, damit er nie stumm bleibt. Startet Volumio MPD neu (etwa beim Speichern im Plugin), sind danach Anlage und Stream
 beide an; auch dann schaltet Xplorio den Stream nach drei Minuten ohne Zuhörer wieder ab. Solange ein Gerät mithört, zeigt die Qualitätsanzeige dort
 „Stream“ und das Format des Streams (z. B. MP3 · 192 kbps) statt der Werte der Datei. Steht der Rotel dabei auf einem
@@ -1146,10 +1146,10 @@ den nächsten in der Warteschlange schon vorab. Ein Funkloch von ein, zwei Minut
 - Bedient wird wie gewohnt in Xplorio: Suche, Warteschlange, Mixe, Abspielen, Pause, Weiter und Zurück. MPD läuft
   dabei still weiter (nur der Stream-Ausgang ist an); das Gerät folgt dessen Titel, Pause und Zeit. Startet das Gerät
   einen Titel später (Laden, Funkloch), stellt es MPDs Zeit auf seine eigene, damit Anzeige und Liedtext passen. Ist
-  ein Titel zu Ende, spielt es den nächsten aus dem Speicher und meldet das dem Player.
+  ein Titel zu Ende, spielt es den nächsten aus dem Speicher und meldet das an Xplorio.
 - Sperrbildschirm: Titel, Interpret, Cover sowie Abspielen, Pause, Weiter und Zurück.
 - Titel von Streaming-Diensten und Webradio sind keine Dateien; für sie bleibt es beim Live-Strom.
-- Formate, die der Browser nicht selbst spielt (DSD, Ogg, APE, WavPack), rechnet der Player auch bei „Original“ in MP3
+- Formate, die der Browser nicht selbst spielt (DSD, Ogg, APE, WavPack), rechnet Xplorio auch bei „Original“ in MP3
   320 kbit/s um. Höchstens drei Umrechnungen laufen gleichzeitig.
 - Zwischen zwei Titeln bleibt eine kurze Pause (kein lückenloses Abspielen im Browser). Alben vorab ganz aufs Handy
   laden geht im Browser nicht zuverlässig.
