@@ -1673,7 +1673,7 @@ function lfmKeys() {
 }
 var lfm = new lastfm.Sync(path.join(DATA_DIR, 'lastfm.json'), playStore, lfmKeys);
 var listenbrainz = require('./listenbrainz.js');       /* scrobbling without Last.fm: the user's ListenBrainz token */
-var lbz = new listenbrainz.Sync(path.join(DATA_DIR, 'listenbrainz.json'), function(){ return keys.listenbrainz(); });
+var lbz = new listenbrainz.Sync(path.join(DATA_DIR, 'listenbrainz.json'), function(){ return keys.listenbrainz(); }, playStore);
 var tracker = new plays.Tracker(function(e){ playStore.add([e]); lfm.played(e); lbz.played(e); }, function(e){ lfm.nowPlaying(e); lbz.nowPlaying(e); });
 var recording = false;
 
@@ -2641,6 +2641,10 @@ function doLastfm(body, cb) {
   }
   if (a === 'send') { lfm.flush(); return cb(200, {ok: true, status: lfm.status()}); }
   if (a === 'lbSend') { lbz.flush(); return cb(200, {ok: true, listenbrainz: lbz.status()}); }
+  if (a === 'lbImport') {                                 /* history from ListenBrainz (e.g. Apple Music plays uploaded there) */
+    if (!lbz.importRun && !lbz.importAll()) return cb(200, {ok: false, error: 'ListenBrainz token missing or not valid', listenbrainz: lbz.status()});
+    return cb(200, {ok: true, listenbrainz: lbz.status()});
+  }
   if (a === 'lbCheck') return lbz.check(function(){ lbz.flush(); cb(200, {ok: true, listenbrainz: lbz.status()}); }, true);
   cb(400, {ok: false, error: 'unknown action'});
 }

@@ -115,7 +115,7 @@ function histPlayUri(uri, service, e) {
 }
 
 function histPlay(e) {
-  if (e.u) return histPlayUri(e.u, e.s && e.s !== 'lastfm' ? e.s : 'mpd', e);
+  if (e.u) return histPlayUri(e.u, e.s && e.s !== 'lastfm' && e.s !== 'listenbrainz' ? e.s : 'mpd', e);
   tagGetJson('/plays/resolve?artist=' + encodeURIComponent(e.ar) + '&title=' + encodeURIComponent(e.ti)).then(function(r){
     if (r && r.file) histPlayUri('music-library/' + r.file, 'mpd', e);
     else showToast(T('hist.notInLibrary', {title: e.ti}));
@@ -156,7 +156,7 @@ function histRecent(seq) {
         var d = new Date(e.t * 1000);
         var hr = histRow(e.ti, e.ar + (e.al ? ' · ' + e.al : ''), histTwo(d.getHours()) + ':' + histTwo(d.getMinutes()),
                          function(){ histPlay(e); }, histImg(histTrackArt(e)));
-        var pen = e.u ? tagTrackButton({uri: e.u, service: e.s && e.s !== 'lastfm' ? e.s : 'mpd', title: e.ti}) : null;   /* local file: tags */
+        var pen = e.u ? tagTrackButton({uri: e.u, service: e.s && e.s !== 'lastfm' && e.s !== 'listenbrainz' ? e.s : 'mpd', title: e.ti}) : null;   /* local file: tags */
         if (pen) hr.appendChild(pen);
         histBody.appendChild(hr);
         before = e.t;
@@ -586,10 +586,19 @@ function histListenbrainz(st, seq) {
   }
   var lines = [T('hist.lb.connected', {user: st.user})];
   if (st.queue) lines.push(T('hist.lastfm.queue', {n: st.queue, error: st.sendError ? ' (' + st.sendError + ')' : ''}));
+  var imp = st.importing, last = st.lastImport;
+  if (imp) lines.push(T('hist.lb.importing', {read: histNum(imp.read), total: imp.total ? histNum(imp.total) : '?', added: histNum(imp.added)}));
+  else if (st.importError) lines.push(T('hist.lastfm.importFailed', {error: st.importError}));
+  else if (last) lines.push(T('hist.lastfm.lastImport', {day: histDayLower(last.at), added: histNum(last.added)}));
+  else lines.push(T('hist.lb.importHint'));
   info.textContent = lines.join(' ');
-  if (st.queue) btns.appendChild(histLastfmBtn(T('hist.lastfm.sendNow'), function(){
+  if (!imp) btns.appendChild(histLastfmBtn(last ? T('hist.lb.sync') : T('hist.lb.import'), function(){
+    histLastfmAction('lbImport').then(function(){ histShow('stats'); });
+  }));
+  if (st.queue && !imp) btns.appendChild(histLastfmBtn(T('hist.lastfm.sendNow'), function(){
     histLastfmAction('lbSend').then(function(){ setTimeout(function(){ histShow('stats'); }, 1500); });
   }));
+  if (imp) { clearTimeout(histTimer); histTimer = setTimeout(function(){ if (seq === histSeq && overlayHistory.classList.contains('on')) histShow('stats'); }, 3000); }
   return box;
 }
 

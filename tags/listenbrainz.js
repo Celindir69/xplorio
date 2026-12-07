@@ -1,7 +1,8 @@
-/* ListenBrainz: scrobble and "now playing", the free alternative to Last.fm (MetaBrainz, no developer key needed).
+/* ListenBrainz: scrobble, "now playing" and import the history there, the free alternative to Last.fm (MetaBrainz, no developer key needed).
    Needs only the user's token from https://listenbrainz.org/settings/ (LISTENBRAINZ_TOKEN in keys.json, see appdata.js).
    The queue survives restarts (listenbrainz.json next to the history); ListenBrainz also takes older plays, so nothing
-   is lost while the player is offline. Node 8, ES5 only. */
+   is lost while the player is offline. The import brings plays from elsewhere into the history, e.g. Apple Music's
+   history uploaded to ListenBrainz (Last.fm refuses plays older than two weeks, ListenBrainz takes them). Node 8, ES5 only. */
 var fs    = require('fs');
 var path  = require('path');
 var http  = require('http');
@@ -15,6 +16,9 @@ var RETRY = 10 * 60 * 1000;           /* resend the queue */
 var QUEUE_MAX = 20000;                /* oldest plays are dropped beyond this */
 var CHECK_MS = 6 * 3600 * 1000;       /* check a valid token again */
 var RECHECK_MS = 15 * 60 * 1000;      /* check a refused token again (a hiccup must not stop scrobbling for hours) */
+var IMPORT_COUNT = 1000;              /* listens per page when importing (ListenBrainz maximum) */
+var IMPORT_PAUSE = +process.env.LISTENBRAINZ_IMPORT_PAUSE || 1100;   /* ms between pages (busy: four times that) */
+var MAX_RESPONSE = 8 * 1024 * 1024;   /* a page of 1000 listens with their MusicBrainz data is 1-2 MB */
 
 /* method, path, token, body (object or null), cb(err {status, message}, json) */
 function request(method, p, token, body, cb) {
@@ -26,7 +30,10 @@ function request(method, p, token, body, cb) {
   var req = (u.protocol === 'https:' ? https : http).request({method: method, protocol: u.protocol, hostname: u.hostname, port: u.port,
                                                              path: u.path, headers: headers}, function(res){
     var parts = [], size = 0;
-    res.on('data', function(d){ size += d.length; if (size < 1024 * 1024) parts.push(d); });
+    res.on('data', function(d){
+      size += d.length; parts.push(d);
+      if (size > MAX_RESPONSE) { req.abort(); finish({status: 0, message: 'response too large'}); }
+    });
     res.on('end', function(){
       var j = null;
       try { j = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* not JSON */ }
@@ -52,9 +59,21 @@ function listen(e, now) {
   return l;
 }
 
-/* file: listenbrainz.json; getToken(): token or '' */
-function Sync(file, getToken) {
-  this.file = file; this.getToken = getToken;
+/* listen from GET /1/user/<name>/listens -> history entry {t, ar, ti, al, d, s: 'listenbrainz'}, or null */
+function entry(l) {
+  var md = (l && l.track_metadata) || {}, info = md.additional_info || {};
+  var e = {t: parseInt(l && l.listened_at, 10) || 0, ar: String(md.artist_name || '').trim(), ti: String(md.track_name || '').trim(), s: 'listenbrainz'};
+  if (!e.t || !e.ar || !e.ti) return null;
+  if (md.release_name) e.al = String(md.release_name).trim();
+  var d = info.duration_ms ? info.duration_ms / 1000 : info.duration;
+  if (+d > 0) e.d = Math.round(+d);
+  return e;
+}
+
+/* file: listenbrainz.json; getToken(): token or ''; store: plays.Store (only for the import) */
+function Sync(file, getToken, store) {
+  this.file = file; this.getToken = getToken; this.store = store || null;
+  this.importRun = null; this.importError = null;
   this.state = {};
   try { this.state = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch (e) { /* first use */ }
   if (!Array.isArray(this.state.queue)) this.state.queue = [];
@@ -93,7 +112,51 @@ Sync.prototype.status = function() {
   var t = this.token(), c = this.state.checked;
   var known = !!(t && c && c.token === t);
   return {configured: !!t, valid: known ? c.valid : null, user: known && c.valid ? c.user : null,
-          queue: this.state.queue.length, sendError: this.sendError, lastSent: this.state.lastSent || null};
+          queue: this.state.queue.length, sendError: this.sendError, lastSent: this.state.lastSent || null,
+          importing: this.importRun, importError: this.importError, lastImport: this.state.lastImport || null};
+};
+
+/* import the whole history from ListenBrainz into the own one. Every run reads everything (newest first, page by page with
+   max_ts): plays uploaded later with old dates (an Apple Music export) are found too. Plays already in the history (same
+   track within 5 min, also the own scrobbles) are skipped by store.fresh. Returns false if it cannot start. */
+Sync.prototype.importAll = function() {
+  var self = this, t = this.token();
+  if (this.importRun || !this.store || !this.valid()) return false;
+  var user = encodeURIComponent(this.state.checked.user), started = Math.floor(Date.now() / 1000);
+  var run = this.importRun = {read: 0, total: 0, added: 0, started: started};
+  this.importError = null;
+  function fail(e) { self.importError = e.message; self.importRun = null; }
+  function step(maxTs, tries) {
+    request('GET', '/1/user/' + user + '/listens?count=' + IMPORT_COUNT + '&max_ts=' + maxTs, t, null, function(e, j){
+      if (e) {                                                         /* busy or briefly unreachable: try again a few times */
+        if ((e.status === 429 || e.status === 0 || e.status >= 500) && (tries || 0) < 3)
+          return setTimeout(function(){ step(maxTs, (tries || 0) + 1); }, e.retryIn ? e.retryIn * 1000 + 1000 : IMPORT_PAUSE * 4);
+        return fail(e);
+      }
+      var ls = (j.payload && Array.isArray(j.payload.listens)) ? j.payload.listens : [];
+      var fresh = self.store.fresh(ls.map(entry).filter(Boolean));
+      self.store.add(fresh);
+      run.read += ls.length; run.added += fresh.length;
+      var oldest = ls.reduce(function(m, l){ var x = parseInt(l.listened_at, 10) || m; return x < m ? x : m; }, maxTs);
+      if (ls.length) run.oldest = oldest;
+      if (self.store.full && self.store.full()) run.full = true;     /* pages go back in time: everything older would be dropped */
+      if (ls.length && oldest < maxTs && !run.full) {
+        /* max_ts excludes itself: oldest + 1 fetches the rest of that second again (store.fresh drops the repeats), unless
+           the whole page was one second */
+        var next = oldest + 1 < maxTs ? oldest + 1 : oldest;
+        return setTimeout(function(){ step(next); }, IMPORT_PAUSE);
+      }
+      self.state.lastImport = {at: started, added: run.added, read: run.read};
+      if (run.full) self.state.lastImport.full = true;
+      self.save();
+      self.importRun = null;
+    });
+  }
+  request('GET', '/1/user/' + user + '/listen-count', t, null, function(e, j){   /* only for the progress */
+    if (!e && j.payload) run.total = parseInt(j.payload.count, 10) || 0;
+    step(started + 1);
+  });
+  return true;
 };
 
 Sync.prototype.played = function(entry) {
@@ -146,8 +209,8 @@ Sync.prototype.flush = function() {
 /* token removed: forget the queue and the check */
 Sync.prototype.clear = function() {
   clearTimeout(this.timer); this.timer = null;
-  this.state = {queue: []}; this.sendError = null;
+  this.state = {queue: []}; this.sendError = null; this.importError = null;
   this.save();
 };
 
-module.exports = {Sync: Sync, listen: listen, request: request};
+module.exports = {Sync: Sync, listen: listen, entry: entry, request: request};
