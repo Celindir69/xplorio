@@ -119,7 +119,7 @@ function count(coll, c) {
     if (x.it.ge) genres[x.it.ge] = (genres[x.it.ge] || 0) + 1;
     if (!genreOk(x.it, c)) return;
     x.r.style.forEach(function(s){ styles[s] = (styles[s] || 0) + 1; });
-    if (!c.styles.length || fit(x.r, c, 0)) n++;
+    if ((!c.styles.length || fit(x.r, c, 0)) && (!c.moods.length || tierOf(x.r, c) === 0)) n++;   /* mood: main hits only */
   });
   function top(o, k) {
     return Object.keys(o).sort(function(a, b){ return o[b] - o[a] || (a < b ? -1 : 1); }).slice(0, k).map(function(s){ return [s, o[s]]; });
@@ -136,8 +136,9 @@ function playCounts(plays) {
 
 /* best place of a chosen mood (else style) in the track's list, capped at 2 */
 function tierOf(r, c) {
+  if (!c.moods.length && !c.styles.length) return 0;
   var p = placeOf(r, c);
-  return p < 0 ? 0 : Math.min(p, 2);
+  return p < 0 ? 2 : Math.min(p, 2);                     /* no hit (styles ignored when relaxing): last */
 }
 /* exact place of the best placed chosen mood (else style) in the track's list; -1 without choice or hit */
 function placeOf(r, c) {
@@ -150,34 +151,30 @@ function placeOf(r, c) {
 function build(coll, pc, c, rnd) {
   rnd = rnd || Math.random;
   var all = index(coll), level = 0, cand;
-  /* first only tracks whose main mood and main style are chosen ones; enough for the whole mix: it stays with those.
-     Else only the main mood, then only the main style, then everything that carries them (the weighting still puts
-     main moods and styles first) */
-  var tries = c.moods.length && c.styles.length ? [true, 'mood', 'style'] : c.moods.length ? ['mood'] : c.styles.length ? ['style'] : [];
+  /* stages, filled in this order until the mix is long enough:
+     chosen mood at first place: exact (level 0), energy and tempo a little wider (1), styles ignored (2);
+     then the same with the mood at second place; mood at third place or later only below MIN_MATCHES.
+     So a mood mix first stretches energy and tempo and only then the mood. Without moods the styles take that role. */
+  var need = Math.min(c.n, MIN_MATCHES), seen = {};
   cand = [];
-  for (var t = 0; t < tries.length && cand.length < c.n; t++) cand = candidates(all, c, 0, tries[t]);
-  if (cand.length < c.n) for (;;) {
-    cand = candidates(all, c, level);
-    if (cand.length >= Math.min(c.n, MIN_MATCHES) || level === 2) break;   /* slightly fewer exact hits: rather a shorter mix */
-    level++;
+  for (var tier = 0; tier < 3; tier++) {
+    for (var lv = 0; lv < 3; lv++) {
+      if (cand.length >= (tier < 2 ? c.n : need)) break;
+      candidates(all, c, lv).forEach(function(x){
+        if (seen[x.it.f] || tierOf(x.r, c) !== tier) return;
+        seen[x.it.f] = true;
+        x.tier = tier; x.level = lv; x.stage = tier * 3 + lv;
+        cand.push(x);
+      });
+    }
   }
-  /* tier: where the chosen mood stands in the track's list (0 main, 1 second, 2 further down); without moods the style.
-     Second-place tracks only fill up a mix that main hits cannot fill; tracks where the mood is only third or later
-     only come in when the mix would otherwise be shorter than MIN_MATCHES. The mix plays main hits first. */
-  cand.forEach(function(x){ x.tier = tierOf(x.r, c); });
-  var keep = 0, have = 0, need = Math.min(c.n, MIN_MATCHES);
-  for (; keep < 2; keep++) {
-    have += cand.filter(function(x){ return x.tier === keep; }).length;
-    if (have >= (keep === 0 ? c.n : need)) break;
-  }
-  cand = cand.filter(function(x){ return x.tier <= keep; });
   /* weighted sample: favorites (disc 0) prefer often played, hidden gems (disc 1) rarely played */
   var ex = 1 - 2 * c.disc;
   cand.forEach(function(x){
     var w = x.s * Math.pow(1 + (pc[x.it.k] || 0), ex);
     x.key = Math.pow(rnd() || 1e-9, 1 / w);
   });
-  cand.sort(function(a, b){ return a.tier - b.tier || b.key - a.key; });
+  cand.sort(function(a, b){ return a.stage - b.stage || b.key - a.key; });
   /* only a few tracks per artist; if that is not enough, fill up with the rest */
   var maxPer = Math.max(2, Math.ceil(c.n / 12)), per = {}, picked = [], skipped = [];
   for (var i = 0; i < cand.length && picked.length < c.n; i++) {
@@ -187,10 +184,10 @@ function build(coll, pc, c, rnd) {
     picked.push(cand[i]);
   }
   picked = picked.concat(skipped.slice(0, c.n - picked.length));
-  /* order per tier (main hits first): never the same artist twice in a row if it can be avoided */
+  /* order per stage (exact main hits first): never the same artist twice in a row if it can be avoided */
   var ordered = [], prev = null;
-  [0, 1, 2].forEach(function(tier){
-    var rest = picked.filter(function(x){ return x.tier === tier; });
+  [0, 1, 2, 3, 4, 5, 6, 7, 8].forEach(function(stage){
+    var rest = picked.filter(function(x){ return x.stage === stage; });
     while (rest.length) {
       var left = {}, top = null, j = 0;
       rest.forEach(function(x){ var k = moodtags.artistKey(x.it.ar); left[k] = (left[k] || 0) + 1; });
@@ -206,6 +203,7 @@ function build(coll, pc, c, rnd) {
       ordered.push(x);
     }
   });
+  ordered.forEach(function(x){ if (x.level > level) level = x.level; });
   return {level: level, matches: cand.length, tracks: ordered.map(function(x){
     return {f: x.it.f, ar: x.it.ar, ti: x.it.ti, al: x.it.al, ge: x.it.ge || '', d: x.it.d, mood: x.r.mood, energy: x.r.energy,
             style: x.r.style, src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0,
