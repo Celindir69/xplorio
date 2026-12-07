@@ -186,9 +186,17 @@ function recent(list, before, limit) {
   return out;
 }
 
-/* most played: kind track|album|artist */
-function top(list, kind, from, limit, to) {
-  var part = between(list, from, to), groups = {}, order = [];
+/* play length for listening time: the known length, else the median of the known lengths (else 4 minutes) */
+function guessLen(part) {
+  var known = part.filter(function(e){ return e.d > 0; }).map(function(e){ return e.d; }).sort(function(a, b){ return a - b; });
+  return known.length ? known[known.length >> 1] : MAX_NEEDED;
+}
+function playLen(e, est) { return e.d > 0 ? e.d : est; }
+
+/* most played: kind track|album|artist; each item has n (plays) and s (listening time in seconds).
+   byTime: ranked by listening time instead of plays (year in review) */
+function top(list, kind, from, limit, to, byTime) {
+  var part = between(list, from, to), groups = {}, order = [], est = guessLen(part);
   var albumDir = {};                                     /* album+artist -> folder: compilation tracks by different artists together */
   if (kind === 'album') part.forEach(function(e){
     if (e.al && e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) albumDir[keys(e).al + '|' + keys(e).ar] = path.dirname(e.u);
@@ -201,28 +209,28 @@ function top(list, kind, from, limit, to) {
     if (!k) continue;
     var g = groups[k];
     if (!g) {
-      g = groups[k] = {n: 0, last: e.t, ar: e.ar, artists: {}};
+      g = groups[k] = {n: 0, s: 0, last: e.t, ar: e.ar, artists: {}};
       if (kind !== 'artist') { g.ti = kind === 'album' ? e.al : e.ti; g.al = e.al || ''; }
       order.push(k);
     }
     g.n++;
+    g.s += playLen(e, est);
     g.artists[keys(e).ar] = true;
     if (!g.u && e.u) g.u = kind === 'album' && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u) ? path.dirname(e.u) : (kind === 'track' ? e.u : undefined);
   }
   return order.map(function(k){
-    var g = groups[k], o = {n: g.n, last: g.last, ar: g.ar};
+    var g = groups[k], o = {n: g.n, s: g.s, last: g.last, ar: g.ar};
     if (kind === 'album' && Object.keys(g.artists).length > 2) o.ar = 'Verschiedene';
     if (g.ti) o.ti = g.ti;
     if (kind === 'track' && g.al) o.al = g.al;
     if (g.u) o.u = g.u;
     return o;
-  }).sort(function(a, b){ return b.n - a.n || b.last - a.last; }).slice(0, limit);
+  }).sort(function(a, b){ return (byTime ? b.s - a.s : 0) || b.n - a.n || b.last - a.last; }).slice(0, limit);
 }
 
 /* totals: plays, listening time (estimated with the median without known length), distinct tracks, artists, albums */
 function totals(part) {
-  var known = part.filter(function(e){ return e.d > 0; }).map(function(e){ return e.d; }).sort(function(a, b){ return a - b; });
-  var est = known.length ? known[known.length >> 1] : MAX_NEEDED;
+  var est = guessLen(part);
   var res = {plays: part.length, seconds: 0, estimated: 0, tracks: 0, artists: 0, albums: 0}, tr = {}, ar = {}, al = {};
   part.forEach(function(e){
     if (e.d > 0) res.seconds += e.d; else { res.seconds += est; res.estimated++; }
@@ -260,6 +268,9 @@ function stats(list, range, now, tz, genreOf) {
   });
   res.buckets = bkeys.map(function(k, i){ return {k: k, n: counts[i]}; });
   res.genres = genreOf ? topGenres(part, genreOf, 8) : [];
+  /* for the text summary: most heard artist and album (listening time) */
+  res.topArtist = top(list, 'artist', from, 1, null, true)[0] || null;
+  res.topAlbum  = top(list, 'album', from, 1, null, true)[0] || null;
   return res;
 }
 
@@ -282,25 +293,26 @@ function year(list, y, tz, now, limit, genreOf, month) {
   part.forEach(function(e){ res.months[local(e.t, tz).getUTCMonth()]++; });
   /* rankings for the whole year or one month (month 0-11) */
   if (month >= 0 && month < 12) { res.month = month; from = localStart(y, month, 1, tz); to = localStart(y, month + 1, 1, tz); part = between(list, from, to); }
-  res.albums_top  = top(list, 'album', from, limit, to);
-  res.artists_top = top(list, 'artist', from, limit, to);
+  /* albums, artists, genres by listening time: 36 plays of an album say little about how much of it was heard */
+  res.albums_top  = top(list, 'album', from, limit, to, true);
+  res.artists_top = top(list, 'artist', from, limit, to, true);
   res.tracks_top  = top(list, 'track', from, 5, to);
-  res.genres_top  = genreOf ? topGenres(part, genreOf, limit) : [];
+  res.genres_top  = genreOf ? topGenres(part, genreOf, limit, false, true) : [];
   /* newly discovered: artists that never played before; only if the history starts earlier */
   res.newArtists = [];
   res.hasBefore = !!list.length && list[0].t < from;
   if (res.hasBefore) {
     var before = {};
     for (var i = 0; i < list.length && list[i].t < from; i++) before[keys(list[i]).ar] = true;
-    res.newArtists = top(list, 'artist', from, 1000, to).filter(function(a){ return !before[norm(a.ar)]; }).slice(0, limit);
+    res.newArtists = top(list, 'artist', from, 1000, to, true).filter(function(a){ return !before[norm(a.ar)]; }).slice(0, limit);
   }
   return res;
 }
 
 /* top genres: plays per genre; multiple genres ("Rock; Pop", "Rock/Pop") count separately.
-   withAlbum: plus the genre's most played album (ar, al, u = folder) for the image */
-function topGenres(part, genreOf, limit, withAlbum) {
-  var groups = {};
+   withAlbum: plus the genre's most played album (ar, al, u = folder) for the image; s: listening time, byTime: ranked by it */
+function topGenres(part, genreOf, limit, withAlbum, byTime) {
+  var groups = {}, est = guessLen(part);
   part.forEach(function(e){
     var seen = {};
     String(genreOf(e) || '').split(/\s*[;\/,|]\s*/).forEach(function(g){
@@ -308,8 +320,9 @@ function topGenres(part, genreOf, limit, withAlbum) {
       var k = g.toLowerCase();
       if (!g || seen[k]) return;
       seen[k] = true;
-      var grp = groups[k] || (groups[k] = {g: g, n: 0, albums: {}});
+      var grp = groups[k] || (groups[k] = {g: g, n: 0, s: 0, albums: {}});
       grp.n++;
+      grp.s += playLen(e, est);
       if (withAlbum && e.al) {
         var a = grp.albums[keys(e).al + '|' + keys(e).ar] || (grp.albums[keys(e).al + '|' + keys(e).ar] = {n: 0, ar: e.ar, al: e.al});
         a.n++;
@@ -318,14 +331,14 @@ function topGenres(part, genreOf, limit, withAlbum) {
     });
   });
   return Object.keys(groups).map(function(k){
-    var grp = groups[k], o = {g: grp.g, n: grp.n};
+    var grp = groups[k], o = {g: grp.g, n: grp.n, s: grp.s};
     if (withAlbum) {
       var best = null;
       Object.keys(grp.albums).forEach(function(x){ if (!best || grp.albums[x].n > best.n) best = grp.albums[x]; });
       if (best) { o.ar = best.ar; o.al = best.al; if (best.u) o.u = best.u; }
     }
     return o;
-  }).sort(function(a, b){ return b.n - a.n || a.g.localeCompare(b.g); }).slice(0, limit);
+  }).sort(function(a, b){ return (byTime ? b.s - a.s : 0) || b.n - a.n || a.g.localeCompare(b.g); }).slice(0, limit);
 }
 
 /* most played by genre (genreOf as in stats) */

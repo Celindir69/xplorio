@@ -1753,7 +1753,9 @@ function doPlays(query, cb) {
   var tz = {w: parseInt(query.tzw, 10) || 0, s: parseInt(query.tzs, 10) || 0};
   if (view === 'stats') {
     albumsEnsure();                                      /* genres come from the album list */
-    return cb(200, {ok: true, recording: recording, stats: plays.stats(list, query.range, now, tz, albumGenreFn())});
+    var st = plays.stats(list, query.range, now, tz, albumGenreFn());
+    if (st.topAlbum && st.topAlbum.u) st.topAlbum.u = relUri(st.topAlbum.u);
+    return cb(200, {ok: true, recording: recording, stats: st});
   }
   if (view === 'year') {
     var ys = plays.years(list, tz), y = parseInt(query.y, 10) || ys[0] || plays.local(now, tz).getUTCFullYear();
