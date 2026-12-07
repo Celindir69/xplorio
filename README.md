@@ -34,7 +34,7 @@ Diese Funktionalitäten sind in anderen Setups nicht nutzbar.
 
 ### Wiedergabe, Lyrics und Infos
 Großes Cover, Titel und Album, Abzeichen für die Klangqualität (Hi-Res, Abtastrate, Bittiefe, Format; bei MP3, AAC, Ogg und Opus die Bitrate aus der Datei, „VBR“ bei variabler), Fortschritt,
-Lautstärke und die üblichen Knöpfe. Die Hintergrundfarbe und der Akzent kommen aus dem Cover (nur bei Covern vom Player selbst; bei Streamingdiensten bleibt die Standardfarbe, weil der Browser deren Cover nicht auslesen darf). Lyrics laufen synchron mit
+Lautstärke und die üblichen Knöpfe. Die Hintergrundfarbe und der Akzent kommen aus dem Cover (nur bei Covern aus der eigenen Bibliothek; bei Streamingdiensten bleibt die Standardfarbe, weil der Browser deren Cover nicht auslesen darf). Lyrics laufen synchron mit
 (lrclib.net); passt der Text nicht genau zur Aufnahme, verschieben „−“ und „+“ ihn in Schritten von 0,5 s, und der Wert
 gilt dann für diesen Titel auf allen Geräten. Die Info-Seite zeigt Album, Künstler, Mitwirkende und was von diesem
 Künstler in der Sammlung liegt. Verlinkte Mitwirkende (Personen, Studios, Labels) klappen beim Antippen ihre eigenen
@@ -138,7 +138,7 @@ Fortschritt der Stimmungs-Tags.
 - Menü hinter dem Zahnrad oben rechts: Begrüßungsschirm, Verlauf und Statistik, Bibliothek prüfen, Papierkorb (verschobene Alben und Titel zurücklegen oder endgültig löschen), Dateimanager (Dateien und Ordner kopieren, verschieben, neue Ordner, mit Passwort), Wiedergabe (Crossfade, Lautstärke angleichen, Rotel-Fernbedienung), System (Warnungen bei Laufwerksfehlern, vollem Speicher oder Laufwerk, auch als Einblendung; Prozessorlast, Temperatur, Speicher, Laufwerke, Dienste mit Neustart, Player neu starten oder ausschalten, Protokolle), Bibliothek aktualisieren und die
   originale Volumio-Oberfläche (Hauptseite, Durchsuchen, Warteschlange, Plugins, System = Volumios Seite /dev) und eine Hilfe zur Bedienung; unten Logo, eingespielter Stand und Lizenz.
 - Smart-Playlisten bearbeiten: Mit dem Plugin [Smart Playlists](https://github.com/Celindir69/smart-playlist-plugin) (ab 1.1) tragen dessen Playlisten im Reiter „Playlisten“ ein eigenes Symbol und einen Stift. Der Editor wählt Künstler aus der Bibliothek, bietet Filter für Jahre, Genre, Album, neu Hinzugefügtes und Reihenfolge, zeigt die Regel zum direkten Bearbeiten und vorab, wie viele Titel passen (siehe [Einrichten](docs/einrichten.md#smart-playlisten)).
-- Solange die Bibliothek eingelesen oder die Albenliste neu aufgebaut wird, dreht sich oben links (rechts neben dem Rotel-Ein/Aus) ein kleines Symbol, auch bei geöffneten Fenstern; ein Tipp darauf sagt, was gerade läuft (der Player reagiert dann oft langsamer).
+- Solange die Bibliothek eingelesen oder die Albenliste neu aufgebaut wird, dreht sich oben links (rechts neben dem Rotel-Ein/Aus) ein kleines Symbol, auch bei geöffneten Fenstern; ein Tipp darauf sagt, was gerade läuft (Xplorio reagiert dann oft langsamer).
 - Hell und dunkel, nach der Einstellung des Geräts oder fest eingestellt.
 - Deutsch, Englisch, Französisch, Spanisch und Italienisch, wie in Volumio eingestellt oder fest eingestellt; weitere Sprachen als Datei in `web/lang/`
   (siehe [Einrichten](docs/einrichten.md#sprache)).
