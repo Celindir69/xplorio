@@ -110,18 +110,18 @@ var browseShown = null;                                  /* the entry on screen;
 function browseRender(keep) {
   var e = browseStack[browseStack.length - 1];
   var same = e === browseShown;
-  if (browseShown && !same) browseShown.scroll = browseBody.scrollTop;
-  var top = !keep ? 0 : same ? browseBody.scrollTop : e.scroll || 0;
+  if (browseShown && !same) browseShown.scroll = browseAnchor();
+  var pos = !keep ? null : same ? browseAnchor() : e.scroll || null;
   browseShown = e;
   var seq = ++browseSeq;
   browseBack.style.display = (browseStack.length > 1 || browseOrigin || navStack.length) ? '' : 'none';
   browseTitle.textContent = e.kind === 'artist' ? e.artist : e.kind === 'playlist' ? e.name : e.kind === 'genre' ? e.genre + (e.sub ? ' · ' + e.sub : '') : e.kind === 'decade' ? T('disc.decade', {d: e.decade}) : e.kind === 'year' ? String(e.year) : e.kind === 'moodset' ? e.title : e.kind === 'similar' ? T('similar.title', {ti: e.title}) : e.kind === 'together' ? togetherName(e.artists) : e.kind === 'records' ? (e.setup ? T('vinyl.setupTitle') : e.artist ? e.artist + ' · ' + T('vinyl.source') : T('vinyl.myRecords')) : e.album;
-  if (top > 0 && same) browseKeepScroll(top, seq, [].slice.call(browseBody.childNodes));
+  if (pos && pos.top > 0 && same) browseKeepScroll(pos, seq, [].slice.call(browseBody.childNodes));
   else {
     browseBody.scrollTop = 0;
     while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);
     browseBody.appendChild(browseNote(T('browse.loading')));
-    if (top > 0) browseKeepScroll(top, seq, []);
+    if (pos && pos.top > 0) browseKeepScroll(pos, seq, []);
   }
   if (e.kind === 'artist') browseArtist(e, seq);
   else if (e.kind === 'playlist') browsePlaylist(e, seq);
@@ -136,32 +136,75 @@ function browseRender(keep) {
   else browseAlbum(e, seq);
 }
 
-/* Back to scroll position top once the page drawn anew (seq) is tall enough. old: the previous content of the same
-   page, removed as soon as the new one arrives (the render functions usually clear the page themselves). Runs in the
-   MutationObserver callback, i.e. before the browser paints: no visible jump. Gives up when the user scrolls, another
-   page is shown or after 15 s (e.g. the list became shorter). */
-function browseKeepScroll(top, seq, old) {
+/* The entry at the top edge of the page (a row of the list): what it is, the how-manyth of its kind and how far from
+   the top edge it is. Kept instead of a bare pixel position, because parts above the list (heading "Albums", own
+   records, the artist photo) arrive later and would otherwise push the list down. */
+function browseAnchor() {
+  var box = browseBody.getBoundingClientRect(), pos = {top: browseBody.scrollTop};
+  var el = browseBody;                                    /* not elementFromPoint: the tag editor may still lie above */
+  while (el === browseBody || el.getBoundingClientRect().height >= box.height / 3) {
+    var hit = [].filter.call(el.children, function(k){ var r = k.getBoundingClientRect(); return r.height > 0 && r.bottom > box.top + 4; })[0];
+    if (!hit) break;
+    el = hit;
+  }
+  if (el === browseBody) return pos;
+  var sel = browseAnchorSel(el), same = browseAnchorList(sel);
+  pos.sel = sel; pos.text = el.textContent; pos.idx = same.indexOf(el);
+  pos.nth = same.filter(function(x){ return x.textContent === pos.text; }).indexOf(el);
+  pos.off = el.getBoundingClientRect().top - box.top;
+  return pos;
+}
+function browseAnchorSel(el) { return el.tagName + (el.classList[0] ? '.' + el.classList[0] : ''); }
+function browseAnchorList(sel) {
+  return [].filter.call(browseBody.querySelectorAll(sel), function(x){ return x.offsetParent !== null; });
+}
+/* the same entry on the page drawn anew: same text (the n-th of that text), else (title changed in the tag editor)
+   the one at the same place in the list */
+function browseAnchorFind(pos) {
+  if (!pos.sel) return null;
+  var same = browseAnchorList(pos.sel);
+  var hits = same.filter(function(x){ return x.textContent === pos.text; });
+  return hits[pos.nth] || hits[0] || (same.length > pos.idx ? same[pos.idx] : null);
+}
+
+/* Back to position pos (browseAnchor) once the page drawn anew (seq) is there. old: the previous content of the same
+   page, removed as soon as the new one arrives (the render functions usually clear the page themselves). Aligns in
+   the MutationObserver callback, i.e. before the browser paints (no visible jump), and keeps aligning for a few
+   seconds while parts above arrive later (heading, photo, records). Ends when the user scrolls or taps, another page
+   is shown or after 6 s. */
+function browseKeepScroll(pos, seq, old) {
   if (typeof MutationObserver === 'undefined') return;
-  var mo, timer, stops = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  var mo, timer, frame, stops = ['wheel', 'touchstart', 'keydown', 'mousedown'];
   function stop() {
     if (mo) mo.disconnect();
-    clearTimeout(timer);
+    clearTimeout(timer); cancelAnimationFrame(frame);
     stops.forEach(function(ev){ browseBody.removeEventListener(ev, stop, true); });
   }
+  function align() {
+    if (seq !== browseSeq) return stop();
+    if (old.length) return;                               /* still the old content: it already is at the right place */
+    var el = browseAnchorFind(pos);
+    if (el) {
+      var d = el.getBoundingClientRect().top - browseBody.getBoundingClientRect().top - pos.off;
+      if (Math.abs(d) >= 1) browseBody.scrollTop += d;
+    } else if (browseBody.scrollHeight - browseBody.clientHeight >= pos.top) browseBody.scrollTop = pos.top;
+  }
+  function loop() { align(); frame = requestAnimationFrame(loop); }   /* images and fonts change heights without a mutation */
   mo = new MutationObserver(function(recs){
     if (seq !== browseSeq) return stop();
     var fresh = recs.some(function(r){
       return r.target === browseBody && [].some.call(r.addedNodes, function(n){ return old.indexOf(n) < 0; });
     });
-    if (fresh) {
+    if (fresh && old.length) {
       old.forEach(function(n){ if (n.parentNode === browseBody) browseBody.removeChild(n); });
       old = [];
+      loop();
     }
-    if (old.length) return;                               /* still the old content: it already is at the right place */
-    if (browseBody.scrollHeight - browseBody.clientHeight >= top) { browseBody.scrollTop = top; stop(); }
+    align();
   });
-  mo.observe(browseBody, {childList: true, subtree: true});
-  timer = setTimeout(stop, 15000);
+  mo.observe(browseBody, {childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class']});
+  if (!old.length) loop();
+  timer = setTimeout(stop, 6000);
   stops.forEach(function(ev){ browseBody.addEventListener(ev, stop, true); });
 }
 
