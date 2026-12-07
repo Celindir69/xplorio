@@ -177,9 +177,14 @@ function histRecent(seq) {
 /* compilations: the tag service internally calls the artist 'Verschiedene'; displayed in the selected language */
 function histArtistName(ar) { return ar === 'Verschiedene' ? T('hist.various') : ar; }
 
-function histTopRow(kind, it, i) {
+/* listening time in whole minutes (year in review: albums, artists, genres) */
+function histMinutes(sec) { return T('hist.minutes', {n: histNum(Math.max(1, Math.round((sec || 0) / 60)))}); }
+
+/* byTime: the right column shows the listening time instead of the plays */
+function histTopRow(kind, it, i, byTime) {
+  var right = byTime && it.s != null ? histMinutes(it.s) : it.n + '×';
   if (kind === 'genre') {
-    var grow = histRow(it.g, '', it.n + '×', function(){ genreFromAnywhere(it.g); }, histImg(histAlbumArt(it.ar || '', it.al || '', it.u || '')));
+    var grow = histRow(it.g, '', right, function(){ genreFromAnywhere(it.g); }, histImg(histAlbumArt(it.ar || '', it.al || '', it.u || '')));
     grow.insertBefore(histEl('div', 'hRank', String(i + 1)), grow.firstChild);
     return grow;
   }
@@ -188,7 +193,7 @@ function histTopRow(kind, it, i) {
   var art = kind === 'artist' ? histArtistArt(it.ar)
           : kind === 'album' ? histAlbumArt(it.ar, it.ti, it.u || '')
           : histTrackArt(it);
-  var row = histRow(title, sub, it.n + '×', function(){
+  var row = histRow(title, sub, right, function(){
     if (kind === 'track') return histPlay({ti: it.ti, ar: it.ar, al: it.al, u: it.u});
     if (kind === 'artist') return openBrowse({kind: 'artist', artist: it.ar});
     openBrowse({kind: 'album', artist: it.ar === 'Verschiedene' ? '' : it.ar, album: it.ti, uri: it.u ? 'music-library/' + it.u : undefined,
@@ -290,6 +295,7 @@ function histStats(seq) {
         grid.appendChild(c);
       });
       histBody.appendChild(grid);
+      if (s.plays) histBody.appendChild(histStatsSummary(s, histRange));
       if (s.plays) {
         var labels = s.buckets.map(function(b){
           var p = b.k.split('-');
@@ -316,6 +322,76 @@ function histStats(seq) {
     histBody.appendChild(histLastfm(rs[1] && rs[1].lastfm, seq));
     if (rs[1] && rs[1].listenbrainz) histBody.appendChild(histListenbrainz(rs[1].listenbrainz, seq));
   }).catch(function(){ histFail(seq); });
+}
+
+/* ---------- Text summary (built from fixed sentences, no AI) ---------- */
+
+/* listening time as words: minutes below two hours, else hours */
+function histSumTime(sec) {
+  var m = Math.max(1, Math.round((sec || 0) / 60));
+  if (m < 120) return T('hist.sum.minutes', {n: m, v: histNum(m)});
+  var h = Math.round(m / 60);
+  return T('hist.sum.hours', {n: h, v: histNum(h)});
+}
+function histSumList(names) {
+  try { if (typeof Intl !== 'undefined' && Intl.ListFormat) return new Intl.ListFormat(LANG_LOCALE, {type: 'conjunction'}).format(names); } catch (e) {}
+  return names.join(', ');
+}
+/* change in percent as a sentence; same: current year compared up to the same day */
+function histSumDelta(now, before, prev, same) {
+  if (!before) return '';
+  var p = Math.round((now - before) / before * 100);
+  if (Math.abs(p) < 3) return T('hist.sum.equal', {prev: prev});
+  return T((p > 0 ? 'hist.sum.more' : 'hist.sum.less') + (same ? 'Same' : ''), {pct: T('hist.percent', {n: histNum(Math.abs(p))}), prev: prev});
+}
+function histSumAlbum(a) {
+  return a.ar === 'Verschiedene' ? T('hist.sum.albumVarious', {album: a.ti, time: histSumTime(a.s)})
+                                 : T('hist.sum.album', {album: a.ti, artist: a.ar, time: histSumTime(a.s)});
+}
+/* time of day with the most plays: morning 5-11, midday 11-14, afternoon 14-18, evening 18-22, night 22-5 */
+function histSumPart(hours) {
+  var parts = {morning: 0, midday: 0, afternoon: 0, evening: 0, night: 0};
+  hours.forEach(function(n, h){
+    parts[h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 14 ? 'midday' : h >= 14 && h < 18 ? 'afternoon' : h >= 18 && h < 22 ? 'evening' : 'night'] += n;
+  });
+  var best = 'evening';
+  Object.keys(parts).forEach(function(k){ if (parts[k] > parts[best]) best = k; });
+  return T('hist.sum.part.' + best);
+}
+function histSumBox(lines) {
+  lines = lines.filter(Boolean);
+  var box = histEl('div', 'hSummary');
+  box.appendChild(histEl('div', 'hSumHead', T('hist.sum.title')));
+  box.appendChild(histEl('p', 'hSumText', lines.join(' ')));
+  return box;
+}
+
+/* statistics: time, average per day, variety, favourite time and day, top artist, album, genre */
+function histStatsSummary(s, range) {
+  var days = range === 'd30' ? 30 : range === 'm12' ? 365
+           : Math.max(1, Math.ceil((Date.now() / 1000 - (s.first || Date.now() / 1000)) / 86400));
+  var lines = [T('hist.sum.stats', {range: T('hist.sum.range.' + range), time: histSumTime(s.seconds), perDay: histSumTime(s.seconds / days)})];
+  if (s.tracks > 1 && s.artists > 1) lines.push(T('hist.sum.variety', {tracks: histNum(s.tracks), artists: histNum(s.artists)}));
+  var wd = s.weekdays.indexOf(Math.max.apply(null, s.weekdays));
+  lines.push(T('hist.sum.when', {part: histSumPart(s.hours), day: langWeekdays('long')[wd]}));
+  if (s.topArtist) lines.push(T('hist.sum.artist', {artist: s.topArtist.ar, time: histSumTime(s.topArtist.s)}));
+  if (s.topAlbum) lines.push(histSumAlbum(s.topAlbum));
+  if (s.genres && s.genres.length) lines.push(s.genres[1] ? T('hist.sum.genres', {genre: s.genres[0].g, second: s.genres[1].g}) : T('hist.sum.genre', {genre: s.genres[0].g}));
+  return histSumBox(lines);
+}
+
+/* year in review (whole year): time and change, top artist, album, track, genre, new discoveries */
+function histYearSummary(y) {
+  var lines = [T(y.partial ? 'hist.sum.yearSoFar' : 'hist.sum.year', {year: y.year, time: histSumTime(y.seconds)}),
+               histSumDelta(y.seconds, y.prev.seconds, y.year - 1, y.partial)];
+  if (y.artists_top[0]) lines.push(T('hist.sum.artist', {artist: y.artists_top[0].ar, time: histSumTime(y.artists_top[0].s)}));
+  if (y.albums_top[0]) lines.push(histSumAlbum(y.albums_top[0]));
+  var tr = y.tracks_top[0];
+  if (tr && tr.n > 1) lines.push(T('hist.sum.track', {title: tr.ti, artist: tr.ar, n: tr.n}));
+  var g = y.genres_top;
+  if (g.length) lines.push(g[1] ? T('hist.sum.genres', {genre: g[0].g, second: g[1].g}) : T('hist.sum.genre', {genre: g[0].g}));
+  if (y.hasBefore && y.newArtists.length) lines.push(T('hist.sum.new', {names: histSumList(y.newArtists.slice(0, 3).map(function(a){ return a.ar; }))}));
+  return histSumBox(lines);
 }
 
 /* ---------- Year in review ---------- */
@@ -355,6 +431,7 @@ function histYear(seq) {
       grid.appendChild(c);
     });
     histBody.appendChild(grid);
+    if (y.month === undefined || y.month < 0) histBody.appendChild(histYearSummary(y));    /* whole year only: the totals are for the year */
     if (y.partial && y.prev.plays) {
       var td = new Date();
       histBody.appendChild(browseNote(T('hist.year.compare', {year: y.year - 1, date: langDate(td, {day: 'numeric', month: 'long'})})));
@@ -389,11 +466,12 @@ function histYear(seq) {
       paint();
       histBody.appendChild(h); histBody.appendChild(body);
     }
+    /* albums, artists, genres in minutes (36 plays of an album say little), the top tracks in plays */
     function list(key, head, kind, items, empty) {
       if (!items.length && !empty) return;
       section(key, head, function(body){
         if (!items.length) body.appendChild(browseNote(empty));
-        items.forEach(function(it, i){ body.appendChild(histTopRow(kind, it, i)); });
+        items.forEach(function(it, i){ body.appendChild(histTopRow(kind, it, i, kind !== 'track')); });
       });
     }
     list('tracks', T('hist.year.topTracks') + suffix, 'track', y.tracks_top);
@@ -402,7 +480,7 @@ function histYear(seq) {
     section('genres', T('hist.year.topGenres') + suffix, function(body){
       if (!y.genres_top.length) { body.appendChild(browseNote(T('hist.year.noGenres'))); return; }
       y.genres_top.forEach(function(g, i){
-        var row = histRow(g.g, '', histNum(g.n) + '×', function(){ if (typeof genreFromAnywhere === 'function') genreFromAnywhere(g.g); });
+        var row = histRow(g.g, '', g.s != null ? histMinutes(g.s) : histNum(g.n) + '×', function(){ if (typeof genreFromAnywhere === 'function') genreFromAnywhere(g.g); });
         row.classList.add('hNoImg');
         row.insertBefore(histEl('div', 'hRank', String(i + 1)), row.firstChild);
         body.appendChild(row);

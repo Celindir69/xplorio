@@ -1043,6 +1043,9 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 .hBig { font-size:calc(5.5 * var(--vw)); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .hNum { min-width:0; }
 .hSmall { font-size:calc(2.8 * var(--vw)); opacity:.6; }
+.hSummary { background:rgba(var(--fg-rgb),.06); border-radius:calc(2 * var(--vw)); padding:calc(3 * var(--vw)); margin-top:calc(3 * var(--vw)); }
+.hSumHead { font-size:calc(2.8 * var(--vw)); opacity:.6; text-transform:uppercase; letter-spacing:.05em; margin-bottom:calc(1 * var(--vw)); }
+.hSumText { margin:0; font-size:calc(3.4 * var(--vw)); line-height:1.45; }
 .hBars { display:flex; align-items:flex-end; gap:2px; height:calc(24 * var(--vw)); }
 .hBar { flex:1 1 0; height:100%; display:flex; align-items:flex-end; }
 .hFill { width:100%; min-height:1px; background:var(--accent, var(--fg)); opacity:.85; border-radius:2px 2px 0 0; }

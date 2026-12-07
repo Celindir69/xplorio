@@ -151,6 +151,22 @@ t('review with month: totals for the year, rankings and newly discovered for the
   var o = plays.year(list, 2026, tz, NOW, 10, null, 9);
   assert.deepStrictEqual(o.newArtists.map(function(a){ return a.ar; }), ['Falco'], 'Spliff already played in September');
 });
+t('review: albums, artists and genres ranked by listening time, tracks by plays', function(){
+  var tz = {w: 60, s: 120}, t0 = Date.UTC(2026, 4, 1) / 1000;
+  var l = [];
+  for (var i = 0; i < 6; i++) l.push({t: t0 + i * 600, ar: 'Kurz', ti: 'k' + i, al: 'Singles', d: 120});      /* 6 plays, 12 min */
+  for (i = 0; i < 2; i++) l.push({t: t0 + 9000 + i * 2000, ar: 'Lang', ti: 'l' + i, al: 'Suite', d: 1200});   /* 2 plays, 40 min */
+  l.push({t: t0 + 20000, ar: 'Lang', ti: 'x', al: 'Suite'});                                                    /* unknown length: median */
+  var y = plays.year(l, 2026, tz, NOW, 10, function(e){ return e.ar === 'Lang' ? 'Klassik' : 'Pop'; });
+  assert.deepStrictEqual(y.albums_top.map(function(a){ return [a.ti, a.n, a.s]; }), [['Suite', 3, 2400 + 120], ['Singles', 6, 720]]);
+  assert.deepStrictEqual(y.artists_top.map(function(a){ return a.ar; }), ['Lang', 'Kurz']);
+  assert.deepStrictEqual(y.genres_top.map(function(g){ return [g.g, g.s]; }), [['Klassik', 2520], ['Pop', 720]]);
+  assert.strictEqual(y.tracks_top[0].n, 1);
+  assert.strictEqual(plays.top(l, 'album', 0, 10)[0].ti, 'Singles', 'elsewhere still by plays');
+  var st = plays.stats(l, 'all', NOW, tz);
+  assert.strictEqual(st.topArtist.ar, 'Lang', 'statistics summary: artist by listening time');
+  assert.strictEqual(st.topAlbum.ti, 'Suite');
+});
 t('year boundary in local time: New Year\'s Eve 23:30 UTC counts to the new year', function(){
   var tz = {w: 60, s: 120}, l = [{t: Date.UTC(2025, 11, 31, 23, 30) / 1000, ar: 'A', ti: 'x'}];
   assert.strictEqual(plays.year(l, 2026, tz, NOW).plays, 1);
@@ -176,7 +192,8 @@ t('most played by genre with the most played album as image', function(){
            {t: 12, ar: 'A', ti: 'z', al: 'Zwei', u: 'USB/A/Zwei/2.flac'}, {t: 13, ar: 'B', ti: 'q', al: 'Drei', u: 'tidal://song/1'},
            {t: 14, ar: 'C', ti: 'r', al: '', u: ''}];
   var g = plays.topGenre(l, function(e){ return e.ar === 'A' ? 'Rock' : e.ar === 'B' ? 'Pop; Rock' : ''; }, 0, 10);
-  assert.deepStrictEqual(g, [{g: 'Rock', n: 4, ar: 'A', al: 'Zwei', u: 'USB/A/Zwei'}, {g: 'Pop', n: 1, ar: 'B', al: 'Drei'}]);
+  assert.deepStrictEqual(g, [{g: 'Rock', n: 4, s: 960, ar: 'A', al: 'Zwei', u: 'USB/A/Zwei'}, {g: 'Pop', n: 1, s: 240, ar: 'B', al: 'Drei'}],
+    'without any known length each play counts 4 minutes');
   assert.deepStrictEqual(plays.topGenre(l, function(){ return 'Rock'; }, 12, 10)[0].n, 3, 'period');
 });
 t('album page: how often heard (break over 3 h = new listen), last; folder also with CD1/CD2', function(){

@@ -62,7 +62,7 @@ t('top genres in the review: multiple genres counted separately, case merged', f
   var pl = require('../tags/plays.js');
   var y = pl.year([{t: NOW, ar: 'a', ti: '1', al: 'x'}, {t: NOW + 1, ar: 'a', ti: '2', al: 'y'}, {t: NOW + 2, ar: 'a', ti: '3', al: 'z'}],
                   2027, {w: 60, s: 120}, NOW + 9, 10, function(e){ return {x: 'Rock; Pop', y: 'rock', z: ''}[e.al]; });
-  assert.deepStrictEqual(y.genres_top, [{g: 'Rock', n: 2}, {g: 'Pop', n: 1}]);
+  assert.deepStrictEqual(y.genres_top, [{g: 'Rock', n: 2, s: 480}, {g: 'Pop', n: 1, s: 240}]);
 });
 t('genres: list with album count and search, albums of a genre by artist', function(){
   var list = [{dir: 'U/b', al: 'B', ar: 'The Zed', ge: 'Rock'}, {dir: 'U/a', al: 'A', ar: 'Abba', ge: 'Pop'},
