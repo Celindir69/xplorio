@@ -199,7 +199,7 @@ function top(list, kind, from, limit, to, byTime) {
   var part = between(list, from, to), groups = {}, order = [], est = guessLen(part);
   var albumDir = {};                                     /* album+artist -> folder: compilation tracks by different artists together */
   if (kind === 'album') part.forEach(function(e){
-    if (e.al && e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) albumDir[keys(e).al + '|' + keys(e).ar] = path.dirname(e.u);
+    if (e.al && e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) albumDir[keys(e).al + '|' + keys(e).ar] = path.dirname(e.u);
   });
   for (var i = part.length - 1; i >= 0; i--) {           /* newest first: display and uri from the last time */
     var e = part[i], k;
@@ -216,7 +216,7 @@ function top(list, kind, from, limit, to, byTime) {
     g.n++;
     g.s += playLen(e, est);
     g.artists[keys(e).ar] = true;
-    if (!g.u && e.u) g.u = kind === 'album' && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u) ? path.dirname(e.u) : (kind === 'track' ? e.u : undefined);
+    if (!g.u && e.u) g.u = kind === 'album' && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u) ? path.dirname(e.u) : (kind === 'track' ? e.u : undefined);
   }
   return order.map(function(k){
     var g = groups[k], o = {n: g.n, s: g.s, last: g.last, ar: g.ar};
@@ -326,7 +326,7 @@ function topGenres(part, genreOf, limit, withAlbum, byTime) {
       if (withAlbum && e.al) {
         var a = grp.albums[keys(e).al + '|' + keys(e).ar] || (grp.albums[keys(e).al + '|' + keys(e).ar] = {n: 0, ar: e.ar, al: e.al});
         a.n++;
-        if (!a.u && e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) a.u = path.dirname(e.u);
+        if (!a.u && e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) a.u = path.dirname(e.u);
       }
     });
   });
@@ -377,7 +377,7 @@ function recentAlbums(list, limit, minTracks, scan) {
   for (var i = list.length - 1; i >= stop; i--) {
     var e = list[i];
     if (!e.al) continue;
-    var local_ = e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u);
+    var local_ = e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u);
     var k = local_ ? path.dirname(e.u) : keys(e).al + '|' + keys(e).ar, g = groups[k];
     if (!g) { g = groups[k] = {ti: e.al, ar: e.ar, last: e.t, tracks: {}, artists: {}, n: 0}; if (local_) g.u = path.dirname(e.u); order.push(k); }
     var tk = trackKey(e);

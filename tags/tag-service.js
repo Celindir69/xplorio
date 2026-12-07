@@ -1727,7 +1727,7 @@ function watchPlayerSoon() {
 /* Volumio uri -> path relative to the music folder ("USB/…"), otherwise '' */
 function relUri(u) {
   u = String(u || '');
-  if (/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(u)) return '';
+  if (/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(u)) return '';
   return u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, '');
 }
 

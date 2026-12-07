@@ -10,7 +10,7 @@ var LONG = 180 * DAY;                                    /* not heard for long: 
 var OLDFAV_GAP = 180 * DAY;                              /* often heard in the past: not for half a year */
 var OLDFAV_MIN = {artist: 10, album: 5, track: 4};       /* … and heard at least this often */
 var OLDFAV_POOL = 36;                                    /* drawn from this many most played */
-var STREAM_RE = /^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i;
+var STREAM_RE = /^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i;
 
 function bump(map, k, t) {
   if (!k) return;

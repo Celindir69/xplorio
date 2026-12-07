@@ -169,6 +169,15 @@ t('review: albums, artists and genres ranked by listening time, tracks by plays'
   assert.strictEqual(st.topArtist.ar, 'Lang', 'statistics summary: artist by listening time');
   assert.strictEqual(st.topAlbum.ti, 'Suite');
 });
+t('TIDAL with tidal:track: addresses: each album on its own, not all in one folder', function(){
+  var l = [{t: 1, ar: 'Billy Joel', ti: 'Piano Man', al: 'My Lives', u: 'tidal:track:1', d: 170, s: 'tidal'},
+           {t: 2, ar: 'Propaganda', ti: 'Duel', al: 'A Secret Wish', u: 'tidal:track:2', d: 280, s: 'tidal'},
+           {t: 3, ar: 'Air', ti: 'La femme', al: 'Moon Safari', u: 'tidal:track:3', d: 300, s: 'tidal'},
+           {t: 4, ar: 'Air', ti: 'Sexy Boy', al: 'Moon Safari', u: 'qobuz:track:4', d: 290, s: 'qobuz'}];
+  var a = plays.top(l, 'album', 0, 10, null, true);
+  assert.deepStrictEqual(a.map(function(x){ return [x.ti, x.ar, x.s]; }), [['Moon Safari', 'Air', 590], ['A Secret Wish', 'Propaganda', 280], ['My Lives', 'Billy Joel', 170]]);
+  assert.ok(a.every(function(x){ return x.u === undefined; }), 'no folder for streamed albums');
+});
 t('year boundary in local time: New Year\'s Eve 23:30 UTC counts to the new year', function(){
   var tz = {w: 60, s: 120}, l = [{t: Date.UTC(2025, 11, 31, 23, 30) / 1000, ar: 'A', ti: 'x'}];
   assert.strictEqual(plays.year(l, 2026, tz, NOW).plays, 1);

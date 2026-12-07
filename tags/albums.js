@@ -77,7 +77,7 @@ function genreIndex(list) {
     if (a.ar === 'Verschiedene') byAlbum[k] = a.ge;
   });
   return function(e) {
-    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) {
+    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) {
       var g = byDir[albumDir(e.u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''))];
       if (g) return g;
     }
@@ -96,7 +96,7 @@ function dirIndex(list) {
     if (a.ar === 'Verschiedene') byAlbum[k] = a.dir;
   });
   return function(e) {
-    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) {
+    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) {
       var d = albumDir(e.u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''));
       if (dirs[d]) return d;
     }
@@ -114,7 +114,7 @@ function yearIndex(list) {
     byDir[a.dir] = a.y; byKey[plays.norm(a.al) + '|' + plays.norm(a.ar)] = a.y;
   });
   return function(e) {
-    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) {
+    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) {
       var y = byDir[albumDir(e.u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''))];
       if (y) return y;
     }
@@ -178,7 +178,7 @@ function decadeAlbums(list, d) {
 function lastIndex(list) {
   var byDir = {}, byKey = {}, byAlbum = {};
   list.forEach(function(e){
-    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)\/|spotify:)/i.test(e.u)) {
+    if (e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) {
       var d = albumDir(e.u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''));
       if (!(byDir[d] >= e.t)) byDir[d] = e.t;
     }
