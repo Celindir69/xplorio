@@ -104,14 +104,25 @@ function openBrowse(entry) {
   show();
 }
 
-function browseRender() {
+/* keep: stay at the scroll position (list drawn anew after the tag editor, back to the previous page); the old
+   content stays until the new one is there, so nothing jumps to the top in between */
+var browseShown = null;                                  /* the entry on screen; leaving it, its position is kept (e.scroll) */
+function browseRender(keep) {
   var e = browseStack[browseStack.length - 1];
+  var same = e === browseShown;
+  if (browseShown && !same) browseShown.scroll = browseBody.scrollTop;
+  var top = !keep ? 0 : same ? browseBody.scrollTop : e.scroll || 0;
+  browseShown = e;
   var seq = ++browseSeq;
   browseBack.style.display = (browseStack.length > 1 || browseOrigin || navStack.length) ? '' : 'none';
   browseTitle.textContent = e.kind === 'artist' ? e.artist : e.kind === 'playlist' ? e.name : e.kind === 'genre' ? e.genre + (e.sub ? ' · ' + e.sub : '') : e.kind === 'decade' ? T('disc.decade', {d: e.decade}) : e.kind === 'year' ? String(e.year) : e.kind === 'moodset' ? e.title : e.kind === 'similar' ? T('similar.title', {ti: e.title}) : e.kind === 'together' ? togetherName(e.artists) : e.kind === 'records' ? (e.setup ? T('vinyl.setupTitle') : e.artist ? e.artist + ' · ' + T('vinyl.source') : T('vinyl.myRecords')) : e.album;
-  browseBody.scrollTop = 0;
-  while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);
-  browseBody.appendChild(browseNote(T('browse.loading')));
+  if (top > 0 && same) browseKeepScroll(top, seq, [].slice.call(browseBody.childNodes));
+  else {
+    browseBody.scrollTop = 0;
+    while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);
+    browseBody.appendChild(browseNote(T('browse.loading')));
+    if (top > 0) browseKeepScroll(top, seq, []);
+  }
   if (e.kind === 'artist') browseArtist(e, seq);
   else if (e.kind === 'playlist') browsePlaylist(e, seq);
   else if (e.kind === 'genre') browseGenre(e, seq);                 /* genre.js */
@@ -123,6 +134,35 @@ function browseRender() {
   else if (e.kind === 'vinyl') browseVinyl(e, seq);                 /* vinyl.js */
   else if (e.kind === 'records') browseRecords(e, seq);             /* vinyl.js */
   else browseAlbum(e, seq);
+}
+
+/* Back to scroll position top once the page drawn anew (seq) is tall enough. old: the previous content of the same
+   page, removed as soon as the new one arrives (the render functions usually clear the page themselves). Runs in the
+   MutationObserver callback, i.e. before the browser paints: no visible jump. Gives up when the user scrolls, another
+   page is shown or after 15 s (e.g. the list became shorter). */
+function browseKeepScroll(top, seq, old) {
+  if (typeof MutationObserver === 'undefined') return;
+  var mo, timer, stops = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+  function stop() {
+    if (mo) mo.disconnect();
+    clearTimeout(timer);
+    stops.forEach(function(ev){ browseBody.removeEventListener(ev, stop, true); });
+  }
+  mo = new MutationObserver(function(recs){
+    if (seq !== browseSeq) return stop();
+    var fresh = recs.some(function(r){
+      return r.target === browseBody && [].some.call(r.addedNodes, function(n){ return old.indexOf(n) < 0; });
+    });
+    if (fresh) {
+      old.forEach(function(n){ if (n.parentNode === browseBody) browseBody.removeChild(n); });
+      old = [];
+    }
+    if (old.length) return;                               /* still the old content: it already is at the right place */
+    if (browseBody.scrollHeight - browseBody.clientHeight >= top) { browseBody.scrollTop = top; stop(); }
+  });
+  mo.observe(browseBody, {childList: true, subtree: true});
+  timer = setTimeout(stop, 15000);
+  stops.forEach(function(ev){ browseBody.addEventListener(ev, stop, true); });
 }
 
 /* ---------- An artist's albums ---------- */
@@ -873,7 +913,7 @@ mTitle.addEventListener('click', function(){       /* web radio: click on "artis
 });
 function similarOk() { return !curRadio && !curStream && !!curUri && !!curTitle && discoverReady; }
 browseBack.addEventListener('click', function(){
-  if (browseStack.length > 1) { browseStack.pop(); browseRender(); }
+  if (browseStack.length > 1) { browseStack.pop(); browseRender(true); }   /* at the position left there */
   else if (browseOrigin) {                        /* back to search or info, as they were */
     var o = browseOrigin; browseOrigin = null;
     closeAllOverlays(); o.classList.add('on');
