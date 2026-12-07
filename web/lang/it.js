@@ -636,7 +636,7 @@ langRegister('it', 'Italiano', {
   'welcome.auto': 'Mostra all\'apertura',
   'about.thirdParty': 'Componenti di terze parti e licenze',
   'about.3.mutagen': 'incluso nel servizio tag (tags/vendor/mutagen), GPL-2.0 o successiva, con proprio file COPYING',
-  'about.3.volumio': 'non incluso: Xplorio gira su Volumio (GPL-3.0); socket.io (MIT) e il font provengono dal player',
+  'about.3.volumio': 'non incluso: Xplorio gira su Volumio (GPL-3.0); socket.io (MIT) proviene da Volumio',
   'about.3.mpd': 'non incluso: Xplorio suona tramite MPD (GPL-2.0), che gira come programma a parte',
   'about.3.essentia': 'non incluso: lo strumento di analisi su Mac e PC Windows usa Essentia (AGPL-3.0) e i suoi modelli (CC BY-NC-SA 4.0, solo uso non commerciale)',
   'about.3.services': 'dati, copertine, testi e loghi delle stazioni provengono da questi servizi e sono soggetti ai loro termini',
