@@ -178,6 +178,20 @@ t('TIDAL with tidal:track: addresses: each album on its own, not all in one fold
   assert.deepStrictEqual(a.map(function(x){ return [x.ti, x.ar, x.s]; }), [['Moon Safari', 'Air', 590], ['A Secret Wish', 'Propaganda', 280], ['My Lives', 'Billy Joel', 170]]);
   assert.ok(a.every(function(x){ return x.u === undefined; }), 'no folder for streamed albums');
 });
+t('album folder moved: old plays count to the current folder; streamed albums carry service and address', function(){
+  var l = [{t: 1, ar: 'Chic', ti: 'Le Freak', al: 'MaxiMix', u: 'music-library/USB/Old/MaxiMix/01.mp3', d: 300},
+           {t: 2, ar: 'Sylvester', ti: 'You Make Me Feel', al: 'MaxiMix', u: 'music-library/USB/Old/MaxiMix/02.mp3', d: 300},
+           {t: 3, ar: 'Tina Turner', ti: 'Steamy Windows', al: 'MaxiMix', u: 'music-library/USB/2nd Hand/MaxiMix/03.mp3', d: 400},
+           {t: 4, ar: 'Pink Floyd', ti: 'High Hopes', al: 'The Division Bell', u: 'music-library/USB/Gone/Division Bell/11.flac', d: 500},
+           {t: 5, ar: 'Billy Joel', ti: 'Piano Man', al: 'My Lives', u: 'tidal:track:1', d: 170, s: 'tidal'}];
+  function dirOk(d){ return !/\/(Old|Gone)\//.test(d); }
+  var a = plays.top(l, 'album', 0, 10, null, true, dirOk);
+  assert.deepStrictEqual(a.map(function(x){ return [x.ti, x.s, x.u || null]; }),
+    [['MaxiMix', 1000, 'music-library/USB/2nd Hand/MaxiMix'], ['The Division Bell', 500, null], ['My Lives', 170, null]]);
+  assert.strictEqual(a[2].su, 'tidal:track:1'); assert.strictEqual(a[2].ss, 'tidal');
+  assert.strictEqual(a[0].ar, 'Verschiedene');
+  assert.strictEqual(plays.top(l, 'album', 0, 10, null, true).length, 4, 'without the check: the old folder on its own');
+});
 t('year boundary in local time: New Year\'s Eve 23:30 UTC counts to the new year', function(){
   var tz = {w: 60, s: 120}, l = [{t: Date.UTC(2025, 11, 31, 23, 30) / 1000, ar: 'A', ti: 'x'}];
   assert.strictEqual(plays.year(l, 2026, tz, NOW).plays, 1);

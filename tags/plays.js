@@ -193,30 +193,49 @@ function guessLen(part) {
 }
 function playLen(e, est) { return e.d > 0 ? e.d : est; }
 
+var STREAM_RE = /^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i;
+function isLocal(e) { return !!e.u && !STREAM_RE.test(e.u); }
+
 /* most played: kind track|album|artist; each item has n (plays) and s (listening time in seconds).
-   byTime: ranked by listening time instead of plays (year in review) */
-function top(list, kind, from, limit, to, byTime) {
+   byTime: ranked by listening time instead of plays (year in review).
+   Albums: u = folder; a streamed album without one has ss/su (service and address of its newest play) instead.
+   dirOk(folder): false if the folder no longer exists (moved, renamed); its plays then count to the album's
+   current folder (same album and folder name), else to album+artist without a folder */
+function top(list, kind, from, limit, to, byTime, dirOk) {
   var part = between(list, from, to), groups = {}, order = [], est = guessLen(part);
-  var albumDir = {};                                     /* album+artist -> folder: compilation tracks by different artists together */
+  var albumDir = {}, byName = {}, okCache = {};          /* album+artist -> folder: compilation tracks by different artists together */
+  function ok(dir) { if (!dirOk) return true; if (!(dir in okCache)) okCache[dir] = dirOk(dir) !== false; return okCache[dir]; }
+  function nameKey(e, dir) { return keys(e).al + '|' + norm(path.basename(dir)); }
   if (kind === 'album') part.forEach(function(e){
-    if (e.al && e.u && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u)) albumDir[keys(e).al + '|' + keys(e).ar] = path.dirname(e.u);
+    if (!e.al || !isLocal(e)) return;
+    var dir = path.dirname(e.u);
+    if (!ok(dir)) return;
+    albumDir[keys(e).al + '|' + keys(e).ar] = dir;
+    byName[nameKey(e, dir)] = dir;
   });
   for (var i = part.length - 1; i >= 0; i--) {           /* newest first: display and uri from the last time */
-    var e = part[i], k;
+    var e = part[i], k, dir = null;
     if (kind === 'artist') k = keys(e).ar;
-    else if (kind === 'album') { if (!e.al) continue; k = keys(e).al + '|' + keys(e).ar; k = albumDir[k] || k; }
+    else if (kind === 'album') {
+      if (!e.al) continue;
+      k = keys(e).al + '|' + keys(e).ar;
+      dir = albumDir[k] || (isLocal(e) ? byName[nameKey(e, path.dirname(e.u))] : null) || null;
+      if (dir) k = dir;
+    }
     else k = trackKey(e);
     if (!k) continue;
     var g = groups[k];
     if (!g) {
       g = groups[k] = {n: 0, s: 0, last: e.t, ar: e.ar, artists: {}};
       if (kind !== 'artist') { g.ti = kind === 'album' ? e.al : e.ti; g.al = e.al || ''; }
+      if (dir) g.u = dir;
       order.push(k);
     }
     g.n++;
     g.s += playLen(e, est);
     g.artists[keys(e).ar] = true;
-    if (!g.u && e.u) g.u = kind === 'album' && !/^([a-z]+:\/\/|(tidal|qobuz|hra|highresaudio|hi_res_audio)[\/:]|spotify:)/i.test(e.u) ? path.dirname(e.u) : (kind === 'track' ? e.u : undefined);
+    if (kind === 'track' && !g.u && e.u) g.u = e.u;
+    if (kind === 'album' && !g.u && !g.su && e.u && !isLocal(e)) { g.su = e.u; g.ss = e.s || ''; }
   }
   return order.map(function(k){
     var g = groups[k], o = {n: g.n, s: g.s, last: g.last, ar: g.ar};
@@ -224,6 +243,7 @@ function top(list, kind, from, limit, to, byTime) {
     if (g.ti) o.ti = g.ti;
     if (kind === 'track' && g.al) o.al = g.al;
     if (g.u) o.u = g.u;
+    else if (g.su) { o.su = g.su; if (g.ss) o.ss = g.ss; }
     return o;
   }).sort(function(a, b){ return (byTime ? b.s - a.s : 0) || b.n - a.n || b.last - a.last; }).slice(0, limit);
 }
@@ -242,7 +262,7 @@ function totals(part) {
 }
 
 /* statistics: totals, timeline (days/months/years), time of day, weekday; with genreOf (albums.genreIndex) the top 8 genres */
-function stats(list, range, now, tz, genreOf) {
+function stats(list, range, now, tz, genreOf, dirOk) {
   var from = rangeStart(range, now), part = since(list, from);
   var res = totals(part);
   res.unit = range === 'd30' ? 'day' : range === 'm12' ? 'month' : 'year';
@@ -270,7 +290,7 @@ function stats(list, range, now, tz, genreOf) {
   res.genres = genreOf ? topGenres(part, genreOf, 8) : [];
   /* for the text summary: most heard artist and album (listening time) */
   res.topArtist = top(list, 'artist', from, 1, null, true)[0] || null;
-  res.topAlbum  = top(list, 'album', from, 1, null, true)[0] || null;
+  res.topAlbum  = top(list, 'album', from, 1, null, true, dirOk)[0] || null;
   return res;
 }
 
@@ -282,7 +302,7 @@ function localStart(y, m, d, tz) {
 
 /* year in review for the local year y: totals, months, top albums, artists, tracks, newly discovered artists.
    Comparison with the previous year; in the current year only with the same period (up to today) */
-function year(list, y, tz, now, limit, genreOf, month) {
+function year(list, y, tz, now, limit, genreOf, month, dirOk) {
   limit = limit || 10;
   var from = localStart(y, 0, 1, tz), to = localStart(y + 1, 0, 1, tz), pfrom = localStart(y - 1, 0, 1, tz);
   var part = between(list, from, to), res = totals(part);
@@ -294,7 +314,7 @@ function year(list, y, tz, now, limit, genreOf, month) {
   /* rankings for the whole year or one month (month 0-11) */
   if (month >= 0 && month < 12) { res.month = month; from = localStart(y, month, 1, tz); to = localStart(y, month + 1, 1, tz); part = between(list, from, to); }
   /* albums, artists, genres by listening time: 36 plays of an album say little about how much of it was heard */
-  res.albums_top  = top(list, 'album', from, limit, to, true);
+  res.albums_top  = top(list, 'album', from, limit, to, true, dirOk);
   res.artists_top = top(list, 'artist', from, limit, to, true);
   res.tracks_top  = top(list, 'track', from, 5, to);
   res.genres_top  = genreOf ? topGenres(part, genreOf, limit, false, true) : [];

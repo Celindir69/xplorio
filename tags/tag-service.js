@@ -1731,6 +1731,12 @@ function relUri(u) {
   return u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, '');
 }
 
+/* history: false if an album folder no longer exists (moved or renamed); unknown (drive missing, not allowed): true */
+function playsDirOk(dir) {
+  var p = libPath(relUri(dir));
+  return !p || !p.missing;
+}
+
 function doPlays(query, cb) {
   var list = playStore.load(), now = Math.floor(Date.now() / 1000), view = query.view;
   var limit = Math.min(parseInt(query.limit, 10) || 100, 500);
@@ -1747,14 +1753,14 @@ function doPlays(query, cb) {
   if (view === 'top') {
     var kind = ['track', 'album', 'artist'].indexOf(query.kind) >= 0 ? query.kind : 'track';
     /* albums and artists by listening time (s), tracks by plays */
-    var items = plays.top(list, kind, plays.rangeStart(query.range, now), limit, null, kind !== 'track');
+    var items = plays.top(list, kind, plays.rangeStart(query.range, now), limit, null, kind !== 'track', kind === 'album' ? playsDirOk : null);
     if (kind === 'album') items.forEach(function(it){ if (it.u) it.u = relUri(it.u); if (!it.u) delete it.u; });
     return cb(200, {ok: true, items: items});
   }
   var tz = {w: parseInt(query.tzw, 10) || 0, s: parseInt(query.tzs, 10) || 0};
   if (view === 'stats') {
     albumsEnsure();                                      /* genres come from the album list */
-    var st = plays.stats(list, query.range, now, tz, albumGenreFn());
+    var st = plays.stats(list, query.range, now, tz, albumGenreFn(), playsDirOk);
     if (st.topAlbum && st.topAlbum.u) st.topAlbum.u = relUri(st.topAlbum.u);
     return cb(200, {ok: true, recording: recording, stats: st});
   }
@@ -1764,7 +1770,7 @@ function doPlays(query, cb) {
     var gi = albumIdx && albumIdx.list;
     albumGenreFn();
     var m = parseInt(query.m, 10);
-    var yr = plays.year(list, y, tz, now, 10, gi ? albumGenre.fn : null, m >= 1 && m <= 12 ? m - 1 : -1);
+    var yr = plays.year(list, y, tz, now, 10, gi ? albumGenre.fn : null, m >= 1 && m <= 12 ? m - 1 : -1, playsDirOk);
     yr.albums_top.forEach(function(it){ if (it.u) it.u = relUri(it.u); if (!it.u) delete it.u; });
     return cb(200, {ok: true, years: ys, review: yr});
   }
