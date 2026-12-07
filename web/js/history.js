@@ -212,7 +212,7 @@ function histTop(seq) {
     histBody.appendChild(histChips(HIST_RANGES, histRange, function(k){ histRange = k; histShow('top'); }));
     var items = (r && r.items) || [];
     if (!items.length) { histBody.appendChild(browseNote(r && r.building ? T('disc.building') : T('hist.top.empty'))); return; }
-    items.forEach(function(it, i){ histBody.appendChild(histTopRow(histKind, it, i)); });
+    items.forEach(function(it, i){ histBody.appendChild(histTopRow(histKind, it, i, histKind !== 'track')); });   /* minutes except for tracks */
   }).catch(function(){ histFail(seq); });
 }
 
