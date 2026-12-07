@@ -34,7 +34,8 @@ fake.listen(0, function(){
   var s = new lb.Sync(file, function(){ return token; });
   s.played({t: 1700000000, ar: 'R.E.M.', ti: 'Begin The Begin', al: 'Lifes Rich Pageant', d: 208});
   t('without a token: nothing queued, nothing sent', function(){
-    assert.deepStrictEqual(s.status(), {configured: false, valid: null, user: null, queue: 0, sendError: null, lastSent: null});
+    assert.deepStrictEqual(s.status(), {configured: false, valid: null, user: null, queue: 0, sendError: null, lastSent: null,
+                                        importing: null, importError: null, lastImport: null});
     assert.strictEqual(posts.length, 0);
   });
   token = GOOD;
