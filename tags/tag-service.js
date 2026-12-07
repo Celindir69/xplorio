@@ -1739,14 +1739,15 @@ function doPlays(query, cb) {
     return albumsEnsure(function(al){
       var fn = al && albumGenreFn();
       if (!fn) return cb(200, {ok: true, building: true, items: []});
-      var items = plays.topGenre(list, fn, plays.rangeStart(query.range, now), limit);
+      var items = plays.topGenre(list, fn, plays.rangeStart(query.range, now), limit, null, true);
       items.forEach(function(it){ if (it.u) it.u = relUri(it.u); if (!it.u) delete it.u; });
       cb(200, {ok: true, items: items});
     });
   }
   if (view === 'top') {
     var kind = ['track', 'album', 'artist'].indexOf(query.kind) >= 0 ? query.kind : 'track';
-    var items = plays.top(list, kind, plays.rangeStart(query.range, now), limit);
+    /* albums and artists by listening time (s), tracks by plays */
+    var items = plays.top(list, kind, plays.rangeStart(query.range, now), limit, null, kind !== 'track');
     if (kind === 'album') items.forEach(function(it){ if (it.u) it.u = relUri(it.u); if (!it.u) delete it.u; });
     return cb(200, {ok: true, items: items});
   }

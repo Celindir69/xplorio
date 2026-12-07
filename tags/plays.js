@@ -341,9 +341,9 @@ function topGenres(part, genreOf, limit, withAlbum, byTime) {
   }).sort(function(a, b){ return (byTime ? b.s - a.s : 0) || b.n - a.n || a.g.localeCompare(b.g); }).slice(0, limit);
 }
 
-/* most played by genre (genreOf as in stats) */
-function topGenre(list, genreOf, from, limit, to) {
-  return topGenres(between(list, from, to), genreOf, limit, true);
+/* most played by genre (genreOf as in stats); byTime: ranked by listening time */
+function topGenre(list, genreOf, from, limit, to, byTime) {
+  return topGenres(between(list, from, to), genreOf, limit, true, byTime);
 }
 
 /* years with plays (local time), newest first */

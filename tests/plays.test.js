@@ -163,6 +163,8 @@ t('review: albums, artists and genres ranked by listening time, tracks by plays'
   assert.deepStrictEqual(y.genres_top.map(function(g){ return [g.g, g.s]; }), [['Klassik', 2520], ['Pop', 720]]);
   assert.strictEqual(y.tracks_top[0].n, 1);
   assert.strictEqual(plays.top(l, 'album', 0, 10)[0].ti, 'Singles', 'elsewhere still by plays');
+  assert.strictEqual(plays.top(l, 'album', 0, 10, null, true)[0].ti, 'Suite', 'most played tab: by listening time');
+  assert.strictEqual(plays.topGenre(l, function(e){ return e.ar === 'Lang' ? 'Klassik' : 'Pop'; }, 0, 10, null, true)[0].g, 'Klassik');
   var st = plays.stats(l, 'all', NOW, tz);
   assert.strictEqual(st.topArtist.ar, 'Lang', 'statistics summary: artist by listening time');
   assert.strictEqual(st.topAlbum.ti, 'Suite');
