@@ -57,13 +57,15 @@ function fromSongs(songs) {
   });
 }
 
-/* file info of an album for the lists: {ext, bits, rate, codec, ch: channels, n: tracks, s: seconds}, quality as in duplicates.quality */
+/* file info of an album for the lists: {ext, bits, rate, codec, ch: channels, mqa: MQA (original
+   rate or true), n: tracks, s: seconds}, quality as in duplicates.quality */
 function fileInfo(songs, n, sec) {
   var q = duplicates.quality(songs), o = {ext: q.ext || '', n: n, s: Math.round(sec)};
   if (q.bits) o.bits = q.bits;
   if (q.rate) o.rate = q.rate;
   if (q.codec) o.codec = q.codec;
   if (q.ch) o.ch = q.ch;
+  if (q.mqa) o.mqa = q.mqa;
   return o;
 }
 

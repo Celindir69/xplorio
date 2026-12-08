@@ -49,12 +49,14 @@ function most(list) {
 }
 function kHz(rate) { var k = rate / 1000; return String(Math.round(k * 10) / 10); }
 
-/* songs of one version -> {format: 'FLAC 24/96', rank, bits, rate, ext, codec, kbps, eff, ch}; ch: channels (2, 6 …) if known; codec only for m4a: 'aac' (MPD
+/* songs of one version -> {format: 'FLAC 24/96', rank, bits, rate, ext, codec, kbps, eff, ch, mqa}; ch: channels (2, 6 …) if known; mqa: MQA
+   release (original rate or true, mqaprobe.js); codec only for m4a: 'aac' (MPD
    reports float samples, "44100:f:2") or 'alac'. Lossy: kbps = average data rate from file size (s.size, set by the tag
    service) and playing time, shown as "MP3 320 kbps"; eff for comparing, AAC counts a little more at the same rate */
 function quality(songs) {
-  var q = quality0(songs), ch = channels(songs);
+  var q = quality0(songs), ch = channels(songs), mqa = mqaOf(songs, q.ext);
   if (ch) q.ch = ch;
+  if (mqa) { q.mqa = mqa; q.format += ' MQA'; }
   if (q.rank >= 2) return q;
   var bytes = 0, secs = 0;
   songs.forEach(function(s){ var t = parseFloat(s.time) || 0; if (s.size > 0 && t > 0) { bytes += s.size; secs += t; } });
@@ -76,6 +78,14 @@ function channels(songs) {
     return /^\d+$/.test(n) && +n > 0 ? n : '';
   }));
   return c ? parseInt(c, 10) : 0;
+}
+/* MQA (s.mqa from mqaprobe.js) if most FLAC songs carry it -> original sample rate, true if unknown, 0 if not MQA */
+function mqaOf(songs, ext) {
+  if (ext !== 'flac') return 0;
+  var flac = songs.filter(function(s){ return /\.flac$/i.test(s.file); }), m = flac.filter(function(s){ return s.mqa; });
+  if (!m.length || m.length * 2 < flac.length) return 0;
+  var orig = most(m.map(function(s){ return s.mqa.orig ? String(s.mqa.orig) : ''; }));
+  return orig ? parseInt(orig, 10) : true;
 }
 function quality0(songs) {
   var ext = most(songs.map(function(s){ var m = /\.([a-z0-9]+)$/i.exec(s.file); return m ? m[1].toLowerCase() : ''; }));
@@ -100,7 +110,7 @@ function better(a, b) {
 }
 
 /* songs: [{file, artist, albumartist, album, disc, format, time}] as from libcheck.mpdWalk; artistKey from libcheck.
-   -> [{name, artist, versions: [{dirs, format, tracks, seconds, keep, drive, name, ext, bits, rate, codec, ch}]}], sorted by artist and
+   -> [{name, artist, versions: [{dirs, format, tracks, seconds, keep, drive, name, ext, bits, rate, codec, ch, mqa}]}], sorted by artist and
    album; name of a version: its own album tag (e.g. with "(Deluxe Edition)") */
 function find(songs, artistKey) {
   var dirs = {}, order = [];
@@ -151,13 +161,13 @@ function find(songs, artistKey) {
     if (versions.length < 2) return;
     versions = versions.map(function(v){
       var q = quality(v.songs);
-      return {dirs: v.dirs.sort(), format: q.format, rank: q.rank, bits: q.bits, rate: q.rate, ext: q.ext, codec: q.codec || '', ch: q.ch || 0, eff: q.eff || 0, kbps: q.kbps || 0, tracks: v.songs.length,
+      return {dirs: v.dirs.sort(), format: q.format, rank: q.rank, bits: q.bits, rate: q.rate, ext: q.ext, codec: q.codec || '', ch: q.ch || 0, mqa: q.mqa || 0, eff: q.eff || 0, kbps: q.kbps || 0, tracks: v.songs.length,
               seconds: v.songs.reduce(function(n, s){ return n + (parseFloat(s.time) || 0); }, 0), drive: driveOf(v.dirs[0]),
               name: v.name, artist: v.artist};
     }).sort(better);
     out.push({name: versions[0].name, artist: versions[0].artist, versions: versions.map(function(v, i){
       return {dirs: v.dirs, format: v.format, tracks: v.tracks, seconds: Math.round(v.seconds), keep: i === 0, drive: v.drive,
-              name: v.name, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, ch: v.ch, kbps: v.kbps};
+              name: v.name, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, ch: v.ch, mqa: v.mqa, kbps: v.kbps};
     })});
   });
   return out.sort(function(a, b){
