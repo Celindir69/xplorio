@@ -345,12 +345,13 @@ function playerYear(uri, album, artist) {
    rows: [{row, uri, album, artist}] */
 function genreDecorate(rows, seq) {
   rows = rows.filter(function(x){ return x.uri && !streamOf(x.uri); });
-  var seen = {};                                         /* album versions: best folder -> {row, place} of the row shown */
+  var seen = {}, jobs = [];                              /* album versions: best folder -> {row, place} of the row shown */
   for (var i = 0; i < rows.length; i += 200) (function(part){
-    albumInfoLookup(part, false, true).then(function(info){
+    jobs.push(albumInfoLookup(part, false, true).then(function(info){
       if (seq !== undefined && seq !== browseSeq) return;
       part.forEach(function(x, k){
         var g = info.genres[k], y = info.years[k], v = info.versions[k], f = info.infos[k];
+        x.year = y || 0;                                 /* for callers that sort by year (artist page) */
         if (!x.row.parentNode) return;
         var ti = x.row.querySelector('.sTitle');
         if (!v && f) {                                   /* one version: file type, tracks, duration and path */
@@ -372,8 +373,9 @@ function genreDecorate(rows, seq) {
         el.addEventListener('click', function(ev){ ev.stopPropagation(); genreFromAnywhere(g); });
         x.row.insertBefore(el, x.row.querySelector('.tagEditMini'));
       });
-    });
+    }));
   })(rows.slice(i, i + 200));
+  return Promise.all(jobs);                              /* resolves once every row has its year, genre and version */
 }
 
 /* open the genre page from the search or from the browser */
