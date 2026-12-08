@@ -8,10 +8,10 @@
   #rightPane { width:100%; display:contents; }
 
 #coverWrap { flex:0 0 auto; margin-bottom:2.5vh;
-  /* on short screens the cover shrinks so the toolbar stays clear: 470px for everything below and
+  /* on short screens the cover shrinks so the toolbar stays clear: 450px for everything below and
      the toolbar, plus the insets for notch and home bar */
-  width:min(calc(76 * var(--vw)), calc(100vh - 470px - var(--sat) - var(--sab))); height:min(calc(76 * var(--vw)), calc(100vh - 470px - var(--sat) - var(--sab)));   /* Safari < 15.4: without dvh */
-  width:min(calc(76 * var(--vw)), calc(100dvh - 470px - var(--sat) - var(--sab))); height:min(calc(76 * var(--vw)), calc(100dvh - 470px - var(--sat) - var(--sab)));
+  width:min(calc(76 * var(--vw)), calc(100vh - 450px - var(--sat) - var(--sab))); height:min(calc(76 * var(--vw)), calc(100vh - 450px - var(--sat) - var(--sab)));   /* Safari < 15.4: without dvh */
+  width:min(calc(76 * var(--vw)), calc(100dvh - 450px - var(--sat) - var(--sab))); height:min(calc(76 * var(--vw)), calc(100dvh - 450px - var(--sat) - var(--sab)));
   max-width:360px; max-height:360px; }
   #cover { width:100%; height:100%; object-fit:contain;
     border-radius:calc(3 * var(--vw)); box-shadow:0 calc(4 * var(--vw)) calc(10 * var(--vw)) rgba(0,0,0,.8); }
@@ -19,6 +19,12 @@
   #coverWrap { display:flex; align-items:center; justify-content:center; }
   html:not(.stage) #coverWrap.arWide #cover { width:100%; height:auto; }
   html:not(.stage) #coverWrap.arTall #cover { width:auto; height:100%; }
+  /* phone portrait: the cover never runs into the toolbar. If the text below needs more room than the
+     450px budget allows (iOS fonts, badges on their own line), the cover shrinks instead of being pushed up */
+  @media (orientation:portrait) {
+    html:not(.stage) #coverWrap { flex-shrink:1; min-height:0; }
+    html:not(.stage) #coverWrap:not(.arWide):not(.arTall) #cover { width:auto; height:100%; max-width:100%; aspect-ratio:1; }
+  }
 #meta { flex:0 0 auto; width:90%; text-align:center;
   padding:0 calc(4 * var(--vw)); margin-bottom:2.2vh; }
 
@@ -117,7 +123,8 @@
     top:calc(var(--sat) + 12px);
     left:max(env(safe-area-inset-left,0px), 12px); right:max(env(safe-area-inset-right,0px), 12px); }
   /* phone portrait: there is room above the cover, the buttons move further out from under the status bar and Dynamic Island */
-  @media (orientation:portrait) and (max-width:600px) { #topBar { top:calc(var(--sat) + 28px); } }
+  @media (orientation:portrait) and (max-width:600px) { #topBar { top:calc(var(--sat) + 28px); }
+    #app { padding-top:calc(var(--sat) + 28px + clamp(34px, calc(9 * var(--vw)), 44px) + 14px); } }   /* toolbar + a clear gap */
   .topBtn { pointer-events:auto; cursor:pointer; display:flex; align-items:center; justify-content:center;
     width:clamp(34px, calc(9 * var(--vw)), 44px); height:clamp(34px, calc(9 * var(--vw)), 44px);
     border-radius:50%; opacity:.55; transition:opacity .2s, background .2s;
@@ -593,6 +600,14 @@
     width:calc(5.5 * var(--vw)); height:calc(5.5 * var(--vw)); max-width:22px; max-height:22px;
     border-radius:50%; background:var(--fg); }
   #vVal { flex:0 0 calc(7 * var(--vw)); text-align:right; font-size:calc(3.2 * var(--vw)); opacity:.6; }
+  /* phone portrait: info, timeline, buttons and volume a little closer together, the room goes to the cover */
+  @media (orientation:portrait) and (max-width:600px) {
+    #coverWrap { margin-bottom:2vh; }
+    #meta { margin-bottom:1.6vh; }
+    #seekWrap { margin-bottom:1.2vh; }
+    #ctrl { margin-bottom:1.8vh; }
+    #volWrap { margin-bottom:1.4vh; }
+  }
 
 
   /* Landscape */
