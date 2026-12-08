@@ -498,7 +498,8 @@ function browseArtist(e, seq) {
       pane.appendChild(row);
       if (!isStream) genreRows.push({row: row, uri: al.uri, album: al.title, artist: al.artist || e.artist, noArtist: true});   /* artist page: no artist line */
     });
-    if (genreRows.length && typeof genreDecorate === 'function') genreDecorate(genreRows, seq);   /* genre before the pen */
+    if (genreRows.length && typeof genreDecorate === 'function')
+      genreDecorate(genreRows, seq).then(function(){ if (seq === browseSeq) sortAlbumRowsByYear(genreRows); });   /* genre before the pen */
 
     function addTitles(list, showAlbum) {
       if (!list.length || seq !== browseSeq) return;
@@ -513,6 +514,20 @@ function browseArtist(e, seq) {
     while (browseBody.firstChild) browseBody.removeChild(browseBody.firstChild);
     browseBody.appendChild(browseNote(T('browse.loadError')));
   });
+}
+
+/* Artist page: own albums by release year, oldest first; without a year at the end, otherwise the order stays.
+   The years only arrive with the album list (genreDecorate), so the rows are moved afterwards. They are
+   neighbours in the list: they go back to the same place, before whatever follows them (e.g. "Tracks"). */
+function sortAlbumRowsByYear(rows) {
+  var live = rows.filter(function(x){ return x.row.parentNode; });
+  if (live.length < 2) return;
+  var parent = live[0].row.parentNode, after = live[live.length - 1].row.nextSibling;
+  var sorted = live.map(function(x, i){ return {x: x, i: i}; }).sort(function(a, b){
+    var ya = a.x.year || 99999, yb = b.x.year || 99999;
+    return ya - yb || a.i - b.i;
+  });
+  sorted.forEach(function(s){ parent.insertBefore(s.x.row, after); });
 }
 
 /* ---------- An album's tracks ---------- */
