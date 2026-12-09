@@ -273,4 +273,27 @@ t('MPD already on the next track, this device still 20 s in the one before: it f
   assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/1.flac');
 });
 
+t('track over before the player, AutoDJ adds the next only later: no loop of the first track', function(){
+  var r = load('orig'), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0, duration: 327});
+  return tick().then(tick).then(function(){
+    c.tripQueue = ['USB/A/1.flac']; c.tripQueueItems = [{uri: 'USB/A/1.flac', duration: 327}];   /* known: only this one */
+    var a = r.log.audios[0];
+    a.currentTime = 327; a.paused = true; a.ended = true;
+    var plays = 0, play = a.play; a.play = function(){ plays++; return play(); };
+    var src = a.src;                                           /* a new source is no longer ended, as in a browser */
+    Object.defineProperty(a, 'src', {get: function(){ return src; }, set: function(v){ src = v; a.ended = false; a.currentTime = 0; }});
+    a.fire('ended');
+    /* the player's state, still a second in track 1: before, this started track 1 again and set the player to 0 */
+    c.tripSeekAt = 0;
+    c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 326000, duration: 327});
+    assert.strictEqual(plays, 0);
+    assert.deepStrictEqual(r.log.seek, []);
+    return tick().then(tick).then(function(){                   /* the queue anew has the next one: on with it */
+      assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/2.flac');
+      assert.strictEqual(plays, 1);
+    });
+  });
+});
+
 Promise.all(pending).then(function(){ console.log(n + ' tests'); }, function(e){ console.error(e); process.exit(1); });
