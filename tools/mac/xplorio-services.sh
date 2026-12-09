@@ -39,10 +39,22 @@ stopAll() {
   for n in web tags; do
     if [ -f "$RUN/$n.pid" ]; then
       p=$(cat "$RUN/$n.pid")
-      kill "$p" 2>/dev/null
+      case "$(ps -p "$p" -o command= 2>/dev/null)" in   # only if it is still ours (a stale PID may be another program now)
+        *tags/tag-service.js*|*server/xplorio-server.js*) kill "$p" 2>/dev/null ;;
+      esac
       rm -f "$RUN/$n.pid"
     fi
   done
+  # a tag service or web server whose PID file was lost or is stale (e.g. after a restart of its own) kept running:
+  # Xplorio then found the port taken at the next start and kept the old one, an update never reached it.
+  # So whatever of ours still listens on the two ports goes too (only our node scripts, nothing else on the port)
+  for p in $(lsof -t -nP -iTCP:"$TAGS_PORT" -sTCP:LISTEN 2>/dev/null) $(lsof -t -nP -iTCP:"$WEB_PORT" -sTCP:LISTEN 2>/dev/null); do
+    case "$(ps -p "$p" -o command= 2>/dev/null)" in
+      *tags/tag-service.js*|*server/xplorio-server.js*) kill "$p" 2>/dev/null ;;
+    esac
+  done
+  n=0
+  while { up "$TAGS_PORT" || up "$WEB_PORT"; } && [ $n -lt 10 ]; do sleep 0.5; n=$((n + 1)); done
   pkill -f "xplorio/rotel/rotel-bridge.js" 2>/dev/null   # run by the tag service (Rotel amplifier; also one from an older place)
   pkill -INT -f "$APP/essentia/analyse.py" 2>/dev/null   # audio analysis (like Ctrl-C: what is done stays, the next run continues)
   pkill -INT -f "rsgain easy -S" 2>/dev/null   # ReplayGain tags (settings page): files already written keep their tags
