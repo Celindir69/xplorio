@@ -128,9 +128,7 @@ function loadQueue() {
     if (queueData.length) {
       var hint = document.createElement('div');
       hint.className = 'qHint';
-      hint.textContent = finePointer
-        ? T('queue.hintMouse')
-        : T('queue.hintTouch');
+      hint.textContent = finePointer ? T('queue.hintMouse') : T(listCompact() ? 'queue.hintPhone' : 'queue.hintTouch');
       queueList.insertBefore(hint, queueList.firstChild);   /* at the top, as in the other lists; otherwise never visible in long lists */
     }
     if (!queueData.length) {                           /* empty: a hint and a way to search instead of a blank area */

@@ -1817,10 +1817,18 @@ html.vinylNow #seekWrap { visibility:hidden; }
 .listSwipeRow { position:relative; overflow:hidden; --sw:0px; }
 .listSwipeRow > * { transform:translateX(var(--sw)); transition:transform .2s ease; }
 .listSwipeRow.listSwiping > * { transition:none; }
-.listSwipeRow > .listSwipeDel { position:absolute; top:0; bottom:0; right:0; width:calc(20 * var(--vw)); max-width:80px;
-  background:#e53935; display:flex; align-items:center; justify-content:center; cursor:pointer;
-  transform:translateX(calc(100% + var(--sw))); }
+.listSwipeRow > .listSwipeTray { position:absolute; top:0; bottom:0; right:0; display:flex; transform:translateX(calc(100% + var(--sw))); }
+.listSwipeDel { width:calc(20 * var(--vw)); max-width:80px; background:#e53935; display:flex; align-items:center; justify-content:center; cursor:pointer; }
 .listSwipeDel svg { width:calc(6 * var(--vw)); height:calc(6 * var(--vw)); max-width:26px; max-height:26px; fill:#fff; display:block; }
+.listTrayBtn { width:calc(16 * var(--vw)); max-width:70px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  background:rgba(var(--fg-rgb),.14); }
+.listTrayBtn + .listTrayBtn { border-left:1px solid rgba(var(--fg-rgb),.12); }
+.listTrayBtn svg { width:calc(5.5 * var(--vw)); height:calc(5.5 * var(--vw)); max-width:24px; max-height:24px; fill:var(--fg); display:block; }
+.listTrayBtn.on svg { fill:var(--accent, var(--fg)); }
+/* phones: thumb (unless set), pen and ✕ only in the swipe area, the title gets the room */
+@media (hover:none) and (pointer:coarse) and (max-width:600px) {
+  .listSwipeRow > .listDel, .listSwipeRow > .tagEditMini, .listSwipeRow > .rateThumb:not(.on) { display:none; }
+}
 /* Undo in the message at the bottom */
 #toast.act { pointer-events:auto; display:flex; align-items:center; gap:.9em; width:max-content; max-width:86vw; box-sizing:border-box; }
 .toastText { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
