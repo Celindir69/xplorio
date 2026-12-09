@@ -1147,7 +1147,8 @@ den nächsten in der Warteschlange schon vorab. Ein Funkloch von ein, zwei Minut
   dabei still weiter (nur der Stream-Ausgang ist an); das Gerät folgt dessen Titel, Pause und Zeit. Startet das Gerät
   einen Titel später (Laden, Funkloch), stellt es MPDs Zeit auf seine eigene, damit Anzeige und Liedtext passen. Ist
   ein Titel zu Ende, spielt es den nächsten aus dem Speicher und meldet das an Xplorio.
-- Sperrbildschirm: Titel, Interpret, Cover sowie Abspielen, Pause, Weiter und Zurück.
+- Sperrbildschirm: Titel, Interpret, Cover, die echte Länge und Zeit des Titels sowie Abspielen, Pause, Weiter,
+  Zurück und Spulen. Weiter, Zurück und Spulen gelten für Gerät und Xplorio zugleich.
 - Titel von Streaming-Diensten und Webradio sind keine Dateien; für sie bleibt es beim Live-Strom.
 - Formate, die der Browser nicht selbst spielt (DSD, Ogg, APE, WavPack), rechnet Xplorio auch bei „Original“ in MP3
   320 kbit/s um. Höchstens drei Umrechnungen laufen gleichzeitig.

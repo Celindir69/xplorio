@@ -86,8 +86,15 @@ pending.push(new Promise(function(done){
 
 /* ---------- web/js/trip.js in a browser stand-in ---------- */
 var SRC = fs.readFileSync(path.join(__dirname, '..', 'web', 'js', 'trip.js'), 'utf8');
-function load(q) {
-  var log = {cmd: [], seek: [], fetch: [], audios: [], wake: null};
+function load(q, withSession) {
+  var log = {cmd: [], seek: [], fetch: [], audios: [], wake: null, meta: [], posState: [], handlers: {}};
+  var nav = {};
+  if (withSession) nav.mediaSession = {
+    playbackState: 'none', metadata: null,
+    setActionHandler: function(a, f){ log.handlers[a] = f; },
+    setPositionState: function(p){ log.posState.push(p || null); }
+  };
+  function MediaMetadata(m) { log.meta.push(m); this.title = m.title; }
   function Audio() {
     var a = this, ls = {};
     a.paused = true; a.currentTime = 0; a.duration = NaN; a.readyState = 4; a.src = '';
@@ -104,7 +111,7 @@ function load(q) {
   var ctx = {
     TAGS: 'http://p:3002', remoteMode: 'remote', remoteListen: true, remoteHold: 0, remoteWant: false, curUri: '',
     localStorage: {getItem: function(){ return q; }, setItem: function(){}, removeItem: function(){}},
-    Audio: Audio, navigator: {}, console: console, Promise: Promise, Math: Math, Date: Date, isFinite: isFinite,
+    Audio: Audio, navigator: nav, MediaMetadata: withSession ? MediaMetadata : undefined, console: console, Promise: Promise, Math: Math, Date: Date, isFinite: isFinite,
     URL: {createObjectURL: function(b){ return 'blob:' + b; }, revokeObjectURL: function(){}},
     fetch: function(u){ log.fetch.push(u); return Promise.resolve({ok: true, blob: function(){ return Promise.resolve(u.replace(/.*uri=/, '')); }}); },
     player: {cmd: function(c){ log.cmd.push(c); }, seek: function(s){ log.seek.push(s); }, playAt: function(i, s){ log.cmd.push('playAt ' + i + ' ' + s); },
@@ -201,11 +208,69 @@ t('trip: a seek still waiting for the track before is dropped; a track cut short
   a0.currentTime = 0; a0.fire('loadedmetadata');
   assert.strictEqual(a0.currentTime, 0);
   /* stream ended after 60 s of a 300 s track (no copy in memory yet): not the next track */
-  c.tripQueueItems = [{duration: 300}, {duration: 300}];
+  c.tripQueueItems = [{uri: 'USB/A/1.flac', duration: 300}, {uri: 'USB/A/2.flac', duration: 300}];
   c.tripCur.blob = null; c.tripCur.pos = 0; a0.currentTime = 60;
   var before = c.tripCur;
   a0.fire('ended');
   assert.strictEqual(c.tripCur, before);
+});
+
+t('lock screen: title of the track this device plays, real length and time (a converted stream starts later)', function(){
+  var r = load('192', true), c = r.ctx;
+  c.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 60000, title: 'Eins', artist: 'X', album: 'Y', duration: 300});
+  var a = r.log.audios[0];
+  assert.strictEqual(r.log.meta[0].title, 'Eins');                /* at once, from the player's state */
+  a.duration = 53688; a.currentTime = 20; a.fire('playing');     /* Safari's guess for the stream from second 60 */
+  var p = r.log.posState[r.log.posState.length - 1];
+  assert.deepStrictEqual([p.duration, p.position], [300, 80]);
+  assert.strictEqual(c.navigator.mediaSession.playbackState, 'playing');
+  /* the same state again: no new metadata (picture flickered) */
+  c.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 80000, title: 'Eins', artist: 'X', album: 'Y', duration: 300});
+  assert.strictEqual(r.log.meta.length, 1);
+  /* previous/next instead of -10/+10 s, which moved only this device */
+  assert.strictEqual(r.log.handlers.seekforward, null);
+  assert.strictEqual(r.log.handlers.seekbackward, null);
+  assert.strictEqual(typeof r.log.handlers.nexttrack, 'function');
+  /* a time chosen on the lock screen: the player goes there too */
+  c.tripSeekAt = 0;
+  r.log.handlers.seekto({seekTime: 200});
+  assert.strictEqual(r.log.seek[r.log.seek.length - 1], 200);
+  assert.strictEqual(a.src, 'http://p:3002/track?uri=USB%2FA%2F1.flac&q=192&t=200');   /* converted from there */
+});
+
+t('lock screen next: player and this device to the same queue position, not each "next" from its own track', function(){
+  var r = load('orig', true), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0});
+  return tick().then(tick).then(function(){
+    r.log.handlers.nexttrack();
+    assert.deepStrictEqual(r.log.cmd, ['playAt 1 0']);
+    assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/2.flac');
+  });
+});
+
+t('end of a track with an older queue (another album started meanwhile): the queue anew first, not a track of the old one', function(){
+  var r = load('orig'), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0});
+  return tick().then(tick).then(function(){
+    c.tripQueue = ['USB/B/old.flac', 'USB/B/old2.flac'];         /* known queue: the one before */
+    c.tripQueueItems = [];
+    var a = r.log.audios[0];
+    a.fire('ended');
+    assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/1.flac');   /* nothing from the old queue */
+    return tick().then(tick).then(function(){
+      assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/2.flac');
+    });
+  });
+});
+
+t('MPD already on the next track, this device still 20 s in the one before: it finishes, though Safari guesses hours', function(){
+  var r = load('192'), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0, duration: 300});
+  var a = r.log.audios[0];
+  a.duration = 53688; a.currentTime = 280;
+  c.tripSeekAt = 0;
+  assert.strictEqual(c.tripSync({uri: 'USB/A/2.flac', status: 'play', position: 1, seek: 3000, duration: 200}), true);
+  assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/1.flac');
 });
 
 Promise.all(pending).then(function(){ console.log(n + ' tests'); }, function(e){ console.error(e); process.exit(1); });

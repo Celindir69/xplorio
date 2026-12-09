@@ -43,7 +43,25 @@ function tripUrl(u, t) {
   return TAGS + '/track?uri=' + encodeURIComponent(tripKey(u)) + '&q=' + encodeURIComponent(q) + (t > 0 && !tripDirect(u) ? '&t=' + Math.floor(t) : '');
 }
 function tripPos() { return tripCur ? tripCur.base + (tripAudio ? tripAudio.currentTime || 0 : 0) : 0; }
-function tripLeft() { var d = tripAudio && tripAudio.duration; return tripCur && isFinite(d) && d > 0 ? d - tripAudio.currentTime : Infinity; }
+/* what is known of the track rec plays: the player's state for it, else its queue entry (matched by the file, a
+   position alone may belong to an older queue) */
+function tripInfo(rec) {
+  if (!rec) return {};
+  if (rec.info) return rec.info;
+  var k = tripKey(rec.uri), it = tripQueueItems[rec.pos];
+  if (it && tripKey(it.uri) === k) return it;
+  for (var i = 0; i < tripQueueItems.length; i++) if (tripKey((tripQueueItems[i] || {}).uri) === k) return tripQueueItems[i];
+  return {};
+}
+/* the track's real length: a converted stream (MP3 by ffmpeg) has no length, Safari guesses one (hours) */
+function tripDur() { return Number(tripInfo(tripCur).duration) || 0; }
+function tripLeft() {
+  if (!tripCur) return Infinity;
+  var real = tripDur();
+  if (real > 0) return real - tripPos();
+  var d = tripAudio && tripAudio.duration;
+  return isFinite(d) && d > 0 ? d - tripAudio.currentTime : Infinity;
+}
 function tripMpdNow() { return tripMpd ? tripMpd.seek + (tripMpd.status === 'play' ? (Date.now() - tripMpd.at) / 1000 : 0) : 0; }
 
 function tripEl() {
@@ -53,6 +71,7 @@ function tripEl() {
   tripAudio.addEventListener('ended', tripEnded);
   tripAudio.addEventListener('error', function(){ if (tripCur && tripAudio.src) tripRescue(); });
   tripAudio.addEventListener('playing', tripPlaying);
+  ['pause', 'seeked', 'durationchange', 'loadedmetadata'].forEach(function(e){ tripAudio.addEventListener(e, tripPosState); });
   tripAudio.addEventListener('pause', function(){                 /* paused on the lock screen or by a call: the player pauses too */
     if (Date.now() < tripSelf || !tripCur || tripAudio.ended || !tripMpd || tripMpd.status !== 'play') return;
     remoteHold = Date.now() + 4000;
@@ -110,7 +129,9 @@ function tripLoad(uri, pos, at) {
   else rec = {uri: uri, pos: pos, blob: null, base: 0};
   if (old && old !== rec) tripRevoke(old);
   rec.pos = pos;
+  rec.info = tripMpd && tripMpd.info && tripKey(tripMpd.uri) === tripKey(uri) ? tripMpd.info : null;
   tripCur = rec;
+  tripMeta();                                                    /* lock screen at once, not only once the queue is in */
   tripRetryN = 0; tripProg = {t: -1, at: Date.now()};
   var seekable = !!rec.blob || tripDirect(uri);
   rec.base = seekable ? 0 : Math.max(0, at || 0);
@@ -118,7 +139,9 @@ function tripLoad(uri, pos, at) {
   tripSeekWhenReady(seekable && at > 0 ? at : -1, rec);
   tripPlay();
   if (!rec.blob && !rec.loading) tripFetch(rec);                 /* the current one into memory too: plays on in a dead spot */
-  tripQueueLoad(false).then(function(){
+  /* the queue as known may be older than the track (another album started): then fetch it anew */
+  var stale = pos >= 0 && tripKey(tripQueue[pos]) !== tripKey(uri);
+  tripQueueLoad(stale).then(function(){
     if (tripCur !== rec) return;
     if (rec.pos < 0 && tripMpd && tripKey(tripMpd.uri) === tripKey(uri)) rec.pos = tripMpd.pos;
     tripMeta();
@@ -157,6 +180,7 @@ function tripPause() { if (tripAudio && !tripAudio.paused) tripQuiet(function(){
 /* sound again: if this device started late, the player's time follows it (the display and synced lyrics stay right) */
 function tripPlaying() {
   tripRetryN = 0; tripProg = {t: tripAudio.currentTime, at: Date.now()};
+  tripPosState();
   if (!tripCur || !tripMpd) return;
   var here = tripPos();
   if (tripKey(tripMpd.uri) === tripKey(tripCur.uri)) {
@@ -174,11 +198,19 @@ function tripMpdTo(pos, s) {
 }
 
 /* track over: straight on with the next one (fetched ahead), the player follows */
-function tripEnded() {
+function tripQueueOk() { return !!tripCur && tripCur.pos >= 0 && tripKey(tripQueue[tripCur.pos]) === tripKey(tripCur.uri); }
+function tripEnded(again) {
   if (!tripCur) return;
-  var i = tripCur.pos + 1, u = tripQueue[i];
-  var dur = Number((tripQueueItems[tripCur.pos] || {}).duration) || 0;
+  var dur = tripDur();
   if (!tripCur.blob && dur > 30 && tripPos() < dur - 10) return tripRescue();   /* the connection ended the track early */
+  /* the queue as known is older (another album, AutoDJ added one): fetch it first, a position of the old one
+     started a wrong track here, which then played on beside the player */
+  if (again !== true && tripCur.pos >= 0 && (!tripQueueOk() || !tripQueue[tripCur.pos + 1])) {
+    var rec = tripCur;
+    return tripQueueLoad(true).then(function(){ if (tripCur === rec) tripEnded(true); });
+  }
+  if (!tripQueueOk() && tripCur.pos >= 0) return;               /* still unclear: the player's next state decides */
+  var i = tripCur.pos + 1, u = tripQueue[i];
   if (tripCur.pos < 0 || !u) return;                             /* end of the queue: the player stops too */
   if (!tripFile(u)) { tripStop(); return; }                      /* streaming track: the live stream takes over (next state) */
   tripLoad(u, i, 0);
@@ -212,6 +244,7 @@ setInterval(function(){
   if (!tripCur || !tripAudio || tripAudio.paused || !tripOn()) return;
   var now = Date.now(), t = tripAudio.currentTime;
   if (now - tripPingAt > TRIP_PING_MS) { tripPingAt = now; fetch(TAGS + '/remote?trip=1').catch(function(){}); }
+  if (now - tripPosAt > 10000) tripPosState();
   if (t !== tripProg.t) { tripProg = {t: t, at: now}; return; }
   if (now - tripProg.at > TRIP_STALL_MS) { tripProg.at = now; tripRescue(); }
 }, 1000);
@@ -221,12 +254,14 @@ function tripSync(st) {
   tripLastUri = st.uri || '';
   if (!tripOn() || !tripFile(st.uri)) { tripStop(); return false; }
   var fresh = {uri: st.uri, pos: typeof st.position === 'number' ? st.position : -1, seek: (Number(st.seek) || 0) / 1000,
-               status: st.status, at: Date.now()};
+               status: st.status, at: Date.now(),
+               info: {uri: st.uri, title: st.title, artist: st.artist, album: st.album, albumart: st.albumart, duration: st.duration}};
   var moved = !tripMpd || tripKey(tripMpd.uri) !== tripKey(fresh.uri);
   tripMpd = fresh;
   if (st.status !== 'play' || Date.now() < remoteHold) { tripPause(); return true; }
   if (tripCur && tripKey(tripCur.uri) === tripKey(st.uri)) {
     if (tripCur.pos < 0) tripCur.pos = fresh.pos;
+    if (tripCur.info !== fresh.info) { tripCur.info = fresh.info; tripMeta(); }
     if (tripAudio.paused) { tripRetryN = 0; tripPlay(); }
     else if (Date.now() - tripSeekAt > 3000 && !moved && Math.abs(fresh.seek - tripPos()) > TRIP_DRIFT_S + 2) {
       /* just woken: the player follows this device; else someone moved the time (slider, other device): follow it.
@@ -259,28 +294,67 @@ function tripStop() {
 }
 
 /* lock screen: title, artist, cover; buttons go to the player (and at once to the track here) */
+var tripMetaKey = '', tripPosAt = 0;
 function tripMeta() {
   if (!tripCur || !('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
-  var it = tripQueueItems[tripCur.pos] || {};
-  try {
-    navigator.mediaSession.metadata = new MediaMetadata({title: it.title || it.name || '', artist: it.artist || '', album: it.album || '',
-      artwork: it.albumart ? [{src: artUrl(it.albumart)}] : []});
-  } catch (e) { /* older browser */ }
+  var it = tripInfo(tripCur);
+  var m = {title: it.title || it.name || '', artist: it.artist || '', album: it.album || '', art: it.albumart || ''};
+  var key = tripKey(tripCur.uri) + '|' + m.title + '|' + m.artist + '|' + m.album + '|' + m.art;
+  if (key !== tripMetaKey) {                                     /* the same again: no new picture (it flickered) */
+    tripMetaKey = key;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({title: m.title, artist: m.artist, album: m.album,
+        artwork: m.art ? [{src: artUrl(m.art)}] : []});
+    } catch (e) { /* older browser */ }
+  }
+  tripPosState();
 }
-function tripSkip(d) {
-  if (!tripCur || tripCur.pos < 0) return player.cmd(d > 0 ? 'next' : 'prev');
-  var i = tripCur.pos + d, u = tripQueue[i];
+/* time on the lock screen: the track's real length and the time within it (a converted stream starts at base, and
+   its own length is Safari's guess; without this the lock screen showed e.g. 4:51 / -14:49:57) */
+function tripPosState() {
+  if (!tripCur || !tripAudio || typeof navigator === 'undefined' || !navigator.mediaSession) return;
+  var ms = navigator.mediaSession;
+  tripPosAt = Date.now();
+  try { ms.playbackState = tripAudio.paused ? 'paused' : 'playing'; } catch (e) { /* older browser */ }
+  if (typeof ms.setPositionState !== 'function') return;
+  var dur = tripDur();
+  try {
+    if (dur > 0) ms.setPositionState({duration: dur, playbackRate: 1, position: Math.max(0, Math.min(tripPos(), dur))});
+    else ms.setPositionState();                                  /* unknown: none rather than a wrong one */
+  } catch (e) { /* not supported */ }
+}
+/* a time chosen on the lock screen: here and on the player (before, only this device moved and the two parted) */
+function tripSeekBoth(s) {
+  if (!tripCur) return;
+  var dur = tripDur();
+  s = Math.max(0, dur > 0 ? Math.min(s, dur - 1) : s);
   tripSeekAt = Date.now();
-  player.cmd(d > 0 ? 'next' : 'prev');
-  if (u && tripFile(u)) tripLoad(u, i, 0);
+  tripSeekHere(s);
+  if (tripMpd && tripKey(tripMpd.uri) === tripKey(tripCur.uri)) tripMpdSeek(s);
+  tripPosState();
+}
+/* previous/next on the lock screen: both go to the same queue position (with "next" the player went on from its own
+   track, this device from its own; when the two stood apart they stayed apart) */
+function tripSkip(d) {
+  if (!tripCur || tripCur.pos < 0 || !tripQueueOk()) { tripSeekAt = Date.now(); return player.cmd(d > 0 ? 'next' : 'prev'); }
+  var i = tripCur.pos + d, u = tripQueue[i];
+  if (i < 0 || !u) return player.cmd(d > 0 ? 'next' : 'prev');
+  tripSeekAt = Date.now();
+  if (!tripFile(u)) { player.playAt(i, 0); return; }            /* streaming track: the live stream takes over */
+  tripMpd = {uri: u, pos: i, seek: 0, status: 'play', at: Date.now(), info: null};
+  player.playAt(i, 0);
+  tripLoad(u, i, 0);
 }
 (function(){
   if (!('mediaSession' in navigator)) return;
-  var on = function(a, fn){ try { navigator.mediaSession.setActionHandler(a, function(){ if (tripCur && tripOn()) fn(); }); } catch (e) { /* not supported */ } };
+  var on = function(a, fn){ try { navigator.mediaSession.setActionHandler(a, function(d){ if (tripCur && tripOn()) fn(d); }); } catch (e) { /* not supported */ } };
   on('play', function(){ remoteHold = 0; if (typeof cmd === 'function') cmd('play'); tripPlay(); });
   on('pause', function(){ remoteHold = Date.now() + 4000; tripPause(); if (typeof cmd === 'function') cmd('pause'); });
   on('nexttrack', function(){ tripSkip(1); });
   on('previoustrack', function(){ tripSkip(-1); });
+  on('seekto', function(d){ if (d && isFinite(d.seekTime)) tripSeekBoth(d.seekTime); });
+  /* none: iOS then shows previous/next instead of -10/+10 s, which moved only this device's sound, not the player */
+  ['seekbackward', 'seekforward'].forEach(function(a){ try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* not supported */ } });
 })();
 
 /* Play: start the sound here within the tap, iOS allows it only then */
