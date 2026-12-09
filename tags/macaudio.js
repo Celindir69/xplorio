@@ -456,30 +456,83 @@ MacAudio.prototype.change = function(fn, cb) {
   });
 };
 
-/* a device that was gone (USB DAC switched off) is back: MPD would go on "playing" into nothing. MPD looks the device up
-   only when an output is enabled, so the playing output is disabled and enabled again (what switching away and back does).
-   Called every few seconds (tag-service.js); only with the Core Audio helper. cb(err, [names reopened]) */
+/* the device output last chosen to play on (its device line), kept in opts.prefFile (in memory without it).
+   Set when a device output is chosen (select) or seen playing while its device is there; cleared when the system output
+   (or a Bluetooth device through it) is chosen on purpose. watch() goes back to it when it turns up again */
+MacAudio.prototype.pref = function() {
+  if (this.prefDev === undefined) {
+    this.prefDev = '';
+    if (this.o.prefFile) { try { this.prefDev = String(JSON.parse(fs.readFileSync(this.o.prefFile, 'utf8')).device || ''); } catch (e) { /* none yet */ } }
+  }
+  return this.prefDev;
+};
+MacAudio.prototype.setPref = function(dev) {
+  dev = dev || '';
+  if (dev === this.pref()) return;
+  this.prefDev = dev;
+  if (!this.o.prefFile) return;
+  try { fs.writeFileSync(this.o.prefFile + '.neu', JSON.stringify({device: dev}) + '\n'); fs.renameSync(this.o.prefFile + '.neu', this.o.prefFile); }
+  catch (e) { /* kept in memory */ }
+};
+
+/* Called every few seconds (tag-service.js); only with the Core Audio helper. cb(err, [names reopened])
+   - a device that was gone (USB DAC or amplifier switched off) is back: MPD would go on "playing" into nothing. MPD looks
+     the device up only when an output is enabled, so the playing output is disabled and enabled again (what switching
+     away and back does).
+   - the device chosen last (pref) is there, but the system output plays instead of it (switched while the device was
+     gone, e.g. an update or restart with the amplifier off): back to the chosen device. If a device scan meanwhile dropped
+     its output from mpd.conf, the devices are scanned again first (once each time the device turns up) */
 MacAudio.prototype.watch = function(cb) {
   var self = this;
   cb = cb || function(){};
   if (this.busy || !this.o.listDevices) return cb(null, []);
-  var conf = blocks(this.conf()).filter(function(b){ return SOUND_TYPES.test(b.type) && b.device; });
-  if (!conf.length) return cb(null, []);
+  var conf = blocks(this.conf()).filter(function(b){ return SOUND_TYPES.test(b.type); });
+  var devConf = conf.filter(function(b){ return b.device; });
+  if (!devConf.length && !this.pref()) return cb(null, []);
   this.o.listDevices(function(e, json){
     if (e) return cb(e);
     var key = self.o.type === 'wasapi' ? winKey : function(x){ return x; };   /* Windows: names from reg.exe (parseWinReg) */
-    var here = parseDevices(json).map(function(d){ return key(devOf(d)); }), seen = self.seen || {}, back = [];
+    var devs = parseDevices(json), here = devs.map(function(d){ return key(devOf(d)); }), seen = self.seen || {}, back = [];
+    var pref = self.pref(), prefHere = !!pref && here.indexOf(key(pref)) >= 0;
     self.seen = {};
-    conf.forEach(function(b){
+    devConf.forEach(function(b){
       var now = here.indexOf(key(b.device)) >= 0;
       self.seen[b.device] = now;
       if (now && seen[b.device] === false) back.push(b.name);
     });
-    if (!back.length) return cb(null, []);
+    if (pref && !prefHere) self.rescanned = false;                 /* gone again: one more scan when it is back */
     self.o.mpd(['outputs'], function(err, lists){
       if (err) return cb(err);
+      var outs = parseOutputs(lists[0]).map(function(o){
+        var b = conf.filter(function(x){ return x.name === o.name; })[0];
+        return b ? {id: o.id, name: o.name, enabled: o.enabled, device: b.device || '', system: !b.device} : null;
+      }).filter(Boolean);
+      /* learn the device playing now (also for setups from before pref existed) */
+      var playing = outs.filter(function(o){ return o.enabled && o.device && here.indexOf(key(o.device)) >= 0; })[0];
+      if (playing) self.setPref(playing.device);
+      pref = self.pref(); prefHere = !!pref && here.indexOf(key(pref)) >= 0;
+      var sys = outs.filter(function(o){ return o.system; })[0];
+      var mine = outs.filter(function(o){ return o.device && key(o.device) === key(pref); })[0];
+      var dev = prefHere && devs.filter(function(d){ return key(devOf(d)) === key(pref); })[0];
+      if (prefHere && sys && sys.enabled && !(dev && viaSystem(dev))) {
+        if (mine && !mine.enabled) {
+          return self.select(mine.id, function(e2){ cb(e2, e2 ? [] : [mine.name.trim()]); });
+        }
+        if (!mine && !self.rescanned) {                             /* its output is gone from mpd.conf: scan, then choose it */
+          self.rescanned = true;
+          return self.scan({}, function(e2){
+            if (e2) return cb(e2);
+            self.status(function(e3, st){
+              if (e3) return cb(e3);
+              var o = st.outputs.filter(function(x){ return x.device && key(x.device) === key(pref); })[0];
+              if (!o) return cb(null, []);
+              self.select(o.id, function(e4){ cb(e4, e4 ? [] : [o.name]); });
+            });
+          });
+        }
+      }
       var cmds = [];
-      parseOutputs(lists[0]).forEach(function(o){
+      outs.forEach(function(o){
         if (o.enabled && back.indexOf(o.name) >= 0) cmds.push('disableoutput ' + o.id, 'enableoutput ' + o.id);
       });
       if (!cmds.length) return cb(null, []);
@@ -489,8 +542,9 @@ MacAudio.prototype.watch = function(cb) {
 };
 
 /* play on this output only */
-MacAudio.prototype.select = function(id, cb) {
+MacAudio.prototype.select = function(id, cb, opts) {
   var self = this;
+  opts = opts || {};
   this.status(function(err, st){
     if (err) return cb(err);
     var o = st.outputs.filter(function(x){ return x.id === id; })[0];
@@ -499,12 +553,16 @@ MacAudio.prototype.select = function(id, cb) {
       var sys = st.outputs.filter(function(x){ return x.system; })[0];
       return self.o.setDefault(String(id).slice(4), function(e){
         if (e) return cb(new Error('output'));
-        self.select(sys.id, cb);
+        self.setPref('');                                 /* chosen on purpose: the system output */
+        self.select(sys.id, cb, {keepPref: true});
       });
     }
     var cmds = ['enableoutput ' + id];
     st.outputs.forEach(function(x){ if (x.id !== id && x.enabled && !x.via) cmds.push('disableoutput ' + x.id); });
-    self.o.mpd(cmds, function(e){ cb(e); });
+    self.o.mpd(cmds, function(e){
+      if (!e && !opts.keepPref) self.setPref(o.system ? '' : o.device);   /* chosen: watch() comes back to it */
+      cb(e);
+    });
   });
 };
 
@@ -540,7 +598,7 @@ MacAudio.prototype.scan = function(opts, cb) {
           var target = st2.outputs.filter(function(o){ return was && o.name === was.name; })[0] || st2.outputs.filter(function(o){ return o.system; })[0];
           if (!target) return done(null, {devices: devices.length});
           self.busy = false;
-          self.select(target.id, function(e4){ cb(e4, {devices: devices.length}); });
+          self.select(target.id, function(e4){ cb(e4, {devices: devices.length}); }, {keepPref: true});   /* a restore, not a choice */
         });
       });
     });

@@ -281,6 +281,98 @@ ta('USB DAC off and on again: the playing output is opened again once; others an
   });
 });
 
+/* a fake MPD with enabled flags that select() and watch() change */
+function flagMpd(outs, sent) {
+  return function(cmds, cb){
+    if (cmds[0] === 'outputs') return cb(null, [[].concat.apply([], outs.map(function(o, i){
+      return ['outputid: ' + i, 'outputname: ' + o.name, 'plugin: osx', 'outputenabled: ' + (o.on ? 1 : 0)];
+    }))]);
+    sent.push(cmds);
+    cmds.forEach(function(c){ var m = /^(enable|disable)output (\d+)$/.exec(c); if (m) outs[+m[2]].on = m[1] === 'enable'; });
+    cb(null, [[]]);
+  };
+}
+var ROTEL_CONF = 'audio_output {\n  type "osx"\n  name "Systemausgabe"\n}\n' +
+                 'audio_output {\n  type "osx"\n  name "ROTEL"\n  device "ROTEL USB Audio 2.0"\n}\n';
+
+ta('chosen device back after the system output took over while it was gone: plays on it again; kept in prefFile', function(done){
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ma-p-')), conf = path.join(dir, 'mpd.conf'), pref = path.join(dir, 'audio-output.json');
+  fs.writeFileSync(conf, ROTEL_CONF);
+  var outs = [{name: 'Systemausgabe', on: false}, {name: 'ROTEL', on: true}], sent = [], present = ['ROTEL USB Audio 2.0', 'Lautsprecher'];
+  function opts() { return {confFile: conf, prefFile: pref, mpd: flagMpd(outs, sent),
+    listDevices: function(cb){ cb(null, JSON.stringify({devices: present.map(function(nm){ return {name: nm, transport: 'usb', outputs: 2}; })})); }}; }
+  var a = new ma.MacAudio(opts());
+  a.watch(function(){
+    assert.strictEqual(JSON.parse(fs.readFileSync(pref, 'utf8')).device, 'ROTEL USB Audio 2.0');   /* learned from what plays */
+    /* update with the amplifier off: a new tag service, the system output plays (however it got there) */
+    present = ['Lautsprecher']; outs[0].on = true; outs[1].on = false;
+    var b = new ma.MacAudio(opts());
+    b.watch(function(e, back){
+      assert.deepStrictEqual(back, []);
+      assert.ok(outs[0].on && !outs[1].on);                       /* gone: nothing to switch to */
+      present = ['ROTEL USB Audio 2.0', 'Lautsprecher'];
+      b.watch(function(e2, back2){
+        assert.ifError(e2);
+        assert.deepStrictEqual(back2, ['ROTEL']);
+        assert.ok(!outs[0].on && outs[1].on);                    /* the amplifier again, the system output off */
+        done();
+      });
+    });
+  });
+});
+
+ta('system output chosen on purpose: stays, also when the device comes back', function(done){
+  var conf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ma-s-')), 'mpd.conf');
+  fs.writeFileSync(conf, ROTEL_CONF);
+  var outs = [{name: 'Systemausgabe', on: false}, {name: 'ROTEL', on: true}], sent = [], present = ['ROTEL USB Audio 2.0'];
+  var a = new ma.MacAudio({confFile: conf, mpd: flagMpd(outs, sent),
+    listDevices: function(cb){ cb(null, JSON.stringify({devices: present.map(function(nm){ return {name: nm, transport: 'usb', outputs: 2}; })})); }});
+  a.watch(function(){
+    assert.strictEqual(a.pref(), 'ROTEL USB Audio 2.0');
+    a.select(0, function(e){
+      assert.ifError(e);
+      assert.strictEqual(a.pref(), '');
+      present = [];
+      a.watch(function(){
+        present = ['ROTEL USB Audio 2.0'];
+        a.watch(function(e2, back){
+          assert.deepStrictEqual(back, []);
+          assert.ok(outs[0].on && !outs[1].on);
+          done();
+        });
+      });
+    });
+  });
+});
+
+ta('chosen device whose output a scan dropped (it was off): scanned again when it is back, then plays on it', function(done){
+  var conf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ma-r-')), 'mpd.conf');
+  fs.writeFileSync(conf, 'audio_output {\n  type "osx"\n  name "Systemausgabe"\n}\n');
+  var outs = [{name: 'Systemausgabe', on: true}], sent = [], present = [], restarts = 0;
+  var devJson = function(){ return JSON.stringify({devices: present.map(function(nm){ return {name: nm, transport: 'usb', outputs: 2}; })}); };
+  var a = new ma.MacAudio({confFile: conf, mpd: flagMpd(outs, sent),
+    listDevices: function(cb){ cb(null, devJson()); }, devices: function(cb){ cb(null, devJson()); },
+    restart: function(cb){                                       /* MPD reads mpd.conf again: one output per block */
+      restarts++;
+      var was = {}; outs.forEach(function(o){ was[o.name] = o.on; });
+      outs.length = 0;
+      ma.blocks(fs.readFileSync(conf, 'utf8')).forEach(function(b){ outs.push({name: b.name, on: b.name in was ? was[b.name] : true}); });
+      cb();
+    }});
+  a.setPref('ROTEL USB Audio 2.0');
+  a.watch(function(e, back){
+    assert.deepStrictEqual(back, []);                             /* not there yet */
+    present = ['ROTEL USB Audio 2.0'];
+    a.watch(function(e2, back2){
+      assert.ifError(e2);
+      assert.strictEqual(restarts, 1);
+      assert.deepStrictEqual(back2, ['ROTEL USB Audio 2.0']);
+      assert.deepStrictEqual(outs.filter(function(o){ return o.on; }).map(function(o){ return o.name; }), ['ROTEL USB Audio 2.0']);
+      done();
+    });
+  });
+});
+
 t('stream to the phone: format read, rewritten in its block, offered by MPD\'s encoders', function(){
   var c = CONF + 'audio_output {\n  type            "httpd"\n  name            "Mobile"\n  encoder         "lame"\n  bitrate         "192"\n  format          "44100:16:2"\n  port            "8000"\n  enabled         "no"\n}\n';
   assert.strictEqual(ma.streamFormat(CONF), null);                 /* no stream output */

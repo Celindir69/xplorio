@@ -4053,7 +4053,7 @@ var winReg = new macaudio.WinRegDevices(function(args, cb){       /* the sound d
   cp.execFile('reg', args, {timeout: 10000, maxBuffer: 8 * 1024 * 1024, windowsHide: true}, function(e, out){ cb(e, e ? '' : String(out)); });
 });
 var macAudio = new macaudio.MacAudio({
-  mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF, type: process.platform === 'win32' ? 'wasapi' : process.platform === 'linux' ? 'alsa' : 'osx',
+  mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, confFile: MAC_MPD_CONF, prefFile: path.join(DATA_DIR, 'audio-output.json'), type: process.platform === 'win32' ? 'wasapi' : process.platform === 'linux' ? 'alsa' : 'osx',
   systemType: function(){ return process.platform === 'linux' ? linuxaudio.systemType() : ''; },
   devices: function(cb){
     if (process.env.XPLORIO_AUDIO_DEVICES) return fs.readFile(process.env.XPLORIO_AUDIO_DEVICES, 'utf8', cb);   /* tests */
