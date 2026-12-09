@@ -74,7 +74,18 @@ pending.push(new Promise(function(done){
                 t('/track: nothing outside the library, no other files, 404 for missing ones', function(){
                   assert.strictEqual(c4, 400); assert.strictEqual(c5, 400); assert.strictEqual(c6, 404);
                 });
-                svc.close(); done();
+                var _log = console.log; console.log = function(){};
+                get('/trip/log?m=' + encodeURIComponent('12:00:01 H ended pos=0\nx'), null, function(c7){
+                  console.log = _log;
+                  get('/trip/log', null, function(c8, b8, h8){
+                    t('/trip/log: a line from the device in, all lines out as text', function(){
+                      assert.strictEqual(c7, 204); assert.strictEqual(c8, 200);
+                      assert.ok(/^text\/plain/.test(h8['content-type']));
+                      assert.ok(/^\d\d:\d\d:\d\d\.\d{3} 12:00:01 H ended pos=0 x\n$/.test(b8.toString()), b8.toString());
+                    });
+                    svc.close(); done();
+                  });
+                });
               });
             });
           });
@@ -87,7 +98,7 @@ pending.push(new Promise(function(done){
 /* ---------- web/js/trip.js in a browser stand-in ---------- */
 var SRC = fs.readFileSync(path.join(__dirname, '..', 'web', 'js', 'trip.js'), 'utf8');
 function load(q, withSession) {
-  var log = {cmd: [], seek: [], fetch: [], audios: [], wake: null, meta: [], posState: [], handlers: {}};
+  var log = {cmd: [], seek: [], fetch: [], audios: [], wake: null, meta: [], posState: [], handlers: {}, trip: []};
   var nav = {};
   if (withSession) nav.mediaSession = {
     playbackState: 'none', metadata: null,
@@ -113,7 +124,7 @@ function load(q, withSession) {
     localStorage: {getItem: function(){ return q; }, setItem: function(){}, removeItem: function(){}},
     Audio: Audio, navigator: nav, MediaMetadata: withSession ? MediaMetadata : undefined, console: console, Promise: Promise, Math: Math, Date: Date, isFinite: isFinite,
     URL: {createObjectURL: function(b){ return 'blob:' + b; }, revokeObjectURL: function(){}},
-    fetch: function(u){ log.fetch.push(u); return Promise.resolve({ok: true, blob: function(){ return Promise.resolve(u.replace(/.*uri=/, '')); }}); },
+    fetch: function(u){ if (u.indexOf('/trip/log?') >= 0) { log.trip.push(decodeURIComponent(u.replace(/.*m=/, ''))); return Promise.resolve({ok: true}); } log.fetch.push(u); return Promise.resolve({ok: true, blob: function(){ return Promise.resolve(u.replace(/.*uri=/, '')); }}); },
     player: {cmd: function(c){ log.cmd.push(c); }, seek: function(s){ log.seek.push(s); }, playAt: function(i, s){ log.cmd.push('playAt ' + i + ' ' + s); },
              queue: function(){ return Promise.resolve({queue: queue}); }},
     withTimeout: function(p){ return p; }, setInterval: function(){}, setTimeout: function(){},
@@ -309,6 +320,9 @@ t('while a track plays, the queue is asked again before its end: AutoDJ\'s next 
       assert.strictEqual(c.tripKey(c.tripNext.uri), 'USB/A/2.flac');
       a.currentTime = 188; a.fire('ended');                    /* at the end: on at once, no waiting for the player */
       assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/2.flac');
+      /* diagnosis lines for GET /trip/log */
+      assert.ok(r.log.trip.some(function(l){ return / ended pos=0 dur=188 queue=3 ok=true next=2\.flac/.test(l); }), r.log.trip.join('\n'));
+      assert.ok(r.log.trip.some(function(l){ return / load 1 2\.flac at=0 mem/.test(l); }));
     });
   });
 });

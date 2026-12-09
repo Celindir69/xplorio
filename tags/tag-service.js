@@ -3462,6 +3462,20 @@ function doStream(req, res) {
 var trip = require('./trip.js');
 var TRIP_HOLD_MS = 600000, TRIP_FF_MAX = 3;
 var tripUntil = 0, tripFf = 0, tripNoFf = false;            /* tripNoFf: ffmpeg missing on this player (found out at the first try) */
+/* diagnosis "Ganze Titel": what the device did (web/js/trip.js tripLog), the last 400 lines in memory and in the
+   tag service's log; GET /trip/log?m=… adds a line, GET /trip/log without m shows them as text */
+var tripLogLines = [];
+function doTripLog(req, res) {
+  var m = String(url.parse(req.url, true).query.m || '').replace(/[\r\n]+/g, ' ').slice(0, 600);
+  if (m) {
+    var line = new Date().toISOString().slice(11, 23) + ' ' + m;
+    tripLogLines.push(line); if (tripLogLines.length > 400) tripLogLines.shift();
+    console.log('[trip] ' + m);
+    res.writeHead(204, {'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'}); return res.end();
+  }
+  res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store'});
+  res.end(tripLogLines.join('\n') + '\n');
+}
 function tripListen() { tripUntil = Date.now() + TRIP_HOLD_MS; remoteLastListen = Date.now(); }
 function doTrack(req, res) {
   var q = url.parse(req.url, true).query, t = Math.max(0, Number(q.t) || 0);
@@ -4643,6 +4657,7 @@ function handle(req, res) {
   if (route.indexOf('/mac/') === 0) return doMac(req, res, route);
   if (req.method === 'GET' && route === '/stream')  return doStream(req, res);
   if ((req.method === 'GET' || req.method === 'HEAD') && route === '/track') return doTrack(req, res);
+  if (req.method === 'GET' && route === '/trip/log') return doTripLog(req, res);
   if (req.method === 'GET' && route === '/remote')  { if (/[?&]trip=1(&|$)/.test(req.url)) tripListen(); return doRemoteGet(function(c, o){ send(res, c, o); }); }
   if (req.method === 'GET' && route === '/cdcheck') return doCdCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/vu')      return doVu(req, res);
