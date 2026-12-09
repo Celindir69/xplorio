@@ -1156,6 +1156,9 @@ den nächsten in der Warteschlange schon vorab. Ein Funkloch von ein, zwei Minut
   laden geht im Browser nicht zuverlässig.
 - Solange ein Gerät so spielt, meldet es sich alle 30 s beim Tag-Dienst; der Schutz „drei Minuten ohne Zuhörer → zurück
   auf die Anlage“ wartet dann bis zu zehn Minuten.
+- Fehlersuche: Xplorio auf dem Gerät einmal mit `?triplog=1` öffnen (z. B. `http://<Rechner>:4040/?triplog=1`). Dann
+  meldet es Laden, Titelende, Fehler und die Knöpfe des Sperrbildschirms an den Tag-Dienst; `http://<Rechner>:8766/trip/log`
+  zeigt die letzten 400 Zeilen. `?triplog=0` schaltet es wieder aus.
 
 ## VU-Meter
 Zwei hinterleuchtete Zeigerinstrumente zeigen den Pegel links und rechts an.
