@@ -155,8 +155,11 @@ function load(q, withSession) {
 }
 function tick() { return new Promise(function(r){ setImmediate(r); }); }
 
-t('trip: off (live stream) or a streaming track: nothing here', function(){
-  var r = load('');
+t('trip: off (live stream) or a streaming track: nothing here; no diagnosis lines unless switched on', function(){
+  var r = load('192');
+  r.ctx.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 0});
+  assert.deepStrictEqual(r.log.trip, []);
+  r = load('');
   assert.strictEqual(r.ctx.tripSync({uri: 'music-library/USB/A/1.flac', status: 'play', position: 0, seek: 0}), false);
   r = load('192');
   assert.strictEqual(r.ctx.tripSync({uri: 'tidal://song/9', status: 'play', position: 2, seek: 0}), false);
@@ -329,6 +332,7 @@ t('track over before the player, AutoDJ adds the next only later: no loop of the
 
 t('while a track plays, the queue is asked again before its end: AutoDJ\'s next track starts at once at the end', function(){
   var r = load('orig'), c = r.ctx;
+  c.localStorage.getItem = function(k){ return k === 'xplorioTripLog' ? '1' : 'orig'; };   /* diagnosis switched on */
   c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0, duration: 188});
   return tick().then(tick).then(function(){
     c.tripQueue = ['USB/A/1.flac']; c.tripQueueItems = [{uri: 'USB/A/1.flac', duration: 188}];   /* AutoDJ adds later */
