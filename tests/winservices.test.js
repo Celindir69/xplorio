@@ -90,7 +90,7 @@ t('watch under Windows: USB DAC switched off and on again -> its WASAPI output i
     reg = REG.replace('0x4', '0x1');
     a.watch(function(e2, back2){
       assert.deepStrictEqual(back2, ['Kopfhörer (USB DAC)']);
-      assert.deepStrictEqual(sent, ['outputs', 'disableoutput 0;enableoutput 0']);
+      assert.deepStrictEqual(sent, ['outputs', 'outputs', 'disableoutput 0;enableoutput 0']);   /* outputs: every look */
       done();
     });
   });
