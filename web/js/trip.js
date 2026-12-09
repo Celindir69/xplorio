@@ -165,6 +165,7 @@ function tripSeekWhenReady(at, rec) {
   if (el.readyState >= 1) go(); else { tripSeekWait = go; el.addEventListener('loadedmetadata', go); }
 }
 function tripPlay() {
+  if (tripAudio.ended && tripCur) return tripEnded();           /* play() on an ended track starts it again from 0 */
   var p = tripAudio.play();
   if (p && p.catch) p.catch(function(e){
     if (e && e.name === 'NotAllowedError') {                       /* iOS: sound only after a tap -> pause, Play continues */
@@ -207,7 +208,9 @@ function tripEnded(again) {
      started a wrong track here, which then played on beside the player */
   if (again !== true && tripCur.pos >= 0 && (!tripQueueOk() || !tripQueue[tripCur.pos + 1])) {
     var rec = tripCur;
-    return tripQueueLoad(true).then(function(){ if (tripCur === rec) tripEnded(true); });
+    if (rec.ending) return;                                      /* already asking */
+    rec.ending = true;
+    return tripQueueLoad(true).then(function(){ rec.ending = false; if (tripCur === rec) tripEnded(true); });
   }
   if (!tripQueueOk() && tripCur.pos >= 0) return;               /* still unclear: the player's next state decides */
   var i = tripCur.pos + 1, u = tripQueue[i];
@@ -262,7 +265,10 @@ function tripSync(st) {
   if (tripCur && tripKey(tripCur.uri) === tripKey(st.uri)) {
     if (tripCur.pos < 0) tripCur.pos = fresh.pos;
     if (tripCur.info !== fresh.info) { tripCur.info = fresh.info; tripMeta(); }
-    if (tripAudio.paused) { tripRetryN = 0; tripPlay(); }
+    if (tripAudio.ended) tripEnded();                            /* over here, the player a little behind: on to the next,
+                                                                   not the same track from the start again (that one then
+                                                                   set the player back to 0: it ran in a loop) */
+    else if (tripAudio.paused) { tripRetryN = 0; tripPlay(); }
     else if (Date.now() - tripSeekAt > 3000 && !moved && Math.abs(fresh.seek - tripPos()) > TRIP_DRIFT_S + 2) {
       /* just woken: the player follows this device; else someone moved the time (slider, other device): follow it.
          Right after an own seek the answer may still be old */
