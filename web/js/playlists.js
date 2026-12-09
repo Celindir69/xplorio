@@ -321,7 +321,7 @@ function plEditTools(e, tracks, rows, play, alive) {
       }});
     });
     var hint = body && body.querySelector('.listHint');
-    if (hint && rows.length) hint.textContent += '  ·  ' + T('pl.hintOwn');
+    if (hint && rows.length) hint.textContent += '  ·  ' + T(listCompact() ? 'pl.hintOwnPhone' : 'pl.hintOwn');
     var anchor = play || (body && body.firstChild);
     if (play) {
       var pen = typeof tagPenButton === 'function'

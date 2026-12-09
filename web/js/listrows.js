@@ -1,8 +1,8 @@
 /* List rows, the same in every list (queue, own playlist, radio stations, mixes, smart playlist editor):
    - ✕ (listRemoveBtn): takes the entry out of this list; the music, the station, the folder itself stay. Visible on
      every device, dimmed, red under the mouse. Always the last button before the handle.
-   - swipe to the left (listSwipe, touch): a red area with ✕ comes out at the end of the row, a tap on it takes the
-     entry out; a swipe back or a tap anywhere else closes it
+   - swipe to the left (listSwipe, touch): a red ✕ comes out at the end of the row, a tap on it takes the entry out;
+     on phones thumb and pen come out with it (hidden in the row there). A swipe back or a tap elsewhere closes it
    - handle (listHandle): always at the very end of the row, moves the entry (pointer events: mouse, pen and touch);
      a line above or below the row it lands on
    - listUndo: "Removed · Undo" at the bottom for lists that are stored (instead of a question first)
@@ -45,8 +45,32 @@ function listSwipeClose(row) {
   listSwipeSet(row, 0, true);
   if (listOpen === row) listOpen = null;
 }
-/* row: the row (gets the red area as its last child); title as on the ✕; fn() takes the entry out */
+/* Small touch screens (phones): the row keeps only number, cover, title, a thumb that is set and the handle; thumb,
+   pen and ✕ come out together with the swipe (like the mail app). Larger screens and the mouse show them in the row. */
+var listCompactMQ = window.matchMedia ? window.matchMedia('(hover:none) and (pointer:coarse) and (max-width:600px)') : null;
+function listCompact() { return !!(listCompactMQ && listCompactMQ.matches); }
+/* a button in the swipe area that stands for one in the row (hidden there on phones): a tap taps the original */
+function listTrayProxy(orig, cls) {
+  var b = document.createElement('div');
+  b.className = 'listTrayBtn ' + cls + (orig.classList.contains('on') ? ' on' : '');
+  b.title = orig.title || '';
+  b.setAttribute('role', 'button');
+  b.setAttribute('aria-label', orig.title || '');
+  b.innerHTML = orig.innerHTML;
+  b.addEventListener('click', function(ev){
+    ev.stopPropagation();
+    orig.click();
+    b.innerHTML = orig.innerHTML;                          /* the thumb's new state, the area stays open */
+    b.classList.toggle('on', orig.classList.contains('on'));
+    if (cls !== 'listTrayRate' && listOpen) listSwipeClose(listOpen);
+  });
+  listStop(b, ['touchstart', 'touchmove', 'touchend']);
+  return b;
+}
+/* row: the row (gets the swipe area as its last child); title as on the ✕; fn() takes the entry out */
 function listSwipe(row, title, fn) {
+  var tray = document.createElement('div');
+  tray.className = 'listSwipeTray';
   var del = document.createElement('div');
   del.className = 'listSwipeDel';
   del.setAttribute('role', 'button');
@@ -58,8 +82,16 @@ function listSwipe(row, title, fn) {
     fn();
   });
   listStop(del, ['touchstart', 'touchmove', 'touchend']);
+  tray.appendChild(del);
   row.classList.add('listSwipeRow');
-  row.appendChild(del);
+  row.appendChild(tray);
+  function fill() {                                        /* thumbs come later (rating.js): looked up on each swipe */
+    while (tray.firstChild !== del) tray.removeChild(tray.firstChild);
+    if (!listCompact()) return;
+    var th = row.querySelector(':scope > .rateThumb'), pen = row.querySelector(':scope > .tagEditMini');
+    if (th) tray.insertBefore(listTrayProxy(th, 'listTrayRate'), del);
+    if (pen) tray.insertBefore(listTrayProxy(pen, 'listTrayPen'), del);
+  }
   var s = {x: 0, y: 0, mode: null, base: 0, at: 0, w: 0};
   row.listSwipe = s;
   row.addEventListener('touchstart', function(ev){
@@ -67,7 +99,7 @@ function listSwipe(row, title, fn) {
     s.x = ev.touches[0].clientX; s.y = ev.touches[0].clientY;
     s.mode = null;
     s.wasOpen = row.classList.contains('listSwiped');
-    s.w = del.getBoundingClientRect().width || 80;
+    s.w = tray.getBoundingClientRect().width || 80;
     s.base = s.wasOpen ? -s.w : 0;
   }, {passive: true});
   row.addEventListener('touchmove', function(ev){
@@ -76,6 +108,7 @@ function listSwipe(row, title, fn) {
     if (s.mode === null) {
       if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
         s.mode = 'swipe';
+        if (!s.wasOpen) { fill(); s.w = tray.getBoundingClientRect().width || 80; }
         if (listOpen && listOpen !== row) listSwipeClose(listOpen);
       } else if (Math.abs(dy) > 8) { s.mode = 'scroll'; return; }
       else return;
@@ -106,8 +139,9 @@ document.addEventListener('touchstart', function(ev){
   if (listOpen && !listOpen.contains(ev.target)) listSwipeClose(listOpen);
 }, {passive: true, capture: true});
 document.addEventListener('click', function(ev){
+  if (!ev.isTrusted) return;                               /* a button of the swipe area taps its original in the row */
   var row = ev.target && ev.target.closest ? ev.target.closest('.listSwipeRow') : null;
-  if (!row || (ev.target.closest('.listSwipeDel'))) return;
+  if (!row || ev.target.closest('.listSwipeTray')) return;
   if (listSwipeBusy(row)) {
     ev.stopPropagation(); ev.preventDefault();
     if (row.classList.contains('listSwiped') && Date.now() - row.listSwipe.at > 400) listSwipeClose(row);
