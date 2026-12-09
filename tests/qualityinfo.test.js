@@ -124,6 +124,21 @@ t('encoder from the file: shown, and LAME\'s own filter judges the cut-off', fun
   assert.strictEqual(j.steps[1].rows.pop().v.v, 'reference libFLAC 1.3.2 20170101');
 });
 
+t('lossless below CD rate: 16 kHz ALAC (exact, from the header)', function(){
+  var low = classifyQuality({trackType: 'm4a', samplerate: '16 kHz', bitdepth: '16 bit', channels: 2, fileCodec: {codec: 'alac', bits: 16}});
+  assert.strictEqual(low.kind, 'lossless');
+  var j = qiJudge(low, now('16000:16:2', {v: 1, sr: 16000, b: 16, eb: 16, cut: 0}));
+  assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.fileHead', 'bad:qi.lowRate']);   /* no "no steep filter" */
+  assert.deepStrictEqual(j.steps[2].v, {rate: '16', nyq: '8'});
+  assert.strictEqual(j.sum, 'qi.sum.lowRate');
+  j = qiJudge(low, undefined);                                     /* without analysis: still said */
+  assert.deepStrictEqual(keys(j), ['info:qi.what.lossless', 'info:qi.fileHead', 'bad:qi.lowRate']);
+  assert.strictEqual(j.sum, 'qi.sum.lowRate');
+  j = qiJudge(low, null, 'track');                                 /* not analysed: that summary stays */
+  assert.strictEqual(j.sum, 'qi.sum.none');
+  assert.strictEqual(qiJudge(cd(), now('44100:16:2', CD)).steps.some(function(x){ return x.k === 'qi.lowRate'; }), false);
+});
+
 t('lossy, DSD, radio, stream: explanation only', function(){
   var dsd = classifyQuality({trackType: 'dsf', samplerate: '2.82 MHz', bitdepth: '1 bit'});
   var j = qiJudge(dsd, null);

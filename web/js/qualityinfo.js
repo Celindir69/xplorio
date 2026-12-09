@@ -4,6 +4,8 @@
    (the same check as "Real quality" in the library check, tags/hiresauth.js now). Same look as the signal path panel (signalpath.js).
    qiJudge is a pure function (tests/qualityinfo.test.js). Classic script, shared global scope; load order see xplorio.html. */
 
+var QI_CD_RATE = 44100;            /* Hz: below this a lossless file holds less than a CD */
+
 /* "21000" -> "21", 22050 -> "22.05" (in the language's number format if langNum is there) */
 function qiKhz(hz) {
   var v = Math.round(hz / 10) / 100;
@@ -48,6 +50,10 @@ function qiJudge(q, hr, why) {
   else if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
 
   var pcm = k === 'hires' || k === 'lossless' || k === 'mqa', sum = '';
+  /* below CD rate (e.g. 16 or 22.05 kHz): exact, from the file's header. The music can reach at most half the rate, so
+     the file is lossless but holds less than a CD; the frequency picture below has nothing to look at (it searches from 12 kHz) */
+  var low = pcm && q.info && q.info.rate > 0 && q.info.rate < QI_CD_RATE;
+  if (low) step('bad', 'qi.lowRate', {rate: qiKhz(q.info.rate), nyq: qiKhz(q.info.rate / 2)});
   var none = hr === null && QI_WHY[why] ? QI_WHY[why] : 'qi.none';
   /* MP3, AAC, Ogg: does the content fit the bitrate? (a 320 kbps file that stops at 16 kHz like a 128 kbps one) */
   if (k === 'lossy' && hr !== undefined) {
@@ -74,13 +80,17 @@ function qiJudge(q, hr, why) {
       }
       /* frequency picture: where the music stops (estimate) */
       var nyq = qiKhz(hr.sr / 2);
-      if (hr.upsampled) step('bad', 'qi.upsampled', {rate: qiKhz(hr.sr), cut: qiKhz(hr.cut), nyq: nyq});
+      if (low || (hr.sr > 0 && hr.sr < QI_CD_RATE)) { /* said above; no filter search below 12 kHz */ }
+      else if (hr.upsampled) step('bad', 'qi.upsampled', {rate: qiKhz(hr.sr), cut: qiKhz(hr.cut), nyq: nyq});
       else if (hr.lossy) step('bad', 'qi.lossy', {cut: qiKhz(hr.cut)});
       else if (hr.cut > 0) step('ok', hr.sr >= 88200 ? 'qi.cutHires' : 'qi.cutCd', {cut: qiKhz(hr.cut), nyq: nyq});
       else step('ok', 'qi.noCut', {nyq: nyq});
       sum = steps.some(function(x){ return x.s === 'bad'; }) ? 'qi.sum.bad' : 'qi.sum.ok';
     }
   }
+  /* the low rate is the only doubt (or there is no analysis to judge by): say what it means */
+  if (low && (!sum || sum === 'qi.sum.ok' || (sum === 'qi.sum.bad' &&
+      !steps.some(function(x){ return x.s === 'bad' && x.k !== 'qi.lowRate'; })))) sum = 'qi.sum.lowRate';
   return {title: {label: q.label}, steps: steps, sum: sum};
 }
 
