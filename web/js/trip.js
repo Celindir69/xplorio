@@ -22,8 +22,17 @@ var TRIP_WAKE_MS = 8000, tripWakeAt = 0;
 /* diagnosis: what this device does, to the tag service (GET /trip/log there shows it). Client time and whether the
    page is hidden go along; a gap in the times shows where iOS let the page sleep */
 function tripName(u) { var k = tripKey(u); return k.slice(k.lastIndexOf('/') + 1).slice(0, 40); }
+/* off unless switched on for a diagnosis: open Xplorio once with ?triplog=1 (?triplog=0 switches it off again) */
+var TRIP_LOG_KEY = 'xplorioTripLog';
+(function(){
+  try {
+    var m = /[?&]triplog=([01])/.exec(String(typeof location !== 'undefined' && location.search || ''));
+    if (m) { if (m[1] === '1') localStorage.setItem(TRIP_LOG_KEY, '1'); else localStorage.removeItem(TRIP_LOG_KEY); }
+  } catch (e) { /* private mode */ }
+})();
+function tripLogOn() { try { return localStorage.getItem(TRIP_LOG_KEY) === '1'; } catch (e) { return false; } }
 function tripLog(m) {
-  if (typeof TAGS === 'undefined' || !TAGS || typeof fetch !== 'function') return;
+  if (typeof TAGS === 'undefined' || !TAGS || typeof fetch !== 'function' || !tripLogOn()) return;
   var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
   var a = tripAudio, st = a ? ' [t=' + Math.round(tripPos()) + ' p=' + (a.paused ? 1 : 0) + ' e=' + (a.ended ? 1 : 0) + ' rs=' + a.readyState + ']' : '';
   try { fetch(TAGS + '/trip/log?m=' + encodeURIComponent(t + (document.hidden ? ' H ' : ' V ') + m + st)).catch(function(){}); } catch (e) { /* no matter */ }
