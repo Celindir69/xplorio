@@ -3,7 +3,9 @@
      a long press (right click) on a track row and a button in the queue's header open a sheet: the own playlists,
      below a field for a new one
    - "New playlist" at the top of the playlist list
-   - a playlist's page: trash can and handle per track (take out, move; as in the queue), pen: rename, delete
+   - a playlist's page: ✕ / swipe and handle per track (take out with Undo, move; as in the queue, listrows.js),
+     pen: rename, delete (trash can, with a question first)
+   - the playlist list: a pen in the row of every own playlist opens its page ready for editing (as the smart ones)
    With Volumio the playlists are managed in Volumio's UI (pl.manageHint), so none of this shows there.
    Smart playlists (rules, smartlist.js) are filled by their rules: never offered for editing by hand.
    Classic script, shared global scope; load order see xplorio.html (after browse.js, library.js, smartlist.js). */
@@ -249,6 +251,25 @@ function plNew() {
   });
 })();
 
+/* ---------- Playlist list: a pen per own playlist (as the smart ones have), opens its page ready for editing ---------- */
+function plDecorate(items, container) {
+  if (!plOn()) return;
+  player.plList().then(function(r){
+    if (!(r && r.ok) || !document.body.contains(container)) return;
+    var own = {};
+    r.lists.forEach(function(x){ if (!x.smart) own[x.name] = true; });
+    var rows = container.querySelectorAll('.plRow:not(.plNewRow)');
+    items.forEach(function(it, i){
+      var name = it.title || it.name || '', row = rows[i];
+      if (!row || !own[name] || !/^playlists\//.test(it.uri || '') || (it.service && it.service !== 'mpd')) return;
+      row.appendChild(tagPenButton('tagEditMini', T('pl.edit'), function(){
+        plEditing = it.uri;
+        openBrowse({kind: 'playlist', name: name, uri: it.uri, service: 'mpd'});
+      }));
+    });
+  }).catch(function(){});
+}
+
 /* ---------- A playlist's page: rename, delete, take tracks out ---------- */
 /* called by browsePlaylist (browse.js) once the page is drawn: e its entry, tracks and rows in the same order, play the
    play row (null with an empty playlist); alive() false: page drawn anew in the meantime */
@@ -264,6 +285,7 @@ function plEditTools(e, tracks, rows, play, alive) {
     var bar = plEl('div', 'plEditBar');
     var ren = plEl('button', 'plShBtn', T('pl.rename'));
     var del = plEl('button', 'plShBtn danger', T('pl.delete'));
+    del.insertAdjacentHTML('afterbegin', TRASH_SVG);           /* trash can: the playlist really goes away (question first) */
     ren.type = del.type = 'button';
     bar.appendChild(ren); bar.appendChild(del);
     ren.addEventListener('click', function(){ plRename(e, name); });
@@ -273,63 +295,30 @@ function plEditTools(e, tracks, rows, play, alive) {
       plEditScroll = body ? body.scrollTop : 0;
       if (typeof browseRender === 'function') browseRender();
     }
-    /* per track, as in the queue: trash can takes it out, the handle moves it (mouse, pen and touch: pointer events) */
-    var drag = null;
-    function dragEnd(commit) {
-      if (!drag) return;
-      var d = drag; drag = null;
-      d.row.style.transform = '';
-      d.row.classList.remove('dragging');
-      rows.forEach(function(r){ r.classList.remove('plDropAbove', 'plDropBelow'); });
-      setTimeout(function(){ d.handle.plJustDragged = false; }, 0);
-      if (!commit || d.to === d.from) return;
-      player.plMove(name, d.from, d.to, tracks[d.from].uri).then(function(res){
-        if (!(res && res.ok)) showToast(plErrText(res));
+    /* per track, as in the queue (listrows.js): ✕ or swipe takes it out (with Undo), the handle moves it */
+    function removeAt(i, b) {
+      var t = tracks[i], song = plSong(t);
+      if (b) b.classList.add('busy');
+      player.plRemove(name, i, t.uri).then(function(res){
+        if (!(res && res.ok)) { if (b) b.classList.remove('busy'); return showToast(plErrText(res)); }
         again();
-      }).catch(function(){ showToast(T('pl.err.mpd')); again(); });
+        if (song) listUndo(T('list.removed', {name: song.title}), function(){
+          player.plAdd(name, [song]).then(function(a){
+            if (!(a && a.ok)) { showToast(plErrText(a)); return again(); }
+            var last = tracks.length - 1;                    /* appended at the end: back to where it was */
+            return (last !== i ? player.plMove(name, last, i, song.uri) : Promise.resolve()).then(again, again);
+          }).catch(function(){ showToast(T('pl.err.mpd')); again(); });
+        });
+      }).catch(function(){ if (b) b.classList.remove('busy'); showToast(T('pl.err.mpd')); });
     }
     rows.forEach(function(row, i){
-      var x = plEl('div', 'qTrash plTrackDel');
-      x.title = T('pl.removeTrack');
-      x.innerHTML = TRASH_SVG;
-      x.addEventListener('click', function(ev){
-        ev.stopPropagation();
-        if (x.classList.contains('busy')) return;
-        x.classList.add('busy');
-        player.plRemove(name, i, tracks[i].uri).then(function(res){
-          if (!(res && res.ok)) { x.classList.remove('busy'); return showToast(plErrText(res)); }
+      listRemovable(row, T('pl.removeTrack'), function(b){ removeAt(i, b); });
+      listHandle(row, {index: i, title: T('pl.moveTrack'), rows: function(){ return rows; }, move: function(from, to){
+        player.plMove(name, from, to, tracks[from].uri).then(function(res){
+          if (!(res && res.ok)) showToast(plErrText(res));
           again();
-        }).catch(function(){ x.classList.remove('busy'); showToast(T('pl.err.mpd')); });
-      });
-      ['touchstart', 'touchend'].forEach(function(t){ x.addEventListener(t, function(ev){ ev.stopPropagation(); }, {passive: true}); });
-      row.appendChild(x);
-      var h = plEl('div', 'qHandle plHandle');
-      h.title = T('pl.moveTrack');
-      h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 3H7v2h2V3zm0 4H7v2h2V7zm0 4H7v2h2v-2zm0 4H7v2h2v-2zm4-12h-2v2h2V3zm0 4h-2v2h2V7zm0 4h-2v2h2v-2zm0 4h-2v2h2v-2z"/></svg>';
-      ['touchstart', 'touchmove', 'touchend'].forEach(function(t){ h.addEventListener(t, function(ev){ ev.stopPropagation(); }, {passive: true}); });
-      h.addEventListener('click', function(ev){ ev.stopPropagation(); });
-      h.addEventListener('contextmenu', function(ev){ ev.preventDefault(); ev.stopPropagation(); });
-      h.addEventListener('pointerdown', function(ev){
-        if (ev.button > 0 || drag) return;
-        ev.preventDefault(); ev.stopPropagation();
-        if (h.setPointerCapture) try { h.setPointerCapture(ev.pointerId); } catch (e) { /* gone */ }
-        drag = {from: i, to: i, y0: ev.clientY, rowH: row.getBoundingClientRect().height, row: row, handle: h, id: ev.pointerId};
-        row.classList.add('dragging');
-      });
-      h.addEventListener('pointermove', function(ev){
-        if (!drag || drag.handle !== h || drag.id !== ev.pointerId) return;
-        ev.preventDefault();
-        var dy = ev.clientY - drag.y0;
-        row.style.transform = 'translateY(' + dy + 'px)';
-        var to = Math.max(0, Math.min(rows.length - 1, Math.round(drag.from + dy / drag.rowH)));
-        if (to === drag.to) return;
-        drag.to = to;
-        rows.forEach(function(r){ r.classList.remove('plDropAbove', 'plDropBelow'); });
-        if (to !== drag.from) rows[to].classList.add(to < drag.from ? 'plDropAbove' : 'plDropBelow');
-      });
-      h.addEventListener('pointerup', function(ev){ if (drag && drag.handle === h) { ev.stopPropagation(); dragEnd(true); } });
-      h.addEventListener('pointercancel', function(){ if (drag && drag.handle === h) dragEnd(false); });
-      row.appendChild(h);
+        }).catch(function(){ showToast(T('pl.err.mpd')); again(); });
+      }});
     });
     var hint = body && body.querySelector('.listHint');
     if (hint && rows.length) hint.textContent += '  ·  ' + T('pl.hintOwn');

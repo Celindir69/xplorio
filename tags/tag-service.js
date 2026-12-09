@@ -3930,6 +3930,7 @@ function doMpd(req, res, route) {
       try {
         if (la === 'radioAdd') { var ra = mpdLists.radioAdd(body); return send(res, 200, ra.error ? {ok: false, error: ra.error} : ra); }
         if (la === 'radioRemove') return send(res, 200, mpdLists.radioRemove(String(body.uri || '')));
+        if (la === 'radioMove') return send(res, 200, mpdLists.radioMove(body.from, body.to, String(body.uri || '')));
       } catch (e) { return send(res, 500, {ok: false, error: 'fs'}); }
       mpdPlayer.command(body, function(c, o){ send(res, c, o); });
     });

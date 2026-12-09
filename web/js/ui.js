@@ -205,7 +205,7 @@ document.addEventListener('touchstart', function(e){
 }, {passive:true});
 
 document.addEventListener('touchend', function(e){
-  if (drag) return;
+  if (listDrag) return;
   if (!swipeFromTop) return;
   var dy = e.changedTouches[0].clientY - swipeStartY;
   var dx = e.changedTouches[0].clientX - swipeStartX;
@@ -261,6 +261,8 @@ var toastTimer = null;
 function showToast(text, busy) {                /* busy: with a spinner, stays until the next message */
   var el = document.getElementById('toast');
   el.textContent = text;
+  el.classList.remove('act');                      /* an Undo toast (listrows.js) gives way */
+  if (typeof listUndoTimer !== 'undefined') clearTimeout(listUndoTimer);
   el.classList.add('on');
   el.classList.toggle('busy', !!busy);
   clearTimeout(toastTimer);

@@ -253,8 +253,6 @@ var curAlbumTitle = '', curAlbumUri = '';   /* album in now playing without "(ye
 var queueData   = [];
 var stRandom    = false;
 var stRepeatMode= 'off';
-var drag        = null;
-var swipe       = null;
 var plTabActive = 1;
 
 var searchData  = streamEmptySearch();

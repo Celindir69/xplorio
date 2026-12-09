@@ -117,8 +117,13 @@ function playerMpdMake() {
     favRemove: function(fav){ return post({action: 'favRemove', uri: fav.uri}); },
     /* radio stations of their own (tags/mpdlists.js) and the station search (radio-browser.info) */
     radioSearch: function(q){ return get('/mpd/radiosearch?q=' + encodeURIComponent(q)); },
-    radioAdd: function(st){ return post({action: 'radioAdd', title: st.title, uri: st.uri, albumart: st.albumart || ''}); },
+    radioAdd: function(st){
+      var b = {action: 'radioAdd', title: st.title, uri: st.uri, albumart: st.albumart || ''};
+      if (typeof st.pos === 'number') b.pos = st.pos;        /* Undo: back to where it was; else new ones on top */
+      return post(b);
+    },
     radioRemove: function(uri){ return post({action: 'radioRemove', uri: uri}); },
+    radioMove: function(from, to, uri){ return post({action: 'radioMove', from: from, to: to, uri: uri}); },
     /* classic playlists (tags/mpdlists.js; web/js/playlists.js): answers {ok, …} or {ok: false, error} */
     plList: function(){ return post({action: 'plList'}); },
     plCreate: function(name){ return post({action: 'plCreate', name: name}); },

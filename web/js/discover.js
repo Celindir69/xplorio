@@ -310,28 +310,23 @@ function randomMixPlay(q) {
 }
 
 /* Track rows of the mix-like lists (Similar, Go together, Mood mix), the same everywhere: a tap plays the list from this
-   track on, pen for the tags, ✕ takes the track out of the list (onRemove redraws); thumbs follow with tracksRateRows */
-var MIX_DEL_SVG = ICON_CLOSE;
+   track on, pen for the tags, ✕ or a swipe to the left takes the track out of the list (onRemove redraws; listrows.js);
+   thumbs follow with tracksRateRows. No handle: the order is the mix's own. */
 function tracksRowTools(row, x, list, onRemove, onPlay) {
   var pen = tagTrackButton({uri: 'music-library/' + x.f, service: 'mpd', title: x.ti});
   if (pen) row.appendChild(pen);
-  var del = histEl('div', 'mxDel');
-  del.title = T('mix.remove');
-  del.innerHTML = MIX_DEL_SVG;
-  del.addEventListener('click', function(ev){
-    ev.stopPropagation();
+  listRemovable(row, T('mix.remove'), function(){
     var i = list.indexOf(x);
     if (i >= 0) list.splice(i, 1);
     onRemove(row);
   });
-  row.appendChild(del);
   row.style.cursor = 'pointer';
   row.addEventListener('click', function(){ (onPlay || tracksPlay)(list.slice(list.indexOf(x))); });
   if (typeof plHold === 'function') plHold(row, {uri: 'music-library/' + x.f, service: 'mpd', title: x.ti || '', artist: x.ar || '', album: x.al || ''});
 }
 /* thumbs (rating.js) before the pen; alive() false: list redrawn in the meantime */
 function tracksRateRows(list, rows, alive) {
-  if (typeof rateRows === 'function') rateRows(tracksItems(list), rows, alive, '.mxDel').catch(function(){});
+  if (typeof rateRows === 'function') rateRows(tracksItems(list), rows, alive, '.listDel').catch(function(){});
 }
 /* ✕ in Similar / Go together: row away, count and duration in the play row anew */
 function tracksRemoved(play, list) {

@@ -2,7 +2,8 @@
    stations as a file (MPD playlists keep no names or logos), classic playlists (MPD's stored playlists: create,
    add tracks, take a track out, rename, delete). Answers in the shape of Volumio's browse, so the interface shows
    them as before. Node 8, ES5 only.
-   Favourites: playlist FAV (hidden in the playlist list by mpdlibrary.js). Stations: [{title, uri, albumart}].
+   Favourites: playlist FAV (hidden in the playlist list by mpdlibrary.js). Stations: [{title, uri, albumart}] in the
+   user's own order (new ones on top).
    Smart playlists (smartlists.js) are MPD playlists too, but rewritten by their rules: opts.isSmart(name) keeps them
    out of the hand-made editing. */
 var fs = require('fs');
@@ -57,8 +58,25 @@ Lists.prototype.favRemove = function(uri, cb) {
 };
 
 /* ---------- favourite radio stations ---------- */
+/* The list's order is the user's own (handle in the app), new stations come on top. Until this order existed the app
+   showed the stations alphabetically: the first read sorts an older file that way once and leaves a mark
+   (<radioFile>.order) so the own order stays from then on. */
 Lists.prototype.stations = function() {
-  try { var l = JSON.parse(fs.readFileSync(this.o.radioFile, 'utf8')); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  var f = this.o.radioFile, l;
+  try { l = JSON.parse(fs.readFileSync(f, 'utf8')); if (!Array.isArray(l)) l = []; } catch (e) { l = []; }
+  if (!this.ordered) {
+    var mark = false;
+    try { mark = fs.existsSync(f + '.order'); } catch (e) { /* no */ }
+    if (!mark) {
+      if (l.length > 1) {
+        l.sort(function(a, b){ return String(a.title || '').localeCompare(String(b.title || ''), undefined, {sensitivity: 'base', numeric: true}); });
+        try { this.saveStations(l); } catch (e) { return l; }
+      }
+      try { fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f + '.order', '1\n'); } catch (e) { return l; }
+    }
+    this.ordered = true;
+  }
+  return l;
 };
 Lists.prototype.saveStations = function(l) {
   var f = this.o.radioFile;
@@ -71,6 +89,7 @@ Lists.prototype.radio = function() {
     return {service: 'webradio', type: 'webradio', title: s.title, name: s.title, uri: s.uri, albumart: s.albumart || ''};
   }));
 };
+/* st: {title, uri, albumart, pos}; on top, or at pos (Undo after taking it out); an address already there moves along */
 Lists.prototype.radioAdd = function(st) {
   var uri = String((st && st.uri) || '').trim(), title = String((st && st.title) || '').trim().slice(0, 200) || uri;
   var art = String((st && st.albumart) || '').trim();
@@ -78,13 +97,23 @@ Lists.prototype.radioAdd = function(st) {
   if (art && !/^https?:\/\/[^\s]+$/i.test(art)) art = '';
   var l = this.stations().filter(function(s){ return s.uri !== uri; });
   if (l.length >= RADIO_MAX) return {error: 'full'};
-  l.push({title: title, uri: uri, albumart: art});
+  var pos = /^\d{1,4}$/.test(String(st && st.pos)) ? Math.min(+st.pos, l.length) : 0;
+  l.splice(pos, 0, {title: title, uri: uri, albumart: art});
   this.saveStations(l);
   return {ok: true};
 };
 Lists.prototype.radioRemove = function(uri) {
   var l = this.stations(), rest = l.filter(function(s){ return s.uri !== uri; });
   if (rest.length !== l.length) this.saveStations(rest);
+  return {ok: true};
+};
+/* station at from to to; uri must be the one at from (the list may have changed in another window) */
+Lists.prototype.radioMove = function(from, to, uri) {
+  var l = this.stations(), ok = /^\d{1,4}$/.test(String(from)) && /^\d{1,4}$/.test(String(to));
+  from = +from; to = +to;
+  if (!ok || from >= l.length || to >= l.length) return {ok: false, error: 'pos'};
+  if (l[from].uri !== uri) return {ok: false, error: 'changed'};
+  if (from !== to) { l.splice(to, 0, l.splice(from, 1)[0]); this.saveStations(l); }
   return {ok: true};
 };
 

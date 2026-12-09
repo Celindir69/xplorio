@@ -1,25 +1,9 @@
-/* Queue (list, move, remove)
-   Classic script, shared global scope; load order see xplorio.html. */
+/* Queue (list, move, remove, clear)
+   Rows as in every list (listrows.js): ✕ and swipe to the left take a track out (with Undo), the handle moves it.
+   Classic script, shared global scope; load order see xplorio.html (after listrows.js). */
 /* ---------- Queue ---------- */
-var DELETE_W = 20;
 var lastTouchAt = 0;          /* time of the last touch input: do not handle the following "click" events twice */
 var finePointer = !!(window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches);   /* mouse/trackpad */
-
-/* width of the unit --vw in pixels (capped on large screens, see base.css) */
-function vwPx() {
-  var p = document.createElement('div');
-  p.style.cssText = 'position:absolute;visibility:hidden;width:var(--vw)';
-  document.body.appendChild(p);
-  var w = p.getBoundingClientRect().width;
-  document.body.removeChild(p);
-  return w || window.innerWidth / 100;
-}
-
-function resetSwipe() {
-  if (!swipe) return;
-  swipe.wrap.classList.remove('swiped');
-  swipe = null;
-}
 
 var queueSeq = 0;              /* only draw the answer to the latest request (older ones would come with outdated positions) */
 /* Tap on a track: play it; if the amp is on a different input, just say so (starting into the void
@@ -30,22 +14,53 @@ function queuePlayAt(i) {
   if (typeof amPlayMode === 'function' && amPlayMode()) { showToast(T('amexport.mode')); return; }   /* the queue at home stays untouched */
   player.playAt(i);
 }
+/* a queue entry as the player takes it back */
+function queueItem(t) {
+  return {uri: t.uri, service: t.service || 'mpd', type: t.type || (t.service === 'webradio' ? 'webradio' : 'song'),
+          title: t.name || t.title || '', artist: t.artist || '', album: t.album || '', albumart: t.albumart || null};
+}
+/* ✕ or swipe: track i out; Undo appends it again and moves it back to where it was */
+function queueRemove(i) {
+  var t = queueData[i];
+  player.remove(i);
+  setTimeout(loadQueue, 300);
+  if (!t) return;
+  listUndo(T('list.removed', {name: t.name || t.title || ''}), function(){
+    player.add([queueItem(t)]);
+    setTimeout(function(){
+      player.queue().then(function(j){
+        var q = (j && j.queue) || [], last = -1;
+        q.forEach(function(x, k){ if (x.uri === t.uri) last = k; });
+        if (last >= 0 && last !== i && i < q.length) player.move(last, i);
+        setTimeout(function(){ loadQueue(); poll(); }, 400);
+      }).catch(function(){ loadQueue(); });
+    }, 500);
+  });
+}
+/* clear everything; Undo puts the list back and, if it was playing, the track that played at the same spot */
+function queueClear() {
+  if (!queueData.length) return showToast(T('queue.empty'));
+  var items = queueData.map(queueItem), pos = curPos, sec = Math.floor((window.currentSeekMs || 0) / 1000), was = playing;
+  player.clear();
+  setTimeout(function(){ loadQueue(); poll(); }, 400);
+  listUndo(T('queue.cleared', {n: items.length}), function(){
+    player.add(items);
+    setTimeout(function(){
+      if (was && pos >= 0) player.playAt(pos, sec);
+      setTimeout(function(){ loadQueue(); poll(); }, 400);
+    }, 800);
+  });
+}
 function loadQueue() {
   var seq = ++queueSeq;
   player.queue().then(function(j){
     if (seq !== queueSeq) return;
-    if (drag) { setTimeout(loadQueue, 500); return; }     /* do not rebuild under the finger */
+    if (listDrag) { setTimeout(loadQueue, 500); return; }     /* do not rebuild under the finger */
     queueData = (j && j.queue) ? j.queue : [];
     while (queueList.firstChild) queueList.removeChild(queueList.firstChild);
 
     var qRows = [];
     queueData.forEach(function(t, i){
-      var wrap = document.createElement('div');
-      wrap.className = 'qRowWrap';
-      var delLine = document.createElement('div');
-      delLine.className = 'dragover-line';
-      wrap.appendChild(delLine);
-
       var row = document.createElement('div');
       row.className = 'qRow' + (i === curPos ? ' cur' : '');
       row.dataset.qi = i;
@@ -68,157 +83,43 @@ function loadQueue() {
       ar.className = 'qArtist'; ar.textContent = t.artist || '';
       meta.appendChild(ti); meta.appendChild(ar);
 
-      var handle = document.createElement('div');
-      handle.className = 'qHandle';
-      if (i !== curPos) {
-        handle.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 3H7v2h2V3zm0 4H7v2h2V7zm0 4H7v2h2v-2zm0 4H7v2h2v-2zm4-12h-2v2h2V3zm0 4h-2v2h2V7zm0 4h-2v2h2v-2zm0 4h-2v2h2v-2z"/></svg>';
-      }
-
-      var trash = document.createElement('div');          /* trash can for mouse and trackpad (only visible there, see CSS) */
-      trash.className = 'qTrash';
-      trash.title = T('queue.remove');
-      trash.innerHTML = TRASH_SVG;
-      trash.addEventListener('click', function(e){
-        e.stopPropagation();
-        player.remove(i);
-        setTimeout(loadQueue, 300);
-      });
-
       row.appendChild(num); row.appendChild(img);
       row.appendChild(meta);
       var pen = tagTrackButton(t);                        /* local file: edit tags */
       if (pen) row.appendChild(pen);
-      row.appendChild(trash); row.appendChild(handle);
+      listRemovable(row, T('queue.remove'), function(){ queueRemove(i); });
+      if (i !== curPos) {
+        listHandle(row, {index: i, title: T('pl.moveTrack'), rows: function(){ return qRows; }, move: function(from, to){
+          player.move(from, to);
+          setTimeout(function(){ loadQueue(); poll(); }, 400);
+        }});
+      } else row.appendChild(document.createElement('div')).className = 'listHandle listHandleOff';   /* the current track stays put */
       qRows.push(row);
       if (typeof plHold === 'function') plHold(row, {uri: t.uri, service: t.service || 'mpd', title: t.name || t.title || '', artist: t.artist || '', album: t.album || ''});
 
-      var del = document.createElement('div');
-      del.className = 'qDelete';
-      del.innerHTML = TRASH_SVG;
-      del.addEventListener('click', function(e){
-        e.stopPropagation();
-        player.remove(i);
-        resetSwipe();
-        setTimeout(loadQueue, 300);
-      });
-
-      wrap.appendChild(row); wrap.appendChild(del);
-
-      var touchState = {startX:0, startY:0, mode:null};
+      var touch = {x: 0, y: 0};
       row.addEventListener('touchstart', function(e){
         lastTouchAt = Date.now();
-        touchState.startX = e.changedTouches[0].clientX;
-        touchState.startY = e.changedTouches[0].clientY;
-        touchState.mode = null;
+        touch.x = e.changedTouches[0].clientX;
+        touch.y = e.changedTouches[0].clientY;
       }, {passive:true});
-
-      row.addEventListener('touchmove', function(e){
-        if (touchState.mode === 'drag') return;
-        var dx = e.changedTouches[0].clientX - touchState.startX;
-        var dy = e.changedTouches[0].clientY - touchState.startY;
-        if (touchState.mode === null) {
-          if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) touchState.mode = 'swipe';
-          else if (Math.abs(dy) > 8) touchState.mode = 'scroll';
-        }
-        if (touchState.mode === 'swipe') {
-          e.preventDefault();
-          if (dx < 0) {
-            var pct = Math.min(-dx / (vwPx() * 100) * 100, DELETE_W);   /* in units of --vw */
-            row.style.transition = 'none';
-            row.style.transform = 'translateX(calc(-' + pct + ' * var(--vw)))';
-            del.style.transition = 'none';
-            del.style.transform  = 'translateX(' + (100 - pct / DELETE_W * 100) + '%)';
-          } else if (wrap.classList.contains('swiped')) {
-            row.style.transition = 'none'; row.style.transform = 'translateX(0)';
-            del.style.transition = 'none'; del.style.transform  = 'translateX(100%)';
-          }
-        }
-      }, {passive:false});
-
       row.addEventListener('touchend', function(e){
-        if (touchState.mode === 'swipe') {
-          var dx = e.changedTouches[0].clientX - touchState.startX;
-          row.style.transition = ''; del.style.transition = '';
-          row.style.transform = ''; del.style.transform = '';
-          if (dx < -window.innerWidth * 0.15) {
-            if (swipe && swipe.wrap !== wrap) resetSwipe();
-            wrap.classList.add('swiped'); swipe = {wrap:wrap};
-          } else {
-            wrap.classList.remove('swiped');
-            if (swipe && swipe.wrap === wrap) swipe = null;
-          }
-          return;
-        }
-  if (drag) return;
-
-  /* only count as a tap if there was hardly any movement */
-  var dxTotal = Math.abs(e.changedTouches[0].clientX - touchState.startX);
-  var dyTotal = Math.abs(e.changedTouches[0].clientY - touchState.startY);
-  if (dxTotal > 10 || dyTotal > 10) return;
-  if (typeof plHoldAt !== 'undefined' && Date.now() - plHoldAt < 800) return;   /* long press: to a playlist (playlists.js) */
-
-
-  e.stopPropagation();
-  queuePlayAt(i);
-}, {passive:false});
-      if (i !== curPos) {
-        handle.addEventListener('touchstart', function(e){
-          e.preventDefault(); e.stopPropagation();
-          resetSwipe();
-          var touch = e.changedTouches[0];
-          drag = { fromIdx:i, toIdx:i, startY:touch.clientY,
-                   rowH:row.getBoundingClientRect().height, row:row };
-          row.classList.add('dragging');
-          touchState.mode = 'drag';
-        }, {passive:false});
-      }
-
-      /* mouse/trackpad: clicking the row plays it, drag the handle with the mouse */
+        if (listDrag || listSwipeBusy(row)) return;
+        /* only count as a tap if there was hardly any movement */
+        if (Math.abs(e.changedTouches[0].clientX - touch.x) > 10 || Math.abs(e.changedTouches[0].clientY - touch.y) > 10) return;
+        if (typeof plHoldAt !== 'undefined' && Date.now() - plHoldAt < 800) return;   /* long press: to a playlist (playlists.js) */
+        e.stopPropagation();
+        queuePlayAt(i);
+      }, {passive:false});
+      /* mouse/trackpad: clicking the row plays it */
       row.addEventListener('click', function(){
         if (Date.now() - lastTouchAt < 800) return;      /* tap was already handled via touchend */
         if (typeof plHoldAt !== 'undefined' && Date.now() - plHoldAt < 800) return;
-        if (drag) return;
+        if (listDrag) return;
         queuePlayAt(i);
       });
-      if (i !== curPos) {
-        handle.addEventListener('click', function(e){ e.stopPropagation(); });
-        handle.addEventListener('pointerdown', function(e){
-          if (e.pointerType === 'touch') return;          /* touch goes through the touch events */
-          e.preventDefault(); e.stopPropagation();
-          if (handle.setPointerCapture) handle.setPointerCapture(e.pointerId);
-          drag = { fromIdx:i, toIdx:i, startY:e.clientY, rowH:row.getBoundingClientRect().height, row:row, mouse:true };
-          row.classList.add('dragging');
-        });
-        handle.addEventListener('pointermove', function(e){
-          if (!drag || !drag.mouse || drag.row !== row) return;
-          var dy = e.clientY - drag.startY;
-          row.style.transform = 'translateY(' + dy + 'px)';
-          var n = Math.max(0, Math.min(queueData.length - 1, Math.round(drag.fromIdx + dy / drag.rowH)));
-          if (n !== drag.toIdx) {
-            drag.toIdx = n;
-            var wraps = queueList.querySelectorAll('.qRowWrap');
-            for (var k = 0; k < wraps.length; k++) wraps[k].classList.remove('dragover');
-            if (wraps[n]) wraps[n].classList.add('dragover');
-          }
-        });
-        var endMouseDrag = function(){
-          if (!drag || !drag.mouse || drag.row !== row) return;
-          var d = drag;
-          setTimeout(function(){ if (drag === d) drag = null; }, 0);   /* so the following click event does not play the row */
-          row.style.transform = '';
-          row.classList.remove('dragging');
-          var wraps = queueList.querySelectorAll('.qRowWrap');
-          for (var k = 0; k < wraps.length; k++) wraps[k].classList.remove('dragover');
-          if (d.toIdx !== d.fromIdx) {
-            player.move(d.fromIdx, d.toIdx);
-            setTimeout(function(){ loadQueue(); poll(); }, 400);
-          }
-        };
-        handle.addEventListener('pointerup', endMouseDrag);
-        handle.addEventListener('pointercancel', endMouseDrag);
-      }
 
-      queueList.appendChild(wrap);
+      queueList.appendChild(row);
     });
     if (typeof rateQueue === 'function') rateQueue(queueData, qRows);   /* thumbs per track (rating.js) */
 
@@ -246,43 +147,17 @@ function loadQueue() {
   });
 }
 
-document.addEventListener('touchmove', function(e){
-  if (!drag) return;
-  e.preventDefault();
-  var touch = e.changedTouches[0];
-  var dy = touch.clientY - drag.startY;
-  drag.row.style.transform = 'translateY(' + dy + 'px)';
-  var newIdx = Math.round(drag.fromIdx + dy / drag.rowH);
-  newIdx = Math.max(0, Math.min(queueData.length - 1, newIdx));
-  if (newIdx !== drag.toIdx) {
-    drag.toIdx = newIdx;
-    queueList.querySelectorAll('.qRowWrap').forEach(function(w){ w.classList.remove('dragover'); });
-    var wraps = queueList.querySelectorAll('.qRowWrap');
-    if (wraps[newIdx]) wraps[newIdx].classList.add('dragover');
-  }
-}, {passive:false});
-
-document.addEventListener('touchcancel', function(){    /* iOS cancels (system gesture): end dragging, move nothing */
-  if (!drag) return;
-  var d = drag; drag = null;
-  d.row.style.transform = '';
-  d.row.classList.remove('dragging');
-  queueList.querySelectorAll('.qRowWrap').forEach(function(w){ w.classList.remove('dragover'); });
-});
-document.addEventListener('touchend', function(e){
-  if (!drag) return;
-  var d = drag; drag = null;
-  d.row.style.transform = '';
-  d.row.classList.remove('dragging');
-  queueList.querySelectorAll('.qRowWrap').forEach(function(w){ w.classList.remove('dragover'); });
-  if (d.toIdx !== d.fromIdx) {
-    player.move(d.fromIdx, d.toIdx);
-    setTimeout(function(){ loadQueue(); poll(); }, 400);
-  }
-}, {passive:true});
-
-queueList.addEventListener('touchstart', function(e){
-  if (!swipe) return;
-  if (!swipe.wrap.contains(e.target)) resetSwipe();
-}, {passive:true});
-
+/* ---------- Header: clear the queue (with Undo) ---------- */
+var QUEUE_CLEAR_SVG = '<svg viewBox="0 0 24 24"><path d="M5 13h14v-2H5v2zm-2 4h14v-2H3v2zM7 7v2h14V7H7z"/></svg>';
+(function(){
+  var head = document.querySelector('#overlayQueue .overlayHead'), close = document.getElementById('closeQueue');
+  if (!head) return;
+  var btn = document.createElement('div');
+  btn.className = 'overlayClose qClearBtn';
+  btn.title = T('queue.clear');
+  btn.setAttribute('role', 'button');
+  btn.setAttribute('aria-label', T('queue.clear'));
+  btn.innerHTML = QUEUE_CLEAR_SVG;
+  head.insertBefore(btn, close || null);
+  btn.addEventListener('click', queueClear);
+})();

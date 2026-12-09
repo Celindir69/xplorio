@@ -18,6 +18,7 @@ var SMART_BAD = /;|\||::/;        /* would break the rule syntax in an artist na
 var SMART_SVG = '<svg viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12z"/></svg>';
 var SMART_NEW_SVG = '<svg viewBox="0 0 24 24"><path d="M8 9h2.2v4.4h4.4v2.2h-4.4V20H8v-4.4H3.6v-2.2H8z"/><path d="M18 1.5l1.3 3.2 3.2 1.3-3.2 1.3L18 10.5l-1.3-3.2L13.5 6l3.2-1.3z"/><path d="M20.5 12l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
 var TRASH_SVG = '<svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>';
+if (smartDeleteBtn && smartDeleteBtn.insertAdjacentHTML) smartDeleteBtn.insertAdjacentHTML('afterbegin', TRASH_SVG);   /* trash can: the smart playlist really goes away (question first) */
 
 function smartCall(data) {
   if (player.kind === 'mpd') {                    /* without Volumio: the same rules, run by the tag service (tags/smartlists.js) */
@@ -341,14 +342,10 @@ function smartArtistsPaint() {
   ed.s.artists.forEach(function(a, i){
     var row = smartEl('div', 'spArtist');
     row.appendChild(smartEl('div', 'spArtistName', a));
-    var del = smartEl('div', 'tagEditMini spDel');
-    del.title = T('sp.remove');
-    del.innerHTML = TRASH_SVG;
-    del.addEventListener('click', function(){
+    row.appendChild(listRemoveBtn(T('sp.remove'), function(){   /* ✕ as in every list (listrows.js); "Cancel" undoes it */
       ed.s.artists.splice(i, 1);
       smartFromFields(); smartArtistsPaint(); smartHitsPaint();
-    });
-    row.appendChild(del);
+    }));
     list.appendChild(row);
   });
 }

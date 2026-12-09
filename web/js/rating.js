@@ -76,7 +76,7 @@ function rateThumb(t, v) {
 }
 
 /* Add thumbs to track rows: items (Volumio entries) and rows in the same order, before the pen
-   (else before `before`, e.g. the queue's trash can); alive() false: list rebuilt in the meantime */
+   (else before `before`, e.g. the ✕ of a list row); alive() false: list rebuilt in the meantime */
 function rateRows(items, rows, alive, before, extra) {
   var idx = [];
   items.forEach(function(t, i){ if (t.uri && (t.service || 'mpd') !== 'webradio' && t.trackType !== 'webradio') idx.push(i); });
@@ -99,7 +99,7 @@ function rateRows(items, rows, alive, before, extra) {
 var rateQueueSeq = 0;
 function rateQueue(items, rows) {
   var seq = ++rateQueueSeq;
-  rateRows(items, rows, function(){ return seq === rateQueueSeq; }, '.qTrash').catch(function(){});
+  rateRows(items, rows, function(){ return seq === rateQueueSeq; }, '.listDel').catch(function(){});
 }
 /* favourite changed (also in the Volumio UI) */
 socket.on('urifavourites', function(){ favRefresh(true); });

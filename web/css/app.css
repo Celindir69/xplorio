@@ -243,24 +243,11 @@
   #queueList { position:absolute; top:0; left:0; right:0; bottom:0;
     overflow-y:auto; -webkit-overflow-scrolling:touch;
     padding:0 0 max(env(safe-area-inset-bottom,16px),16px) 0; }
-  .qRowWrap { position:relative; overflow:hidden;
-    border-bottom:1px solid rgba(var(--fg-rgb),.12); }
-  .qRowWrap:last-child { border-bottom:none; }
   .qRow { display:flex; align-items:center; padding:calc(2.5 * var(--vw)) calc(5 * var(--vw));
-    background:transparent; transition:transform .2s ease; cursor:pointer; }
+    background:transparent; cursor:pointer; border-bottom:1px solid rgba(var(--fg-rgb),.12); }
+  .qRow:last-child { border-bottom:none; }
   .qRow.cur { color:var(--accent, var(--fg)); }
   .qRow.tapped { background:rgba(var(--fg-rgb),.08); }
-  .qRow.dragging { opacity:.4; }
-  .qRowWrap .dragover-line { display:none; height:2px;
-    background:rgba(var(--fg-rgb),.7); }
-  .qRowWrap.dragover .dragover-line { display:block; }
-  .qDelete { position:absolute; right:0; top:0; bottom:0; width:calc(20 * var(--vw));
-    max-width:80px; background:#e53935;
-    display:flex; align-items:center; justify-content:center;
-    cursor:pointer; transform:translateX(100%); transition:transform .2s ease; }
-  .qDelete svg { width:calc(6 * var(--vw)); height:calc(6 * var(--vw)); max-width:26px; fill:#fff; }
-  .qRowWrap.swiped .qDelete { transform:translateX(0); }
-  .qRowWrap.swiped .qRow { transform:translateX(calc(-20 * var(--vw))); }
   .qNum { flex:0 0 calc(8 * var(--vw)); font-size:calc(3.2 * var(--vw)); opacity:.4;
     text-align:right; padding-right:calc(3 * var(--vw)); }
   .qCover { flex:0 0 calc(12 * var(--vw)); height:calc(12 * var(--vw)); object-fit:cover;
@@ -270,19 +257,6 @@
     overflow:hidden; text-overflow:ellipsis; }
   .qArtist { font-size:calc(3.2 * var(--vw)); opacity:.6; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis; margin-top:calc(.8 * var(--vw)); }
-  .qHandle { flex:0 0 calc(8 * var(--vw)); display:flex; align-items:center;
-    justify-content:flex-end; opacity:.3; cursor:grab; padding-left:calc(2 * var(--vw)); }
-  .qHandle svg { width:calc(5 * var(--vw)); height:calc(5 * var(--vw)); max-width:22px; fill:var(--fg); }
-  .qTrash { display:none; flex:0 0 auto; align-items:center; justify-content:center; opacity:.35;
-    padding:calc(1.5 * var(--vw)) calc(2 * var(--vw)); cursor:pointer; }
-  .qTrash svg { width:calc(5 * var(--vw)); height:calc(5 * var(--vw)); max-width:22px; fill:var(--fg); display:block; }
-  @media (hover:hover) and (pointer:fine) {            /* mouse/trackpad: trash can instead of swiping */
-    .qTrash { display:flex; }
-    .qRow:hover .qTrash { opacity:.8; }
-    .qTrash:hover { opacity:1; }
-    .qTrash:hover svg { fill:#ff6b6b; }
-    .qRow.dragging { cursor:grabbing; }
-  }
   .qHint { font-size:calc(2.8 * var(--vw)); opacity:.4; margin:calc(2 * var(--vw)) calc(5 * var(--vw)) calc(1 * var(--vw));
     text-align:center; }
   #volumioPanel { flex:1 1 auto; min-height:0; position:relative; }
@@ -464,7 +438,6 @@
   .spArtist { display:flex; align-items:center; gap:calc(2 * var(--vw)); padding:calc(1.5 * var(--vw)) 0;
     border-bottom:1px solid rgba(var(--fg-rgb),.1); }
   .spArtistName { flex:1 1 auto; min-width:0; font-size:calc(4 * var(--vw)); overflow-wrap:anywhere; }
-  .spDel { opacity:.7; cursor:pointer; }
   .spSearch { margin-bottom:calc(4 * var(--vw)); }
   .spSearchField { position:relative; }
   .spSearchField input { padding-right:calc(10 * var(--vw)); }
@@ -1273,8 +1246,6 @@ html:not(.light) .wCard { background:rgba(40,40,46,.86); }   /* dark: lighter th
 .mxWhy { font-size:calc(2.8 * var(--vw)); opacity:.45; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:calc(.4 * var(--vw)); }
 .mxDots { flex:0 0 auto; font-size:calc(2.6 * var(--vw)); letter-spacing:.05em; opacity:.6; }
 #mixBody .mxDots { cursor:pointer; padding:calc(2 * var(--vw)) calc(1.5 * var(--vw)); margin:calc(-2 * var(--vw)) 0; }   /* tap: why in the mix */
-.mxDel { flex:0 0 auto; cursor:pointer; opacity:.4; padding:calc(1.5 * var(--vw)); display:flex; }
-.mxDel svg { width:calc(4.5 * var(--vw)); height:calc(4.5 * var(--vw)); max-width:20px; max-height:20px; fill:var(--fg); }
 
 /* Light mode: what cannot be solved via the color variables in base.css */
 html.light #cover { box-shadow:0 calc(3 * var(--vw)) calc(9 * var(--vw)) rgba(0,0,0,.28); }
@@ -1551,12 +1522,6 @@ html.remoteVol #vSlider { pointer-events:none; }
 /* a playlist's page: rename / delete only while editing (pen in the play row) */
 .plEditBar { display:none; gap:.6em; padding:0 0 calc(3 * var(--vw)); font-size:14px; }
 .plEditing .plEditBar { display:flex; }
-.bTrack .plTrackDel { display:flex; }               /* trash can and handle of an own playlist (also on touch) */
-.plTrackDel.busy { opacity:.15; pointer-events:none; }
-.bTrack .plHandle { flex:0 0 auto; touch-action:none; padding-left:calc(2 * var(--vw)); }
-.bTrack.dragging { opacity:.5; position:relative; z-index:2; transition:none; }
-.bTrack.plDropAbove { box-shadow:inset 0 2px 0 rgba(var(--fg-rgb),.7); }
-.bTrack.plDropBelow { box-shadow:inset 0 -2px 0 rgba(var(--fg-rgb),.7); }
 .plEditing .plEditBtn { opacity:1; background:rgba(var(--fg-rgb),.2); border-radius:50%; }
 .plNewRow .plIcon svg { opacity:.8; }
 .plNewRow .plName { opacity:.85; }
@@ -1829,3 +1794,38 @@ html.vinylNow #seekWrap { visibility:hidden; }
 .xpDlgBtn.ok { background:var(--fg); border-color:transparent; color:var(--ink); font-weight:600; }
 .xpDlgBtn:focus-visible { outline:2px solid var(--accent, var(--fg)); outline-offset:2px; }
 @media (prefers-reduced-motion:reduce) { .xpDlgBack, .xpDlg { transition:none; } }
+
+/* ---------- List rows, the same in every list (listrows.js) ---------- */
+/* ✕: take out of this list (visible everywhere, red under the mouse); handle always at the very end */
+.listDel { flex:0 0 auto; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:.4;
+  padding:calc(1.5 * var(--vw)) calc(2 * var(--vw)); }
+.listDel svg { width:calc(4.5 * var(--vw)); height:calc(4.5 * var(--vw)); max-width:20px; max-height:20px; fill:var(--fg); display:block; }
+.listDel.busy { opacity:.15; pointer-events:none; }
+.listHandle { flex:0 0 calc(8 * var(--vw)); max-width:36px; align-self:stretch; display:flex; align-items:center; justify-content:flex-end;
+  opacity:.3; cursor:grab; touch-action:none; padding-left:calc(1 * var(--vw)); }
+.listHandle svg { width:calc(5 * var(--vw)); height:calc(5 * var(--vw)); max-width:22px; max-height:22px; fill:var(--fg); display:block; }
+.listHandleOff { cursor:default; }
+@media (hover:hover) and (pointer:fine) {
+  .listDel:hover { opacity:1; }
+  .listDel:hover svg { fill:var(--err, #ff6b6b); }
+  .listHandle:hover { opacity:.7; }
+}
+.dragging { opacity:.5; position:relative; z-index:2; transition:none; cursor:grabbing; }
+.listDropAbove { box-shadow:inset 0 2px 0 rgba(var(--fg-rgb),.7); }
+.listDropBelow { box-shadow:inset 0 -2px 0 rgba(var(--fg-rgb),.7); }
+/* swipe to the left (touch): the row's content slides, a red area with ✕ comes out at the end */
+.listSwipeRow { position:relative; overflow:hidden; --sw:0px; }
+.listSwipeRow > * { transform:translateX(var(--sw)); transition:transform .2s ease; }
+.listSwipeRow.listSwiping > * { transition:none; }
+.listSwipeRow > .listSwipeDel { position:absolute; top:0; bottom:0; right:0; width:calc(20 * var(--vw)); max-width:80px;
+  background:#e53935; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  transform:translateX(calc(100% + var(--sw))); }
+.listSwipeDel svg { width:calc(6 * var(--vw)); height:calc(6 * var(--vw)); max-width:26px; max-height:26px; fill:#fff; display:block; }
+/* Undo in the message at the bottom */
+#toast.act { pointer-events:auto; display:flex; align-items:center; gap:.9em; width:max-content; max-width:86vw; box-sizing:border-box; }
+.toastText { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.toastUndo { flex:0 0 auto; font:inherit; font-weight:600; color:inherit; background:none; border:0; padding:.2em .3em;
+  text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
+.qClearBtn { margin-left:auto; margin-right:8px; }
+.qClearBtn + .plQueueBtn { margin-left:0; }
+.plShBtn svg, #smartDelete svg { width:1.15em; height:1.15em; fill:currentColor; vertical-align:-.2em; margin-right:.35em; }   /* trash can: really goes away */
