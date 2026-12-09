@@ -3461,7 +3461,7 @@ function doStream(req, res) {
    listening, for TRIP_HOLD_MS, so the safety switch does not turn the amplifier on while the device plays from its memory. */
 var trip = require('./trip.js');
 var TRIP_HOLD_MS = 600000, TRIP_FF_MAX = 3;
-var tripUntil = 0, tripFf = 0, tripNoFf = false;            /* tripNoFf: ffmpeg missing on this player (found out at the first try) */
+var tripUntil = 0, tripNoFf = false;                     /* tripNoFf: ffmpeg missing on this player (found out at the first try) */
 /* diagnosis "Ganze Titel": what the device did (web/js/trip.js tripLog), the last 400 lines in memory and in the
    tag service's log; GET /trip/log?m=… adds a line, GET /trip/log without m shows them as text */
 var tripLogLines = [];
@@ -3496,35 +3496,65 @@ function doTrack(req, res) {
       res.on('close', function(){ rd.destroy(); });
       return rd.pipe(res);
     }
-    if (tripFf >= TRIP_FF_MAX) { res.writeHead(503, {'Retry-After': '2', 'Cache-Control': 'no-store'}); return res.end(); }
-    var a = remote.rangeAnswer(req.headers.range, 'lame'), left = a.limit, ended = false;
-    var ch;
-    try { ch = cp.spawn(cdCheck.o.ffmpeg, trip.ffArgs(p.full, how.kbps, t), {stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true}); }
-    catch (x) { res.writeHead(503, {'Cache-Control': 'no-store'}); return res.end(); }
-    tripFf++;
-    var started = false;
-    function stop() { if (!ended) { ended = true; tripFf--; try { ch.kill('SIGKILL'); } catch (x) { /* gone */ } } }
-    ch.on('error', function(){                             /* no ffmpeg on this player */
-      tripNoFf = true;
-      if (!started) { res.writeHead(503, {'Cache-Control': 'no-store', 'X-Xplorio-Error': 'ffmpeg'}); res.end(); }
-      else res.destroy();
-      stop();
-    });
-    ch.on('exit', function(){ if (!ended) { ended = true; tripFf--; } });
-    ch.stdout.on('data', function(c){
-      remoteLastListen = Date.now();
-      if (!started) { started = true; a.headers['Access-Control-Allow-Origin'] = '*'; res.writeHead(a.status, a.headers); }
-      if (left === -1) return;
-      if (left) { if (c.length > left) c = c.slice(0, left); left -= c.length; }
-      if (!res.write(c)) { ch.stdout.pause(); res.once('drain', function(){ ch.stdout.resume(); }); }
-      if (a.limit && !left) { left = -1; res.end(); stop(); }
-    });
-    ch.stdout.on('end', function(){
-      if (!started) { res.writeHead(500, {'Cache-Control': 'no-store'}); }
-      res.end();
-    });
-    res.on('close', stop);
+    tripConverted(req, res, p.full, how.kbps, t);
   });
+}
+/* converted track (tags/trip.js Conversions): without Range (the device fetching it whole) as it comes; with Range
+   (Safari's <audio>) once the conversion is done, from its bytes with the real size */
+var tripConvs = new trip.Conversions({max: 4, spawn: function(file, kbps, t){
+  return cp.spawn(cdCheck.o.ffmpeg, trip.ffArgs(file, kbps, t), {stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true});
+}});
+var TRIP_CONV_WAIT_MS = 60000;
+function tripConverted(req, res, full, kbps, t) {
+  var key = full + '|' + kbps + '|' + (Math.floor(t) || 0), known = tripConvs.list.some(function(c){ return c.key === key && !c.failed; });
+  if (!known && tripConvs.running() >= TRIP_FF_MAX) { res.writeHead(503, {'Retry-After': '2', 'Cache-Control': 'no-store'}); return res.end(); }
+  var c = tripConvs.get(full, kbps, t);
+  if (!c) { res.writeHead(503, {'Cache-Control': 'no-store'}); return res.end(); }
+  var head = {'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*'};
+  var unfollow = function(){}, closed = false, timer = null;
+  res.on('close', function(){ closed = true; unfollow(); if (timer) clearTimeout(timer); });
+  function failed() {
+    if (c.error && c.error.code === 'ENOENT') tripNoFf = true;   /* no ffmpeg on this player */
+    res.writeHead(c.error ? 503 : 500, {'Cache-Control': 'no-store', 'X-Xplorio-Error': c.error ? 'ffmpeg' : 'convert'});
+    res.end();
+  }
+  var range = req.headers.range;
+  if (!range) {                                          /* whole, as it comes */
+    var sent = 0, idx = 0, started = false;
+    var pump = function() {
+      if (closed) return;
+      if (c.failed && !started) { unfollow(); return failed(); }
+      if (!started) {
+        if (!c.size && !c.done) return;
+        started = true;
+        if (c.done) head['Content-Length'] = String(c.size);
+        res.writeHead(200, head);
+        if (req.method === 'HEAD') { unfollow(); return res.end(); }
+      }
+      while (idx < c.chunks.length) {
+        var ch = c.chunks[idx++];
+        remoteLastListen = Date.now();
+        res.write(ch); sent += ch.length;
+      }
+      if (c.done) { unfollow(); res.end(); }
+    };
+    unfollow = trip.convFollow(c, pump);
+    return pump();
+  }
+  var answer = function() {                              /* ranges: from the finished conversion */
+    if (closed) return;
+    unfollow(); if (timer) clearTimeout(timer);
+    if (c.failed) return failed();
+    var r = trip.fileRange(c.size, range, 'audio/mpeg');
+    r.headers['Access-Control-Allow-Origin'] = '*';
+    res.writeHead(r.status, r.headers);
+    if (r.status === 416 || req.method === 'HEAD') return res.end();
+    remoteLastListen = Date.now();
+    res.end(trip.convBytes(c, r.start, r.end));
+  };
+  if (c.done) return answer();
+  unfollow = trip.convFollow(c, function(){ if (c.done) answer(); });
+  timer = setTimeout(function(){ if (!c.done && !closed) { unfollow(); res.writeHead(503, {'Retry-After': '2', 'Cache-Control': 'no-store'}); res.end(); } }, TRIP_CONV_WAIT_MS);
 }
 
 setInterval(function(){                                  /* safety: nobody listening -> back to "lokal" (remote.idleReset) */

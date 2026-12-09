@@ -41,7 +41,8 @@ var FLAC = Buffer.from('fLaC0123456789');
 fs.writeFileSync(path.join(music, 'USB', 'Album', '01 A.flac'), FLAC);
 fs.writeFileSync(path.join(music, 'USB', 'Album', 'notes.txt'), 'x');
 var ff = path.join(dir, 'ffmpeg');                           /* stand-in for ffmpeg: names its arguments as "MP3" */
-fs.writeFileSync(ff, '#!/bin/sh\nprintf "MP3 %s" "$*"\n'); fs.chmodSync(ff, 493);
+fs.writeFileSync(ff, '#!/bin/sh\necho x >> "' + path.join(dir, 'spawns') + '"\nprintf "MP3 %s" "$*"\n'); fs.chmodSync(ff, 493);
+function spawns() { try { return fs.readFileSync(path.join(dir, 'spawns'), 'utf8').split('\n').length - 1; } catch (e) { return 0; } }
 process.env.MUSIC_ROOT = music; process.env.FFMPEG = ff;
 process.env.APP_CONFIG_DIR = dir; process.env.TAGS_LOG = path.join(dir, 'data', 'changes.jsonl');
 var svc = require('../tags/tag-service.js').server;
@@ -74,6 +75,24 @@ pending.push(new Promise(function(done){
                 t('/track: nothing outside the library, no other files, 404 for missing ones', function(){
                   assert.strictEqual(c4, 400); assert.strictEqual(c5, 400); assert.strictEqual(c6, 404);
                 });
+                var before = spawns();
+                get(U + '&q=128&t=10', {Range: 'bytes=0-1'}, function(r1c, r1b, r1h){
+                 get(U + '&q=128&t=10', {Range: 'bytes=4-'}, function(r2c, r2b, r2h){
+                  get(U + '&q=128&t=10', null, function(r3c, r3b, r3h){
+                   t('/track converted: Safari\'s ranges from one conversion with its real size, not the start again', function(){
+                     var whole = r3b.toString();
+                     assert.ok(/^MP3 .*-ss 10 .*-b:a 128k/.test(whole), whole);
+                     assert.strictEqual(r1c, 206); assert.strictEqual(r1b.toString(), 'MP');
+                     assert.strictEqual(r1h['content-range'], 'bytes 0-1/' + r3b.length);   /* the real size, not hours */
+                     assert.strictEqual(r2c, 206); assert.strictEqual(r2b.toString(), whole.slice(4));   /* on from byte 4 */
+                     assert.strictEqual(r3c, 200); assert.strictEqual(r3h['content-length'], String(r3b.length));
+                     assert.strictEqual(spawns() - before, 1);           /* one ffmpeg for all three */
+                   });
+                   gotRanges();
+                  });
+                 });
+                });
+                function gotRanges() {
                 var _log = console.log; console.log = function(){};
                 get('/trip/log?m=' + encodeURIComponent('12:00:01 H ended pos=0\nx'), null, function(c7){
                   console.log = _log;
@@ -86,6 +105,7 @@ pending.push(new Promise(function(done){
                     svc.close(); done();
                   });
                 });
+                }
               });
             });
           });

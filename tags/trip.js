@@ -46,4 +46,53 @@ function fileRange(size, range, type) {
   return {status: 206, start: start, end: end, headers: head};
 }
 
-module.exports = {AUDIO_RE: AUDIO_RE, plan: plan, mime: mime, ffArgs: ffArgs, fileRange: fileRange};
+/* Converted tracks, kept a while in memory. Safari plays <audio> by byte ranges and asks again from where it stands
+   (after a stall, every few seconds). A conversion has no size before it is done; answering each range with a new
+   conversion from the start (and a made-up size of hours) handed Safari the track's beginning again at its current
+   place: the track played on and on (lock screen 3:40 / -0:00, time 400 s and more). So one conversion per track,
+   ranges from its bytes, with the real size once it is done (ffmpeg is much faster than playback).
+   opts: spawn(file, kbps, t) -> child process with stdout, max (entries kept), keepMs, now() */
+function Conversions(opts) {
+  this.o = opts || {};
+  this.list = [];
+}
+Conversions.prototype.running = function() {
+  return this.list.filter(function(c){ return !c.done; }).length;
+};
+/* the conversion of file at kbps from second t (started if not there) -> conv, or null if spawn failed */
+Conversions.prototype.get = function(file, kbps, t) {
+  var o = this.o, now = (o.now || Date.now)(), key = file + '|' + kbps + '|' + (Math.floor(t) || 0), keep = o.keepMs || 600000;
+  this.list = this.list.filter(function(c){ return !c.done || now - c.used < keep; });
+  for (var i = 0; i < this.list.length; i++) if (this.list[i].key === key && !this.list[i].failed) { this.list[i].used = now; return this.list[i]; }
+  var ch;
+  try { ch = o.spawn(file, kbps, t); } catch (e) { return null; }
+  var c = {key: key, chunks: [], size: 0, done: false, failed: false, used: now, subs: []};
+  function tell() { c.subs.slice().forEach(function(f){ f(); }); }
+  function finish(failed) { if (c.done) return; c.done = true; c.failed = failed || !c.size; tell(); }
+  ch.on('error', function(e){ c.error = e; finish(true); });
+  ch.on('exit', function(code){ if (code) c.exitCode = code; });
+  ch.stdout.on('data', function(d){ c.chunks.push(d); c.size += d.length; tell(); });
+  ch.stdout.on('end', function(){ finish(false); });
+  ch.stdout.on('error', function(){ finish(true); });
+  this.list.push(c);
+  var max = o.max || 4;
+  while (this.list.length > max) {                      /* the oldest finished ones go first */
+    var j = -1, k;
+    for (k = 0; k < this.list.length; k++) if (this.list[k].done && (j < 0 || this.list[k].used < this.list[j].used)) j = k;
+    if (j < 0) break;
+    this.list.splice(j, 1);
+  }
+  return c;
+};
+/* follow conv: fn() at every new piece and at the end; -> function that stops following */
+function convFollow(c, fn) {
+  c.subs.push(fn);
+  return function(){ var i = c.subs.indexOf(fn); if (i >= 0) c.subs.splice(i, 1); };
+}
+function convBytes(c, start, end) {
+  if (!c.joined || c.joined.length !== c.size) c.joined = Buffer.concat(c.chunks, c.size);   /* once done, joined once */
+  return c.joined.slice(start, end + 1);
+}
+
+module.exports = {AUDIO_RE: AUDIO_RE, plan: plan, mime: mime, ffArgs: ffArgs, fileRange: fileRange,
+                  Conversions: Conversions, convFollow: convFollow, convBytes: convBytes};
