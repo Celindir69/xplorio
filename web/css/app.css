@@ -1529,6 +1529,14 @@ html.remoteVol #vSlider { pointer-events:none; }
 .plQueueBtn { margin-left:auto; margin-right:8px; }
 /* album page with three round buttons: "Play" keeps its room, the play count gives way */
 .playRow:has(.plAddBtn):has(.bPlays) .sMeta { flex:0 0 auto; max-width:45%; }
+/* iPhone (portrait): no room between "Play" and the icons, the play count gets its own line below, in one line */
+@media (orientation:portrait) and (max-width:600px) {
+  .playRow:has(.bPlays) { flex-wrap:wrap; }
+  .playRow:has(.bPlays) .sMeta, .playRow:has(.plAddBtn):has(.bPlays) .sMeta { flex:1 1 auto; max-width:none; }
+  .playRow .bPlays { order:1; flex:0 0 100%; text-align:left; padding:calc(1.5 * var(--vw)) 0 0 calc(15.5 * var(--vw)); font-size:calc(3.2 * var(--vw)); }
+  .playRow .bPlays div { display:inline; }
+  .playRow .bPlays div + div::before { content:'\00a0\00b7\00a0'; }
+}
 .plQueueBtn + .amExport { margin-left:0; }
 
 /* signal path panel (signalpath.js): the steps from the file to the sound output */
