@@ -389,6 +389,8 @@ langRegister('it', 'Italiano', {
   'check.cd.noNet': 'AccurateRip non raggiungibile. Riprova più tardi.',
   'check.cd.error': 'Il confronto con CD non è riuscito.',
   'check.hires.keepHint': 'Va bene così: non mostrare più finché sono gli stessi brani',
+  'check.hires.lowrate': {one: '1 brano sotto la frequenza del CD', other: '{n} brani sotto la frequenza del CD'},
+  'check.hires.fLowrate': 'Solo {rate} kHz, musica al massimo fino a {nyq} kHz (certo): rippare di nuovo',
   'check.hires.padded': {one: '1 brano usa solo 16 bit', other: '{n} brani usano solo 16 bit'},
   'check.hires.upsampled': {one: '1 brano probabilmente sovracampionato', other: '{n} brani probabilmente sovracampionati'},
   'check.hires.lossy': {one: '1 brano probabilmente da MP3/AAC', other: '{n} brani probabilmente da MP3/AAC'},

@@ -390,6 +390,8 @@ langRegister('fr', 'Français', {
   'check.cd.noNet': 'AccurateRip est injoignable. Réessayer plus tard.',
   'check.cd.error': 'La comparaison au CD a échoué.',
   'check.hires.keepHint': 'C’est correct : ne plus afficher tant que ce sont les mêmes titres',
+  'check.hires.lowrate': {one: '1 titre sous la fréquence du CD', other: '{n} titres sous la fréquence du CD'},
+  'check.hires.fLowrate': 'Seulement {rate} kHz, musique au plus jusqu’à {nyq} kHz (certain) : à ripper à nouveau',
   'check.hires.padded': {one: '1 titre n’utilise que 16 bits', other: '{n} titres n’utilisent que 16 bits'},
   'check.hires.upsampled': {one: '1 titre probablement suréchantillonné', other: '{n} titres probablement suréchantillonnés'},
   'check.hires.lossy': {one: '1 titre probablement issu d’un MP3/AAC', other: '{n} titres probablement issus d’un MP3/AAC'},

@@ -389,6 +389,8 @@ langRegister('de', 'Deutsch', {
   'check.cd.noNet': 'AccurateRip war nicht erreichbar. Später noch einmal versuchen.',
   'check.cd.error': 'Der CD-Abgleich hat nicht geklappt.',
   'check.hires.keepHint': 'Ist in Ordnung: nicht mehr anzeigen, solange es dieselben Titel sind',
+  'check.hires.lowrate': {one: '1 Titel unter CD-Abtastrate', other: '{n} Titel unter CD-Abtastrate'},
+  'check.hires.fLowrate': 'Nur {rate} kHz, Musik höchstens bis {nyq} kHz (sicher): neu rippen',
   'check.hires.padded': {one: '1 Titel nutzt nur 16 Bit', other: '{n} Titel nutzen nur 16 Bit'},
   'check.hires.upsampled': {one: '1 Titel vermutlich hochgerechnet', other: '{n} Titel vermutlich hochgerechnet'},
   'check.hires.lossy': {one: '1 Titel vermutlich aus MP3/AAC', other: '{n} Titel vermutlich aus MP3/AAC'},

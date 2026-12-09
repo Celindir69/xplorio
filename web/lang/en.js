@@ -391,6 +391,8 @@ langRegister('en', 'English', {
   'check.cd.noNet': 'AccurateRip could not be reached. Try again later.',
   'check.cd.error': 'The CD check did not work.',
   'check.hires.keepHint': 'This is fine: do not show again while it is the same tracks',
+  'check.hires.lowrate': {one: '1 track below CD sample rate', other: '{n} tracks below CD sample rate'},
+  'check.hires.fLowrate': 'Only {rate} kHz, music up to {nyq} kHz at most (certain): rip again',
   'check.hires.padded': {one: '1 track uses only 16 bit', other: '{n} tracks use only 16 bit'},
   'check.hires.upsampled': {one: '1 track probably upsampled', other: '{n} tracks probably upsampled'},
   'check.hires.lossy': {one: '1 track probably from MP3/AAC', other: '{n} tracks probably from MP3/AAC'},

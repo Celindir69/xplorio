@@ -389,6 +389,8 @@ langRegister('es', 'Español', {
   'check.cd.noNet': 'No se pudo acceder a AccurateRip. Inténtalo más tarde.',
   'check.cd.error': 'La comparación con CD no funcionó.',
   'check.hires.keepHint': 'Está bien: no volver a mostrar mientras sean las mismas pistas',
+  'check.hires.lowrate': {one: '1 pista por debajo de la frecuencia del CD', other: '{n} pistas por debajo de la frecuencia del CD'},
+  'check.hires.fLowrate': 'Solo {rate} kHz, música como mucho hasta {nyq} kHz (seguro): volver a ripear',
   'check.hires.padded': {one: '1 pista usa solo 16 bits', other: '{n} pistas usan solo 16 bits'},
   'check.hires.upsampled': {one: '1 pista probablemente remuestreada', other: '{n} pistas probablemente remuestreadas'},
   'check.hires.lossy': {one: '1 pista probablemente de MP3/AAC', other: '{n} pistas probablemente de MP3/AAC'},
