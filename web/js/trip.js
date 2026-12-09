@@ -19,9 +19,18 @@ var tripSelf = 0, tripSeekAt = 0, tripProg = {t: -1, at: 0}, tripRetryN = 0, tri
    it knows is old, and the player ran on by its own clock (it may already be one track further); following it here
    jumped into the middle of the next track. So the player is set to this device's track and time instead */
 var TRIP_WAKE_MS = 8000, tripWakeAt = 0;
+/* diagnosis: what this device does, to the tag service (GET /trip/log there shows it). Client time and whether the
+   page is hidden go along; a gap in the times shows where iOS let the page sleep */
+function tripName(u) { var k = tripKey(u); return k.slice(k.lastIndexOf('/') + 1).slice(0, 40); }
+function tripLog(m) {
+  if (typeof TAGS === 'undefined' || !TAGS || typeof fetch !== 'function') return;
+  var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+  var a = tripAudio, st = a ? ' [t=' + Math.round(tripPos()) + ' p=' + (a.paused ? 1 : 0) + ' e=' + (a.ended ? 1 : 0) + ' rs=' + a.readyState + ']' : '';
+  try { fetch(TAGS + '/trip/log?m=' + encodeURIComponent(t + (document.hidden ? ' H ' : ' V ') + m + st)).catch(function(){}); } catch (e) { /* no matter */ }
+}
 function tripWaking() { return Date.now() - tripWakeAt < TRIP_WAKE_MS; }
 if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) tripWakeAt = Date.now(); });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) tripWakeAt = Date.now(); if (tripCur) tripLog('visible=' + !document.hidden); });
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pageshow', function(){ tripWakeAt = Date.now(); });
   document.addEventListener('click', function(){ tripWakeAt = 0; }, true);   /* a tap here (other track, slider): it counts */
 }
@@ -72,6 +81,9 @@ function tripEl() {
   tripAudio.addEventListener('error', function(){ if (tripCur && tripAudio.src) tripRescue(); });
   tripAudio.addEventListener('playing', tripPlaying);
   tripAudio.addEventListener('timeupdate', tripAhead);
+  ['ended', 'pause', 'play', 'stalled', 'waiting', 'emptied', 'error'].forEach(function(e){
+    tripAudio.addEventListener(e, function(){ tripLog('ev ' + e + (e === 'error' && tripAudio.error ? ' code=' + tripAudio.error.code : '')); });
+  });
   ['pause', 'seeked', 'durationchange', 'loadedmetadata'].forEach(function(e){ tripAudio.addEventListener(e, tripPosState); });
   tripAudio.addEventListener('pause', function(){                 /* paused on the lock screen or by a call: the player pauses too */
     if (Date.now() < tripSelf || !tripCur || tripAudio.ended || !tripMpd || tripMpd.status !== 'play') return;
@@ -122,7 +134,7 @@ function tripAhead() {
   if (left > TRIP_AHEAD_S && now - tripQueueAt < 120000 && tripQueueOk() && tripQueue[tripCur.pos + 1]) return;
   tripAheadAt = now;
   var rec = tripCur;
-  tripQueueLoad(true).then(function(){ if (tripCur === rec && tripQueueOk()) tripPrefetch(); });
+  tripQueueLoad(true).then(function(){ tripLog('ahead queue=' + tripQueue.length + ' ok=' + tripQueueOk() + ' next=' + tripName(tripQueue[rec.pos + 1])); if (tripCur === rec && tripQueueOk()) tripPrefetch(); });
 }
 function tripQueueLoad(force) {
   if (!force && Date.now() - tripQueueAt < 20000) return Promise.resolve(tripQueue);
@@ -145,6 +157,7 @@ function tripLoad(uri, pos, at) {
   else rec = {uri: uri, pos: pos, blob: null, base: 0};
   if (old && old !== rec) tripRevoke(old);
   rec.pos = pos;
+  tripLog('load ' + pos + ' ' + tripName(uri) + ' at=' + Math.round(at || 0) + (rec.blob ? ' mem' : ' net'));
   rec.info = tripMpd && tripMpd.info && tripKey(tripMpd.uri) === tripKey(uri) ? tripMpd.info : null;
   tripCur = rec;
   tripMeta();                                                    /* lock screen at once, not only once the queue is in */
@@ -190,6 +203,7 @@ function tripPlay() {
       if (typeof cmd === 'function') cmd('pause');
       showToast(T('remote.tap'));
     } else if (e && e.name !== 'AbortError') tripRescue();
+    tripLog('play failed ' + (e && e.name));
   });
 }
 function tripPause() { if (tripAudio && !tripAudio.paused) tripQuiet(function(){ tripAudio.pause(); }); }
@@ -218,6 +232,7 @@ function tripMpdTo(pos, s) {
 function tripQueueOk() { return !!tripCur && tripCur.pos >= 0 && tripKey(tripQueue[tripCur.pos]) === tripKey(tripCur.uri); }
 function tripEnded(again) {
   if (!tripCur) return;
+  tripLog('ended pos=' + tripCur.pos + ' dur=' + Math.round(tripDur()) + ' queue=' + tripQueue.length + ' ok=' + tripQueueOk() + ' next=' + tripName(tripQueue[tripCur.pos + 1]) + (again === true ? ' again' : ''));
   var dur = tripDur();
   if (!tripCur.blob && dur > 30 && tripPos() < dur - 10) return tripRescue();   /* the connection ended the track early */
   /* the queue as known is older (another album, AutoDJ added one): fetch it first, a position of the old one
@@ -238,6 +253,7 @@ function tripEnded(again) {
 /* the connection broke while the track was still loading: from memory if it is there, else ask again from where it stood */
 function tripRescue() {
   if (!tripCur || !tripOn()) return;
+  tripLog('rescue' + (tripCur.blob ? ' mem' : ''));
   var at = tripPos(), rec = tripCur;
   if (rec.blob && tripAudio.src !== rec.blob) {
     rec.base = 0;
@@ -271,6 +287,7 @@ setInterval(function(){
 /* every player state (remote.js remoteSync): true if this device plays it as a whole track */
 function tripSync(st) {
   tripLastUri = st.uri || '';
+  if (tripCur && tripOn()) tripLog('state ' + st.status + ' ' + st.position + ' ' + tripName(st.uri) + ' seek=' + Math.round((Number(st.seek) || 0) / 1000) + ' cur=' + tripCur.pos + ' ' + tripName(tripCur.uri));
   if (!tripOn() || !tripFile(st.uri)) { tripStop(); return false; }
   var fresh = {uri: st.uri, pos: typeof st.position === 'number' ? st.position : -1, seek: (Number(st.seek) || 0) / 1000,
                status: st.status, at: Date.now(),
@@ -369,7 +386,7 @@ function tripSkip(d) {
 }
 (function(){
   if (!('mediaSession' in navigator)) return;
-  var on = function(a, fn){ try { navigator.mediaSession.setActionHandler(a, function(d){ if (tripCur && tripOn()) fn(d); }); } catch (e) { /* not supported */ } };
+  var on = function(a, fn){ try { navigator.mediaSession.setActionHandler(a, function(d){ tripLog('lock screen ' + a); if (tripCur && tripOn()) fn(d); }); } catch (e) { /* not supported */ } };
   on('play', function(){ remoteHold = 0; if (typeof cmd === 'function') cmd('play'); tripPlay(); });
   on('pause', function(){ remoteHold = Date.now() + 4000; tripPause(); if (typeof cmd === 'function') cmd('pause'); });
   on('nexttrack', function(){ tripSkip(1); });
