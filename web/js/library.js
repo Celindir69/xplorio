@@ -134,6 +134,7 @@ function loadPlaylists() {
         openBrowse({kind:'playlist', name:pl.title || pl.name || '', uri:pl.uri, service:pl.service || 'mpd'});   /* playlist tracks; back arrow leads here */
       }, true, player.kind === 'mpd' ? null : T('pl.manageHint'));   /* the hint opens the Volumio UI */
       if (typeof plNewRow === 'function') plNewRow(playlistResults);   /* without Volumio: "New playlist" (playlists.js) */
+      if (typeof plDecorate === 'function') plDecorate(items, playlistResults);   /* without Volumio: pen per own playlist */
       if (typeof smartDecorate === 'function') smartDecorate(items, playlistResults);   /* rules of the Smart Playlists plugin */
     }).catch(function(){
       while (playlistResults.firstChild) playlistResults.removeChild(playlistResults.firstChild);
@@ -166,8 +167,10 @@ function radioLogos(items, container) {
   });
 }
 
-/* own stations alphabetically (Volumio and MPD give them in the order they were added); back/forward follow it too */
+/* With Volumio its stations alphabetically (Volumio gives them in the order they were added); without Volumio the own
+   order (moved with the handle, new ones on top, tags/mpdlists.js). Back/forward on the radio follow it too. */
 function radioSort(items) {
+  if (typeof player !== 'undefined' && player.kind === 'mpd') return items.slice();
   return items.slice().sort(function(a, b){
     return String(a.title || a.name || '').localeCompare(String(b.title || b.name || ''), undefined, {sensitivity: 'base', numeric: true});
   });
@@ -178,7 +181,7 @@ function radioPlay(it) {
   player.replaceAndPlay({uri: it.uri, title: it.title || it.name || '', albumart: it.albumart || null, service: it.service || 'webradio'}, true);
   closeAllOverlays();
 }
-/* small round button at the end of a row (add, remove) */
+/* small round button at the end of a search hit (add) */
 function radioSideBtn(path, title, fn) {
   var b = document.createElement('div');
   b.className = 'plSide'; b.title = title; b.setAttribute('role', 'button');
@@ -186,7 +189,7 @@ function radioSideBtn(path, title, fn) {
   b.addEventListener('click', function(e){ e.stopPropagation(); fn(b); });
   return b;
 }
-var RADIO_PLUS = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', RADIO_X = 'M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z';
+var RADIO_PLUS = 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z';
 var radioQuery = '';
 /* without Volumio (player.kind 'mpd'): own stations with a search on radio-browser.info above them */
 function loadMyRadioMpd() {
@@ -203,10 +206,23 @@ function loadMyRadioMpd() {
     player.browse('radio/favourites').then(function(j){
       var items = radioSort(browseItems(j));
       own = {}; items.forEach(function(it){ own[it.uri] = true; });
-      renderPlList(items, mine, radioPlay, false, items.length ? '' : null, function(it){
-        return radioSideBtn(RADIO_X, T('radio.remove'), function(){
-          player.radioRemove(it.uri).then(showMine);
+      renderPlList(items, mine, radioPlay, false, items.length ? '' : null);
+      /* rows as in every list (listrows.js): ✕ or swipe takes a station out (with Undo), the handle moves it */
+      var rows = [].slice.call(mine.querySelectorAll('.plRow'));
+      rows.forEach(function(row, i){
+        var it = items[i];
+        listRemovable(row, T('radio.remove'), function(b){
+          b.classList.add('busy');
+          player.radioRemove(it.uri).then(function(){
+            showMine();
+            listUndo(T('list.removed', {name: it.title || it.name || ''}), function(){
+              player.radioAdd({title: it.title || it.name || '', uri: it.uri, albumart: it.albumart || '', pos: i}).then(showMine, showMine);
+            });
+          }).catch(function(){ b.classList.remove('busy'); showToast(T('pl.loadError')); });
         });
+        listHandle(row, {index: i, title: T('radio.move'), rows: function(){ return rows; }, move: function(from, to){
+          player.radioMove(from, to, items[from].uri).then(showMine, showMine);
+        }});
       });
       if (!items.length) { while (mine.firstChild) mine.removeChild(mine.firstChild); var h = document.createElement('div'); h.className = 'plHint'; h.textContent = T('radio.noneYet'); mine.appendChild(h); }
       else { var head = document.createElement('div'); head.className = 'plHint radioHead'; head.textContent = T('radio.mine'); mine.insertBefore(head, mine.firstChild); radioLogos(items, mine); }

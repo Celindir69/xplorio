@@ -68,6 +68,28 @@ ta('radio stations: add (http only, no duplicates), list as web radio, remove', 
   done();
 });
 
+ta('radio stations: own order, new ones on top, back to a position (Undo), move with the handle', function(done){
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-radio-')), f = path.join(dir, 'r.json');
+  function titles(l) { return items(l.radio()).map(function(x){ return x.title; }); }
+  /* a file from before: shown alphabetically until now, so sorted that way once, then the own order stays */
+  fs.writeFileSync(f, JSON.stringify([{title: 'WDR 2', uri: 'http://wdr2'}, {title: 'Bayern 3', uri: 'http://b3'}, {title: 'SWR3', uri: 'http://swr3'}]));
+  var l = new ml.Lists({mpd: fakeMpd(), radioFile: f});
+  assert.deepStrictEqual(titles(l), ['Bayern 3', 'SWR3', 'WDR 2']);
+  assert.ok(fs.existsSync(f + '.order'));
+  assert.ok(l.radioAdd({title: 'Antenne', uri: 'http://antenne'}).ok);
+  assert.deepStrictEqual(titles(l), ['Antenne', 'Bayern 3', 'SWR3', 'WDR 2']);   /* new on top, not sorted in */
+  assert.deepStrictEqual(l.radioMove(0, 3, 'http://antenne'), {ok: true});
+  assert.deepStrictEqual(titles(l), ['Bayern 3', 'SWR3', 'WDR 2', 'Antenne']);
+  assert.strictEqual(l.radioMove(0, 1, 'http://swr3').error, 'changed');            /* list changed elsewhere */
+  assert.strictEqual(l.radioMove(0, 9, 'http://b3').error, 'pos');
+  l.radioRemove('http://swr3');
+  assert.ok(l.radioAdd({title: 'SWR3', uri: 'http://swr3', pos: 1}).ok);             /* Undo: where it was */
+  assert.deepStrictEqual(titles(l), ['Bayern 3', 'SWR3', 'WDR 2', 'Antenne']);
+  var l2 = new ml.Lists({mpd: fakeMpd(), radioFile: f});                             /* a new start does not sort again */
+  assert.deepStrictEqual(titles(l2), ['Bayern 3', 'SWR3', 'WDR 2', 'Antenne']);
+  done();
+});
+
 ta('classic playlists: names, create, add (other playlists too), smart ones untouched, remove, rename, delete', function(done){
   var mpd = fakeMpd(), l = new ml.Lists({mpd: mpd, radioFile: '/nonexistent/x.json', isSmart: function(n){ return n === 'Rock 80er'; }});
   ['', ' ', 'a/b', 'a\\b', 'x:y', 'what?', '.hidden', ml.FAV, new Array(122).join('x')].forEach(function(bad){ assert.strictEqual(ml.plName(bad), '', bad); });

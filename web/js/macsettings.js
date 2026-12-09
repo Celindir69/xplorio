@@ -383,7 +383,7 @@ function msMusicCard(d) {
     tx.appendChild(histEl('div', 'msItemName', m.rel));
     tx.appendChild(histEl('div', 'msItemSub' + (m.missing ? ' syWarn' : ''), m.missing ? T('mac.missing', {p: m.target}) : m.target));
     row.appendChild(tx);
-    if (m.link) row.appendChild(msButton(T('mac.remove'), function(){
+    if (m.link) row.appendChild(listRemoveBtn(T('mac.remove'), function(){   /* ✕ as in every list; asks first: the library is read anew */
       xpConfirm(T('mac.removeAsk', {p: m.target})).then(function(yes){
         if (!yes) return;
         msSend({action: 'musicRemove', rel: m.rel}, T('mac.removed'));
