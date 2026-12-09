@@ -296,4 +296,21 @@ t('track over before the player, AutoDJ adds the next only later: no loop of the
   });
 });
 
+t('while a track plays, the queue is asked again before its end: AutoDJ\'s next track starts at once at the end', function(){
+  var r = load('orig'), c = r.ctx;
+  c.tripSync({uri: 'USB/A/1.flac', status: 'play', position: 0, seek: 0, duration: 188});
+  return tick().then(tick).then(function(){
+    c.tripQueue = ['USB/A/1.flac']; c.tripQueueItems = [{uri: 'USB/A/1.flac', duration: 188}];   /* AutoDJ adds later */
+    c.tripNext = null;
+    var a = r.log.audios[0];
+    a.currentTime = 150; c.tripAheadAt = 0; a.fire('timeupdate');    /* 38 s left: ask again, fetch the next ahead */
+    return tick().then(tick).then(tick).then(function(){
+      assert.strictEqual(c.tripKey(c.tripQueue[1]), 'USB/A/2.flac');
+      assert.strictEqual(c.tripKey(c.tripNext.uri), 'USB/A/2.flac');
+      a.currentTime = 188; a.fire('ended');                    /* at the end: on at once, no waiting for the player */
+      assert.strictEqual(c.tripKey(c.tripCur.uri), 'USB/A/2.flac');
+    });
+  });
+});
+
 Promise.all(pending).then(function(){ console.log(n + ' tests'); }, function(e){ console.error(e); process.exit(1); });

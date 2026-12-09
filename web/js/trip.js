@@ -71,6 +71,7 @@ function tripEl() {
   tripAudio.addEventListener('ended', tripEnded);
   tripAudio.addEventListener('error', function(){ if (tripCur && tripAudio.src) tripRescue(); });
   tripAudio.addEventListener('playing', tripPlaying);
+  tripAudio.addEventListener('timeupdate', tripAhead);
   ['pause', 'seeked', 'durationchange', 'loadedmetadata'].forEach(function(e){ tripAudio.addEventListener(e, tripPosState); });
   tripAudio.addEventListener('pause', function(){                 /* paused on the lock screen or by a call: the player pauses too */
     if (Date.now() < tripSelf || !tripCur || tripAudio.ended || !tripMpd || tripMpd.status !== 'play') return;
@@ -107,6 +108,21 @@ function tripPrefetch() {
   if (tripNext) { tripNext.dead = true; tripRevoke(tripNext); }
   tripNext = {uri: u, pos: i, blob: null, base: 0};
   tripFetch(tripNext);
+}
+/* while a track plays: know the next one before it ends. On the lock screen iOS keeps the page running only while
+   sound plays; at the end of a track there is no time to ask the player first (the page sleeps, the next track never
+   starts, and iOS plays the ended track again by itself from its own controls: the first track ran in a loop).
+   With AutoDJ the next track is added only while this one plays, so the queue is asked again near the end.
+   timeupdate also comes while the page is in the background, timers there hardly do */
+var tripAheadAt = 0;
+function tripAhead() {
+  if (!tripCur || tripCur.pos < 0 || !tripAudio || tripAudio.paused) return;
+  var now = Date.now(), left = tripLeft();
+  if (now - tripAheadAt < 15000) return;
+  if (left > TRIP_AHEAD_S && now - tripQueueAt < 120000 && tripQueueOk() && tripQueue[tripCur.pos + 1]) return;
+  tripAheadAt = now;
+  var rec = tripCur;
+  tripQueueLoad(true).then(function(){ if (tripCur === rec && tripQueueOk()) tripPrefetch(); });
 }
 function tripQueueLoad(force) {
   if (!force && Date.now() - tripQueueAt < 20000) return Promise.resolve(tripQueue);
