@@ -3383,7 +3383,11 @@ var remoteListeners = 0, remoteLastListen = Date.now(), remoteChosen = '';   /* 
 var remoteMacOn = [];                                    /* Mac: names of the sound outputs playing before "remote" (back on for "lokal") */
 function remoteCommands(f, mode) {
   if (mode === 'remote' && f.osx) { var on = f.osx.filter(function(x){ return x.enabled; }).map(function(x){ return x.name; }); if (on.length) remoteMacOn = on; }
-  return remote.commands(f, mode, remoteMacOn);
+  var last = remoteMacOn;
+  if (!last.length && MAC_MPD_CONF && macAudio.pref()) {     /* after a restart: the device chosen last, not the first output (Systemausgabe) */
+    last = macaudio.blocks(macAudio.conf()).filter(function(b){ return b.device === macAudio.pref(); }).map(function(b){ return b.name; });
+  }
+  return remote.commands(f, mode, last);
 }
 function remoteState(cb) {
   var conf = [];
