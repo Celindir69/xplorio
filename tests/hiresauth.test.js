@@ -40,6 +40,18 @@ t('album: suspicious tracks in track order, counts', function(){
   assert.strictEqual(ha.album(list, function(){ return null; }), null);                      /* not analysed */
 });
 
+t('album: lossless below CD rate, exact from the MPD format, also without analysis', function(){
+  var list = [song('C/01.m4a', '16000:16:2', {track: '1'}), song('C/02.m4a', '44100:16:2', {track: '2'}), song('C/03.mp3', '16000:24:1', {track: '3'})];
+  var r = ha.album(list, function(){ return null; });
+  assert.deepStrictEqual(r.why, {lowrate: 1});
+  assert.strictEqual(r.suspect, 1); assert.strictEqual(r.checked, 1);
+  assert.strictEqual(r.bad[0].uri, 'C/01.m4a'); assert.strictEqual(r.bad[0].rate, 16000);
+  assert.strictEqual(r.bad[0].format, 'ALAC 16/16');
+  assert.strictEqual(ha.lowRate(song('a.flac', '22050:16:2')).why, 'lowrate');
+  assert.strictEqual(ha.lowRate(song('a.flac', '44100:16:2')), null);
+  assert.strictEqual(ha.lowRate(song('a.dsf', 'dsd64:2')), null);
+});
+
 t('essentia.jsonl: hr kept, the version with the same format found', function(){
   var f = path.join(os.tmpdir(), 'hiresauth-test-' + process.pid + '.jsonl');
   fs.writeFileSync(f, [JSON.stringify({v: 2, p: 'x/cd.flac', ar: 'Pink Floyd', ti: 'Time', al: 'DSOTM', hr: CD}),

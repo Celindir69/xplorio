@@ -9,6 +9,7 @@
    rate and bit depth are the same as in this file does the result count. Node 8, ES5 only. */
 var duplicates = require('./duplicates.js');
 
+var CD_RATE = 44100;           /* Hz: lossless below this = less than a CD (lowRate) */
 var UPSAMPLED_MAX = 24500;       /* Hz: cut-off up to here in a file of 88.2 kHz and more = from 44.1 or 48 kHz */
 var LOSSY_MAX = 19600;           /* Hz: cut-off up to here = from MP3/AAC (LAME: 128 kbps 17 kHz, 256 kbps 19.5 kHz);
                                     CD masters often roll off at 20 to 21.5 kHz, those are left alone */
@@ -99,8 +100,15 @@ function forSong(store, song, st) {
 /* why forSong gives null: essentia.Store hrWhy */
 function whyForSong(store, song) { return store.hrWhy(song.artist, song.title); }
 
+/* lossless PCM below CD rate (e.g. 16 or 22.05 kHz), from MPD's format, exact without any analysis: the file holds music
+   up to half its rate only. A CD rip has 44.1 kHz -> {why: 'lowrate', rate} or null */
+function lowRate(s) {
+  var q = duplicates.quality([s]);
+  return q.rank === 2 && q.bits !== 1 && q.rate > 0 && q.rate < CD_RATE ? {why: 'lowrate', rate: q.rate} : null;
+}
+
 /* songs of one album, hrOf(song) -> hr ({b, eb, sr, cut}) or null -> {files: [{uri, name, track, disc, seconds, why, bits, used, rate, cut}],
-   checked: n, why: {padded: n, upsampled: n, lossy: n}} or null if nothing suspicious */
+   checked: n, why: {padded: n, upsampled: n, lossy: n, lowrate: n}} or null if nothing suspicious */
 function album(list, hrOf) {
   var out = [], checked = 0, why = {};
   function num(v) { var m = /^\s*(\d+)/.exec(v || ''); return m ? +m[1] : 0; }
@@ -108,10 +116,10 @@ function album(list, hrOf) {
   list.forEach(function(s){ discs[num(s.disc)] = 1; });
   var multi = Object.keys(discs).length > 1;
   list.forEach(function(s){
-    var hr = hrOf ? hrOf(s) : null;
-    if (!hr) return;
+    var v = lowRate(s), hr = v ? null : hrOf ? hrOf(s) : null;
+    if (!v && !hr) return;
     checked++;
-    var v = verdict(s, hr);
+    if (!v) v = verdict(s, hr);
     if (!v) return;
     why[v.why] = (why[v.why] || 0) + 1;
     var o = {uri: s.file, name: s.title || s.file.replace(/^.*\//, ''), track: num(s.track), disc: multi ? num(s.disc) : 0,
@@ -143,4 +151,4 @@ function cdDiscs(list) {
   return {discs: discs.map(function(x){ return x.files; })};
 }
 
-module.exports = {LP_GAP: LP_GAP, transcoded: transcoded, TRANSCODED: TRANSCODED, cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, now: now, forSong: forSong, whyForSong: whyForSong, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};
+module.exports = {lowRate: lowRate, LP_GAP: LP_GAP, transcoded: transcoded, TRANSCODED: TRANSCODED, cdDiscs: cdDiscs, fromLine: fromLine, verdict: verdict, now: now, forSong: forSong, whyForSong: whyForSong, album: album, UPSAMPLED_MAX: UPSAMPLED_MAX, LOSSY_MAX: LOSSY_MAX};

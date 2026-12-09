@@ -853,12 +853,13 @@ function checkKhz(hz) { return langNum(Math.round(hz / 100) / 10); }
 function checkHiresWhy(f) {
   if (f.why === 'padded') return T('check.hires.fPadded', {bits: f.bits, used: f.used});
   if (f.why === 'upsampled') return T('check.hires.fUpsampled', {rate: checkKhz(f.rate), cut: checkKhz(f.cut)});
+  if (f.why === 'lowrate') return T('check.hires.fLowrate', {rate: checkKhz(f.rate), nyq: checkKhz(f.rate / 2)});
   if (f.why === 'transcoded') return T(f.lp ? 'check.hires.fTranscodedLp' : 'check.hires.fTranscoded', {kbps: f.kbps, cut: checkKhz(f.cut), lp: f.lp ? checkKhz(f.lp) : ''});
   return T('check.hires.fLossy', {cut: checkKhz(f.cut)});
 }
 function checkHiresKey(it) { return (it.bad || []).map(function(f){ return f.why + ':' + f.uri.replace(/^.*\//, ''); }).sort().join('|').slice(0, 300); }
 function checkHiresRows(it, kept) {
-  var parts = ['padded', 'upsampled', 'lossy', 'transcoded'].filter(function(w){ return it.why && it.why[w]; }).map(function(w){
+  var parts = ['lowrate', 'padded', 'upsampled', 'lossy', 'transcoded'].filter(function(w){ return it.why && it.why[w]; }).map(function(w){
     return T('check.hires.' + w, {n: it.why[w]});
   });
   var head = document.createElement('div'); head.className = 'sRow ckGenreRow';
