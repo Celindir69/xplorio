@@ -57,6 +57,8 @@ function loadQueue() {
     if (seq !== queueSeq) return;
     if (listDrag) { setTimeout(loadQueue, 500); return; }     /* do not rebuild under the finger */
     queueData = (j && j.queue) ? j.queue : [];
+    var clr = document.querySelector('.qClearBtn');
+    if (clr) clr.classList.toggle('off', !queueData.length);   /* empty: nothing to clear */
     while (queueList.firstChild) queueList.removeChild(queueList.firstChild);
 
     var qRows = [];
@@ -148,7 +150,8 @@ function loadQueue() {
 }
 
 /* ---------- Header: clear the queue (with Undo) ---------- */
-var QUEUE_CLEAR_SVG = '<svg viewBox="0 0 24 24"><path d="M5 13h14v-2H5v2zm-2 4h14v-2H3v2zM7 7v2h14V7H7z"/></svg>';
+/* a list with ✕: takes everything out of the list (✕ as in every row); no trash can, the music stays (listrows.js) */
+var QUEUE_CLEAR_SVG = '<svg viewBox="0 0 24 24"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zM3 16h7v-2H3v2zm11.41 6L17 19.41 19.59 22 21 20.59 18.41 18 21 15.41 19.59 14 17 16.59 14.41 14 13 15.41 15.59 18 13 20.59 14.41 22z"/></svg>';
 (function(){
   var head = document.querySelector('#overlayQueue .overlayHead'), close = document.getElementById('closeQueue');
   if (!head) return;

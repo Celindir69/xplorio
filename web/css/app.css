@@ -1827,5 +1827,6 @@ html.vinylNow #seekWrap { visibility:hidden; }
 .toastUndo { flex:0 0 auto; font:inherit; font-weight:600; color:inherit; background:none; border:0; padding:.2em .3em;
   text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
 .qClearBtn { margin-left:auto; margin-right:8px; }
+.qClearBtn.off { opacity:.25; pointer-events:none; }
 .qClearBtn + .plQueueBtn { margin-left:0; }
 .plShBtn svg, #smartDelete svg { width:1.15em; height:1.15em; fill:currentColor; vertical-align:-.2em; margin-right:.35em; }   /* trash can: really goes away */
