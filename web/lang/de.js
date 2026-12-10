@@ -261,6 +261,8 @@ langRegister('de', 'Deutsch', {
   'check.fix.value': '{name} ({n})',
   'check.fix.sub': '{values} → {suggest} ({src})',
   'check.fix.noYear': 'Kein Jahr, noch kein Vorschlag (MusicBrainz sucht im Hintergrund). Stift: Jahr eintragen.',
+  'check.fix.noYearNone': 'Kein Jahr, auch MusicBrainz kennt keins. Stift: Jahr eintragen.',
+  'check.fix.noYearSkip': 'Kein Jahr; MusicBrainz wird ohne Albumname oder Künstler und bei Zusammenstellungen nicht gefragt. Stift: Jahr eintragen.',
   'check.fix.most': 'häufigster Wert',
   'check.fix.disc': 'CD-Nummer aus dem Namen',
   'check.fix.applyHint': '„{value}“ in alle Titel schreiben',

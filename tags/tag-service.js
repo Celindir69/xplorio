@@ -924,11 +924,18 @@ function yearFix(last) {
   if (!last) return [];
   var out = [], at = {};
   function mbOf(d) { var r = releaseDates.by[d]; return (r && r.d) || ''; }
+  /* found | none (looked up, MusicBrainz knows no date) | wait (not looked up yet) | skip (never asked: no album name,
+     no artist or a compilation, see releaseDates.next) */
+  function mbState(it, mb) {
+    if (mb) return 'found';
+    if (!it.name || !it.artist || it.artist === 'Verschiedene') return 'skip';
+    return releaseDates.lookedUp(it.dir) ? 'none' : 'wait';
+  }
   (last.yearMixed || []).forEach(function(it){
     var mb = mbOf(it.dir);
     at[it.dir] = out.length;
     out.push({dir: it.dir, name: it.name, artist: it.artist, count: it.count, years: it.years, mb: mb, missing: !!it.missing,
-              suggest: mb || it.most, src: mb ? 'mb' : 'most', files: it.files});
+              mbState: mbState(it, mb), suggest: mb || it.most, src: mb ? 'mb' : 'most', files: it.files});
   });
   (last.releaseDate || []).forEach(function(it){
     if (at.hasOwnProperty(it.dir)) return;

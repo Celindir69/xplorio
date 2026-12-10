@@ -954,7 +954,7 @@ function checkFixRow(cat, it, kept) {
     return T('check.fix.value', {name: v.name || T('check.releaseNone'), n: checkNum(v.count)});
   }).join(', ');
   var sub = it.suggest ? T('check.fix.sub', {values: vals, suggest: it.suggest, src: it.src === 'mb' ? 'MusicBrainz' : T('check.fix.most')})
-    : T('check.fix.noYear');                                /* no year at all and MusicBrainz knows none (yet): pen */
+    : T(it.mbState === 'none' ? 'check.fix.noYearNone' : it.mbState === 'skip' ? 'check.fix.noYearSkip' : 'check.fix.noYear');   /* no year at all, no suggestion: pen */
   if (cat === 'albumName' && it.files.some(function(f){ return f.disc; })) sub += ' · ' + T('check.fix.disc');
   var row = checkRow(cat + '|' + it.dir, it.name + (it.artist ? ' · ' + it.artist : ''), sub, function(){
     openBulkEditor(it.files.map(function(f){ return f.uri; }), it.name, {field: cat === 'year' ? 'date' : 'album', value: it.suggest});

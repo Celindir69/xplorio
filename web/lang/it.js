@@ -261,6 +261,8 @@ langRegister('it', 'Italiano', {
   'check.fix.value': '{name} ({n})',
   'check.fix.sub': '{values} → {suggest} ({src})',
   'check.fix.noYear': 'Nessun anno, ancora nessun suggerimento (MusicBrainz viene interrogato in background). Matita: inserire l\'anno.',
+  'check.fix.noYearNone': 'Nessun anno, e nemmeno MusicBrainz ne conosce uno. Matita: inserire l\'anno.',
+  'check.fix.noYearSkip': 'Nessun anno; MusicBrainz non viene interrogato senza nome dell\'album o artista, né per le compilation. Matita: inserire l\'anno.',
   'check.fix.most': 'valore più frequente',
   'check.fix.disc': 'numero del disco dal nome',
   'check.fix.applyHint': 'Scrivere «{value}» in tutti i brani',

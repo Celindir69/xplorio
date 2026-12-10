@@ -263,6 +263,8 @@ langRegister('en', 'English', {
   'check.fix.value': '{name} ({n})',
   'check.fix.sub': '{values} → {suggest} ({src})',
   'check.fix.noYear': 'No year, no suggestion yet (MusicBrainz is asked in the background). Pen: enter the year.',
+  'check.fix.noYearNone': 'No year, and MusicBrainz knows none either. Pen: enter the year.',
+  'check.fix.noYearSkip': 'No year; MusicBrainz is not asked without album name or artist, or for compilations. Pen: enter the year.',
   'check.fix.most': 'most common value',
   'check.fix.disc': 'disc number from the name',
   'check.fix.applyHint': 'Write “{value}” into all tracks',
