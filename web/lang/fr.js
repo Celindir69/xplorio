@@ -262,6 +262,8 @@ langRegister('fr', 'Français', {
   'check.fix.value': '{name} ({n})',
   'check.fix.sub': '{values} → {suggest} ({src})',
   'check.fix.noYear': 'Pas d\'année, pas encore de proposition (MusicBrainz est interrogé en arrière-plan). Crayon : saisir l\'année.',
+  'check.fix.noYearNone': 'Pas d\'année, et MusicBrainz n\'en connaît pas non plus. Crayon : saisir l\'année.',
+  'check.fix.noYearSkip': 'Pas d\'année ; MusicBrainz n\'est pas interrogé sans nom d\'album ou d\'artiste, ni pour les compilations. Crayon : saisir l\'année.',
   'check.fix.most': 'valeur la plus fréquente',
   'check.fix.disc': 'numéro de disque tiré du nom',
   'check.fix.applyHint': 'Écrire « {value} » dans tous les titres',

@@ -261,6 +261,8 @@ langRegister('es', 'Español', {
   'check.fix.value': '{name} ({n})',
   'check.fix.sub': '{values} → {suggest} ({src})',
   'check.fix.noYear': 'Sin año, aún sin sugerencia (se consulta MusicBrainz en segundo plano). Lápiz: introducir el año.',
+  'check.fix.noYearNone': 'Sin año, y MusicBrainz tampoco conoce ninguno. Lápiz: introducir el año.',
+  'check.fix.noYearSkip': 'Sin año; no se consulta MusicBrainz sin nombre de álbum o artista, ni para recopilatorios. Lápiz: introducir el año.',
   'check.fix.most': 'valor más frecuente',
   'check.fix.disc': 'número de disco tomado del nombre',
   'check.fix.applyHint': 'Escribir «{value}» en todas las canciones',

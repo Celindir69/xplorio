@@ -112,6 +112,12 @@ Collector.prototype.progress = function() {
   return {check: check, rest: rest, errors: this.errors, running: this.running};
 };
 
+/* album already looked up with the current rules (found or not); false: still waiting for its turn */
+Collector.prototype.lookedUp = function(dir) {
+  var r = this.by[dir], now = Math.floor(Date.now() / 1000);
+  return !!(r && (r.d || (r.v === VERSION && now - r.at <= RETRY_DAYS * DAY)));
+};
+
 Collector.prototype.start = function() { if (!this.running) { this.running = true; this.schedule(this.stepMs); } };
 Collector.prototype.stop = function() { this.running = false; clearTimeout(this.timer); };
 Collector.prototype.schedule = function(ms) {
