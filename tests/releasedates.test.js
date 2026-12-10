@@ -24,6 +24,25 @@ t('MusicBrainz: title and artist matching, date complete, not later than the alb
   assert.strictEqual(rd.pickDate({}, 'X', 'Y', 0), '');
 });
 
+t('MusicBrainz: search words without punctuation; year ranges in the title, spelling variants of the artist', function(){
+  assert.strictEqual(rd.terms('MTV Unplugged - Summer Solstice'), '(MTV Unplugged Summer Solstice)');
+  assert.strictEqual(rd.terms('Live _ Unplugged'), '(Live Unplugged)');
+  assert.strictEqual(rd.terms('Rock AND Roll: Vol. 1'), '(Rock and Roll Vol 1)');
+  assert.strictEqual(rd.terms('!!!'), '"!!!"');
+  var j = {'release-groups': [
+    {score: 100, title: 'First Harvest 1984–92', 'first-release-date': '1992-03-11', 'artist-credit': [{name: 'Alphaville', joinphrase: ''}]},
+    {score: 100, title: 'MTV Unplugged: Summer Solstice', 'first-release-date': '2017-10-06', 'artist-credit': [{name: 'a\u2010ha', joinphrase: ''}]},
+    {score: 100, title: 'Caledonia', 'first-release-date': '1978', 'artist-credit': [{name: 'Alan Roberts', joinphrase: ' & '}, {name: 'Dougie MacLean', joinphrase: ''}]},
+    {score: 100, title: 'Harvest Moon', 'first-release-date': '1992', 'artist-credit': [{name: 'Neil Young', joinphrase: ''}]}]};
+  assert.strictEqual(rd.pickDate(j, 'First Harvest', 'Alphaville', 0), '1992-03-11');
+  assert.strictEqual(rd.pickDate(j, 'MTV Unplugged - Summer Solstice', 'a-ha', 0), '2017-10-06');
+  assert.strictEqual(rd.pickDate(j, 'Caledonia', 'Alan Roberts & Dougie McLean', 0), '1978');
+  assert.strictEqual(rd.pickDate(j, 'First', 'Alphaville', 0), '');             /* more than a year range: other album */
+  assert.strictEqual(rd.pickDate(j, 'Harvest', 'Neil Young', 0), '');
+  assert.strictEqual(rd.pickDate(j, 'Caledonia', 'Alan Robson', 0), '');
+  assert.strictEqual(rd.pickDate(j, 'Harvest Moon', 'Neal Young', 0), '');       /* short names: exact only */
+});
+
 t('MusicBrainz: only a year or year-month is enough for the check; edition additions count as the same album, Live not', function(){
   var j = {'release-groups': [
     {score: 100, title: 'Nebelbank (Live)', 'first-release-date': '1980', 'artist-credit': [{name: 'Polar Echo'}]},
@@ -80,7 +99,7 @@ pending++;
     c.stop();
     t('lookup: only albums without Date tag, no compilations, once; saved', function(){
       assert.strictEqual(urls.length, 2);
-      assert.ok(/releasegroup:"Halbschatten" AND artist:"Lumen Drift"/.test(urls[0]), urls[0]);
+      assert.ok(/releasegroup:\(Halbschatten\) AND artist:\(Lumen Drift\)/.test(urls[0]), urls[0]);
       assert.strictEqual(c.dateOf(list[0]), '1981-10-14');
       assert.strictEqual(c.dateOf(list[1]), '1990-02-03');
       assert.strictEqual(c.dateOf(list[3]), '');
@@ -121,7 +140,7 @@ pending++;
     c.stop();
     t('extra albums: looked up despite Date tag, without disc addition, MusicBrainz title kept; once', function(){
       assert.strictEqual(urls.length, 1);
-      assert.ok(/releasegroup:"halbschatten" AND/.test(urls[0]), urls[0]);
+      assert.ok(/releasegroup:\(halbschatten\) AND/.test(urls[0]), urls[0]);
       assert.strictEqual(c.by['L/H'].t, 'Halbschatten');
       assert.strictEqual(c.by['L/H'].d, '1981-10-14');
     });

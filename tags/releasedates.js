@@ -17,8 +17,9 @@ function full(d) { return /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : ''; }
 /* a date MusicBrainz may give: year, year-month or full ('1975', '1975-03', '1975-03-14') */
 function month(d) { return /^\d{4}-\d\d$/.test(d || '') ? d : ''; }
 function dateLike(d) { return /^\d{4}(-\d\d){0,2}$/.test(d || '') ? d : ''; }
-/* records from before VERSION (only full dates, edition additions counted) are looked up once more */
-var VERSION = 2;
+/* records from before VERSION are looked up once more (1: only full dates, edition additions counted; 2: exact phrase
+   search, so "MTV Unplugged - Summer Solstice" missed "MTV Unplugged: Summer Solstice", and no year ranges or spelling variants) */
+var VERSION = 3;
 /* edition additions that name the same album: "(Remastered 2011)", "[Deluxe Edition]", "(40th Anniversary)" … ; not
    "(Live)", "(Demo)" and the like, which are different albums */
 var EDITION_RE = /\b(remaster(ed)?|deluxe|expanded|anniversary|edition|bonus|re-?issue|special|collector'?s?|legacy|jubil[aä]ums)/i;
@@ -33,15 +34,47 @@ function tkey(s) {
   return s.replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^the\s+/, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
 }
 function quote(s) { return '"' + String(s || '').replace(/["\\]/g, '\\$&') + '"'; }
+/* search words for MusicBrainz (Lucene): punctuation and operators out, so "Live _ Unplugged" or "A - B" still find "A: B";
+   the words count as alternatives, pickHit decides. No words left ("!!!"): the exact phrase */
+function terms(s) {
+  var w = String(s || '').replace(/[+\-&|!(){}\[\]^"~*?:\\\/_.,;]+/g, ' ').replace(/\b(AND|OR|NOT)\b/g, function(m){ return m.toLowerCase(); }).trim();
+  return w ? '(' + w.replace(/\s+/g, ' ') + ')' : quote(s);
+}
+/* edit distance, for spelling variants of the artist ("McLean" / "MacLean") */
+function dist(a, b) {
+  var prev = [], cur, i, j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    cur = [i];
+    for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+/* same album title: equal apart from edition additions and punctuation, or one side has a year or year range more
+   ("First Harvest" = "First Harvest 1984–92") */
+function sameTitle(mbTitle, al) {
+  var a = tkey(stripEdition(mbTitle)), b = tkey(stripEdition(al));
+  if (!a || !b) return false;
+  if (a === b) return true;
+  var long = a.length > b.length ? a : b, short = long === a ? b : a;
+  return long.indexOf(short) === 0 && /^(19|20)\d\d(\d\d|(19|20)\d\d)?$/.test(long.slice(short.length));
+}
+/* same artist: the credit contains the own artist, or differs in a letter or two ("Alan Roberts & Dougie MacLean") */
+function sameArtist(credit, ar) {
+  var c = coversearch.key(credit), k = coversearch.key(ar);
+  if (!k) return false;
+  return c.indexOf(k) >= 0 || (k.length >= 10 && dist(c, k) <= Math.floor(k.length / 12));
+}
 
 /* best hit of a MusicBrainz response: title (edition additions aside) and artist match, a date (full ones first; the
    library check needs only the year), not later than the own year -> {d: 'YYYY[-MM[-DD]]', t: title at MusicBrainz} or null */
 function pickHit(j, al, ar, y) {
   var hits = ((j && j['release-groups']) || []).filter(function(g){
-    var credit = (g['artist-credit'] || []).map(function(c){ return c.name || (c.artist && c.artist.name) || ''; }).join(' ');
+    var credit = (g['artist-credit'] || []).map(function(c){ return (c.name || (c.artist && c.artist.name) || '') + (c.joinphrase || ' '); }).join('');
     var d = dateLike(g['first-release-date']);
-    return (g.score || 0) >= MIN_SCORE && d && tkey(stripEdition(g.title)) === tkey(stripEdition(al)) &&
-           coversearch.key(credit).indexOf(coversearch.key(ar)) >= 0 && !(y && +d.slice(0, 4) > y + 1);
+    return (g.score || 0) >= MIN_SCORE && d && sameTitle(g.title, al) &&
+           sameArtist(credit, ar) && !(y && +d.slice(0, 4) > y + 1);
   });
   var hit = hits.filter(function(g){ return full(g['first-release-date']); })[0] || hits[0];
   return hit ? {d: hit['first-release-date'], t: hit.title || ''} : null;
@@ -131,8 +164,8 @@ Collector.prototype.step = function(done) {
   if (!(this.list() || []).length) { this.schedule(60000); return done && done(); }   /* album list not read yet */
   if (!a) { this.schedule(3600000); return done && done(); }           /* all done: check hourly for new albums */
   var al = stripEdition(libcheck.bareAlbum(a.al) || a.al) || a.al;   /* "Album (Disc 2)", "Album (Remastered)": search for "Album" */
-  var q = 'releasegroup:' + quote(al) + ' AND artist:' + quote(a.ar);
-  this.getJson(MB + '/ws/2/release-group/?fmt=json&limit=5&query=' + encodeURIComponent(q), function(e, j){
+  var q = 'releasegroup:' + terms(al) + ' AND artist:' + terms(a.ar);
+  this.getJson(MB + '/ws/2/release-group/?fmt=json&limit=10&query=' + encodeURIComponent(q), function(e, j){
     if (e) { self.errors++; self.schedule(60000); return done && done(e); }   /* network or MusicBrainz gone (503 already retried): later */
     var h = pickHit(j, al, a.ar, a.y), rec = {dir: a.dir, d: h ? h.d : '', t: h ? h.t : '', at: now, v: VERSION};
     self.by[a.dir] = rec; self.fetched++; self.rev++;
@@ -198,4 +231,4 @@ function diffs(albumList, songs, mbOf, albumDir) {
   return out.sort(function(a, b){ return a.artist.localeCompare(b.artist) || a.name.localeCompare(b.name); });
 }
 
-module.exports = {Collector: Collector, birthdays: birthdays, pickDate: pickDate, pickHit: pickHit, diffs: diffs, stripEdition: stripEdition};
+module.exports = {Collector: Collector, birthdays: birthdays, pickDate: pickDate, pickHit: pickHit, terms: terms, diffs: diffs, stripEdition: stripEdition};
