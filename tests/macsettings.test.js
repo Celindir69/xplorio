@@ -86,6 +86,8 @@ t('interface settings: written through the link, own lines stay, values the page
   assert.strictEqual(c.LANGUAGE, 'en'); assert.strictEqual(c.THEME, 'dark'); assert.strictEqual(c.MY_OWN, 1);
   assert.deepStrictEqual([s.settings(c).vuRef, s.settings(c).vuNeedle, s.settings(c).vuDelay], ['-8', 'fast', '400']);   /* VU meter: defaults */
   assert.strictEqual(s.saveSettings({vuRef: '-3'}, c).error, 'value');
+  assert.strictEqual(s.saveSettings({vuRef: '-15'}, c).error, undefined);   /* VU meter: 1 dB steps down to -18 */
+  assert.strictEqual(cfgOf(file).VU_REF_DBFS, -15); c = cfgOf(file);
   assert.strictEqual(s.settings(c).vuRgOff, '0');
   s.saveSettings({vuRef: '-12', vuNeedle: 'classic', vuDelay: '600', vuRgOff: '-6'}, c);
   c = cfgOf(file);
