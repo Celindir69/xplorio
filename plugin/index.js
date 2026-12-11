@@ -51,7 +51,7 @@ var FIELDS = [
   {id: 'hra',          key: 'HRA',           kind: 'tri'},
   {id: 'spotify',      key: 'SPOTIFY',       kind: 'tri'},
   {id: 'allowedHosts', key: 'ALLOWED_HOSTS', kind: 'hosts'},
-  {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'db', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'], def: '-8'},
+  {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'db', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-15', '-16', '-17', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic']},
   {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'db', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400', unit: 'ms'},
   {id: 'vuRgOff',      key: 'VU_RG_OFF_DB',  kind: 'db', options: ['0', 'auto', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-10', '-12'], def: '0', unit: 'dB'},

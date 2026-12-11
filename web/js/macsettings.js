@@ -1411,7 +1411,7 @@ function msUiCard(d) {
     return sel;
   }
   c.appendChild(histEl('div', 'msSetHead', T('mac.vu')));
-  line(T('mac.set.vuRef'), pick('vuRef', ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-16', '-18'],
+  line(T('mac.set.vuRef'), pick('vuRef', ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-15', '-16', '-17', '-18'],
     function(o){ return o + ' dBFS' + (o === '-8' ? ' (' + T('mac.std') + ')' : ''); }));
   line(T('mac.set.vuNeedle'), pbChips([['fast', T('mac.vuFast')], ['classic', T('mac.vuClassic')]], cur('vuNeedle'), function(v){ ch.vuNeedle = v; msRender(); }));
   line(T('mac.set.vuDelay'), pick('vuDelay', ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'],
