@@ -142,7 +142,7 @@ function msAudioCard() {
       c.appendChild(row);
       /* expert settings: folded away; folded, a line says what is on */
       var on = [a.exclusive ? T('mac.audioExclusiveOn') : '', a.fixedVolume ? T('mac.audioFixedOn') : '', a.dsdFfmpeg ? T('mac.audioDsdFf') : '',
-                a.dop && !a.dsdFfmpeg ? 'DoP' : '', a.bufferKib ? T('mac.audioBufferMb', {n: a.bufferKib / 1024}) : ''].filter(Boolean);
+                a.dop && !a.dsdFfmpeg ? 'DoP' : '', a.bufferKib ? T('mac.audioBufferMb', {n: Math.round(a.bufferKib / 1024)}) : ''].filter(Boolean);
       var head = histEl('div', 'sHint listLink pbLink', (msAudioExpert ? '▾ ' : '▸ ') + T('mac.audioExpert') + (!msAudioExpert && on.length ? ' · ' + on.join(' · ') : ''));
       head.addEventListener('click', function(){ msAudioExpert = !msAudioExpert; msRender(); });
       c.appendChild(head);
@@ -183,7 +183,7 @@ function msAudioCard() {
       if (!a.ffmpegDecoder && !a.dsdFfmpeg) c.appendChild(histEl('div', 'syNote', T('mac.audioDsdFfMissing')));
       var br = histEl('div', 'msSetRow');
       br.appendChild(histEl('div', 'msSetLabel', T('mac.audioBuffer')));
-      br.appendChild(pbChips((a.buffers || [0]).map(function(k){ return [k, k ? T('mac.audioBufferMb', {n: k / 1024}) : T('mac.audioBufferStd')]; }), a.bufferKib || 0, function(v){
+      br.appendChild(pbChips((a.buffers || [0]).map(function(k){ return [k, k ? T('mac.audioBufferMb', {n: Math.round(k / 1024)}) : T('mac.audioBufferStd')]; }), a.bufferKib || 0, function(v){
         if (!msAudioBusy) msAudioSend({action: 'audioBuffer', kib: v}, 'mac.tidalSaved');
       }));
       c.appendChild(br);

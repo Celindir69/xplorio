@@ -70,6 +70,8 @@ t('buffer: audio_buffer_size written once, replaced, removed for the default; on
   assert.strictEqual(ma.blocks(t2).length, ma.blocks(CONF).length);
   var a = new ma.MacAudio({confFile: '/gibt/es/nicht'});
   a.setBuffer(1234, function(e){ assert.strictEqual(e && e.message, 'value'); });
+  assert.deepStrictEqual(ma.BUFFERS.slice(-2), [65536, 131064]);                                  /* 64 and 128 MB */
+  ma.BUFFERS.forEach(function(k){ assert.ok(k * 1024 / 4096 < 32768, k); });                       /* MPD starts with each */
 });
 
 t('ReplayGain for radio/streaming: replaygain_missing_preamp written once, replaced, removed at 0; only offered values', function(){
