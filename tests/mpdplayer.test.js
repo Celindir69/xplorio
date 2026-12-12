@@ -197,13 +197,13 @@ ta('replace/add: a file MPD does not know is skipped, the rest still lands in th
   });
   p.command({action: 'replace', items: items}, function(code, o){
     assert.strictEqual(code, 200);
-    assert.deepStrictEqual(o, {ok: true, added: 4, skipped: 3});
+    assert.deepStrictEqual(o, {ok: true, added: 4, skipped: 3, failed: ['missing1.flac', 'missing2.flac', 'missing3.flac']});
     assert.deepStrictEqual(queue, ['a.flac', 'b.flac', 'c.flac', 'd.flac']);
     assert.deepStrictEqual(seen[seen.length - 1], ['add "d.flac"', 'play 0']);   /* clear only once, play at the end */
     assert.strictEqual(seen.filter(function(l){ return l[0] === 'clear'; }).length, 1);
     p.command({action: 'add', items: items.slice(2, 5)}, function(c2, o2){
       assert.strictEqual(c2, 200);
-      assert.deepStrictEqual(o2, {ok: true, added: 1, skipped: 2});
+      assert.deepStrictEqual(o2, {ok: true, added: 1, skipped: 2, failed: ['missing1.flac', 'missing2.flac']});
       assert.deepStrictEqual(queue, ['a.flac', 'b.flac', 'c.flac', 'd.flac', 'c.flac']);
       done();
     });

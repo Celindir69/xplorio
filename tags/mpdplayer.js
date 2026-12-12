@@ -217,15 +217,15 @@ function addCommands(mpd, items, cb, expand) {
 
 /* MPD stops a command list at the first error; the commands before it have run. One file MPD does not know (e.g. analysed,
    but renamed or not yet in MPD's database) would cut the queue off there (a 50-track mix ended after 3 to 10 tracks):
-   skip that "add" and send the rest. Any other error ends it. cb(err, number of skipped adds) */
+   skip that "add" and send the rest. Any other error ends it. cb(err, [{file, error} of the skipped adds]) */
 function runSkipping(mpd, cmds, cb) {
-  var failed = 0;
+  var failed = [];
   (function send(list){
     mpd(list, function(err){
       if (!err) return cb(null, failed);
       var at = /^ACK \[\d+@(\d+)\]/.exec(err.message), k = at ? +at[1] : -1;
       if (k < 0 || k >= list.length || !/^add /.test(list[k])) return cb(err, failed);
-      failed++;
+      failed.push({file: list[k].slice(5, -1).replace(/\\(.)/g, '$1'), error: err.message.replace(/^ACK \[[^\]]*\]\s*(\{[^}]*\}\s*)?/, '')});
       var rest = list.slice(k + 1);
       if (!rest.length) return cb(null, failed);
       send(rest);
@@ -344,8 +344,10 @@ Player.prototype.command = function(body, cb) {
         if (!adds.length) return cb(200, {ok: false, error: 'nothing', skipped: skipped});
         var cmds = a === 'replace' ? ['clear'].concat(adds, ['play 0']) : adds;
         runSkipping(self.mpd, cmds, function(e2, failed){
-          cb(e2 ? 502 : 200, e2 ? {ok: false, error: 'mpd', detail: e2.message}
-                                : {ok: true, added: adds.length - failed, skipped: skipped + failed});
+          failed.forEach(function(x){ console.error('queue: MPD did not take "' + x.file + '": ' + x.error); });   /* log of the tag service */
+          var out = {ok: true, added: adds.length - failed.length, skipped: skipped + failed.length};
+          if (failed.length) out.failed = failed.map(function(x){ return x.file; });
+          cb(e2 ? 502 : 200, e2 ? {ok: false, error: 'mpd', detail: e2.message} : out);
         });
       }, this.expand);
   }
