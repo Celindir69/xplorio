@@ -576,8 +576,8 @@ Ein Tipp darauf zeigt jeden Schritt von der Datei bis zum Ausgang, mit ✓ (unve
 nicht prüfen). Der Tag-Dienst liest dafür MPDs Status, `mpd.conf` und die Ausgänge (`GET /signalpath`):
 - **Datei:** Format, Abtastrate, Bittiefe und Kanäle (bei mehr oder weniger als 2 Kanälen mit Layout, z. B. 5.1).
 - **ReplayGain und Normalisierung:** ändern die Lautstärke, also die Samples.
-- **Format des Ausgangs:** ein festes `format` rechnet um (Abtastrate, Wortbreite) oder mischt Kanäle ab (z. B. 5.1 auf
-  2.0); nur aufgefüllte Wortbreite (16 → 24 bit) gilt als verlustfrei. DSD geht als DoP unverändert raus oder wird in PCM
+- **Format des Ausgangs:** ein festes `format` rechnet um (Abtastrate, Bittiefe) oder mischt Kanäle ab (z. B. 5.1 auf
+  2.0); nur aufgefüllte Bittiefe (16 → 24 bit) gilt als verlustfrei. DSD geht als DoP unverändert raus oder wird in PCM
   umgerechnet.
 - **Lautstärke:** per Software nur bei 100 % unverändert; Hardware oder feste Lautstärke (`mixer_type "none"`) sind
   bitgenau.
