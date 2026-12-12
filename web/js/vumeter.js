@@ -293,7 +293,6 @@ function vuDeck() {
   for (var k = 0; k < 8; k++) vuEl('line', {x1: 316 + k * 2.9, y1: 31, x2: 316 + k * 2.9, y2: 59, stroke: 'var(--dk-gl1)', 'stroke-width': 1, 'stroke-opacity': .7}, up);
   vuEl('path', {d: 'M312 36 L196 38 L190 44 L196 49 L312 50 Z', fill: 'var(--dk-shell)'}, up);                 /* headshell */
   vuEl('path', {d: 'M196 38 L312 36 L312 40 L198 42 Z', fill: 'var(--dk-st0)', 'fill-opacity': .55}, up);
-  vuEl('path', {d: 'M286 50 L292 50 L296 70 L282 72 Z', fill: 'var(--dk-shell)'}, up);                          /* back of the shell */
   vuEl('path', {d: 'M206 49 L262 49 L258 64 L214 66 Z', fill: 'var(--dk-shell)'}, up);                          /* cartridge */
   vuEl('path', {d: 'M212 62 L252 61 L248 78 L218 80 Z', fill: 'var(--dk-stylus)'}, up);                         /* stylus body */
   vuEl('path', {d: 'M212 62 L252 61 L251 65 L213 66 Z', fill: 'var(--dk-mark)'}, up);
