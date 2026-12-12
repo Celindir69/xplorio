@@ -62,7 +62,7 @@ output to MPD, see [VU meter](docs/setup.md#vu-meter)). In the classic layout an
 ### Sound: quality, channels and signal path
 Below the title you see what is playing: channels (2.0, 5.1, 7.1 …), sample rate, bit depth and format, plus the
 LOSSLESS or HI-RES badge. A second badge checks the **signal path** from the file to the output: **BIT-PERFECT** when no
-step changes the music, **ALTERED** when something converts it (sample rate, word length, channels mixed down,
+step changes the music, **ALTERED** when something converts it (sample rate, bit depth, channels mixed down,
 ReplayGain, software volume below 100 %), and **SIGNAL PATH** when a step cannot be checked (such as the macOS or
 Windows system output, which may mix). Tapping it shows every step with the reason ([Signal path](docs/setup.md#signal-path)).
 

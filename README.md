@@ -63,7 +63,7 @@ Instrumente ein.
 ### Klang: Qualität, Kanäle und Signalweg
 Unter dem Titel steht, was gerade spielt: Kanäle (2.0, 5.1, 7.1 …), Abtastrate, Bittiefe und Format, dazu das Abzeichen
 LOSSLESS oder HI-RES. Ein zweites Abzeichen prüft den **Signalweg** von der Datei bis zum Ausgang: **BIT-PERFECT**, wenn
-kein Schritt die Musik verändert, **VERÄNDERT**, wenn etwas umrechnet (Abtastrate, Wortbreite, Kanäle abgemischt,
+kein Schritt die Musik verändert, **VERÄNDERT**, wenn etwas umrechnet (Abtastrate, Bittiefe, Kanäle abgemischt,
 ReplayGain, Software-Lautstärke unter 100 %), und **SIGNALWEG**, wenn sich ein Schritt nicht prüfen lässt (etwa die
 Systemausgabe von macOS oder Windows, die mischen kann). Ein Tipp darauf zeigt jeden Schritt mit Begründung
 ([Signalweg](docs/einrichten.md#signalweg)).

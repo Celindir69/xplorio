@@ -455,8 +455,8 @@ shows every step from the file to the output, with ✓ (unchanged), ✕ (changed
 reads MPD's status, `mpd.conf` and the outputs for this (`GET /signalpath`):
 - **File:** format, sample rate, bit depth and channels (with the layout, e.g. 5.1, when not 2 channels).
 - **ReplayGain and normalisation:** change the volume, i.e. the samples.
-- **Output format:** a fixed `format` converts (sample rate, word length) or mixes channels down (e.g. 5.1 to 2.0); only
-  padded word length (16 → 24 bit) counts as lossless. DSD goes out unchanged as DoP or is converted to PCM.
+- **Output format:** a fixed `format` converts (sample rate, bit depth) or mixes channels down (e.g. 5.1 to 2.0); only
+  padded bit depth (16 → 24 bit) counts as lossless. DSD goes out unchanged as DoP or is converted to PCM.
 - **Volume:** software volume is unchanged only at 100 %; hardware or fixed volume (`mixer_type "none"`) is bit-exact.
 - **Output:** ALSA straight to `hw:` ✓, via `plughw` or a sound server ?. On the Mac “Exclusive” (`hog_device`) ✓, system
   output or not exclusive ?. On Windows WASAPI with `-Exclusive` ✓, otherwise ? (Windows mixes and converts to the rate
