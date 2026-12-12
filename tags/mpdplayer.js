@@ -217,17 +217,32 @@ function addCommands(mpd, items, cb, expand) {
 
 /* MPD stops a command list at the first error; the commands before it have run. One file MPD does not know (e.g. analysed,
    but renamed or not yet in MPD's database) would cut the queue off there (a 50-track mix ended after 3 to 10 tracks):
-   skip that "add" and send the rest. Any other error ends it. cb(err, [{file, error} of the skipped adds]) */
+   skip that "add" and send the rest. Any other error ends it.
+   A name with accents or umlauts can be stored in two Unicode forms (é as one character or as e + accent; macOS often
+   gives the second). If MPD does not know the one asked for, the other is tried once at the same place.
+   cb(err, [{file, error} of the skipped adds], [{file, as} added in the other form]) */
+function unquoteAdd(c) { return c.slice(5, -1).replace(/\\(.)/g, '$1'); }
+function otherForm(f) {
+  if (!f.normalize) return '';
+  var c = f.normalize('NFC'), d = f.normalize('NFD');
+  return f !== c ? c : f !== d ? d : '';
+}
 function runSkipping(mpd, cmds, cb) {
-  var failed = [];
+  var failed = [], other = [], retry = null;                 /* retry: {file, as} of the "add" just sent in the other form */
   (function send(list){
     mpd(list, function(err){
-      if (!err) return cb(null, failed);
+      if (retry && (!err || !/^ACK \[\d+@0\]/.test(err.message))) { other.push(retry); retry = null; }
+      if (!err) return cb(null, failed, other);
       var at = /^ACK \[\d+@(\d+)\]/.exec(err.message), k = at ? +at[1] : -1;
-      if (k < 0 || k >= list.length || !/^add /.test(list[k])) return cb(err, failed);
-      failed.push({file: list[k].slice(5, -1).replace(/\\(.)/g, '$1'), error: err.message.replace(/^ACK \[[^\]]*\]\s*(\{[^}]*\}\s*)?/, '')});
-      var rest = list.slice(k + 1);
-      if (!rest.length) return cb(null, failed);
+      if (k < 0 || k >= list.length || !/^add /.test(list[k])) return cb(err, failed, other);
+      var rest = list.slice(k + 1), file = unquoteAdd(list[k]);
+      if (retry && k === 0) { file = retry.file; retry = null; }
+      else {
+        var alt = otherForm(file);
+        if (alt) { retry = {file: file, as: alt}; return send(['add ' + quote(alt)].concat(rest)); }
+      }
+      failed.push({file: file, error: err.message.replace(/^ACK \[[^\]]*\]\s*(\{[^}]*\}\s*)?/, '')});
+      if (!rest.length) return cb(null, failed, other);
       send(rest);
     });
   })(cmds);
@@ -343,8 +358,11 @@ Player.prototype.command = function(body, cb) {
       return addCommands(this.mpd, body.items, function(err, adds, skipped){
         if (!adds.length) return cb(200, {ok: false, error: 'nothing', skipped: skipped});
         var cmds = a === 'replace' ? ['clear'].concat(adds, ['play 0']) : adds;
-        runSkipping(self.mpd, cmds, function(e2, failed){
+        runSkipping(self.mpd, cmds, function(e2, failed, other){
           failed.forEach(function(x){ console.error('queue: MPD did not take "' + x.file + '": ' + x.error); });   /* log of the tag service */
+          other.forEach(function(x){
+            console.error('queue: "' + x.file + '" known to MPD only in the other Unicode form (' + (x.as === x.as.normalize('NFC') ? 'NFC' : 'NFD') + ')');
+          });
           var out = {ok: true, added: adds.length - failed.length, skipped: skipped + failed.length};
           if (failed.length) out.failed = failed.map(function(x){ return x.file; });
           cb(e2 ? 502 : 200, e2 ? {ok: false, error: 'mpd', detail: e2.message} : out);
