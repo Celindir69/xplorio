@@ -210,6 +210,25 @@ ta('replace/add: a file MPD does not know is skipped, the rest still lands in th
   });
 });
 
+ta('add: a name with umlauts MPD knows only in the other Unicode form is added in that form, at the same place', function(done){
+  var known = ['a.flac', 'Udo Jürgens/12.m4a', 'Café/11.m4a', 'z.flac'], queue = [];   /* MPD on the Mac: decomposed */
+  function mpd(cmds, cb) {
+    for (var i = 0; i < cmds.length; i++) {
+      var f = cmds[i].slice(5, -1);
+      if (known.indexOf(f) < 0) { var e = new Error('ACK [50@' + i + '] {add} No such directory'); return setImmediate(function(){ cb(e, [[]], null); }); }
+      queue.push(f);
+    }
+    setImmediate(function(){ cb(null, [[]], null); });
+  }
+  var items = ['a.flac', 'Udo Jürgens/12.m4a', 'Café/11.m4a', 'gone é.flac', 'z.flac'].map(function(f){ return {uri: 'music-library/' + f, service: 'mpd'}; });
+  new m.Player({mpd: mpd}).command({action: 'add', items: items}, function(code, o){
+    assert.strictEqual(code, 200);
+    assert.deepStrictEqual(o, {ok: true, added: 4, skipped: 1, failed: ['gone é.flac']});
+    assert.deepStrictEqual(queue, ['a.flac', 'Udo Jürgens/12.m4a', 'Café/11.m4a', 'z.flac']);
+    done();
+  });
+});
+
 ta('cover in pieces: albumart, else readpicture', function(done){
   var calls = [];
   function mpd(cmds, cb) {
