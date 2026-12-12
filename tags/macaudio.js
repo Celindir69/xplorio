@@ -244,8 +244,10 @@ function writeDsd(text, on) {
     return 'decoder {\n  plugin     "' + p + '"\n  enabled    "no"\n}';
   }).join('\n') + '\n';
 }
-/* audio_buffer_size (KiB) of mpd.conf, 0 = MPD's default (4 MiB) */
-var BUFFERS = [0, 16384, 32768];
+/* audio_buffer_size (KiB) of mpd.conf, 0 = MPD's default (4 MiB). MPD refuses 32768 chunks of 4 KiB or more
+   ("buffer size is too big", src/config/PlayerConfig.cxx), i.e. exactly 128 MiB, and would not start: the top step
+   is 8 KiB short of it (shown as 128 MB) */
+var BUFFERS = [0, 16384, 32768, 65536, 131064];
 function bufferSize(text) { var m = /^[ \t]*audio_buffer_size[ \t]+"?(\d+)/m.exec(text); return m ? +m[1] : 0; }
 function writeBuffer(text, kib) {
   var t = text.replace(/^[ \t]*audio_buffer_size[ \t]+[^\n]*\n?/gm, '');
