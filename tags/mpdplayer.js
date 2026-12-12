@@ -215,6 +215,24 @@ function addCommands(mpd, items, cb, expand) {
   })();
 }
 
+/* MPD stops a command list at the first error; the commands before it have run. One file MPD does not know (e.g. analysed,
+   but renamed or not yet in MPD's database) would cut the queue off there (a 50-track mix ended after 3 to 10 tracks):
+   skip that "add" and send the rest. Any other error ends it. cb(err, number of skipped adds) */
+function runSkipping(mpd, cmds, cb) {
+  var failed = 0;
+  (function send(list){
+    mpd(list, function(err){
+      if (!err) return cb(null, failed);
+      var at = /^ACK \[\d+@(\d+)\]/.exec(err.message), k = at ? +at[1] : -1;
+      if (k < 0 || k >= list.length || !/^add /.test(list[k])) return cb(err, failed);
+      failed++;
+      var rest = list.slice(k + 1);
+      if (!rest.length) return cb(null, failed);
+      send(rest);
+    });
+  })(cmds);
+}
+
 /* ---------- Player ---------- */
 
 /* opts: host, port, mpd(cmds, cb(err, lists, bin)) (tests), idle(onChange(subsystems)) -> stop() (tests) */
@@ -325,8 +343,9 @@ Player.prototype.command = function(body, cb) {
       return addCommands(this.mpd, body.items, function(err, adds, skipped){
         if (!adds.length) return cb(200, {ok: false, error: 'nothing', skipped: skipped});
         var cmds = a === 'replace' ? ['clear'].concat(adds, ['play 0']) : adds;
-        self.mpd(cmds, function(e2){
-          cb(e2 ? 502 : 200, e2 ? {ok: false, error: 'mpd', detail: e2.message} : {ok: true, added: adds.length, skipped: skipped});
+        runSkipping(self.mpd, cmds, function(e2, failed){
+          cb(e2 ? 502 : 200, e2 ? {ok: false, error: 'mpd', detail: e2.message}
+                                : {ok: true, added: adds.length - failed, skipped: skipped + failed});
         });
       }, this.expand);
   }

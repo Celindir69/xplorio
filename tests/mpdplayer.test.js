@@ -179,6 +179,37 @@ ta('replace: clear, add sorted album tracks, play from the start; album without 
   });
 });
 
+ta('replace/add: a file MPD does not know is skipped, the rest still lands in the queue (not cut off there)', function(done){
+  var queue = [], seen = [];
+  function mpd(cmds, cb) {                                    /* like MPD: runs the list until the first error, ACK names its index */
+    seen.push(cmds);
+    for (var i = 0; i < cmds.length; i++) {
+      var c = cmds[i];
+      if (c === 'clear') queue = [];
+      else if (/^add "missing/.test(c)) { var e = new Error('ACK [50@' + i + '] {add} No such directory'); return setImmediate(function(){ cb(e, [[]], null); }); }
+      else if (/^add /.test(c)) queue.push(c.slice(5, -1));
+    }
+    setImmediate(function(){ cb(null, [[]], null); });
+  }
+  var p = new m.Player({mpd: mpd});
+  var items = ['a.flac', 'b.flac', 'missing1.flac', 'c.flac', 'missing2.flac', 'missing3.flac', 'd.flac'].map(function(f){
+    return {uri: 'music-library/' + f, service: 'mpd', type: 'song'};
+  });
+  p.command({action: 'replace', items: items}, function(code, o){
+    assert.strictEqual(code, 200);
+    assert.deepStrictEqual(o, {ok: true, added: 4, skipped: 3});
+    assert.deepStrictEqual(queue, ['a.flac', 'b.flac', 'c.flac', 'd.flac']);
+    assert.deepStrictEqual(seen[seen.length - 1], ['add "d.flac"', 'play 0']);   /* clear only once, play at the end */
+    assert.strictEqual(seen.filter(function(l){ return l[0] === 'clear'; }).length, 1);
+    p.command({action: 'add', items: items.slice(2, 5)}, function(c2, o2){
+      assert.strictEqual(c2, 200);
+      assert.deepStrictEqual(o2, {ok: true, added: 1, skipped: 2});
+      assert.deepStrictEqual(queue, ['a.flac', 'b.flac', 'c.flac', 'd.flac', 'c.flac']);
+      done();
+    });
+  });
+});
+
 ta('cover in pieces: albumart, else readpicture', function(done){
   var calls = [];
   function mpd(cmds, cb) {
