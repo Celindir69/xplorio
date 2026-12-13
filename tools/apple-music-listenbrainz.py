@@ -12,7 +12,8 @@ Apple liefert in dieser Datei keinen Künstler je Song. Er kommt, in dieser Reih
   3. "Container Artist Name" (wenn vom Album oder Künstler aus gespielt),
   4. dem Album: kennen wir von mindestens zwei Songs eines Albums den Künstler und ist es immer derselbe,
      bekommen die übrigen Songs des Albums ihn auch (Sampler mit mehreren Künstlern nicht),
-  5. nur mit --suchen: MusicBrainz (Titel + Album, ein Song pro Sekunde). Die Antworten landen in
+  5. nur mit --suchen: Deezer (Titel + Album, etwa 3 Songs pro Sekunde; mit --suchen --musicbrainz stattdessen
+     MusicBrainz, ein Song pro Sekunde und oft überlastet). Die Antworten landen in
      "kuenstler-cache.json" im aktuellen Ordner; ein abgebrochener Lauf macht beim nächsten Mal dort weiter.
 Wiedergaben ohne Künstler werden nicht gesendet; sie stehen in "ohne-kuenstler.csv" zum Nachsehen.
 
@@ -23,7 +24,7 @@ Aufruf (Python 3.8 oder neuer, nur Standardbibliothek):
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --senden   # fragt nach dem ListenBrainz-Token
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --pruefen  # nur Zahlen je Jahr, keine Inhalte
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --suchen   # fehlende Künstler bei MusicBrainz suchen
---suchen schickt nur Songtitel und Albumnamen an MusicBrainz (musicbrainz.org), sonst nichts.
+--suchen schickt nur Songtitel und Albumnamen an Deezer (api.deezer.com) bzw. MusicBrainz, sonst nichts.
 Die Vorschau schreibt "listenbrainz-vorschau.csv" (genau das, was gesendet würde) in den aktuellen Ordner.
 Der Token wird nur abgefragt, nicht gespeichert. Doppelt senden schadet nicht: ListenBrainz nimmt dieselbe
 Wiedergabe (Zeit + Titel) nur einmal an.
@@ -329,8 +330,45 @@ def mb_artist(title, album):
     return ''
 
 
-def search_missing(missing):
-    """look up the artist of each distinct (title, album) without one; returns {(title key, album key): artist}"""
+DZ = os.environ.get('DEEZER_URL', 'https://api.deezer.com')
+
+
+def dz_artist(title, album):
+    """Deezer search (no account needed) -> artist, '' (no sure hit: same title, album preferred) or None (not reachable)"""
+    global LAST_ERROR
+    t, al = clean(title), clean(album)
+    queries = ['track:"%s" album:"%s"' % (t, al), 'track:"%s"' % t] if al else ['track:"%s"' % t]
+    want, want_al = norm(t), norm(al)
+    for q in queries:
+        url = DZ + '/search?limit=10&q=' + urllib.parse.quote(q)
+        for attempt in range(5):
+            try:
+                st, h, raw = http('GET', url, {'Accept': 'application/json'})
+                data = json.loads(raw.decode('utf-8')) if st == 200 else {}
+            except (NetError, ValueError) as e:
+                LAST_ERROR = str(e)
+                time.sleep(5 * 2 ** attempt)
+                continue
+            err = data.get('error') if isinstance(data, dict) else None
+            if st != 200 or err:                          # code 4: quota (50 requests per 5 s)
+                LAST_ERROR = 'Deezer: %s' % ((err or {}).get('message') or 'HTTP %d' % st)
+                time.sleep(5 * 2 ** attempt)
+                continue
+            break
+        else:
+            return None
+        hits = [r for r in data.get('data') or [] if want in (norm(clean(r.get('title') or '')), norm(clean(r.get('title_short') or ''))) and (r.get('artist') or {}).get('name')]
+        same_album = [r for r in hits if norm(clean((r.get('album') or {}).get('title') or '')) == want_al]
+        if same_album:
+            return same_album[0]['artist']['name']
+        if hits and len(set(norm(r['artist']['name']) for r in hits)) == 1:
+            return hits[0]['artist']['name']               # album differs: only if every hit names the same artist
+    return ''
+
+
+def search_missing(missing, use_mb=False):
+    """look up the artist of each distinct (title, album) without one; returns {title key|album key: artist}.
+    In the cache '' = not searched successfully yet (asked again), null = searched, nothing sure found."""
     try:
         with open(CACHE, encoding='utf-8') as f:
             cache = json.load(f)
@@ -342,33 +380,38 @@ def search_missing(missing):
         if key not in seen:
             seen.add(key)
             todo.append((key, p['ti'], p['al']))
-    ask = [x for x in todo if x[0] not in cache]
-    print('\nMusicBrainz: %d verschiedene Songs ohne Künstler, %d noch nicht gesucht (etwa %d Minuten). Abbrechen mit ctrl-C geht jederzeit.'
-          % (len(todo), len(ask), len(ask) // 60 + 1))
+    ask = [x for x in todo if key_open(cache, x[0])]
+    name, lookup, pause = ('MusicBrainz', mb_artist, 1.2) if use_mb else ('Deezer', dz_artist, 0.12)
+    print('\n%s: %d verschiedene Songs ohne Künstler, %d noch nicht gesucht (etwa %d Minuten). Abbrechen mit ctrl-C geht jederzeit.'
+          % (name, len(todo), len(ask), int(len(ask) * (pause + 0.25 if not use_mb else pause)) // 60 + 1))
     fails = 0
     try:
         for i, (key, ti, al) in enumerate(ask):
-            a = mb_artist(ti, al)
+            a = lookup(ti, al)
             if a is not None:
-                cache[key] = a
+                cache[key] = a or None
                 fails = 0
             else:
                 fails += 1
-                print('\n  MusicBrainz nicht erreichbar: %s' % LAST_ERROR)
+                print('\n  %s nicht erreichbar: %s' % (name, LAST_ERROR))
                 if fails >= 3:
                     print('  Suche beendet. Später nochmal mit --suchen starten, es geht an derselben Stelle weiter.')
                     break
-            if i % 10 == 0 or i == len(ask) - 1:
-                print('\r  gesucht %d von %d, gefunden %d' % (i + 1, len(ask), sum(1 for v in cache.values() if v)), end='', flush=True)
+            if i % 25 == 0 or i == len(ask) - 1:
+                print('\r  gesucht %d von %d, gefunden %d   ' % (i + 1, len(ask), sum(1 for v in cache.values() if v)), end='', flush=True)
                 with open(CACHE, 'w', encoding='utf-8') as f:
                     json.dump(cache, f)
-            time.sleep(1.2)                             # MusicBrainz allows one request per second
+            time.sleep(pause)
     except KeyboardInterrupt:
         print('\nAbgebrochen, das Gefundene bleibt gespeichert.')
     with open(CACHE, 'w', encoding='utf-8') as f:
         json.dump(cache, f)
     print()
     return cache
+
+
+def key_open(cache, key):
+    return key not in cache or cache[key] == ''
 
 
 def listen(p):
@@ -446,7 +489,7 @@ def main(argv):
         if '--suchen' in argv:
             pre = [p for p in plays if not (by_ta.get((norm(p['ti']), norm(p['al']))) or by_t.get(norm(p['ti'])) or hist.get(norm(p['ti']))
                                            or p['ca'] or by_album.get(norm(p['al'])))]
-            found = search_missing(pre)
+            found = search_missing(pre, '--musicbrainz' in argv)
         else:
             try:
                 with open(CACHE, encoding='utf-8') as f:
@@ -460,7 +503,7 @@ def main(argv):
         y = datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).year
         src = 'Bibliothek' if by_ta.get((k, norm(p['al']))) or by_t.get(k) else 'Track Play History' if hist.get(k) else \
               'Container' if p['ca'] else 'Album' if by_album.get(norm(p['al'])) else \
-              'MusicBrainz' if found.get(k + '|' + norm(p['al'])) else ''
+              'Suche' if found.get(k + '|' + norm(p['al'])) else ''
         p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca'] or by_album.get(norm(p['al'])) \
             or found.get(k + '|' + norm(p['al']))
         per_year[y]['gezählt'] += 1
