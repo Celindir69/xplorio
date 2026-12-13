@@ -295,16 +295,19 @@ def mb_artist(title, album):
         q += ' AND release:' + mb_quote(clean(album))
     url = MB + '/ws/2/recording?fmt=json&limit=5&query=' + urllib.parse.quote(q)
     global LAST_ERROR
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             st, h, raw = http('GET', url, {'Accept': 'application/json'})
         except NetError as e:
             LAST_ERROR = str(e)
-            time.sleep(3)
+            time.sleep(5 * 2 ** attempt)
             continue
-        if st in (429, 503):
+        if st in (429, 503):                             # too fast or busy: wait longer each time (Retry-After if given)
+            wait = int(h.get('retry-after') or 0) if str(h.get('retry-after') or '').isdigit() else 0
+            wait = max(wait, 5 * 2 ** attempt)
             LAST_ERROR = 'MusicBrainz ausgelastet (HTTP %d)' % st
-            time.sleep(3 + attempt * 3)
+            print('\n  MusicBrainz ausgelastet, warte %d s …' % wait, end='', flush=True)
+            time.sleep(wait)
             continue
         if st != 200:
             return ''
@@ -358,7 +361,7 @@ def search_missing(missing):
                 print('\r  gesucht %d von %d, gefunden %d' % (i + 1, len(ask), sum(1 for v in cache.values() if v)), end='', flush=True)
                 with open(CACHE, 'w', encoding='utf-8') as f:
                     json.dump(cache, f)
-            time.sleep(1.05)                            # MusicBrainz allows one request per second
+            time.sleep(1.2)                             # MusicBrainz allows one request per second
     except KeyboardInterrupt:
         print('\nAbgebrochen, das Gefundene bleibt gespeichert.')
     with open(CACHE, 'w', encoding='utf-8') as f:
