@@ -130,4 +130,17 @@ ta('birthdays: records only on vinyl are looked up after the library', function(
   });
 });
 
+t('scrobbling a record: chosen tracks in order, the last one ends now, Discogs artists per track', function(){
+  var item = {id: 7, ar: 'Polar Echo', al: 'Nebelbank'};
+  var tr = [{p: 'A1', t: 'Eins', d: '4:00'}, {p: 'A2', t: 'Zwei', d: '3:00', ar: 'Gast'}, {p: 'B1', t: 'Drei'}, {p: 'B2', t: 'Vier', d: '1:02:03'}];
+  var e = vinyl.scrobbleEntries(item, tr, [2, 0, 1, 1, 9, -1, 'x'], 100000);
+  assert.deepStrictEqual(e, [
+    {t: 100000 - 210 - 180 - 240, ar: 'Polar Echo', ti: 'Eins', al: 'Nebelbank', s: 'vinyl', d: 240},
+    {t: 100000 - 210 - 180, ar: 'Gast', ti: 'Zwei', al: 'Nebelbank', s: 'vinyl', d: 180},
+    {t: 100000 - 210, ar: 'Polar Echo', ti: 'Drei', al: 'Nebelbank', s: 'vinyl'}]);   /* no length: guessed, none sent */
+  assert.strictEqual(vinyl.trackSeconds('1:02:03'), 3723);
+  assert.deepStrictEqual(vinyl.scrobbleEntries(item, tr, [], 100000), []);
+  assert.deepStrictEqual(vinyl.scrobbleEntries({ar: 'Various', al: 'X'}, [{t: 'A'}, {t: 'B', ar: 'Wer'}], [0, 1], 1000).map(function(x){ return x.ar; }), ['Wer']);
+});
+
 process.on('exit', function(){ if (pending) { console.log('FAIL ' + pending + ' async test(s) did not finish'); process.exitCode = 1; } });

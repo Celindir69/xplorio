@@ -302,6 +302,7 @@ document.addEventListener('keydown', function(e){
 /* Questions in Xplorio's own look instead of the browser's confirm/prompt/alert (those show the page address as a heading,
    ignore light/dark mode and look different on every device). Promise-based:
    xpConfirm(text, okLabel?) -> true/false, xpPrompt(text, value) -> text or null, xpAlert(text) -> undefined.
+   opts.body: an element below the text (e.g. a list to choose from); opts.ready(okButton) once the card is built.
    Enter = OK, Escape or a tap beside the card = Cancel. */
 var xpDlg = null;
 function xpDialog(text, opts) {
@@ -313,6 +314,7 @@ function xpDialog(text, opts) {
     card.setAttribute('role', opts.alert ? 'alertdialog' : 'dialog'); card.setAttribute('aria-modal', 'true');
     var msg = document.createElement('div'); msg.className = 'xpDlgText'; msg.textContent = text;
     card.appendChild(msg);
+    if (opts.body) card.appendChild(opts.body);
     var inp = null;
     if (opts.input) {
       inp = document.createElement('input'); inp.className = 'tagIn xpDlgIn'; inp.type = 'text';
@@ -329,7 +331,7 @@ function xpDialog(text, opts) {
       setTimeout(function(){ if (back.parentNode) back.parentNode.removeChild(back); }, 200);
       resolve(v);
     }
-    function ok() { close(inp ? inp.value : opts.alert ? undefined : true); }
+    function ok() { if (!okBtn.disabled) close(inp ? inp.value : opts.alert ? undefined : true); }
     function cancel() { close(inp ? null : opts.alert ? undefined : false); }
     function button(label, cls, fn) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'xpDlgBtn ' + cls; b.textContent = label;
@@ -353,6 +355,7 @@ function xpDialog(text, opts) {
     document.addEventListener('keydown', key, true);
     document.body.appendChild(back);
     xpDlg = {close: close};
+    if (opts.ready) opts.ready(okBtn);
     void back.offsetWidth;                                          /* start the fade-in */
     back.classList.add('on');
     if (inp) { inp.focus(); inp.select(); } else okBtn.focus();

@@ -332,5 +332,33 @@ function search(items, tracks, q, limit) {
   return out;
 }
 
+/* ---------- scrobbling a record ---------- */
+/* the record was played on the turntable: history entries {t, ar, ti, al, d, s: 'vinyl'} for the chosen tracks (indices
+   into the tracklist, in the record's order), one after the other so that the last one ends at end (Unix seconds).
+   A track without a length on Discogs counts SCROBBLE_GUESS seconds (only for the times, no duration is sent) */
+var SCROBBLE_GUESS = 210;
+function trackSeconds(d) {
+  var m = /^(?:(\d+):)?(\d+):(\d\d)$/.exec(String(d || '').trim());
+  return m ? (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3] : 0;
+}
+function scrobbleEntries(item, tracks, picks, end) {
+  tracks = tracks || [];
+  var seen = {}, idx = (Array.isArray(picks) ? picks : []).map(function(i){ return parseInt(i, 10); })
+    .filter(function(i){ if (!(i >= 0 && i < tracks.length) || seen[i] || !tracks[i] || !tracks[i].t) return false; seen[i] = 1; return true; })
+    .sort(function(a, b){ return a - b; });
+  var t = Math.floor(end), out = [];
+  for (var k = idx.length - 1; k >= 0; k--) {
+    var tr = tracks[idx[k]], d = trackSeconds(tr.d);
+    t -= d || SCROBBLE_GUESS;
+    var e = {t: t, ar: String(tr.ar || item.ar || '').trim(), ti: String(tr.t).trim(), al: String(item.al || '').trim(), s: 'vinyl'};
+    if (d) e.d = d;
+    if (/^various$/i.test(e.ar)) continue;               /* compilation without track artists: nothing to scrobble */
+    if (!e.al) delete e.al;
+    if (e.ar && e.ti) out.unshift(e);
+  }
+  return out;
+}
+
 module.exports = {Collection: Collection, Matcher: Matcher, search: search, checkConfig: checkConfig, fromRelease: fromRelease,
-                  fromTracklist: fromTracklist, akey: akey, tkey: tkey, sameAlbum: sameAlbum, cleanName: cleanName, credit: credit};
+                  fromTracklist: fromTracklist, akey: akey, tkey: tkey, sameAlbum: sameAlbum, cleanName: cleanName, credit: credit,
+                  trackSeconds: trackSeconds, scrobbleEntries: scrobbleEntries};

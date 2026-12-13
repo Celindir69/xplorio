@@ -365,8 +365,95 @@ function vinylNowApply(st) {
   r.status = 'stop'; r.duration = 0; r.seek = 0;
   r.samplerate = r.bitdepth = r.bitrate = r.fileFormat = '';
   r.vinyl = n;
+  vinylScrobbleShow(n);
   return r;
 }
+/* "Scrobble" in the player (in place of the seek bar) while a record with a track list is shown: after a question with
+   the tracks to choose (all ticked, sides A/B … at once), the chosen ones go as just played into the history and to
+   Last.fm/ListenBrainz (tag service POST /vinyl {action: 'scrobble'}); the same tracks again within 5 min are skipped */
+var vinylScrobbleBtn = null;
+function vinylScrobbleShow(n) {
+  if (!vinylScrobbleBtn) {
+    var wrap = document.getElementById('seekWrap');
+    if (!wrap) return;
+    vinylScrobbleBtn = document.createElement('button');
+    vinylScrobbleBtn.type = 'button'; vinylScrobbleBtn.id = 'vnScrobble';
+    vinylScrobbleBtn.innerHTML = '<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + VINYL_SVG + '"/></svg><span></span>';
+    vinylScrobbleBtn.addEventListener('click', function(ev){ ev.stopPropagation(); vinylScrobbleAsk(); });
+    wrap.appendChild(vinylScrobbleBtn);
+  }
+  vinylScrobbleBtn.lastChild.textContent = T('vinyl.scrobble');
+  vinylScrobbleBtn.title = T('vinyl.scrobbleTitle');
+  document.documentElement.classList.toggle('vinylScrob', !!(n && n.tracks && n.tracks.length));
+}
+function vinylScrobbleAsk() {
+  var n = vinylNow;
+  if (!n || !n.tracks || !n.tracks.length) return;
+  var id = n.item.id;
+  tagGetJson('/lastfm').catch(function(){ return null; }).then(function(st){
+    var to = [];
+    if (st && st.lastfm && st.lastfm.connected) to.push('Last.fm' + (st.lastfm.user ? ' (' + st.lastfm.user + ')' : ''));
+    if (st && st.listenbrainz && st.listenbrainz.configured && st.listenbrainz.valid !== false)
+      to.push('ListenBrainz' + (st.listenbrainz.user ? ' (' + st.listenbrainz.user + ')' : ''));
+    var body = document.createElement('div'); body.className = 'vnScrob';
+    var chips = document.createElement('div'); chips.className = 'vnScrobChips';
+    var list = document.createElement('div'); list.className = 'vnScrobList';
+    var boxes = [], sides = {}, okBtn = null;
+    function count() { return boxes.filter(function(b){ return b.cb.checked; }).length; }
+    function sync() {
+      var c = count();
+      if (okBtn) { okBtn.textContent = T('vinyl.scrobbleOk', {n: c}); okBtn.disabled = !c; }
+      Array.prototype.forEach.call(chips.children, function(ch){
+        var mine = boxes.filter(ch._pick);
+        ch.classList.toggle('on', mine.length > 0 && mine.every(function(b){ return b.cb.checked; }));
+      });
+    }
+    function chip(label, pick) {
+      var ch = document.createElement('button'); ch.type = 'button'; ch.className = 'vnScrobChip'; ch.textContent = label; ch._pick = pick;
+      ch.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        var mine = boxes.filter(pick), all = mine.every(function(b){ return b.cb.checked; });
+        mine.forEach(function(b){ b.cb.checked = !all; });
+        sync();
+      });
+      chips.appendChild(ch);
+    }
+    n.tracks.forEach(function(t, i){
+      if (!t || !t.t) return;
+      var s = /^([A-Za-z])\d*$/.exec(t.p || ''); s = s ? s[1].toUpperCase() : '';
+      if (s) sides[s] = 1;
+      var row = document.createElement('label'); row.className = 'vnScrobRow';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = true;
+      cb.addEventListener('change', sync);
+      var m = /^(\d+):(\d\d)$/.exec(String(t.d || '').trim());
+      row.appendChild(cb);
+      row.appendChild(histEl('span', 'vnScrobPos', t.p || (i + 1) + '.'));
+      row.appendChild(histEl('span', 'vnScrobTi', t.t + (t.ar && t.ar !== n.item.ar ? ' – ' + t.ar : '')));
+      row.appendChild(histEl('span', 'vnScrobDur', m ? m[1] + ':' + m[2] : ''));
+      list.appendChild(row);
+      boxes.push({cb: cb, i: i, side: s});
+    });
+    chip(T('vinyl.scrobbleAll'), function(){ return true; });
+    var sideList = Object.keys(sides).sort();
+    if (sideList.length > 1) sideList.forEach(function(s){ chip(T('vinyl.scrobbleSide', {s: s}), function(b){ return b.side === s; }); });
+    body.appendChild(chips); body.appendChild(list);
+    var text = n.item.ar + ' – ' + n.item.al + '\n\n' +
+      (to.length ? T('vinyl.scrobbleAsk', {services: to.join(T('vinyl.and'))}) : T('vinyl.scrobbleAskLocal'));
+    return xpDialog(text, {body: body, ok: T('vinyl.scrobbleOk', {n: boxes.length}), ready: function(b){ okBtn = b; sync(); }}).then(function(yes){
+      if (!yes) return;
+      var picks = boxes.filter(function(b){ return b.cb.checked; }).map(function(b){ return b.i; });
+      if (!picks.length) return;
+      return tagPostJson('/vinyl', {action: 'scrobble', id: id, tracks: picks}).then(function(r){
+        if (!r || !r.ok) { showToast(T('genre.offline')); return; }
+        if (!r.sent) { showToast(T('vinyl.scrobbleDup')); return; }
+        var msg = T(r.lastfm || r.listenbrainz ? 'vinyl.scrobbled' : 'vinyl.scrobbledLocal', {n: r.sent});
+        if (r.skipped) msg += ' · ' + T('vinyl.scrobbleSkipped', {n: r.skipped});
+        showToast(msg);
+      });
+    });
+  }).catch(function(){ showToast(T('genre.offline')); });
+}
+
 /* line below the album line ("Vinyl LP (1984)") in the player: "LP, Album · Jive · 6.25 933" */
 function vinylNowTech(n) {
   var it = n.item;
