@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Apple-Music-Verlauf zu ListenBrainz hochladen (danach in Xplorio: Verlauf > Statistik > "ListenBrainz-Verlauf einlesen").
+
+Liest aus Apples Datenexport ("Apple Music Activity") nur diese Spalten der "Apple Music Play Activity.csv":
+Song Name, Album Name, Container Artist Name, Event Start Timestamp, Event Timestamp, Event Type,
+Play Duration Milliseconds, Media Duration In Milliseconds, Media Type. Alle anderen Spalten (Gerät, IP, Ort,
+Abo usw.) werden nicht gelesen und nirgendwohin geschickt.
+
+Apple liefert in dieser Datei keinen Künstler je Song. Er kommt, in dieser Reihenfolge, aus
+  1. "Apple Music Library Tracks.json" (Titel + Album -> Künstler), wenn die Datei daneben liegt,
+  2. "Apple Music - Track Play History.csv" ("Künstler - Titel"), wenn die Datei daneben liegt,
+  3. "Container Artist Name" (wenn vom Album oder Künstler aus gespielt).
+Wiedergaben ohne Künstler werden nicht gesendet; sie stehen in "ohne-kuenstler.csv" zum Nachsehen.
+
+Eine Wiedergabe zählt wie in Xplorio: länger als 30 s gehört und mindestens die halbe Länge oder 4 Minuten.
+
+Aufruf (Python 3.8 oder neuer, nur Standardbibliothek):
+  python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>"            # nur Vorschau, sendet nichts
+  python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --senden   # fragt nach dem ListenBrainz-Token
+Die Vorschau schreibt "listenbrainz-vorschau.csv" (genau das, was gesendet würde) in den aktuellen Ordner.
+Der Token wird nur abgefragt, nicht gespeichert. Doppelt senden schadet nicht: ListenBrainz nimmt dieselbe
+Wiedergabe (Zeit + Titel) nur einmal an.
+"""
+import csv
+import datetime
+import getpass
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.error
+import urllib.request
+
+API = os.environ.get('LISTENBRAINZ_URL', 'https://api.listenbrainz.org')
+UA = 'Xplorio-Apple-Import/1.0 ( https://github.com/Celindir69/xplorio )'
+BATCH = 500
+MIN_PLAY = 30          # s
+MAX_NEEDED = 240       # s
+EARLIEST = 1033430400  # 2002-10-01: ListenBrainz refuses older listens
+
+COLS = ['Song Name', 'Album Name', 'Container Artist Name', 'Event Start Timestamp', 'Event Timestamp', 'Event Type',
+        'Play Duration Milliseconds', 'Media Duration In Milliseconds', 'Media Type']
+
+csv.field_size_limit(10 * 1024 * 1024)
+
+
+def norm(s):
+    """comparison key: no accents, case, punctuation, "feat." parts"""
+    s = unicodedata.normalize('NFKD', str(s or ''))
+    s = ''.join(c for c in s if not unicodedata.combining(c)).lower()
+    s = re.sub(r'[\(\[](feat\.?|ft\.?|featuring|with)\s[^\)\]]*[\)\]]', '', s)
+    s = re.sub(r'^the\s+', '', s).replace('&', 'and')
+    return re.sub(r'[^a-z0-9]+', '', s)
+
+
+def ts(s):
+    """ISO time ("2021-07-04T10:28:51.418Z") or milliseconds -> Unix seconds, or 0"""
+    s = (s or '').strip()
+    if not s:
+        return 0
+    if s.isdigit():
+        n = int(s)
+        return n // 1000 if n > 10 ** 11 else n
+    try:
+        d = datetime.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    except ValueError:
+        return 0
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=datetime.timezone.utc)
+    return int(d.timestamp())
+
+
+def num(s):
+    try:
+        return int(float(s or 0))
+    except ValueError:
+        return 0
+
+
+def find(folder, name):
+    for f in os.listdir(folder):
+        if f.lower() == name.lower():
+            return os.path.join(folder, f)
+    return None
+
+
+def artists_from_library(path):
+    """Library Tracks.json -> {(title, album): artist}, {title: artist or None if ambiguous}"""
+    by_ta, by_t = {}, {}
+    with open(path, encoding='utf-8-sig') as f:
+        data = json.load(f)
+    for t in data if isinstance(data, list) else []:
+        ti, ar = t.get('Title') or t.get('Name'), t.get('Artist') or t.get('Album Artist')
+        if not ti or not ar:
+            continue
+        by_ta[(norm(ti), norm(t.get('Album')))] = ar
+        k = norm(ti)
+        by_t[k] = ar if by_t.get(k, ar) == ar else None
+    return by_ta, by_t
+
+
+def artists_from_history(path, titles):
+    """Track Play History.csv ("Artist - Title") -> {title: artist or None if ambiguous}; titles: known song keys"""
+    out = {}
+    with open(path, encoding='utf-8-sig', newline='') as f:
+        for row in csv.DictReader(f):
+            name = (row.get('Track Name') or row.get('Track Description') or '').strip()
+            parts = name.split(' - ')
+            for i in range(1, len(parts)):                 # "AC - DC - Song" is ambiguous: take the split whose title is known
+                ar, ti = ' - '.join(parts[:i]).strip(), ' - '.join(parts[i:]).strip()
+                k = norm(ti)
+                if ar and k in titles:
+                    out[k] = ar if out.get(k, ar) == ar else None
+                    break
+    return out
+
+
+def read_plays(path):
+    plays, skipped = [], {'kurz': 0, 'video': 0, 'kein Ende': 0, 'ohne Zeit': 0, 'ohne Titel': 0}
+    with open(path, encoding='utf-8-sig', newline='') as f:
+        r = csv.reader(f)
+        head = next(r)
+        idx = {c: head.index(c) for c in COLS if c in head}
+        for need in ('Song Name', 'Play Duration Milliseconds'):
+            if need not in idx:
+                sys.exit('Spalte "%s" fehlt in %s' % (need, os.path.basename(path)))
+
+        def get(row, c):
+            i = idx.get(c)
+            return row[i] if i is not None and i < len(row) else ''
+        for row in r:
+            et = get(row, 'Event Type')
+            if et and et != 'PLAY_END':
+                skipped['kein Ende'] += 1
+                continue
+            if get(row, 'Media Type').upper() == 'VIDEO':
+                skipped['video'] += 1
+                continue
+            song = get(row, 'Song Name').strip()
+            if not song:
+                skipped['ohne Titel'] += 1
+                continue
+            played = num(get(row, 'Play Duration Milliseconds')) / 1000.0
+            length = num(get(row, 'Media Duration In Milliseconds')) / 1000.0
+            if played <= MIN_PLAY or (length and played < min(length / 2.0, MAX_NEEDED)) or (not length and played < MAX_NEEDED / 2):
+                skipped['kurz'] += 1
+                continue
+            t = ts(get(row, 'Event Start Timestamp')) or (ts(get(row, 'Event Timestamp')) - int(played))
+            if t < EARLIEST:
+                skipped['ohne Zeit'] += 1
+                continue
+            plays.append({'t': t, 'ti': song, 'al': get(row, 'Album Name').strip(),
+                          'ca': get(row, 'Container Artist Name').strip(), 'd': int(length or played)})
+    return plays, skipped
+
+
+def listen(p):
+    md = {'artist_name': p['ar'], 'track_name': p['ti'],
+          'additional_info': {'submission_client': 'Xplorio Apple-Import', 'music_service': 'music.apple.com',
+                              'duration_ms': p['d'] * 1000}}
+    if p['al']:
+        md['release_name'] = p['al']
+    return {'listened_at': p['t'], 'track_metadata': md}
+
+
+def post(token, payload):
+    body = json.dumps({'listen_type': 'import', 'payload': payload}).encode('utf-8')
+    for attempt in range(6):
+        req = urllib.request.Request(API + '/1/submit-listens', data=body, method='POST',
+                                     headers={'Authorization': 'Token ' + token, 'Content-Type': 'application/json', 'User-Agent': UA})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as res:
+                rest = res.headers.get('X-RateLimit-Remaining')
+                if rest is not None and int(rest) < 2:
+                    time.sleep(int(res.headers.get('X-RateLimit-Reset-In') or 5) + 1)
+                return
+        except urllib.error.HTTPError as e:
+            if e.code == 429 or e.code >= 500:
+                time.sleep(int(e.headers.get('X-RateLimit-Reset-In') or 10) + 1)
+                continue
+            msg = e.read().decode('utf-8', 'replace')[:300]
+            sys.exit('ListenBrainz lehnt ab (HTTP %d): %s' % (e.code, msg))
+        except urllib.error.URLError as e:
+            time.sleep(10)
+            if attempt == 5:
+                sys.exit('ListenBrainz nicht erreichbar: %s' % e.reason)
+    sys.exit('ListenBrainz antwortet nicht, bitte später nochmal mit --senden starten (doppelt schadet nicht).')
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith('--')]
+    send = '--senden' in argv
+    if len(args) != 1 or not os.path.isdir(args[0]):
+        sys.exit(__doc__)
+    folder = args[0]
+    pa = find(folder, 'Apple Music Play Activity.csv')
+    if not pa:
+        sys.exit('"Apple Music Play Activity.csv" nicht gefunden in ' + folder)
+
+    print('Lese %s …' % os.path.basename(pa))
+    plays, skipped = read_plays(pa)
+    titles = set(norm(p['ti']) for p in plays)
+    by_ta, by_t, hist = {}, {}, {}
+    lib = find(folder, 'Apple Music Library Tracks.json')
+    if lib:
+        by_ta, by_t = artists_from_library(lib)
+        print('Bibliothek: %d Songs mit Künstler' % len(by_ta))
+    th = find(folder, 'Apple Music - Track Play History.csv')
+    if th:
+        hist = artists_from_history(th, titles)
+        print('Track Play History: %d Titel mit Künstler' % sum(1 for v in hist.values() if v))
+
+    seen, out, missing = set(), [], []
+    for p in plays:
+        k = norm(p['ti'])
+        p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca']
+        if not p['ar']:
+            missing.append(p)
+            continue
+        key = (p['t'], k)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(p)
+    out.sort(key=lambda p: p['t'])
+
+    with open('listenbrainz-vorschau.csv', 'w', encoding='utf-8', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['Zeit (UTC)', 'Künstler', 'Titel', 'Album', 'Dauer s'])
+        for p in out:
+            w.writerow([datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).strftime('%Y-%m-%d %H:%M'), p['ar'], p['ti'], p['al'], p['d']])
+    if missing:
+        with open('ohne-kuenstler.csv', 'w', encoding='utf-8', newline='') as f:
+            w = csv.writer(f)
+            w.writerow(['Zeit (UTC)', 'Titel', 'Album'])
+            for p in missing:
+                w.writerow([datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).strftime('%Y-%m-%d %H:%M'), p['ti'], p['al']])
+
+    print('\nWiedergaben zum Senden: %d' % len(out))
+    if out:
+        print('Zeitraum: %s bis %s' % (datetime.date.fromtimestamp(out[0]['t']), datetime.date.fromtimestamp(out[-1]['t'])))
+    print('Ohne Künstler (nicht gesendet, siehe ohne-kuenstler.csv): %d' % len(missing))
+    print('Übersprungen: ' + ', '.join('%s %d' % (k, v) for k, v in skipped.items() if v))
+    print('Vorschau: listenbrainz-vorschau.csv')
+    for p in out[-5:]:
+        print('  %s  %s – %s' % (datetime.datetime.fromtimestamp(p['t']).strftime('%Y-%m-%d %H:%M'), p['ar'], p['ti']))
+
+    if not send:
+        print('\nNichts gesendet. Zum Hochladen nochmal mit --senden starten.')
+        return
+    if not out:
+        return
+    token = getpass.getpass('\nListenBrainz-Token (listenbrainz.org/settings, wird nicht angezeigt): ').strip()
+    if not token:
+        sys.exit('Kein Token, nichts gesendet.')
+    try:
+        req = urllib.request.Request(API + '/1/validate-token', headers={'Authorization': 'Token ' + token, 'User-Agent': UA})
+        with urllib.request.urlopen(req, timeout=30) as res:
+            v = json.loads(res.read().decode('utf-8'))
+    except (urllib.error.URLError, ValueError) as e:
+        sys.exit('Token konnte nicht geprüft werden: %s' % e)
+    if not v.get('valid'):
+        sys.exit('ListenBrainz kennt diesen Token nicht, nichts gesendet.')
+    print('Angemeldet als %s.' % v.get('user_name'))
+    for i in range(0, len(out), BATCH):
+        post(token, [listen(p) for p in out[i:i + BATCH]])
+        print('\rGesendet: %d von %d' % (min(i + BATCH, len(out)), len(out)), end='', flush=True)
+    print('\nFertig. ListenBrainz braucht etwas, bis alles sichtbar ist. Danach in Xplorio: Verlauf > Statistik > "ListenBrainz-Verlauf einlesen".')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
