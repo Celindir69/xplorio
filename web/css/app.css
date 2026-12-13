@@ -1785,6 +1785,8 @@ html.stage.vuOn #vuStage { display:block; flex:0 0 auto; margin:0 0 calc(var(--s
 .vnNowRow.on .playCircle svg { fill:var(--on-accent); opacity:1; }
 /* player while it shows the record: no running time */
 html.vinylNow #seekWrap { visibility:hidden; }
+/* amplifier on the turntable (otherInput dims the player's controls): the button in its place stays usable */
+html.vinylNow.otherInput #seekWrap { opacity:1; pointer-events:auto; }
 /* "Scrobble" in place of the seek bar (vinyl.js vinylScrobbleShow), only with a track list */
 #seekWrap { position:relative; }
 #vnScrobble { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); visibility:visible;
