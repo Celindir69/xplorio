@@ -17,6 +17,7 @@ Eine Wiedergabe zählt wie in Xplorio: länger als 30 s gehört und mindestens d
 Aufruf (Python 3.8 oder neuer, nur Standardbibliothek):
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>"            # nur Vorschau, sendet nichts
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --senden   # fragt nach dem ListenBrainz-Token
+  python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --pruefen  # nur Zahlen je Jahr, keine Inhalte
 Die Vorschau schreibt "listenbrainz-vorschau.csv" (genau das, was gesendet würde) in den aktuellen Ordner.
 Der Token wird nur abgefragt, nicht gespeichert. Doppelt senden schadet nicht: ListenBrainz nimmt dieselbe
 Wiedergabe (Zeit + Titel) nur einmal an.
@@ -156,6 +157,51 @@ def read_plays(path):
     return plays, skipped
 
 
+def shape(v):
+    """format of a value without its content: digits -> 9, letters -> a"""
+    return re.sub(r'[A-Za-z]', 'a', re.sub(r'[0-9]', '9', v))[:40] or '(leer)'
+
+
+def diagnose(path):
+    """per year (from any timestamp column): rows, event types, empty fields; formats of the time columns. No content."""
+    from collections import Counter, defaultdict
+    tcols = ['Event Start Timestamp', 'Event Timestamp', 'Event End Timestamp', 'Event Received Timestamp', 'Event Post Date Time']
+    years, types, shapes = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
+    with open(path, encoding='utf-8-sig', newline='') as f:
+        r = csv.reader(f)
+        head = next(r)
+        ix = {c: head.index(c) for c in set(COLS + tcols) if c in head}
+
+        def get(row, c):
+            i = ix.get(c)
+            return row[i] if i is not None and i < len(row) else ''
+        for row in r:
+            y = '????'
+            for c in tcols:
+                v = get(row, c)
+                if v:
+                    shapes[c][shape(v)] += 1
+                    m = re.match(r'(\d{4})-', v)
+                    if m and y == '????':
+                        y = m.group(1)
+            c = years[y]
+            c['Zeilen'] += 1
+            types[y][get(row, 'Event Type') or '(leer)'] += 1
+            for col, name in (('Song Name', 'ohne Titel'), ('Event Start Timestamp', 'ohne Startzeit'),
+                              ('Play Duration Milliseconds', 'ohne Hördauer'), ('Media Duration In Milliseconds', 'ohne Länge'),
+                              ('Album Name', 'ohne Album'), ('Container Artist Name', 'ohne Container-Künstler')):
+                if not get(row, col).strip():
+                    c[name] += 1
+    print('Spalten gefunden: ' + ', '.join(sorted(ix)))
+    for y in sorted(years):
+        print('\n%s: ' % y + ', '.join('%s %d' % kv for kv in years[y].items()))
+        print('   Event Type: ' + ', '.join('%s %d' % kv for kv in types[y].most_common(6)))
+    print('\nZeitformate:')
+    for c in tcols:
+        if shapes[c]:
+            print('  %s: ' % c + ', '.join('%s (%d)' % kv for kv in shapes[c].most_common(3)))
+
+
 def listen(p):
     md = {'artist_name': p['ar'], 'track_name': p['ti'],
           'additional_info': {'submission_client': 'Xplorio Apple-Import', 'music_service': 'music.apple.com',
@@ -199,6 +245,8 @@ def main(argv):
     if not pa:
         sys.exit('"Apple Music Play Activity.csv" nicht gefunden in ' + folder)
 
+    if '--pruefen' in argv:
+        return diagnose(pa)
     print('Lese %s …' % os.path.basename(pa))
     plays, skipped = read_plays(pa)
     titles = set(norm(p['ti']) for p in plays)
