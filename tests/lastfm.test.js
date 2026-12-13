@@ -36,6 +36,23 @@ var fake = http.createServer(function(req, res){
   });
 });
 
+t('key and secret removed in the settings: no longer connected, nothing queued; same key again: connected again', function(){
+  var lf = require('../tags/lastfm.js'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lfm-c-')), file = path.join(dir, 'lastfm.json');
+  fs.writeFileSync(file, JSON.stringify({sk: 'SK', user: 'celindir', queue: []}));
+  var cfg = {key: 'KEY', secret: 'GEHEIM'}, sync = new lf.Sync(file, {}, function(){ return cfg; });
+  sync.flush = function(){};
+  assert.strictEqual(sync.connected(), true);
+  cfg = {key: '', secret: ''};
+  assert.strictEqual(sync.connected(), false); assert.strictEqual(sync.status().connected, false);
+  sync.played({t: NOW, ar: 'A', ti: 'B'});
+  assert.strictEqual(sync.state.queue.length, 0);
+  cfg = {key: '', secret: '', rejected: true};                       /* rejected for now: still connected, the queue waits */
+  assert.strictEqual(sync.connected(), true);
+  cfg = {key: 'KEY', secret: 'GEHEIM'};
+  assert.strictEqual(sync.connected(), true);
+  delete require.cache[require.resolve('../tags/lastfm.js')];       /* the tag service below loads it again with LASTFM_URL */
+});
+
 function waitFor(cond, cb) { (function poll(){ if (cond()) return cb(); setTimeout(poll, 20); })(); }
 
 fake.listen(0, function(){
