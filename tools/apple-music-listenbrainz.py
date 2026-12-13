@@ -33,6 +33,9 @@ import datetime
 import getpass
 import json
 import os
+import ssl
+import subprocess
+import tempfile
 import re
 import sys
 import time
@@ -209,8 +212,68 @@ def diagnose(path):
             print('  %s: ' % c + ', '.join('%s (%d)' % kv for kv in shapes[c].most_common(3)))
 
 
+class NetError(Exception):
+    pass
+
+
+USE_CURL = os.environ.get('APPLE_IMPORT_CURL') == '1'
+
+
+def _curl(method, url, headers, body, timeout):
+    """the Mac's own curl (system certificates) when Python has none ("Install Certificates.command" never run)"""
+    fd, hfile = tempfile.mkstemp()                       # headers in a file: the token is not visible in the process list
+    try:
+        with os.fdopen(fd, 'w') as f:
+            f.write(''.join('%s: %s\n' % kv for kv in headers.items()))
+        cmd = ['curl', '-sS', '-i', '-X', method, '--max-time', str(timeout), '-H', '@' + hfile, url]
+        if body is not None:
+            cmd[1:1] = ['--data-binary', '@-']
+        r = subprocess.run(cmd, input=body or b'', stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    finally:
+        os.unlink(hfile)
+    if r.returncode != 0:
+        raise NetError(r.stderr.decode('utf-8', 'replace').strip() or 'curl %d' % r.returncode)
+    raw = r.stdout
+    while True:                                          # skip "100 Continue" and proxy headers
+        head, _, rest = raw.partition(b'\r\n\r\n')
+        if not rest and not head.startswith(b'HTTP/'):
+            raise NetError('unerwartete Antwort')
+        lines = head.decode('latin-1').split('\r\n')
+        status = int(lines[0].split()[1])
+        if status == 100 or (status == 200 and rest.startswith(b'HTTP/') and 'connection established' in lines[0].lower()):
+            raw = rest
+            continue
+        hdrs = {}
+        for ln in lines[1:]:
+            k, _, v = ln.partition(':')
+            hdrs[k.strip().lower()] = v.strip()
+        return status, hdrs, rest
+
+
+def http(method, url, headers, body=None, timeout=30):
+    """-> (status, {header lowercase: value}, bytes); NetError when not reachable"""
+    global USE_CURL
+    headers = dict(headers, **{'User-Agent': UA})
+    if not USE_CURL:
+        try:
+            req = urllib.request.Request(url, data=body, method=method, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as res:
+                return res.status, {k.lower(): v for k, v in res.headers.items()}, res.read()
+        except urllib.error.HTTPError as e:
+            return e.code, {k.lower(): v for k, v in e.headers.items()}, e.read()
+        except urllib.error.URLError as e:
+            if not isinstance(e.reason, ssl.SSLError):
+                raise NetError(str(e.reason))
+            print('\n(Python hat keine Zertifikate, nehme curl.)')
+            USE_CURL = True
+        except OSError as e:
+            raise NetError(str(e))
+    return _curl(method, url, headers, body, timeout)
+
+
 MB = os.environ.get('MUSICBRAINZ_URL', 'https://musicbrainz.org')
 CACHE = 'kuenstler-cache.json'
+LAST_ERROR = ''
 
 
 def mb_quote(v):
@@ -231,19 +294,25 @@ def mb_artist(title, album):
     if clean(album):
         q += ' AND release:' + mb_quote(clean(album))
     url = MB + '/ws/2/recording?fmt=json&limit=5&query=' + urllib.parse.quote(q)
-    for attempt in range(4):
+    global LAST_ERROR
+    for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
-            with urllib.request.urlopen(req, timeout=30) as res:
-                data = json.loads(res.read().decode('utf-8'))
-            break
-        except urllib.error.HTTPError as e:
-            if e.code in (429, 503):
-                time.sleep(3 + attempt * 3)
-                continue
+            st, h, raw = http('GET', url, {'Accept': 'application/json'})
+        except NetError as e:
+            LAST_ERROR = str(e)
+            time.sleep(3)
+            continue
+        if st in (429, 503):
+            LAST_ERROR = 'MusicBrainz ausgelastet (HTTP %d)' % st
+            time.sleep(3 + attempt * 3)
+            continue
+        if st != 200:
             return ''
-        except (urllib.error.URLError, OSError, ValueError):
-            time.sleep(5)
+        try:
+            data = json.loads(raw.decode('utf-8'))
+        except ValueError:
+            return ''
+        break
     else:
         return None                                     # not reachable: ask again next time
     want = norm(clean(title))
@@ -272,12 +341,20 @@ def search_missing(missing):
     ask = [x for x in todo if x[0] not in cache]
     print('\nMusicBrainz: %d verschiedene Songs ohne Künstler, %d noch nicht gesucht (etwa %d Minuten). Abbrechen mit ctrl-C geht jederzeit.'
           % (len(todo), len(ask), len(ask) // 60 + 1))
+    fails = 0
     try:
         for i, (key, ti, al) in enumerate(ask):
             a = mb_artist(ti, al)
             if a is not None:
                 cache[key] = a
-            if i % 25 == 0 or i == len(ask) - 1:
+                fails = 0
+            else:
+                fails += 1
+                print('\n  MusicBrainz nicht erreichbar: %s' % LAST_ERROR)
+                if fails >= 3:
+                    print('  Suche beendet. Später nochmal mit --suchen starten, es geht an derselben Stelle weiter.')
+                    break
+            if i % 10 == 0 or i == len(ask) - 1:
                 print('\r  gesucht %d von %d, gefunden %d' % (i + 1, len(ask), sum(1 for v in cache.values() if v)), end='', flush=True)
                 with open(CACHE, 'w', encoding='utf-8') as f:
                     json.dump(cache, f)
@@ -302,24 +379,22 @@ def listen(p):
 def post(token, payload):
     body = json.dumps({'listen_type': 'import', 'payload': payload}).encode('utf-8')
     for attempt in range(6):
-        req = urllib.request.Request(API + '/1/submit-listens', data=body, method='POST',
-                                     headers={'Authorization': 'Token ' + token, 'Content-Type': 'application/json', 'User-Agent': UA})
         try:
-            with urllib.request.urlopen(req, timeout=60) as res:
-                rest = res.headers.get('X-RateLimit-Remaining')
-                if rest is not None and int(rest) < 2:
-                    time.sleep(int(res.headers.get('X-RateLimit-Reset-In') or 5) + 1)
-                return
-        except urllib.error.HTTPError as e:
-            if e.code == 429 or e.code >= 500:
-                time.sleep(int(e.headers.get('X-RateLimit-Reset-In') or 10) + 1)
-                continue
-            msg = e.read().decode('utf-8', 'replace')[:300]
-            sys.exit('ListenBrainz lehnt ab (HTTP %d): %s' % (e.code, msg))
-        except urllib.error.URLError as e:
+            st, h, raw = http('POST', API + '/1/submit-listens', {'Authorization': 'Token ' + token, 'Content-Type': 'application/json'},
+                              body, timeout=60)
+        except NetError as e:
+            print('\n  ListenBrainz nicht erreichbar: %s' % e)
             time.sleep(10)
-            if attempt == 5:
-                sys.exit('ListenBrainz nicht erreichbar: %s' % e.reason)
+            continue
+        if st == 200:
+            rest = h.get('x-ratelimit-remaining')
+            if rest is not None and rest.isdigit() and int(rest) < 2:
+                time.sleep(int(h.get('x-ratelimit-reset-in') or 5) + 1)
+            return
+        if st == 429 or st >= 500:
+            time.sleep(int(h.get('x-ratelimit-reset-in') or 10) + 1)
+            continue
+        sys.exit('ListenBrainz lehnt ab (HTTP %d): %s' % (st, raw.decode('utf-8', 'replace')[:300]))
     sys.exit('ListenBrainz antwortet nicht, bitte später nochmal mit --senden starten (doppelt schadet nicht).')
 
 
@@ -429,10 +504,9 @@ def main(argv):
     if not token:
         sys.exit('Kein Token, nichts gesendet.')
     try:
-        req = urllib.request.Request(API + '/1/validate-token', headers={'Authorization': 'Token ' + token, 'User-Agent': UA})
-        with urllib.request.urlopen(req, timeout=30) as res:
-            v = json.loads(res.read().decode('utf-8'))
-    except (urllib.error.URLError, ValueError) as e:
+        st, h, raw = http('GET', API + '/1/validate-token', {'Authorization': 'Token ' + token})
+        v = json.loads(raw.decode('utf-8'))
+    except (NetError, ValueError) as e:
         sys.exit('Token konnte nicht geprüft werden: %s' % e)
     if not v.get('valid'):
         sys.exit('ListenBrainz kennt diesen Token nicht, nichts gesendet.')
