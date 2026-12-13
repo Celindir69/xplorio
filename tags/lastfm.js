@@ -105,7 +105,12 @@ Sync.prototype.save = function() {
   try { fs.writeFileSync(this.file + '.neu', JSON.stringify(this.state)); fs.renameSync(this.file + '.neu', this.file); } catch (e) { /* next time */ }
 };
 Sync.prototype.cfg = function() { var c = this.getCfg() || {}; return {key: c.key || '', secret: c.secret || ''}; };
-Sync.prototype.connected = function() { return !!this.state.sk; };
+/* connected: a session and still a key to send with (key and secret removed in the settings: no longer connected; the
+   session stays, so it works again with the same key. A key Last.fm rejected for now counts, the queue waits for it) */
+Sync.prototype.connected = function() {
+  var c = this.getCfg() || {};
+  return !!this.state.sk && (!!(c.key && c.secret) || !!c.rejected);
+};
 
 Sync.prototype.status = function() {
   var c = this.cfg(), raw = this.getCfg() || {};
