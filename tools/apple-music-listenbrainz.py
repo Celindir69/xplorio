@@ -9,7 +9,9 @@ Abo usw.) werden nicht gelesen und nirgendwohin geschickt.
 Apple liefert in dieser Datei keinen Künstler je Song. Er kommt, in dieser Reihenfolge, aus
   1. "Apple Music Library Tracks.json" (Titel + Album -> Künstler), wenn die Datei daneben liegt,
   2. "Apple Music - Track Play History.csv" ("Künstler - Titel"), wenn die Datei daneben liegt,
-  3. "Container Artist Name" (wenn vom Album oder Künstler aus gespielt).
+  3. "Container Artist Name" (wenn vom Album oder Künstler aus gespielt),
+  4. dem Album: kennen wir von mindestens zwei Songs eines Albums den Künstler und ist es immer derselbe,
+     bekommen die übrigen Songs des Albums ihn auch (Sampler mit mehreren Künstlern nicht).
 Wiedergaben ohne Künstler werden nicht gesendet; sie stehen in "ohne-kuenstler.csv" zum Nachsehen.
 
 Eine Wiedergabe zählt wie in Xplorio: länger als 30 s gehört und mindestens die halbe Länge oder 4 Minuten.
@@ -261,13 +263,27 @@ def main(argv):
         print('Track Play History: %d Titel mit Künstler' % sum(1 for v in hist.values() if v))
 
     from collections import Counter, defaultdict
+    # album -> artist: when at least two different songs of an album have a known artist and it is always the same one
+    # (a compilation shows several artists and gets none), the album's other songs get that artist too
+    album_songs = defaultdict(dict)
+    for p in plays:
+        k = norm(p['ti'])
+        ar = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca']
+        if ar and norm(p['al']):
+            album_songs[norm(p['al'])][k] = ar
+    by_album = {}
+    for al, songs in album_songs.items():
+        names = set(norm(a) for a in songs.values())
+        if len(songs) >= 2 and len(names) == 1:
+            by_album[al] = Counter(songs.values()).most_common(1)[0][0]
     per_year = defaultdict(Counter)
     seen, out, missing = set(), [], []
     for p in plays:
         k = norm(p['ti'])
         y = datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).year
-        src = 'Bibliothek' if by_ta.get((k, norm(p['al']))) or by_t.get(k) else 'Track Play History' if hist.get(k) else 'Container' if p['ca'] else ''
-        p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca']
+        src = 'Bibliothek' if by_ta.get((k, norm(p['al']))) or by_t.get(k) else 'Track Play History' if hist.get(k) else \
+              'Container' if p['ca'] else 'Album' if by_album.get(norm(p['al'])) else ''
+        p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca'] or by_album.get(norm(p['al']))
         per_year[y]['gezählt'] += 1
         per_year[y][src or 'ohne Künstler'] += 1
         if not p['ar']:
