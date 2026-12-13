@@ -305,8 +305,9 @@ def mb_artist(title, album):
         if st in (429, 503):                             # too fast or busy: wait longer each time (Retry-After if given)
             wait = int(h.get('retry-after') or 0) if str(h.get('retry-after') or '').isdigit() else 0
             wait = max(wait, 5 * 2 ** attempt)
-            LAST_ERROR = 'MusicBrainz ausgelastet (HTTP %d)' % st
-            print('\n  MusicBrainz ausgelastet, warte %d s …' % wait, end='', flush=True)
+            msg = re.sub(r'<[^>]+>|\s+', ' ', raw.decode('utf-8', 'replace')).strip()[:160]
+            LAST_ERROR = 'MusicBrainz ausgelastet (HTTP %d) %s' % (st, msg)
+            print('\n  MusicBrainz HTTP %d: %s. Warte %d s …' % (st, msg, wait), end='', flush=True)
             time.sleep(wait)
             continue
         if st != 200:
