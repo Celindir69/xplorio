@@ -1785,6 +1785,28 @@ html.stage.vuOn #vuStage { display:block; flex:0 0 auto; margin:0 0 calc(var(--s
 .vnNowRow.on .playCircle svg { fill:var(--on-accent); opacity:1; }
 /* player while it shows the record: no running time */
 html.vinylNow #seekWrap { visibility:hidden; }
+/* "Scrobble" in place of the seek bar (vinyl.js vinylScrobbleShow), only with a track list */
+#seekWrap { position:relative; }
+#vnScrobble { display:none; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); visibility:visible;
+  align-items:center; gap:.45em; padding:.4em 1em .4em .75em; border-radius:999px; font:inherit; font-size:14px; cursor:pointer;
+  border:1px solid rgba(var(--fg-rgb),.3); background:rgba(var(--fg-rgb),.08); color:var(--fg); white-space:nowrap; }
+#vnScrobble svg { width:18px; height:18px; fill:currentColor; opacity:.85; }
+#vnScrobble:active { background:rgba(var(--fg-rgb),.18); }
+html.vinylNow.vinylScrob #vnScrobble { display:inline-flex; }
+/* the question with the record's tracks */
+.vnScrob { margin-top:.9em; }
+.vnScrobChips { display:flex; flex-wrap:wrap; gap:.4em; margin-bottom:.6em; }
+.vnScrobChip { font:inherit; font-size:13px; padding:.25em .8em; border-radius:999px; cursor:pointer;
+  border:1px solid rgba(var(--fg-rgb),.25); background:transparent; color:var(--fg); }
+.vnScrobChip.on { background:rgba(var(--fg-rgb),.16); border-color:rgba(var(--fg-rgb),.4); }
+.vnScrobList { max-height:min(45vh, 22em); overflow:auto; border-top:1px solid rgba(var(--fg-rgb),.12); border-bottom:1px solid rgba(var(--fg-rgb),.12); }
+.vnScrobRow { display:flex; align-items:center; gap:.6em; padding:.4em .1em; cursor:pointer; }
+.vnScrobRow + .vnScrobRow { border-top:1px solid rgba(var(--fg-rgb),.06); }
+.vnScrobRow input { width:18px; height:18px; margin:0; flex:0 0 auto; accent-color:var(--accent, var(--fg)); }
+.vnScrobPos { flex:0 0 2.2em; opacity:.6; font-variant-numeric:tabular-nums; }
+.vnScrobTi { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vnScrobDur { flex:0 0 auto; opacity:.6; font-variant-numeric:tabular-nums; }
+.xpDlgBtn:disabled { opacity:.4; cursor:default; }
 
 /* own question card (ui.js xpDialog) instead of the browser's confirm/prompt/alert */
 .xpDlgBack { position:fixed; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:20px;

@@ -2220,7 +2220,8 @@ function doWelcome(query, cb) {
    (record on the turntable).
    POST /vinyl {action: 'folders', user} -> {ok, user, folders: [{id, name, count}]}; {action: 'save', user, folders: [{id,
    name, label}]} -> {ok, status}; {action: 'refresh'} -> {ok}; {action: 'now', id} -> {ok, now} (id empty: end it; with at:
-   only if it is still that one) */
+   only if it is still that one); {action: 'scrobble', id, tracks: [index]} -> {ok, sent, skipped, lastfm, listenbrainz}
+   (the chosen tracks as played just now: history, Last.fm, ListenBrainz) */
 var vinyl = require('./vinyl.js');
 var vinylColl = new vinyl.Collection({file: path.join(DATA_DIR, 'vinyl.json'), token: function(){ return keys.discogs(); },
   getJson: function(u, headers, cb){
@@ -2353,6 +2354,17 @@ function doVinylPost(body, cb) {
     if (!id && body.at && vinylNow && vinylNow.at !== +body.at) return albumsEnsure(function(){ cb(200, {ok: true, now: vinylNowOut()}); });   /* another record meanwhile */
     vinylNow = id ? {id: id, at: Date.now()} : null;
     return albumsEnsure(function(){ cb(200, {ok: true, now: vinylNowOut()}); });
+  }
+  if (body.action === 'scrobble') {                      /* record played on the turntable: chosen tracks into the history and to Last.fm/ListenBrainz */
+    var sid = +body.id || 0, sit = vinylColl.data.items.filter(function(x){ return x.id === sid; })[0];
+    if (!sit) return cb(200, {ok: false, error: 'not found'});
+    var all = vinyl.scrobbleEntries(sit, vinylColl.data.tracks[sid], body.tracks, Date.now() / 1000);
+    if (!all.length) return cb(200, {ok: false, error: 'no tracks'});
+    var fresh = playStore.fresh(all);                    /* tapped twice: the same tracks within 5 min are not sent again */
+    playStore.add(fresh);
+    fresh.forEach(function(e){ lfm.played(e); lbz.played(e); });
+    return cb(200, {ok: true, sent: fresh.length, skipped: all.length - fresh.length,
+                    lastfm: lfm.connected(), listenbrainz: !!lbz.token()});
   }
   if (body.action === 'refresh') {
     if (!vinylColl.configured()) return cb(200, {ok: false, error: 'not configured'});

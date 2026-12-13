@@ -1015,6 +1015,12 @@ wenn der Verstärker vom Plattenspieler auf einen anderen Eingang oder in Standb
 mit einem Tipp auf dieselbe Zeile, und spätestens nach 3 Stunden. Ist das Album verlustfrei in der Bibliothek, bietet
 die Seite der Platte keinen Streamingdienst mehr an.
 
+**Platte scrobbeln:** Solange der Player eine Platte mit Titelliste zeigt, steht an Stelle der Laufzeit der Knopf
+„Scrobbeln“. Er fragt nach, welche Titel du gehört hast (alle sind angehakt, „Seite A“, „Seite B“ … haken eine Seite
+an oder ab), und trägt die gewählten Titel nach dem Bestätigen als eben gehört in den Verlauf ein und schickt sie an
+Last.fm und ListenBrainz, soweit verbunden. Der letzte Titel endet jetzt, die anderen liegen mit ihrer Länge von
+Discogs davor. Dieselben Titel ein zweites Mal innerhalb von 5 Minuten werden nicht doppelt eingetragen.
+
 ## Streamingdienste (TIDAL, Qobuz, HIGHRESAUDIO, Spotify)
 Die Teile für Streamingdienste (Kästchen in der Suche, ähnliche Künstler beim Dienst in den Infos, Künstler- und
 Albumseiten des Dienstes) erscheinen nur, wenn das jeweilige Plugin in Volumio aktiv ist. Fest ein- oder ausschalten
