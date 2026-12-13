@@ -11,7 +11,9 @@ Apple liefert in dieser Datei keinen Künstler je Song. Er kommt, in dieser Reih
   2. "Apple Music - Track Play History.csv" ("Künstler - Titel"), wenn die Datei daneben liegt,
   3. "Container Artist Name" (wenn vom Album oder Künstler aus gespielt),
   4. dem Album: kennen wir von mindestens zwei Songs eines Albums den Künstler und ist es immer derselbe,
-     bekommen die übrigen Songs des Albums ihn auch (Sampler mit mehreren Künstlern nicht).
+     bekommen die übrigen Songs des Albums ihn auch (Sampler mit mehreren Künstlern nicht),
+  5. nur mit --suchen: MusicBrainz (Titel + Album, ein Song pro Sekunde). Die Antworten landen in
+     "kuenstler-cache.json" im aktuellen Ordner; ein abgebrochener Lauf macht beim nächsten Mal dort weiter.
 Wiedergaben ohne Künstler werden nicht gesendet; sie stehen in "ohne-kuenstler.csv" zum Nachsehen.
 
 Eine Wiedergabe zählt wie in Xplorio: länger als 30 s gehört und mindestens die halbe Länge oder 4 Minuten.
@@ -20,6 +22,8 @@ Aufruf (Python 3.8 oder neuer, nur Standardbibliothek):
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>"            # nur Vorschau, sendet nichts
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --senden   # fragt nach dem ListenBrainz-Token
   python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --pruefen  # nur Zahlen je Jahr, keine Inhalte
+  python3 apple-music-listenbrainz.py "<Ordner Apple Music Activity>" --suchen   # fehlende Künstler bei MusicBrainz suchen
+--suchen schickt nur Songtitel und Albumnamen an MusicBrainz (musicbrainz.org), sonst nichts.
 Die Vorschau schreibt "listenbrainz-vorschau.csv" (genau das, was gesendet würde) in den aktuellen Ordner.
 Der Token wird nur abgefragt, nicht gespeichert. Doppelt senden schadet nicht: ListenBrainz nimmt dieselbe
 Wiedergabe (Zeit + Titel) nur einmal an.
@@ -34,6 +38,7 @@ import sys
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
 API = os.environ.get('LISTENBRAINZ_URL', 'https://api.listenbrainz.org')
@@ -204,6 +209,87 @@ def diagnose(path):
             print('  %s: ' % c + ', '.join('%s (%d)' % kv for kv in shapes[c].most_common(3)))
 
 
+MB = os.environ.get('MUSICBRAINZ_URL', 'https://musicbrainz.org')
+CACHE = 'kuenstler-cache.json'
+
+
+def mb_quote(v):
+    return '"' + re.sub(r'([\\"])', r'\\\1', v) + '"'
+
+
+def clean(v):
+    """title or album without Apple's additions: (feat. …), (2007 Remaster), (Deluxe Edition), - Single, - EP"""
+    v = re.sub(r'\s*[\(\[](feat\.?|ft\.?|featuring|with)\s[^\)\]]*[\)\]]', '', v, flags=re.I)
+    v = re.sub(r'\s*[\(\[][^\)\]]*(remaster|deluxe|edition|bonus|expanded|anniversary)[^\)\]]*[\)\]]', '', v, flags=re.I)
+    v = re.sub(r'\s+-\s+[^-]*(remaster|single|ep)\s*$', '', v, flags=re.I)
+    return v.strip()
+
+
+def mb_artist(title, album):
+    """MusicBrainz recording search -> artist, '' (no sure hit: same title, score >= 90) or None (not reachable)"""
+    q = 'recording:' + mb_quote(clean(title))
+    if clean(album):
+        q += ' AND release:' + mb_quote(clean(album))
+    url = MB + '/ws/2/recording?fmt=json&limit=5&query=' + urllib.parse.quote(q)
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept': 'application/json'})
+            with urllib.request.urlopen(req, timeout=30) as res:
+                data = json.loads(res.read().decode('utf-8'))
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503):
+                time.sleep(3 + attempt * 3)
+                continue
+            return ''
+        except (urllib.error.URLError, OSError, ValueError):
+            time.sleep(5)
+    else:
+        return None                                     # not reachable: ask again next time
+    want = norm(clean(title))
+    for r in data.get('recordings') or []:
+        if int(r.get('score') or 0) < 90 or norm(clean(r.get('title') or '')) != want:
+            continue
+        credit = ''.join((c.get('name') or '') + (c.get('joinphrase') or '') for c in r.get('artist-credit') or [])
+        if credit:
+            return credit.strip()
+    return ''
+
+
+def search_missing(missing):
+    """look up the artist of each distinct (title, album) without one; returns {(title key, album key): artist}"""
+    try:
+        with open(CACHE, encoding='utf-8') as f:
+            cache = json.load(f)
+    except (OSError, ValueError):
+        cache = {}
+    todo, seen = [], set()
+    for p in missing:
+        key = norm(p['ti']) + '|' + norm(p['al'])
+        if key not in seen:
+            seen.add(key)
+            todo.append((key, p['ti'], p['al']))
+    ask = [x for x in todo if x[0] not in cache]
+    print('\nMusicBrainz: %d verschiedene Songs ohne Künstler, %d noch nicht gesucht (etwa %d Minuten). Abbrechen mit ctrl-C geht jederzeit.'
+          % (len(todo), len(ask), len(ask) // 60 + 1))
+    try:
+        for i, (key, ti, al) in enumerate(ask):
+            a = mb_artist(ti, al)
+            if a is not None:
+                cache[key] = a
+            if i % 25 == 0 or i == len(ask) - 1:
+                print('\r  gesucht %d von %d, gefunden %d' % (i + 1, len(ask), sum(1 for v in cache.values() if v)), end='', flush=True)
+                with open(CACHE, 'w', encoding='utf-8') as f:
+                    json.dump(cache, f)
+            time.sleep(1.05)                            # MusicBrainz allows one request per second
+    except KeyboardInterrupt:
+        print('\nAbgebrochen, das Gefundene bleibt gespeichert.')
+    with open(CACHE, 'w', encoding='utf-8') as f:
+        json.dump(cache, f)
+    print()
+    return cache
+
+
 def listen(p):
     md = {'artist_name': p['ar'], 'track_name': p['ti'],
           'additional_info': {'submission_client': 'Xplorio Apple-Import', 'music_service': 'music.apple.com',
@@ -276,14 +362,28 @@ def main(argv):
         names = set(norm(a) for a in songs.values())
         if len(songs) >= 2 and len(names) == 1:
             by_album[al] = Counter(songs.values()).most_common(1)[0][0]
+    found = {}
+    if '--suchen' in argv or os.path.exists(CACHE):
+        if '--suchen' in argv:
+            pre = [p for p in plays if not (by_ta.get((norm(p['ti']), norm(p['al']))) or by_t.get(norm(p['ti'])) or hist.get(norm(p['ti']))
+                                           or p['ca'] or by_album.get(norm(p['al'])))]
+            found = search_missing(pre)
+        else:
+            try:
+                with open(CACHE, encoding='utf-8') as f:
+                    found = json.load(f)
+            except (OSError, ValueError):
+                found = {}
     per_year = defaultdict(Counter)
     seen, out, missing = set(), [], []
     for p in plays:
         k = norm(p['ti'])
         y = datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).year
         src = 'Bibliothek' if by_ta.get((k, norm(p['al']))) or by_t.get(k) else 'Track Play History' if hist.get(k) else \
-              'Container' if p['ca'] else 'Album' if by_album.get(norm(p['al'])) else ''
-        p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca'] or by_album.get(norm(p['al']))
+              'Container' if p['ca'] else 'Album' if by_album.get(norm(p['al'])) else \
+              'MusicBrainz' if found.get(k + '|' + norm(p['al'])) else ''
+        p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca'] or by_album.get(norm(p['al'])) \
+            or found.get(k + '|' + norm(p['al']))
         per_year[y]['gezählt'] += 1
         per_year[y][src or 'ohne Künstler'] += 1
         if not p['ar']:
