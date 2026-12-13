@@ -260,10 +260,16 @@ def main(argv):
         hist = artists_from_history(th, titles)
         print('Track Play History: %d Titel mit Künstler' % sum(1 for v in hist.values() if v))
 
+    from collections import Counter, defaultdict
+    per_year = defaultdict(Counter)
     seen, out, missing = set(), [], []
     for p in plays:
         k = norm(p['ti'])
+        y = datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).year
+        src = 'Bibliothek' if by_ta.get((k, norm(p['al']))) or by_t.get(k) else 'Track Play History' if hist.get(k) else 'Container' if p['ca'] else ''
         p['ar'] = by_ta.get((k, norm(p['al']))) or by_t.get(k) or hist.get(k) or p['ca']
+        per_year[y]['gezählt'] += 1
+        per_year[y][src or 'ohne Künstler'] += 1
         if not p['ar']:
             missing.append(p)
             continue
@@ -286,6 +292,9 @@ def main(argv):
             for p in missing:
                 w.writerow([datetime.datetime.fromtimestamp(p['t'], datetime.timezone.utc).strftime('%Y-%m-%d %H:%M'), p['ti'], p['al']])
 
+    print('\nJe Jahr (gezählte Wiedergaben und woher der Künstler kommt):')
+    for y in sorted(per_year):
+        print('  %d: ' % y + ', '.join('%s %d' % kv for kv in per_year[y].items()))
     print('\nWiedergaben zum Senden: %d' % len(out))
     if out:
         print('Zeitraum: %s bis %s' % (datetime.date.fromtimestamp(out[0]['t']), datetime.date.fromtimestamp(out[-1]['t'])))
