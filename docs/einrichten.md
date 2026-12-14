@@ -1251,8 +1251,7 @@ Nadeln unten.
 
 Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
 (abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
-Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend, langsam
-wandernd und wie Flüssigkeit verformt; ein neues Cover blendet über das alte).
+Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, bei lebhafter Musik eher die drei letzten; nach drei Stilen kehrt es zum Cover zurück, ein neues Album beginnt wieder mit dem Cover).
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
 neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln),
@@ -1312,6 +1311,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 | Option | Bedeutung |
 |---|---|
 | `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=auto` | anderer Stil (Standard `fluid`) |
+| `paint=0` … `paint=5` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art), zum Ausprobieren |
 | `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |

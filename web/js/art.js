@@ -98,6 +98,7 @@
     var album = (st.artist || '') + '|' + (st.album || ''), h = artHash(album);
     var readable = /^\/mpd\//.test(st.albumart || '') || /^\/(albumart|music-library)/.test(st.albumart || '');   /* own cover, Album Art can read it */
     var sd = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64], now = Date.now();
+    S.albumKey = album;
     var mt = artMixTrack(S.mix, album, now);                /* album: new place per album; mix: held (artcore) */
     if (mt.due) {
       if (!S.seedTo) S.seed = sd.slice();                  /* first track: in place at once, no flight across the picture */
@@ -407,26 +408,95 @@
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
     ].join('\n'),
-    /* Living Album Art: the cover itself, filling the screen, slowly panning and zooming, warped like a liquid
-       (more with energy and bass), softened by a few neighbouring samples (mids make it flow), a fine grain with the
-       highs. A new cover fades in over the old one. Without a readable cover: a soft picture in the palette */
+    /* Living Album Art: the cover itself, filling the screen, panning and zooming very slowly, and step by step turned
+       into a painting (art.js albumStep, artcore.js artAlbumPhase): uSt = style A, style B, mix A..B, amount (0 the
+       cover as it is .. 1 the painting). Styles: 0 impressionism (short strokes), 1 expressionism (strong colors, dark
+       outlines, a swirl), 2 cubism (facets with shifted views), 3 pointillism (dots on paper), 4 op art (stripes
+       bent by the picture), 5 pop art (flat colors, halftone dots). Bass: dots and stripes breathe a little, mids
+       move the strokes, highs a fine grain. Without a readable cover: a soft picture in the palette */
     album: [
-      'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;',
+      'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;uniform vec4 uSt;',
       'vec3 cov(vec2 st){st=1.-abs(1.-mod(st,2.));return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
+      'float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}',
+      'vec3 sat(vec3 c,float s){return clamp(mix(vec3(lum(c)),c,s),0.,1.);}',
+      'vec3 impr(vec2 st){',
+      ' vec3 c=(cov(st+vec2(.006,0.))+cov(st-vec2(.006,0.))+cov(st+vec2(0.,.006))+cov(st-vec2(0.,.006)))*.25;',
+      ' vec2 g=st*64.,gi=floor(g-.5);',
+      ' for(int y=0;y<2;y++)for(int x=0;x<2;x++){',
+      '  vec2 id=gi+vec2(float(x),float(y)),ct=id+.5+.7*(vec2(hash(id),hash(id+3.))-.5);',
+      '  float an=6.2832*noise(id*.08)+.3*sin(uT*.1+hash(id)*6.);',
+      '  vec2 r=g-ct,d=vec2(cos(an),sin(an));',
+      '  float u=dot(r,d),v=dot(r,vec2(-d.y,d.x));',
+      '  float a=smoothstep(.95,.6,abs(u))*smoothstep(.32,.18,abs(v))*(.7+.3*noise(vec2(u*3.,v*20.)));',
+      '  c=mix(c,sat(cov(ct/64.),1.35)*(.88+.24*hash(id+5.)),a);',
+      ' }',
+      ' return c;',
+      '}',
+      'vec3 expr(vec2 st){',
+      ' st+=.012*vec2(sin(st.y*14.+uT*.15),cos(st.x*12.-uT*.12));',
+      ' float o=.004;vec3 c=cov(st),cx=cov(st+vec2(o,0.)),cy=cov(st+vec2(0.,o));',
+      ' float e=length(c-cx)+length(c-cy);',
+      ' vec3 q=floor(sat(c,1.9)*4.+.5)/4.;',
+      ' q=mix(q,mix(uC2,uC1,lum(c))*1.3,.3);',
+      ' return q*(1.-.9*smoothstep(.07,.22,e));',
+      '}',
+      'vec3 cubi(vec2 st){',
+      ' vec2 g=st*7.,gi=floor(g),gf=fract(g),cid=gi;float d1=9.,d2=9.;vec2 cp=vec2(0.);',
+      ' for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){',
+      '  vec2 o=vec2(float(x),float(y)),pt=o+.2+.6*vec2(hash(gi+o),hash(gi+o+9.)),r=pt-gf;float d=dot(r,r);',
+      '  if(d<d1){d2=d1;d1=d;cid=gi+o;cp=pt;}else if(d<d2)d2=d;',
+      ' }',
+      ' float h=hash(cid),an=(h-.5)*.5;',
+      ' vec2 l=gf-cp;l=vec2(cos(an)*l.x-sin(an)*l.y,sin(an)*l.x+cos(an)*l.y)*1.15;',
+      ' vec3 c=cov((gi+cp+l)/7.+(vec2(hash(cid+2.),hash(cid+4.))-.5)*.05);',
+      ' c=mix(c,vec3(lum(c))*vec3(1.05,.92,.74),.4)*(.72+.4*h)*(1.-.18*dot(l,vec2(.7,.7)));',
+      ' return c*mix(.18,1.,smoothstep(.02,.07,sqrt(d2)-sqrt(d1)));',
+      '}',
+      'vec3 poin(vec2 st){',
+      ' vec3 paper=vec3(.92,.9,.85),c=paper;',
+      ' for(int k=0;k<2;k++){',
+      '  float fk=float(k);vec2 g=st*54.+fk*.5,gi=floor(g);',
+      '  vec3 d=sat(cov((gi+.5-fk*.5)/54.),1.6+.3*fk);',
+      '  float r=.24+.16*(1.-lum(d))+.05*uA.x+.07*hash(gi+fk);',
+      '  c=mix(c,d*(.9+.2*hash(gi+7.)),smoothstep(r,r-.09,length(fract(g)-.5-(vec2(hash(gi+1.),hash(gi+2.))-.5)*.2))*(1.-.2*fk));',
+      ' }',
+      ' return c;',
+      '}',
+      'vec3 opar(vec2 st){',
+      ' float l=lum((cov(st)+cov(st+vec2(.01,0.))+cov(st+vec2(0.,.01)))/3.);',
+      ' float w=st.y*34.+7.*l+1.4*sin(st.x*7.+uT*.15)+.6*uA.x;',
+      ' float b=smoothstep(.42,.58,abs(fract(w)-.5)*2.);',
+      ' vec3 c=mix(vec3(.04),vec3(.95),b);',
+      ' return mix(c,c*sat(cov(st),1.2)*1.6,.22);',
+      '}',
+      'vec3 popa(vec2 st){',
+      ' float o=.004;vec3 c=cov(st),cx=cov(st+vec2(o,0.)),cy=cov(st+vec2(0.,o));',
+      ' float l=lum(c),e=length(c-cx)+length(c-cy);',
+      ' vec3 A=sat(uC1,2.4)*1.2+.08,B=sat(uC2,2.4)*1.2+.08,C=vec3(1.,.92,.35);',
+      ' vec2 g=st*70.,f=fract(g)-.5;float dot_=step(length(f),.22+.2*l+.04*uA.x);',
+      ' vec3 q=l<.28?vec3(.06,.03,.1):l<.5?mix(A,B,dot_*.8):l<.72?B:C;',
+      ' return q*(1.-.9*smoothstep(.12,.3,e));',
+      '}',
+      'vec3 paint(float s,vec2 st){',
+      ' if(s<.5)return impr(st);if(s<1.5)return expr(st);if(s<2.5)return cubi(st);',
+      ' if(s<3.5)return poin(st);if(s<4.5)return opar(st);return popa(st);',
+      '}',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;',
       ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
       ' float t=uT;',
-      ' float z=.6+.07*sin(t*.031);',
-      ' vec2 st=vec2(p.x,-p.y)*z+.5+.07*vec2(sin(t*.021+uSeed.x),cos(t*.017+uSeed.y));',
-      ' vec2 w=vec2(fbm3(st*2.6+vec2(0.,t*.07)),fbm3(st*2.6+vec2(4.1,-t*.06)))-.5;',
-      ' st+=w*(.05+.05*uK.w)*(1.+.9*uA.x);',
-      ' float o=.004+.008*uA.y;',
-      ' vec3 col=(cov(st)*2.+cov(st+vec2(o,0.))+cov(st-vec2(o,0.))+cov(st+vec2(0.,o))+cov(st-vec2(0.,o)))/6.;',
+      ' float z=.58+.04*sin(t*.023);',
+      ' vec2 st=vec2(p.x,-p.y)*z+.5+.035*vec2(sin(t*.015+uSeed.x),cos(t*.012+uSeed.y));',
+      ' vec3 col=cov(st);',
+      ' if(uSt.w>.002&&uCov>.02){',
+      '  vec3 pa=paint(uSt.x,st);',
+      '  if(uSt.z>.002)pa=mix(pa,paint(uSt.y,st),uSt.z);',
+      '  col=mix(col,pa,uSt.w);',
+      ' }',
       ' float f=fbm3(p*1.5+uSeed+vec2(t*.05,0.));',
       ' vec3 alt=mix(uC0,mix(uC1,uC2,f),smoothstep(.3,.7,f));',
-      ' col=mix(alt,col*.88,uCov);',
-      ' col+=(noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*7.,-t*5.))-.5)*.06*uA.z;',
+      ' col=mix(alt,col*.95,uCov);',
+      ' col+=(noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*7.,-t*5.))-.5)*.05*uA.z;',
       ' gl_FragColor=vec4(finish(col,uv),1.);',
       '}'
     ].join('\n'),
@@ -744,7 +814,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function useProgram(c) {
@@ -818,6 +888,20 @@
     else if (now - ink.last > 9000) inkDrop(now);
     if (bass > 0.62) ink.high = true; else if (bass < 0.45) ink.high = false;
   }
+  /* Album Art: which painting styles and how far (artcore.js artAlbumPhase); a new album starts with the plain cover */
+  var alb = {key: '', start: 0, cycle: 0, seq: [0, 3, 2], a: 0, b: 0, mix: 0, amt: 0};
+  function albumStep(now) {
+    var fixed = /^[0-5]$/.test(param('paint')) ? +param('paint') : -1;   /* ?paint=0..5: one style, fully (for trying) */
+    if (fixed >= 0) { alb.a = alb.b = fixed; alb.mix = 0; alb.amt = 1; return; }
+    var key = S.albumKey || '';
+    if (key !== alb.key) { alb.key = key; alb.start = now; alb.cycle = 0; alb.seq = null; }
+    var sec = (now - alb.start) / 1000;
+    if (!alb.seq && sec > ART_ALB.plain - 1) alb.seq = artAlbumStyles(S.info, key, alb.cycle);   /* the analysis is known by now */
+    var n = alb.seq ? alb.seq.length : 3;
+    if (alb.seq && sec >= artAlbumCycle(n)) { alb.start = now; alb.cycle++; alb.seq = null; sec = 0; }
+    var r = artAlbumPhase(sec, n), seq = alb.seq || [0, 0, 0];
+    alb.a = seq[r.i]; alb.b = seq[r.j]; alb.mix = r.mix; alb.amt = r.amt;
+  }
   var inkBuf = new Float32Array(24);
   function inkUniform() {
     var now = performance.now();
@@ -869,6 +953,7 @@
     gl.uniform1f(U.uFade, S.fade);
     if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
+    if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
     if (U.uHist) {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, histTex);
       if (hist.dirty) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 32, 48, gl.LUMINANCE, gl.UNSIGNED_BYTE, hist.data); hist.dirty = false; }
@@ -929,6 +1014,7 @@
     if (!S.ready && ((S.artKnown && S.infoKnown) || now - S.startAt > 2500)) S.ready = true;
     lyrStep(now, S.cur.style);
     if (S.cur.style === 'ink') inkStep(now);
+    if (S.cur.style === 'album') albumStep(now);
     if (S.cur.style === 'topo') histStep(now);
     var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
     var other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);

@@ -1125,7 +1125,7 @@ langRegister('de', 'Deutsch', {
   'art.w.landscape': 'Landschaft',
   'art.w.landscapeSub': 'Imaginäre Landschaften',
   'art.w.album': 'Album Art',
-  'art.w.albumSub': 'Das Cover als lebendes Bild',
+  'art.w.albumSub': 'Das Cover wird zum Gemälde',
   'art.w.ink': 'Tinte im Wasser',
   'art.w.inkSub': 'Farbwolken sinken durchs Wasser',
   'art.w.aurora': 'Nordlicht',

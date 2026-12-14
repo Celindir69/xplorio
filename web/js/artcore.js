@@ -318,3 +318,42 @@ function artLyricSpot(block, seed) {
   var s = ART_LYR_SPOTS[k];
   return {x: s[0], y: s[1], align: s[2], k: k};
 }
+
+/* Living Album Art: the cover turns step by step into paintings. Styles (index in the shader): 0 impressionism,
+   1 expressionism, 2 cubism, 3 pointillism, 4 op art, 5 pop art. One cycle: the cover as it is (ART_ALB.plain s),
+   slowly into a first style (ramp), held (hold), then over (cross) into the next ones, at the end slowly back.
+   artAlbumPhase(sec, n) -> {i: style slot (0..n-1), j: next slot, mix: 0..1 from i to j, amt: 0 cover .. 1 painting},
+   sec counted from the start of the cycle; artAlbumCycle(n) = its length. */
+var ART_ALB = {plain: 20, ramp: 18, hold: 30, cross: 12};
+var ART_ALB_CALM = [0, 3, 2], ART_ALB_LIVELY = [5, 4, 1];
+function artAlbumCycle(n) { var A = ART_ALB; return A.plain + 2 * A.ramp + n * A.hold + (n - 1) * A.cross; }
+function artAlbumPhase(sec, n) {
+  var A = ART_ALB, s = sec - A.plain;
+  function ease(x) { x = artClamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  if (s < 0) return {i: 0, j: 0, mix: 0, amt: 0};
+  if (s < A.ramp) return {i: 0, j: 0, mix: 0, amt: ease(s / A.ramp)};
+  s -= A.ramp;
+  for (var k = 0; k < n; k++) {
+    if (s < A.hold) return {i: k, j: k, mix: 0, amt: 1};
+    s -= A.hold;
+    if (k < n - 1) {
+      if (s < A.cross) return {i: k, j: k + 1, mix: ease(s / A.cross), amt: 1};
+      s -= A.cross;
+    }
+  }
+  return {i: n - 1, j: n - 1, mix: 0, amt: 1 - ease(s / A.ramp)};
+}
+/* three styles for one cycle: the livelier the music (energy, danceability), the more often pop art, op art,
+   expressionism; calm music more impressionism, pointillism, cubism. No style twice in a cycle */
+function artAlbumStyles(info, seed, cycle) {
+  var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
+  if (info && typeof info.dance === 'number') e = 0.7 * e + 0.3 * info.dance;
+  var out = [];
+  for (var k = 0; out.length < 3 && k < 40; k++) {
+    var h = artHash(seed + ':' + cycle + ':' + k);
+    var pool = (h % 1000) / 1000 < e ? ART_ALB_LIVELY : ART_ALB_CALM;
+    var st = pool[(h >>> 10) % 3];
+    if (out.indexOf(st) < 0) out.push(st);
+  }
+  return out;
+}

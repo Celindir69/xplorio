@@ -1126,7 +1126,7 @@ langRegister('fr', 'Français', {
   'art.w.landscape': 'Paysage',
   'art.w.landscapeSub': 'Paysages imaginaires',
   'art.w.album': 'Album Art',
-  'art.w.albumSub': 'La pochette comme image vivante',
+  'art.w.albumSub': 'La pochette devient un tableau',
   'art.w.ink': 'Encre dans l\'eau',
   'art.w.inkSub': 'Des nuages de couleur coulent dans l\'eau',
   'art.w.aurora': 'Aurore boréale',

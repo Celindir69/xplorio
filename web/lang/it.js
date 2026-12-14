@@ -1125,7 +1125,7 @@ langRegister('it', 'Italiano', {
   'art.w.landscape': 'Paesaggio',
   'art.w.landscapeSub': 'Paesaggi immaginari',
   'art.w.album': 'Album Art',
-  'art.w.albumSub': 'La copertina come immagine viva',
+  'art.w.albumSub': 'La copertina diventa un dipinto',
   'art.w.ink': 'Inchiostro nell\'acqua',
   'art.w.inkSub': 'Nuvole di colore che scendono nell\'acqua',
   'art.w.aurora': 'Aurora boreale',
