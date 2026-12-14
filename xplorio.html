@@ -66,6 +66,9 @@
     <div class="topBtn" id="btnRemote" title="Verstärker" data-i18n-title="html.remote" style="display:none">
       <svg viewBox="0 0 24 24"><path d="M15 2H9a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 18H9V4h6v16zm-3-15a1.75 1.75 0 1 0 0 3.5A1.75 1.75 0 0 0 12 5zm-2 6h4v1.6h-4zm0 3h1.5v1.5H10zm2.5 0H14v1.5h-1.5zM10 17h1.5v1.5H10zm2.5 0H14v1.5h-1.5z"/></svg>
     </div>
+    <div class="topBtn" id="btnArt" title="Art auf dem Fernseher" data-i18n-title="art.btn" style="display:none">
+      <svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12.5 3C6.7 3 2 6.9 2 11.6c0 3.1 2.3 5.1 4.9 5.1 1.7 0 2.6.8 2.6 2.1 0 1.4 1 2.2 2.6 2.2C17.9 21 22 17 22 11.8 22 6.8 17.8 3 12.5 3zM5.05 10.6a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM8.65 7.1a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM13.45 6.9a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM16.65 10.4a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM13.2 15.4a2 2 0 1 0 4 0 2 2 0 1 0-4 0z"/></svg>
+    </div>
     <div class="topBtn" id="btnStage" title="Layout wechseln (Display mit Lyrics)" data-i18n-title="html.layout">
       <svg viewBox="0 0 24 24"><path d="M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v12h7V6H4zm9 0v12h7V6h-7zM5 7h5v4H5V7zm0 5.5h5V14H5v-1.5zm9-5.5h5v1.5h-5V7zm0 3h5v1.5h-5V10zm0 3h5v1.5h-5V13z"/></svg>
     </div>
@@ -371,6 +374,19 @@
   <div class="overlayBody" id="filesBody"></div>
 </div>
 
+<div class="overlay" id="overlayArt">
+  <div class="overlayHandle"></div>
+  <div class="overlayHead">
+    <div id="artBack" title="Zurück zum Menü" data-i18n-title="html.backToMenu">
+      <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+    </div>
+    <h2 data-i18n="art.title">Art</h2>
+    <div class="overlayClose" id="closeArt">
+      <svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>
+    </div>
+  </div>
+  <div class="overlayBody" id="artBody"></div>
+</div>
 <div class="overlay" id="overlayPlayback">
   <div class="overlayHandle"></div>
   <div class="overlayHead">
@@ -468,7 +484,7 @@
   langApply(document);                      /* data-i18n texts in the HTML in the chosen language */
 
   /* load app scripts per build (?v=): fresh after an update, else from the browser cache (order matters) */
-  ['player', 'streaming', 'infotext', 'core', 'lyrics', 'autodj', 'controls', 'info', 'listrows', 'queue', 'library', 'marquee', 'browse', 'textfn', 'tagedit', 'rating', 'check', 'history', 'system', 'trash', 'files', 'playback', 'macsettings', 'moodmix', 'discover', 'genre', 'smartlist', 'playlists', 'ui', 'volumio', 'menu', 'help', 'quality', 'mp4probe', 'color', 'poll', 'signalpath', 'qualityinfo', 'stage', 'vumeter', 'welcome', 'remote', 'trip', 'amexport', 'vinyl'].forEach(function(n){
+  ['player', 'streaming', 'infotext', 'core', 'lyrics', 'autodj', 'controls', 'info', 'listrows', 'queue', 'library', 'marquee', 'browse', 'textfn', 'tagedit', 'rating', 'check', 'history', 'system', 'trash', 'files', 'playback', 'artpage', 'macsettings', 'moodmix', 'discover', 'genre', 'smartlist', 'playlists', 'ui', 'volumio', 'menu', 'help', 'quality', 'mp4probe', 'color', 'poll', 'signalpath', 'qualityinfo', 'stage', 'vumeter', 'welcome', 'remote', 'trip', 'amexport', 'vinyl'].forEach(function(n){
     document.write('<script src="web/js/' + n + '.js?v=' + XV + '"><\/script>');
   });
 </script>

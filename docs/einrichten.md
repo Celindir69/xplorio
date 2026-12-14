@@ -1247,6 +1247,96 @@ Gut zu wissen: Die Pegel kommen als Server-Sent Events (`GET /vu`) vom Tag-Diens
 die Instrumente sichtbar sind. Spotify Connect, AirPlay und Bluetooth laufen an MPD vorbei, dabei bleiben die
 Nadeln unten.
 
+## Xplorio Art (Prototyp)
+
+Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
+(abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
+Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, nach drei Stilen kehrt es zum Cover zurück, und der nächste Durchgang zeigt die anderen drei, so kommen alle sechs dran; bei lebhafter Musik kommen Pop-Art, Op-Art und Expressionismus eher zuerst; ein neues Album beginnt wieder mit dem Cover).
+
+Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
+neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln; pro Album eine von vier natürlichen Farbstimmungen: grün, grün mit rot bei kraftvoller Musik, türkis und blau bei ruhiger, violett und rosa bei verträumter),
+„Klangtopografie“ (das Spektrum der letzten Sekunden als Reihen von Linien, Bass in der Mitte, Höhen außen: die Musik
+zieht als Gebirge vorbei), „Licht durch Glas“ (farbige Scheiben, mit lesbarem Cover aus dem Cover, und wanderndes
+Licht wie auf dem Grund eines Pools; die Scheiben wandern langsam und wechseln nach und nach ihre Farbe) und „Pinselstriche“ (das Bild malt sich Strich für Strich; bei ruhiger, weicher
+Musik als Tuschmalerei auf hellem Grund). „Pinselstriche“ und „Klangtopografie“ rechnen am meisten; auf dem Mac mini
+macht die automatische Auflösung das Bild dann etwas kleiner.
+
+Bei „Geometric“ entsteht die Formensprache aus mehreren Eigenschaften zusammen, nicht aus dem Genre allein: kantig oder
+rund, streng wiederholt oder frei, filigrane Linien, transparente Flächen. Der Stil der Analyse gibt eine Richtung
+(Rock eher kantig, elektronische Musik eher regelmäßig, Jazz eher frei und organisch, Klassik eher filigran, Ambient
+eher weich), Energy, Stimmung, Tanzbarkeit und ein instrumentaler Klang verschieben sie weiter. Ein langsames,
+melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energiegeladener Fusion. Pro Album wählt Geometric
+außerdem eine Anordnung: Raster, Spirale (Ringe von Formen, die langsam zur Mitte fließen) oder Kaleidoskop (sechs
+gespiegelte, sich drehende Segmente). Strenge Musik bekommt eher Raster und Kaleidoskop, freie eher die Spirale. Mit
+jedem Bassschlag läuft ein Ring von der Mitte nach außen und lässt die Formen kurz anschwellen.
+
+**Auto:** Xplorio wählt die Kunstwelt selbst, einmal pro Album (Schalter „Neu pro Titel“: mit jedem Titel), aus der Analyse: ruhig und weich ergibt eher „Fluid“,
+regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
+melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
+Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
+Neoklassik „Tinte im Wasser“; Rock und Pop eher „Abstract“ und „Tinte im Wasser“. Die Welten
+der letzten drei Alben werden leicht gemieden, die letzte am stärksten. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
+
+**Wischen:** In „Hier ansehen“ schaltet ein Wischen nach links zur nächsten Kunstwelt, nach rechts zur vorigen (Landschaft einmal je Szene), am Mac die Pfeiltasten. Das wird wie eine Wahl auf der Art-Seite gespeichert, der Fernseher schaltet also mit um; aus „Auto“ wird dabei eine feste Welt.
+
+**Mixe:** Wechselt das Album bei zwei Titeln hintereinander, gilt das als Mix (Mood Mix, AutoDJ, Smart Playlists,
+gemischte Warteschlange). Dann bleiben Ort, Kunstwelt und Landschaft stehen, statt mit jedem Titel zu wechseln. Neu
+gewählt wird erst nach 20 Minuten oder wenn sich die Energy um 2 oder mehr ändert. Farben, Tempo und Formen folgen
+weiter jedem Titel, aber fließend. Drei Titel in Folge aus einem Album beenden den Mix. Mit „Neu pro Titel“ gilt
+diese Regel nicht, die Welt wechselt dann mit jedem Titel.
+
+**Mood Mix:** „Mix abspielen“ teilt Art die Vorgaben des Mixes mit (Stimmungen, Energie, Stile). Solange ein Titel aus
+dem Mix läuft, wählt Auto die Kunstwelt aus diesen Vorgaben, für den ganzen Mix dieselbe; nach 20 Minuten die
+nächstbeste. Der Tag-Dienst merkt sich die letzten drei Mixe bis zum Neustart.
+
+**Lyrics (optional):** Auf der Art-Seite unter „Lyrics einblenden“. Gezeigt wird nur die aktuelle Zeile der synchronen
+Lyrics von LRCLIB, weich eingeblendet, in Schrift und Farbe passend zur Kunstwelt. Jede neue Zeile erscheint an einer
+anderen Stelle, während die alte ausblendet; „Pro Strophe“ ist ruhiger. Unten links bleibt frei für den Titel. Die
+Verschiebung, die du in Xplorio bei den Lyrics pro Titel einstellst, gilt auch hier. Ohne synchrone Lyrics, bei
+Webradio und in instrumentalen Teilen bleibt das Bild frei.
+
+Die Farben kommen aus dem Cover, das Tempo und die
+Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters. Bei
+„Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
+läuft das Bild langsam allein weiter, mit ruhigen Farben, die alle drei Minuten wechseln.
+
+**Bedienung aus Xplorio:** Im Menü (Zahnrad) unter „Art“ oder über den Paletten-Knopf oben rechts. Dort schaltest du
+Art auf dem Fernseher ein und aus und wählst Kunstwelt, Szene, Dynamik, „Live“ oder „Ohne Musik“ und die
+Titel-Einblendung. Jede Änderung wirkt sofort auf allen offenen Bildern, die Musik läuft ungestört weiter. Der Knopf
+leuchtet, solange Art an ist.
+
+**Auf dem Fernseher (Mac):** Das Mac-Programm Xplorio öffnet bei „Ein“ ein randloses Vollbildfenster mit dem Bild auf dem
+angeschlossenen Bildschirm (bei einem MacBook auf dem externen) und schließt es bei „Aus“ wieder; der Fernseher selbst
+bleibt an. Solange das Fenster offen ist, geht der Bildschirm nicht in den Ruhezustand. Esc im Fenster oder
+„Darstellung > Art ausschalten“ (⇧⌘A) schaltet Art aus. Unter „Art“ zeigt Xplorio, ob das Bild läuft, ob kein Bildschirm
+da ist oder das Programm nicht verbunden ist. Dafür muss das Programm nach dem Update einmal neu gebaut werden
+(`bash tools/mac/make-app.sh`). Xplorio setzt dabei nur einen Zustand (`GET/POST /art`, `GET /art/events` des
+Tag-Dienstes, gespeichert in `art.json`); es werden keine Befehle ausgeführt.
+
+**Auf einem anderen Gerät** (iPad, iPhone): „Hier ansehen“ auf der Seite „Art“, oder die Adresse direkt im Browser: `http://<player>:4040/web/art.html`, auf dem Mac selbst
+`http://localhost:4040/web/art.html`. Doppelklick oder Taste F: Vollbild. Taste S: Messwerte oben links.
+
+Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt das Bild den Einstellungen der Seite „Art“):
+
+| Option | Bedeutung |
+|---|---|
+| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=auto` | anderer Stil (Standard `fluid`) |
+| `paint=0` … `paint=5` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art), zum Ausprobieren |
+| `layout=0` … `layout=2` | nur bei `geometric`: Anordnung fest wählen (0 Raster, 1 Spirale, 2 Kaleidoskop), zum Ausprobieren |
+| `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
+| `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
+| `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
+| `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
+| `title=0` | beim Titelwechsel kein Cover, keinen Künstler und Titel unten links einblenden (Standard: alle drei für 7 Sekunden) |
+| `stats=1` | Messwerte gleich zeigen (Bildgröße, Bilder pro Sekunde, VU-Daten) |
+| `width=…` | größte Breite, in der gerechnet wird (Standard 960 Pixel, hochskaliert auf den Bildschirm) |
+| `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 30) |
+
+Damit die Wiedergabe nicht leidet, rechnet das Bild klein und wird hochskaliert; kommen die Bilder zu langsam, wird es
+von selbst kleiner. Das Spektrum fragt die Seite nur ab, solange Musik läuft; es kommt aus demselben VU-Ausgang wie
+die Anzeigen (ohne VU-Ausgang in MPD bewegt sich das Bild nur nach Cover und Analyse). Covers von Streamingdiensten
+kann der Browser nicht auslesen, dann bleiben ruhige Standardfarben.
+
 ## Volumio 2
 Der Plugin-Store für Volumio 4 nimmt nur Plugins für Debian bookworm an. Auf Volumio 2 (z. B. MX-Stream) läuft das Plugin
 ebenfalls; installiert und aktualisiert wird es dort mit [`xplorio-deploy`](#installieren). Unterschiede:

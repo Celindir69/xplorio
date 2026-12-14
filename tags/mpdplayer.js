@@ -274,6 +274,7 @@ Player.prototype.state = function(cb) {
     if (err) return cb(err);
     var song = songs(lists[1])[0] || fields(lists[1]), st = toState(fields(lists[0]), song, self.muted !== null);
     if (self.decorate && song.file) self.decorate(song.file, st);
+    st.at = Date.now();                                    /* when MPD said so: a listener can add the time the message took (art.js) */
     cb(null, st);
   });
 };

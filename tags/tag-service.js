@@ -3591,6 +3591,23 @@ setInterval(function(){                                  /* safety: nobody liste
   });
 }, 15000).unref();
 
+/* ---------- Xplorio Art (tags/art.js, web/art.html) ----------
+   GET /art -> {ok, state, renderers}; GET /art/events: server-sent events "state" with the same; POST /art {on?, world?,
+   scene?, dyn?, mode?, title?}; POST /art/seen {renderer, status, detail} (Xplorio.app's TV window, every few seconds) */
+var artState = require('./art.js').store(path.join(DATA_DIR, 'art.json'), writeAtomic, process.platform === 'darwin');   /* TV window: Xplorio.app on the Mac */
+function doArtEvents(req, res) {
+  var h = guard.corsHeaders(res.xplorioOrigin);
+  h['Content-Type'] = 'text/event-stream'; h['Cache-Control'] = 'no-cache, no-store'; h['X-Accel-Buffering'] = 'no';
+  res.writeHead(200, h);
+  res.write('retry: 3000\n\n');
+  var stop = artState.listen(res);
+  var beat = setInterval(function(){ try { res.write(': \n\n'); } catch (e) { /* gone */ } }, 15000);
+  req.on('close', function(){ clearInterval(beat); stop(); });
+}
+function doArtSet(body, cb) { var r = artState.set(body); cb(r.ok ? 200 : 400, r); }
+function doArtSeen(body, cb) { var r = artState.seen(body); cb(r.ok ? 200 : 400, r); }
+function doArtMix(body, cb) { var r = artState.mixSet(body); cb(r.ok ? 200 : 400, r); }
+
 /* ---------- VU meter (web/js/vumeter.js, tags/vumeter.js) ---------- */
 /* GET /vustatus -> {ok, available, reason}; GET /vu: Server-Sent Events, one line "rmsL,peakL,rmsR,peakR" (dBFS) per 25 ms;
    GET /vu?spec=1: the line goes on with the spectrum's bands (dB, tags/vumeter.js spectrum), computed only while such a client watches.
@@ -4715,6 +4732,9 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/cdcheck') return doCdCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/vu')      return doVu(req, res);
   if (req.method === 'GET' && route === '/vustatus') return doVuStatus(function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/art')     return send(res, 200, artState.info());
+  if (req.method === 'GET' && route === '/art/events') return doArtEvents(req, res);
+  if (req.method === 'GET' && route === '/art/mix') { var mq = url.parse(req.url, true).query; return send(res, 200, artState.mixFind(mq.artist, mq.title)); }
   /* tracks the AutoDJ plugin must never pick ("don't like", NoMix in the comment): {ok, files: ["USB/…", …]} */
   if (req.method === 'GET' && route === '/autodj/excluded') return send(res, 200, {ok: true, files: Object.keys(mixExcludedBase())});
   if (req.method === 'GET' && route === '/health')  return send(res, 200, {ok: true, lastfm: !!lfmKeys().key, similar: true, drives: drives.wholeList(MUSIC_ROOT), linux: onLinux()});
@@ -4769,7 +4789,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
   if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
-  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl', '/releasecover'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
+  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl', '/releasecover', '/art', '/art/seen', '/art/mix'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;
   req.setEncoding('utf8');
   req.on('data', function(d){ data += d; if (data.length > MAX_BODY) { tooBig = true; req.destroy(); } });
@@ -4778,7 +4798,7 @@ function handle(req, res) {
     var body;
     try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost, '/releasecover': doReleaseCover}[route];
+    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost, '/releasecover': doReleaseCover, '/art': doArtSet, '/art/seen': doArtSeen, '/art/mix': doArtMix}[route];
     try { fn(body || {}, function(c, o){ send(res, c, o); }); }
     catch (e) { console.error('request ' + route + ' failed: ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'}); }
   });
