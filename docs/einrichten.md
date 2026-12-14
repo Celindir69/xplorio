@@ -1250,7 +1250,7 @@ Nadeln unten.
 ## Xplorio Art (Prototyp)
 
 Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
-(abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
+(abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten, die nach oben schweben; Windböen mit den Mitten lenken sie zeitweise nach rechts ab), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
 Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, nach drei Stilen kehrt es zum Cover zurück, und der nächste Durchgang zeigt die anderen drei, so kommen alle sechs dran; bei lebhafter Musik kommen Pop-Art, Op-Art und Expressionismus eher zuerst; ein neues Album beginnt wieder mit dem Cover).
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
