@@ -439,7 +439,7 @@ function vuLag() {
   var r = typeof remoteDelayMs === 'function' ? remoteDelayMs() : 0;
   return r > 0 ? r : VU_DELAY;
 }
-function vuShown() { return vuOn() && vuWanted && !document.hidden; }
+function vuShown() { return vuOn() && vuWanted && !document.hidden && !document.body.classList.contains('artViewOn'); }   /* covered by Art: no stream */
 function vuDsdOff() { return vuOpt === 'nodsd' && vuDsd; }
 function vuUpdate() {
   document.documentElement.classList.toggle('vuAvail', vuOn());

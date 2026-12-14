@@ -39,15 +39,22 @@ function artListen(on) {
     try { r = JSON.parse(e.data); } catch (x) { return; }
     artData = r; artButton();
     if (overlayArt.classList.contains('on')) artRender();
+    artViewTell();
   });
+}
+/* the picture in "view here" gets the settings from here (no second connection, see web/js/art.js EMBED) */
+function artViewTell() {
+  var fr = artView && artView.querySelector('iframe');
+  if (fr && fr.contentWindow && artData) { try { fr.contentWindow.postMessage({type: 'xplorio-art-state', info: artData}, location.origin); } catch (e) { /* closed */ } }
 }
 function artSet(body) {
   if (!artData) return;
   Object.keys(body).forEach(function(k){ artData.state[k] = body[k]; });   /* show it at once */
-  artMsg = ''; artButton(); artRender();
+  artMsg = ''; artButton(); artRender(); artViewTell();
   tagPostJson('/art', body).then(function(r){
     if (r && r.ok) artData = r; else artMsg = T('art.error');
     artButton(); if (overlayArt.classList.contains('on')) artRender();
+    artViewTell();
   }).catch(function(){ artMsg = T('art.error'); artRender(); });
 }
 /* button at the top right: shown once the tag service knows Art, lit while it is on */
@@ -179,6 +186,7 @@ function artViewOpen() {
   artView.appendChild(fr);
   document.body.appendChild(artView);
   document.body.classList.add('artViewOn');   /* the page below rests while the picture covers it (memory on phones) */
+  if (typeof vuUpdate === 'function') vuUpdate();   /* its meters stop their stream: one connection less */
 }
 function artViewClose() {
   if (!artView) return;
@@ -186,10 +194,14 @@ function artViewClose() {
   if (fr) fr.src = 'about:blank';                          /* stops drawing and the spectrum at once */
   artView.parentNode.removeChild(artView);
   document.body.classList.remove('artViewOn');
+  if (typeof vuUpdate === 'function') vuUpdate();
   artView = null;
 }
 window.addEventListener('message', function(e){
-  if (e.origin === location.origin && e.data === 'xplorio-art-close') artViewClose();
+  if (e.origin !== location.origin) return;
+  if (e.data === 'xplorio-art-close') artViewClose();
+  else if (e.data && e.data.type === 'xplorio-art-hello') artViewTell();          /* the picture has started */
+  else if (e.data && e.data.type === 'xplorio-art-set' && e.data.body) artSet(e.data.body);   /* a swipe in the picture */
 });
 
 document.getElementById('closeArt').addEventListener('click', function(){ artClosed(); navClose(); });

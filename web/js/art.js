@@ -81,7 +81,15 @@
     S.artOn = a.on; S.artKnown = true;
     vuWanted();
   }
-  if (typeof EventSource === 'function') {
+  /* inside Xplorio ("view here"): the page around it already follows the settings and passes them on, and saves a
+     swipe for us. Safari allows only 6 connections to one address; the page, its stream to the phone, the spectrum and
+     the picture together would exceed that, and a request then waits without end */
+  var EMBED = window.parent && window.parent !== window;
+  window.addEventListener('message', function(e){
+    if (e.origin === location.origin && e.data && e.data.type === 'xplorio-art-state') onArt(e.data.info);
+  });
+  if (EMBED) { try { window.parent.postMessage({type: 'xplorio-art-hello'}, location.origin); } catch (x) { /* no parent page */ } }
+  else if (typeof EventSource === 'function') {
     var artEs = new EventSource(TAGS + '/art/events');
     artEs.addEventListener('state', function(e){ try { onArt(JSON.parse(e.data)); } catch (x) { /* broken line */ } });
   }
@@ -1117,7 +1125,8 @@
     var it = SWIPE_SEQ[(i + dir + SWIPE_SEQ.length) % SWIPE_SEQ.length], body = {world: it[0]};
     OPT.style = it[0];
     if (it[1]) { OPT.scene = body.scene = it[1]; }
-    fetch(TAGS + '/art', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).catch(function(){});
+    if (EMBED) window.parent.postMessage({type: 'xplorio-art-set', body: body}, location.origin);
+    else fetch(TAGS + '/art', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'}, body: JSON.stringify(body)}).catch(function(){});
     swipeEl.textContent = (names[it[0]] || it[0]) + (it[1] ? ' · ' + (names['sc.' + it[1]] || it[1]) : '');
     swipeEl.classList.add('on');
     clearTimeout(swipeTimer);
