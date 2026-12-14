@@ -46,7 +46,7 @@
     status: 'stop', key: '', info: null, coverPal: null,
     pal: copyPal(ART_CALM[calmAt]), palTo: copyPal(ART_CALM[calmAt]), palTau: 4000,
     chr: artCharacter(null, OPT.dyn), chrTo: artCharacter(null, OPT.dyn),
-    seed: [0, 0], seedTo: [0, 0],
+    seed: [0, 0], seedTo: null, startAt: performance.now(), ready: false, artKnown: false, infoKnown: false,
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
     cur: {style: OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', fade: 0, album: null,
@@ -68,7 +68,7 @@
     if (!FROM_URL.title) OPT.title = a.title;
     if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
     if (!FROM_URL.mode && a.mode !== OPT.mode) { OPT.mode = a.mode; setPalette(); }
-    S.artOn = a.on;
+    S.artOn = a.on; S.artKnown = true;
     vuWanted();
   }
   if (typeof EventSource === 'function') {
@@ -87,11 +87,13 @@
   function newTrack(key, st) {
     S.key = key;
     var album = (st.artist || '') + '|' + (st.album || ''), h = artHash(album);
-    S.seedTo = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
+    var sd = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
+    if (!S.seedTo) S.seed = sd.slice();                    /* first track: in place at once, no flight across the picture */
+    S.seedTo = sd;
     S.info = null; S.coverPal = null;
     S.chrTo = artCharacter(null, OPT.dyn); S.formTo = artForm(null);
     setPalette();
-    if (!st.title && !st.artist) return;
+    if (!st.title && !st.artist) { S.infoKnown = true; return; }
     showTitle(st);
     var art = st.albumart || '';
     if (art.indexOf('/mpd/') === 0) art = TAGS + art;
@@ -108,12 +110,13 @@
         .then(function(r){ return r.json(); })
         .then(function(j){
           if (S.key !== key) return;
+          S.infoKnown = true;
           var res = j && j.result || null;
           if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); S.formTo = artForm(res); }
           if (album !== S.album) { S.album = album; S.autoScene = artScene(res); }     /* the landscape changes per album only */
         })
-        .catch(function(){});
-    }
+        .catch(function(){ S.infoKnown = true; });
+    } else S.infoKnown = true;
   }
   function setPalette() {
     var music = OPT.mode === 'live' && S.key && S.status !== 'stop';
@@ -507,7 +510,7 @@
     var cw = window.innerWidth || 1920, ch = window.innerHeight || 1080, dpr = window.devicePixelRatio || 1;
     var full = Math.min(OPT.width, cw * dpr) * (kind === 'canvas' ? 0.5 : 1);
     var w = Math.max(160, Math.round(full * adapt)), h = Math.max(90, Math.round(w * ch / cw));
-    if (w !== W || h !== H) { W = canvas.width = w; H = canvas.height = h; if (gl) gl.viewport(0, 0, w, h); }
+    if (w !== W || h !== H) { W = canvas.width = w; H = canvas.height = h; if (gl) { gl.viewport(0, 0, w, h); if (U.uRes) drawGl(); } }   /* a resized canvas is empty: fill it at once, no black flash */
   }
   window.addEventListener('resize', size);
   size();
@@ -572,14 +575,21 @@
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
     ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
     ['edge', 'regular', 'fine', 'soft'].forEach(function(k){ S.form[k] = lerp(S.form[k], S.formTo[k], kc * 0.6); });
-    var w = wanted(), other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
-    if (other || !visible()) {                               /* other style or scene, or switched off: fade out (and switch) */
+    /* start: stay dark until the settings, the track and its analysis are known (at most 2.5 s), so the picture does not
+       first show defaults and then switch style, scene and colors one after the other */
+    if (!S.ready && ((S.artKnown && S.infoKnown) || now - S.startAt > 2500)) S.ready = true;
+    var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
+    var other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
+    if (other || seedNew || !visible() || !S.ready) {        /* other style, scene or album place, off, or not ready: fade out */
       S.fade = artFollow(S.fade, 0, dt, 700, 700);
-      if (S.fade < 0.02 && other) { S.cur = {style: w.style, scene: w.scene || 'plain'}; useProgram(S.cur); }
+      if (S.fade < 0.02) {                                   /* dark now: switch, then fade in again */
+        if (other) { S.cur = {style: w.style, scene: w.scene || 'plain'}; useProgram(S.cur); }
+        if (seedNew) S.seed = S.seedTo.slice();
+        if (seedNew || !S.ready) { S.pal = copyPal(S.palTo); ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = S.chrTo[k]; }); }
+      }
     } else S.fade = artFollow(S.fade, 1, dt, 1500, 1500);
     S.covMix = artFollow(S.covMix, 1, dt, 2500, 2500);
     S.cov = artFollow(S.cov, S.covTo, dt, 2000, 2000);
-    S.seed[0] = lerp(S.seed[0], S.seedTo[0], kc * 0.5); S.seed[1] = lerp(S.seed[1], S.seedTo[1], kc * 0.5);
 
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
     S.t += dt / 1000 * flow;
@@ -598,7 +608,8 @@
     if (!win.at) win.at = now;
     if (now - win.at >= 2000) {
       fpsShown = win.n * 1000 / (now - win.at);
-      if (fpsShown < OPT.fps * 0.8 && adapt > 0.35) { adaptCeil = adapt * 0.95; adapt = Math.max(0.35, adapt * 0.85); goodWins = 0; size(); }
+      if (now - S.startAt < 6000 || S.fade < 0.9) { /* start (shaders, loading) and fades: not a fair measurement */ }
+      else if (fpsShown < OPT.fps * 0.8 && adapt > 0.35) { adaptCeil = adapt * 0.95; adapt = Math.max(0.35, adapt * 0.85); goodWins = 0; size(); }
       else if (fpsShown >= OPT.fps * 0.95 && adapt < adaptCeil && ++goodWins >= 5) { adapt = Math.min(adaptCeil, adapt * 1.08); goodWins = 0; size(); }
       if (OPT.stats) stats(win.js / win.n);
       win = {at: now, n: 0, js: 0};
