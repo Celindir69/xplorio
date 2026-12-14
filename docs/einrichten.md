@@ -1249,9 +1249,11 @@ Nadeln unten.
 
 ## Xplorio Art (Prototyp)
 
-Ein großes, ruhig fließendes Bild für den Fernseher, Stil „Fluid“. Die Farben kommen aus dem Cover, das Tempo und die
-Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters: Bass
-verformt die großen Flächen, Mitten treiben die Strömung, Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
+Ein großes, langsam bewegtes Bild für den Fernseher in drei Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
+(ein sich langsam drehendes Dreiecksraster, dessen Felder mit Bass, Mitten oder Höhen aufleuchten) und „Particles“
+(drei Ebenen von Lichtpunkten). Die Farben kommen aus dem Cover, das Tempo und die
+Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters. Bei
+„Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
 läuft das Bild langsam allein weiter, mit ruhigen Farben, die alle drei Minuten wechseln.
 
 Aufruf im Browser des Rechners am Fernseher: `http://<player>:4040/web/art.html`, auf dem Mac selbst
@@ -1261,6 +1263,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`):
 
 | Option | Bedeutung |
 |---|---|
+| `style=geometric`, `style=particles` | anderer Stil (Standard `fluid`) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
 | `title=0` | beim Titelwechsel keinen Künstler und Titel einblenden |

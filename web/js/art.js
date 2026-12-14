@@ -1,4 +1,4 @@
-/* Xplorio Art (web/art.html): a large generative picture for the TV, style "Fluid Canvas".
+/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles".
    Live: colors from the cover, character from Essentia (energy, BPM, mood), the moment from the spectrum of the
    VU meter (GET /vu?spec=1 of the tag service, the same reader the meters use, so no second fifo reader).
    Without music (paused, stopped, or ?mode=independent): the same picture slowly on its own, with calm palettes,
@@ -8,7 +8,7 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
+   Address options: style=fluid|geometric|particles, mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    stats=1 (measurements at the top left; key S), width=…, fps=…. Double click or key F: full screen.
    Pure parts in artcore.js. Classic script, ES5. */
 (function(){
@@ -19,6 +19,7 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
+    style: /^(fluid|geometric|particles)$/.test(param('style')) ? param('style') : 'fluid',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
     title: param('title') !== '0',
@@ -167,7 +168,10 @@
 
   /* ---------- Drawing ---------- */
   var VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  var FS = [
+  /* shared head of all styles. Uniforms: uC0..3 palette (ground, color A, color B, highlight), uA = bass, mids,
+     highs, level (0..1, already scaled by the dynamics), uK = warp, contrast, saturation, density (0..1, energy),
+     uT = flow time (runs faster with the mids), uSeed = place per album */
+  var FS_HEAD = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
     'uniform vec2 uRes;uniform float uT;uniform vec3 uC0,uC1,uC2,uC3;uniform vec4 uA;uniform vec4 uK;uniform vec2 uSeed;',
     'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
@@ -176,27 +180,85 @@
     'const mat2 R=mat2(1.6,1.2,-1.2,1.6);',
     'float fbm3(vec2 p){float v=.5*noise(p);p=R*p;v+=.25*noise(p);p=R*p;v+=.125*noise(p);return v/.875;}',
     'float fbm4(vec2 p){float v=.5*noise(p);p=R*p;v+=.25*noise(p);p=R*p;v+=.125*noise(p);p=R*p;v+=.0625*noise(p);return v/.9375;}',
-    'void main(){',
-    ' vec2 uv=gl_FragCoord.xy/uRes;',
-    ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y*1.5+uSeed;',
-    ' float t=uT;',
-    /* low: bass swells the large shapes; mids speed up the flow (in uT); highs add a fine shimmer */
-    ' vec2 q=vec2(fbm3(p+vec2(0.,.11*t)),fbm3(p+vec2(5.2,1.3)-.09*t));',
-    ' float w=uK.x*(1.+.45*uA.x);',
-    ' vec2 r=vec2(fbm3(p+w*q+vec2(1.7,9.2)+.07*t),fbm3(p+w*q+vec2(8.3,2.8)-.06*t));',
-    ' float f=fbm4(p+w*r);',
-    ' vec3 c=mix(uC0,uC1,smoothstep(.32,.7,f));',
-    ' c=mix(c,uC2,smoothstep(.2,.8,q.y*1.3-.15+.4*(r.x-.5))*smoothstep(.2,.5,f));',
-    ' c=mix(c,uC3,smoothstep(.62,.95,f*r.x*1.6)*(.35+.65*uA.w));',
-    ' float g=noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*7.,-t*5.));',
-    ' c+=(g-.5)*.07*uA.z;',
-    ' float l=dot(c,vec3(.299,.587,.114));',
-    ' c=mix(vec3(l),c,uK.z);',
-    ' c=(c-.35)*uK.y+.35;',
-    ' c*=.62+.38*smoothstep(1.1,.15,length((uv-.5)*vec2(1.25,1.)));',
-    ' gl_FragColor=vec4(clamp(c,0.,1.),1.);',
-    '}'
+    /* the same finish for all: saturation, contrast, a soft vignette */
+    'vec3 finish(vec3 c,vec2 uv){float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,uK.z);c=(c-.35)*uK.y+.35;',
+    ' c*=.62+.38*smoothstep(1.1,.15,length((uv-.5)*vec2(1.25,1.)));return clamp(c,0.,1.);}'
   ].join('\n');
+  var FS = {
+    /* Fluid: domain-warped noise. Bass swells the large shapes, mids speed up the flow (in uT), highs a fine shimmer */
+    fluid: [
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y*1.5+uSeed;',
+      ' float t=uT;',
+      ' vec2 q=vec2(fbm3(p+vec2(0.,.11*t)),fbm3(p+vec2(5.2,1.3)-.09*t));',
+      ' float w=uK.x*(1.+.45*uA.x);',
+      ' vec2 r=vec2(fbm3(p+w*q+vec2(1.7,9.2)+.07*t),fbm3(p+w*q+vec2(8.3,2.8)-.06*t));',
+      ' float f=fbm4(p+w*r);',
+      ' vec3 c=mix(uC0,uC1,smoothstep(.32,.7,f));',
+      ' c=mix(c,uC2,smoothstep(.2,.8,q.y*1.3-.15+.4*(r.x-.5))*smoothstep(.2,.5,f));',
+      ' c=mix(c,uC3,smoothstep(.62,.95,f*r.x*1.6)*(.35+.65*uA.w));',
+      ' float g=noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*7.,-t*5.));',
+      ' c+=(g-.5)*.07*uA.z;',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Geometric: a slowly turning grid of triangles. Each triangle belongs by chance to bass, mids or highs and lights up
+       with them; a slow wave runs over the whole; energy makes the grid finer; thin lines in the highlight color */
+    geometric: [
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT;',
+      ' float a=.6+.25*sin(t*.021)+uSeed.x*.1;',
+      ' p=mat2(cos(a),-sin(a),sin(a),cos(a))*p;',
+      ' float sc=3.2+3.*uK.w;',
+      ' vec2 s=p*sc*(1.+.04*uA.x)+vec2(.05*t,.03*t)+uSeed;',
+      ' vec2 i=floor(s),f=fract(s);',
+      ' float up=step(f.y,f.x);',
+      ' vec2 id=i*2.+vec2(up,0.);',
+      ' float h=hash(id),h2=hash(id+17.3);',
+      ' float e=h<.4?uA.x:h<.75?uA.y:uA.z;',
+      ' float wave=.5+.5*sin(t*.35+h2*6.283+dot(p,vec2(1.7,1.1))*1.6);',
+      ' float slow=noise(id*.21+vec2(t*.04,-t*.03));',
+      ' vec3 base=h2<.45?uC1:h2<.85?uC2:uC3*.8;',
+      ' float lit=.12+.55*wave*slow+.55*e*step(.55,h2);',
+      ' vec3 c=mix(uC0,base,clamp(lit,0.,1.));',
+      ' float d=min(min(f.x,1.-f.x),min(f.y,1.-f.y));d=min(d,abs(f.x-f.y)*.7071);',
+      ' float px=sc/uRes.y*1.6;',
+      ' c=mix(c,uC3,(1.-smoothstep(px*.6,px*1.8,d))*(.18+.45*uA.w)*(.4+.6*slow));',
+      ' float ring=abs(fract(length(p)*1.4-t*.05)-.5);',
+      ' c+=uC3*smoothstep(.06,0.,ring)*.10*(.3+uA.x);',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Particles: three layers of light points, each point alone in its cell (cheap: no neighbours to look at), drifting
+       with the flow over a faint nebula. Far layer twinkles with the highs, middle with the mids, near one swells with the bass */
+    particles: [
+      'vec3 layer(vec2 p,float n,float sp,float rad,vec3 col,float e,float k){',
+      ' vec2 s=p*n+vec2(uT*sp,-uT*sp*.6)+k*7.1;',
+      ' vec2 i=floor(s),f=fract(s);',
+      ' float h=hash(i+k),h2=hash(i+k+3.7);',
+      ' if(h2<.35)return vec3(0.);',
+      ' vec2 c=.5+.18*vec2(sin(uT*.6*(.5+h)+h*40.),cos(uT*.5*(.5+h2)+h2*40.));',
+      ' float r=rad*(.6+.8*h)*(1.+.9*e*step(.5,h));',
+      ' float d=length(f-c);',
+      ' float tw=.55+.45*sin(uT*2.+h*60.);',
+      ' return col*exp(-d*d/(r*r))*(.35+.65*h2)*(tw*.6+.4+e*.8);',
+      '}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y+uSeed*.1;',
+      ' float neb=fbm3(p*1.4+uSeed+vec2(uT*.03,0.));',
+      ' vec3 c=mix(uC0,uC1*.55,smoothstep(.35,.85,neb)*.8);',
+      ' float dens=1.+.6*uK.w;',
+      ' c+=layer(p,26.*dens,.10,.07,mix(uC3,uC2,.3),uA.z,1.);',
+      ' c+=layer(p,13.*dens,.18,.09,uC2+.15,uA.y,2.);',
+      ' c+=layer(p,6.5*dens,.30,.11,mix(uC1,uC3,.5)+.1,uA.x,3.);',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n')
+  };
 
   var gl = null, U = {}, ctx2d = null, kind = '';
   function initGl() {
@@ -210,7 +272,7 @@
     }
     try {
       var pr = gl.createProgram();
-      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS_HEAD + '\n' + FS[OPT.style]));
       gl.linkProgram(pr);
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       gl.useProgram(pr);
@@ -243,7 +305,7 @@
     gl.uniform1f(U.uT, S.t);
     gl.uniform3fv(U.uC0, p[0]); gl.uniform3fv(U.uC1, p[1]); gl.uniform3fv(U.uC2, p[2]); gl.uniform3fv(U.uC3, p[3]);
     gl.uniform4f(U.uA, a[0] * c.react, a[1], a[2] * c.react, a[3]);
-    gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, 0);
+    gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, c.density);
     gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -287,7 +349,7 @@
 
     var kp = 1 - Math.exp(-dt / S.palTau), kc = 1 - Math.exp(-dt / 3000);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
-    ['warp', 'speed', 'react', 'contrast', 'sat'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
+    ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
     S.seed[0] = lerp(S.seed[0], S.seedTo[0], kc * 0.5); S.seed[1] = lerp(S.seed[1], S.seedTo[1], kc * 0.5);
 
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
@@ -310,7 +372,7 @@
   }
   function stats(jsMs) {
     var a = S.a;
-    statsEl.textContent = 'Fluid · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
+    statsEl.textContent = OPT.style + ' · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
       fpsShown.toFixed(1) + '/' + OPT.fps + ' fps · JS ' + jsMs.toFixed(1) + ' ms\n' +
       (OPT.mode === 'live' ? 'Live' : 'Independent') + ' · ' + S.status + ' · VU ' + S.vu +
       (S.info ? ' · Energy ' + (S.info.energy == null ? '–' : S.info.energy) + ' · ' + (S.info.bpm || '–') + ' BPM' : '') +

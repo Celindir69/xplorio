@@ -39,11 +39,11 @@ t('calm palettes are well formed', function(){
 
 t('character: defaults without data', function(){
   var c = artCharacter(null, 'calm');
-  ['warp', 'speed', 'react', 'contrast', 'sat'].forEach(function(k){ assert(typeof c[k] === 'number' && isFinite(c[k]), k); });
+  ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ assert(typeof c[k] === 'number' && isFinite(c[k]), k); });
 });
 t('character: more energy -> more warp and speed', function(){
   var lo = artCharacter({energy: 1, bpm: 90, mood: []}, 'balanced'), hi = artCharacter({energy: 5, bpm: 90, mood: []}, 'balanced');
-  assert(hi.warp > lo.warp && hi.speed > lo.speed);
+  assert(hi.warp > lo.warp && hi.speed > lo.speed && hi.density === 1 && lo.density === 0);
 });
 t('character: faster BPM -> faster flow, absurd BPM ignored', function(){
   assert(artCharacter({bpm: 160}, 'calm').speed > artCharacter({bpm: 70}, 'calm').speed);

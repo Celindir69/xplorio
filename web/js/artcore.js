@@ -87,7 +87,8 @@ function artPalette(px) {
 }
 
 /* /moodtags result ({mood: [...], energy 1-5 or null, bpm or null}, may be null) and dynamics ('calm', 'balanced',
-   'intense') -> {warp (shape distortion), speed (flow), react (how much the audio moves it), contrast, sat}.
+   'intense') -> {warp (shape distortion), speed (flow), react (how much the audio moves it), contrast, sat,
+   density 0..1 (finer grid, more points)}.
    BPM only sets the long-term tempo (no beat detection); without data: calm defaults */
 var ART_DYN = {calm: 0.55, balanced: 1, intense: 1.6};
 function artCharacter(info, dyn) {
@@ -101,7 +102,8 @@ function artCharacter(info, dyn) {
     speed: 0.6 * Math.sqrt(bpm / 100) * (0.8 + 0.1 * e),
     react: k,
     contrast: 1.0,
-    sat: 1.0
+    sat: 1.0,
+    density: (e - 1) / 4
   };
   if (has(['calm', 'relaxed', 'melancholic', 'sad'])) { c.speed *= 0.75; c.sat *= 0.85; c.contrast *= 0.92; }
   if (has(['happy', 'uplifting'])) { c.sat *= 1.1; c.contrast *= 1.04; }
