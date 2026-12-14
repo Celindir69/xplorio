@@ -118,7 +118,7 @@
     if (art) coverPalette(art, function(p, img){
       if (S.key !== key) return;
       S.coverPal = p; setPalette();
-      if (img && art !== S.coverUrl) { S.coverUrl = art; coverTexture(img); }   /* kept ready for a switch to Album Art */
+      if (img && art !== S.coverUrl) { S.coverUrl = art; S.covImg = img; coverTexture(img); }   /* kept ready for a switch to Album Art */
     });
     if (st.artist && st.title) {
       fetch(TAGS + '/moodtags?artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title) +
@@ -545,7 +545,7 @@
       ' vec3 c=mix(uC0*.22+vec3(.02,.02,.05),uC0*.06+vec3(0.,0.,.015),smoothstep(0.,.6,p.y));',
       ' c+=mix(uC1,vec3(.8,.35,.45),.4)*.32*exp(-p.y*3.5)*(.5+.5*fbm3(vec2(p.x*.7+t*.02,3.)));',
       ' vec2 sg=(p+5.)*uRes.y/540.*150.;vec2 si=floor(sg);float h=hash(si+floor(uSeed*7.));',
-      ' c+=step(.982,h)*smoothstep(.45,0.,length(fract(sg)-.5))*(.55+.45*sin(t*(2.+3.*uA.z)+h*90.))*vec3(.85,.9,1.)*smoothstep(.02,.12,p.y);',
+      ' c+=step(.993,h)*smoothstep(.45,0.,length(fract(sg)-.5))*(.8+.2*sin(t*(.6+.8*uA.z*uK.w)+h*90.))*(.5+.5*h)*vec3(.85,.9,1.)*smoothstep(.02,.12,p.y);',
       ' for(int k=0;k<3;k++){',
       '  float fk=float(k);',
       '  float x=p.x*(.7+.2*fk)+uSeed.x+fk*2.3;',
@@ -570,7 +570,7 @@
       '  c=y<sh?dark:sky(vec2(x,y),t);',
       ' }else{',
       '  float d=hz-uv.y;',
-      '  float wv=((noise(vec2(x*5.,d*30./(d*3.+.15)-t*.35))-.5)*.012+.005*sin(x*4.+d*30.-t*.8)*uA.x)*(1.+1.5*uA.x)*(d*3.+.15);',
+      '  float wv=((noise(vec2(x*5.,d*30./(d*3.+.15)-t*.2))-.5)*.008+.003*sin(x*4.+d*30.-t*.5)*uA.x)*(1.+.6*uA.x)*(d*3.+.15);',
       '  float y=d+wv;',
       '  c=y<sh?dark:sky(vec2(x+wv*.5,y),t)*.62;',
       '  c*=.8+.2*noise(vec2(x*30.,d*8.));',
@@ -765,9 +765,9 @@
       ' c=mix(c,far,cut(uv.y,h1));',
       ' c=mix(c,nb,cut(uv.y,h2));',
       ' vec2 w=vec2(x*90.,uv.y*170.);vec2 wi=floor(w),wf=fract(w);',
-      ' float on=step(.86,hash(wi+floor(t*.04+hash(wi)*5.)))*step(.3,wf.x)*step(.35,wf.y)*step(.35,noise(wi*.15+n2));',
+      ' float on=step(.86,hash(wi+floor(t*.012+hash(wi)*5.)))*step(.3,wf.x)*step(.35,wf.y)*step(.35,noise(wi*.15+n2));',
       ' float inb=max(cut(uv.y,h2-.008),cut(uv.y,h1-.008)*.5)*step(.305,uv.y);',
-      ' c+=mix(uC3,vec3(1.,.85,.6),.3)*on*inb*(.45+.25*uA.w+.3*uA.z*hash(wi+3.));',
+      ' c+=mix(uC3,vec3(1.,.85,.6),.3)*on*inb*(.5+.15*uA.w+.06*uA.z*uK.w*hash(wi+3.));',
       '#endif',
       ' return c;',
       '}',
@@ -785,8 +785,8 @@
       ' if(uv.y>=hz)c=land(uv,asp,t);',
       ' else{',
       '  float d=hz-uv.y;',
-      '  float wv=(noise(vec2(uv.x*asp*4.,d*40./(d*4.+.2)-t*.4))-.5)*.012*(1.+1.5*uA.x)*(d*4.+.1);',
-      '  wv+=.006*sin(uv.x*asp*3.+d*25.-t*.9)*uA.x;',
+      '  float wv=(noise(vec2(uv.x*asp*4.,d*40./(d*4.+.2)-t*.22))-.5)*.008*(1.+.6*uA.x)*(d*4.+.1);',
+      '  wv+=.003*sin(uv.x*asp*3.+d*25.-t*.5)*uA.x;',
       '#if SCENE==2',
       '  wv+=(noise(vec2(uv.x*asp*40.,d*4.))-.5)*.01;',
       '  d*=1.+.6*noise(vec2(uv.x*asp*12.,d*2.));',
@@ -794,7 +794,7 @@
       '  vec2 r=vec2(uv.x+wv,hz+d*1.1);',
       '  c=land(r,asp,t)*.55+uC0*.3;',
       '  c*=.75+.25*noise(vec2(uv.x*asp*25.,d*6.));',
-      '  c+=uC3*pow(noise(vec2(uv.x*asp*45.,d*140.+t*1.5)),22.)*(.2+.7*uA.z)*smoothstep(.0,.08,d);',
+      '  c+=uC3*pow(noise(vec2(uv.x*asp*45.,d*140.+t*.5)),22.)*(.1+.2*uA.z*uK.w)*smoothstep(.0,.08,d);',
       ' }',
       '#endif',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
@@ -926,7 +926,9 @@
     } catch (e) { S.covTo = 0; }
   }
   canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
-  canvas.addEventListener('webglcontextrestored', function(){ initGl(); });
+  canvas.addEventListener('webglcontextrestored', function(){          /* everything on the graphics card is new: programs, textures */
+    if (initGl()) { W = H = 0; size(); hist.dirty = true; if (S.covImg) coverTexture(S.covImg); }
+  });
   if (initGl()) kind = 'webgl';
   else {                                                   /* WebGL broke after the context was made: a fresh canvas for 2D */
     kind = 'canvas'; ctx2d = canvas.getContext('2d');
@@ -934,14 +936,17 @@
   }
 
   /* resolution: at most OPT.width pixels wide, times the scale the frame rate allows (adapt) */
-  var adapt = 1, adaptCeil = 1, W = 0, H = 0;
+  var adapt = 1, adaptCeil = 1, W = 0, H = 0, resizedAt = 0;
   function size() {
     var cw = window.innerWidth || 1920, ch = window.innerHeight || 1080, dpr = window.devicePixelRatio || 1;
     var full = Math.min(OPT.width, cw * dpr) * (kind === 'canvas' ? 0.5 : 1);
+    /* at most as many pixels as OPT.width in 16:9: a phone upright would otherwise get a canvas 4 times as large
+       (960 x 2080) and the heavier styles overload its graphics (Safari then reloads the page) */
+    full = Math.min(full, Math.sqrt(OPT.width * OPT.width * 9 / 16 * cw / ch));
     var w = Math.max(160, Math.round(full * adapt)), h = Math.max(90, Math.round(w * ch / cw));
     if (w !== W || h !== H) { W = canvas.width = w; H = canvas.height = h; if (gl) { gl.viewport(0, 0, w, h); if (U.uRes) drawGl(); } }   /* a resized canvas is empty: fill it at once, no black flash */
   }
-  window.addEventListener('resize', size);
+  window.addEventListener('resize', function(){ resizedAt = performance.now(); adaptCeil = 1; size(); });   /* turned: measure anew */
   size();
 
   function drawGl() {
@@ -1048,7 +1053,7 @@
     if (!win.at) win.at = now;
     if (now - win.at >= 2000) {
       fpsShown = win.n * 1000 / (now - win.at);
-      if (now - S.startAt < 6000 || S.fade < 0.9) { /* start (shaders, loading) and fades: not a fair measurement */ }
+      if (now - S.startAt < 6000 || now - resizedAt < 4000 || S.fade < 0.9) { /* start (shaders, loading) and fades: not a fair measurement */ }
       else if (fpsShown < OPT.fps * 0.8 && adapt > 0.35) { adaptCeil = adapt * 0.95; adapt = Math.max(0.35, adapt * 0.85); goodWins = 0; size(); }
       else if (fpsShown >= OPT.fps * 0.95 && adapt < adaptCeil && ++goodWins >= 5) { adapt = Math.min(adaptCeil, adapt * 1.08); goodWins = 0; size(); }
       if (OPT.stats) stats(win.js / win.n);
