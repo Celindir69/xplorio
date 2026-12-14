@@ -1,4 +1,4 @@
-/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles".
+/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles", "landscape".
    Live: colors from the cover, character from Essentia (energy, BPM, mood), the moment from the spectrum of the
    VU meter (GET /vu?spec=1 of the tag service, the same reader the meters use, so no second fifo reader).
    Without music (paused, stopped, or ?mode=independent): the same picture slowly on its own, with calm palettes,
@@ -8,7 +8,8 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: style=fluid|geometric|particles, mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
+   Address options: style=fluid|geometric|particles|landscape, scene=plain|mountains|city|auto (landscape only; auto:
+   by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    stats=1 (measurements at the top left; key S), width=…, fps=…. Double click or key F: full screen.
    Pure parts in artcore.js. Classic script, ES5. */
 (function(){
@@ -19,7 +20,8 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(fluid|geometric|particles)$/.test(param('style')) ? param('style') : 'fluid',
+    style: /^(fluid|geometric|particles|landscape)$/.test(param('style')) ? param('style') : 'fluid',
+    scene: /^(plain|mountains|city|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
     title: param('title') !== '0',
@@ -40,6 +42,7 @@
     chr: artCharacter(null, OPT.dyn), chrTo: artCharacter(null, OPT.dyn),
     seed: [0, 0], seedTo: [0, 0],
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
+    scene: OPT.scene === 'auto' ? 'plain' : OPT.scene, sceneTo: '', fade: 0, album: null,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
   };
   var gains = [artGain(), artGain(), artGain(), artGain()];
@@ -56,7 +59,7 @@
   }
   function newTrack(key, st) {
     S.key = key;
-    var h = artHash((st.artist || '') + '|' + (st.album || ''));
+    var album = (st.artist || '') + '|' + (st.album || ''), h = artHash(album);
     S.seedTo = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
     S.info = null; S.coverPal = null;
     S.chrTo = artCharacter(null, OPT.dyn);
@@ -70,7 +73,12 @@
       fetch(TAGS + '/moodtags?artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title) +
             '&album=' + encodeURIComponent(st.album || ''))
         .then(function(r){ return r.json(); })
-        .then(function(j){ if (S.key === key && j && j.result) { S.info = j.result; S.chrTo = artCharacter(j.result, OPT.dyn); } })
+        .then(function(j){
+          if (S.key !== key) return;
+          var res = j && j.result || null;
+          if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); }
+          if (album !== S.album) { S.album = album; if (OPT.style === 'landscape' && OPT.scene === 'auto') S.sceneTo = artScene(res); }
+        })
         .catch(function(){});
     }
   }
@@ -173,7 +181,7 @@
      uT = flow time (runs faster with the mids), uSeed = place per album */
   var FS_HEAD = [
     '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
-    'uniform vec2 uRes;uniform float uT;uniform vec3 uC0,uC1,uC2,uC3;uniform vec4 uA;uniform vec4 uK;uniform vec2 uSeed;',
+    'uniform vec2 uRes;uniform float uT;uniform vec3 uC0,uC1,uC2,uC3;uniform vec4 uA;uniform vec4 uK;uniform vec2 uSeed;uniform float uFade;',
     'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
     'float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);',
     ' return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),u.x),u.y);}',
@@ -182,7 +190,7 @@
     'float fbm4(vec2 p){float v=.5*noise(p);p=R*p;v+=.25*noise(p);p=R*p;v+=.125*noise(p);p=R*p;v+=.0625*noise(p);return v/.9375;}',
     /* the same finish for all: saturation, contrast, a soft vignette */
     'vec3 finish(vec3 c,vec2 uv){float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,uK.z);c=(c-.35)*uK.y+.35;',
-    ' c*=.62+.38*smoothstep(1.1,.15,length((uv-.5)*vec2(1.25,1.)));return clamp(c,0.,1.);}'
+    ' c*=(.62+.38*smoothstep(1.1,.15,length((uv-.5)*vec2(1.25,1.))))*uFade;return clamp(c,0.,1.);}'
   ].join('\n');
   var FS = {
     /* Fluid: domain-warped noise. Bass swells the large shapes, mids speed up the flow (in uT), highs a fine shimmer */
@@ -257,34 +265,137 @@
       ' c+=layer(p,6.5*dens,.30,.11,mix(uC1,uC3,.5)+.1,uA.x,3.);',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
+    ].join('\n'),
+    /* Landscapes (2,5D): sky with clouds and a wandering light behind, ridges in front of each other (1D noise, the
+       farther the paler), in front water or a wet street that mirrors the scene. SCENE (set before compiling):
+       0 wide misty plain with water, 1 mountains, 2 city at night. Bass: slow waves, in the mountains a swell of the
+       near ridge; highs: small glints; level: strength of the light */
+    landscape: [
+      'float ridge(float x,float k){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(vec2(x,k));x*=2.03;a*=.5;}return v;}',
+      'float rridge(float x,float k){float v=0.,a=.55;for(int i=0;i<4;i++){float n=noise(vec2(x,k));v+=a*(1.-abs(2.*n-1.));x*=2.1;a*=.5;}return v;}',
+      'float cut(float y,float h){return smoothstep(h+.0025,h-.0025,y);}',
+      'vec3 sky(vec2 uv,float asp,float t){',
+      ' vec3 top=uC0*1.1+.015,hor=mix(uC1,uC3,.45)*.85;',
+      '#if SCENE==2',
+      ' top*=.6;hor=mix(uC0,uC1,.35)*.8;',
+      '#endif',
+      ' vec3 c=mix(hor,top,smoothstep(.3,1.,uv.y));',
+      ' vec2 sun=vec2(.5+.28*sin(t*.012+uSeed.x),.56+.07*sin(t*.017));',
+      ' vec2 d=(uv-sun)*vec2(asp,1.);',
+      '#if SCENE==2',
+      ' c+=uC3*.5*exp(-dot(d,d)*900.)+uC3*(.05+.08*uA.w)*exp(-dot(d,d)*30.);',
+      '#else',
+      ' c+=uC3*(.22+.35*uA.w)*exp(-dot(d,d)*16.);',
+      '#endif',
+      ' float cl=fbm3(vec2(uv.x*asp*1.8+t*(.025+.02*uK.w),uv.y*5.)+uSeed);',
+      ' float cm=smoothstep(.45,.8,cl)*smoothstep(.42,.75,uv.y);',
+      ' c=mix(c,mix(uC3,uC2,.5)*.7+.06,cm*.5);',
+      ' return c;',
+      '}',
+      'vec3 land(vec2 uv,float asp,float t){',
+      ' vec3 c=sky(uv,asp,t);',
+      ' float x=uv.x*asp+uSeed.y;',
+      ' vec3 fog=mix(uC1,uC3,.3);',
+      '#if SCENE==0',
+      ' float h1=.39+.13*ridge(x*.9+t*.004,1.),h2=.385+.06*ridge(x*2.+t*.008,2.);',
+      ' c=mix(c,mix(uC1*.6,fog,.6),cut(uv.y,h1));',
+      ' c=mix(c,mix(uC2*.45,fog,.35),cut(uv.y,h2));',
+      ' c=mix(c,fog*.9+.05,smoothstep(.1,0.,abs(uv.y-.4))*.35*(.6+.4*fbm3(vec2(x*2.+t*.03,uv.y*8.))));',
+      '#elif SCENE==1',
+      ' float ru=1.+.6*uK.w;',
+      ' float h1=.42+.26*ru*rridge(x*.8+t*.003,1.),h2=.30+.24*ru*rridge(x*1.5+t*.006,2.);',
+      ' float h3=.10+.2*ru*rridge(x*2.6+t*.011,3.)*(1.+.12*uA.x);',
+      ' float lt=.5+.5*sin(t*.05);',
+      ' vec3 l1=mix(mix(uC1*.5,fog,.6),uC3*.6+fog*.3,smoothstep(h1-.05,h1,uv.y)*(.25+.45*uA.z));',
+      ' c=mix(c,mix(l1,fog,smoothstep(h1-.12,h1-.3,uv.y)*.6),cut(uv.y,h1));',
+      ' vec3 l2=mix(mix(uC1,uC2,.5)*.32,fog*.6,.3);',
+      ' c=mix(c,mix(l2,fog*.8,smoothstep(h2-.1,h2-.28,uv.y)*.55),cut(uv.y,h2));',
+      ' vec3 near=uC0*1.3+uC1*.08+uC3*.12*smoothstep(h3-.04,h3,uv.y)*(.4+.6*lt);',
+      ' c=mix(c,near,cut(uv.y,h3));',
+      ' c=mix(c,fog*.8,smoothstep(.25,0.,uv.y)*.25);',
+      '#else',
+      ' float n1=floor(x*16.),h1=.33+.14*hash(vec2(n1,1.))*step(.2,hash(vec2(n1,4.)));',
+      ' float n2=floor(x*9.+.37),h2=.31+.26*pow(hash(vec2(n2,2.)),1.5)*step(.15,hash(vec2(n2,5.)));',
+      ' vec3 far=mix(uC0*1.3,uC1*.35,.4),nb=uC0*1.15;',
+      ' c=mix(c,far,cut(uv.y,h1));',
+      ' c=mix(c,nb,cut(uv.y,h2));',
+      ' vec2 w=vec2(x*90.,uv.y*170.);vec2 wi=floor(w),wf=fract(w);',
+      ' float on=step(.86,hash(wi+floor(t*.04+hash(wi)*5.)))*step(.3,wf.x)*step(.35,wf.y)*step(.35,noise(wi*.15+n2));',
+      ' float inb=max(cut(uv.y,h2-.008),cut(uv.y,h1-.008)*.5)*step(.305,uv.y);',
+      ' c+=mix(uC3,vec3(1.,.85,.6),.3)*on*inb*(.45+.25*uA.w+.3*uA.z*hash(wi+3.));',
+      '#endif',
+      ' return c;',
+      '}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;float t=uT;',
+      '#if SCENE==1',
+      ' vec3 c=land(uv,asp,t);',
+      '#else',
+      '#if SCENE==0',
+      ' float hz=.385;',
+      '#else',
+      ' float hz=.30;',
+      '#endif',
+      ' vec3 c;',
+      ' if(uv.y>=hz)c=land(uv,asp,t);',
+      ' else{',
+      '  float d=hz-uv.y;',
+      '  float wv=(noise(vec2(uv.x*asp*4.,d*40./(d*4.+.2)-t*.4))-.5)*.012*(1.+1.5*uA.x)*(d*4.+.1);',
+      '  wv+=.006*sin(uv.x*asp*3.+d*25.-t*.9)*uA.x;',
+      '#if SCENE==2',
+      '  wv+=(noise(vec2(uv.x*asp*40.,d*4.))-.5)*.01;',
+      '  d*=1.+.6*noise(vec2(uv.x*asp*12.,d*2.));',
+      '#endif',
+      '  vec2 r=vec2(uv.x+wv,hz+d*1.1);',
+      '  c=land(r,asp,t)*.55+uC0*.3;',
+      '  c*=.75+.25*noise(vec2(uv.x*asp*25.,d*6.));',
+      '  c+=uC3*pow(noise(vec2(uv.x*asp*45.,d*140.+t*1.5)),22.)*(.2+.7*uA.z)*smoothstep(.0,.08,d);',
+      ' }',
+      '#endif',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
     ].join('\n')
   };
 
-  var gl = null, U = {}, ctx2d = null, kind = '';
+  /* one program per scene (only landscapes have scenes), built when first needed */
+  var SCENES = ['plain', 'mountains', 'city'];
+  var gl = null, U = {}, progs = {}, ctx2d = null, kind = '';
+  function build(scene) {
+    function sh(type, src) {
+      var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x);
+      if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
+      return x;
+    }
+    var pr = gl.createProgram(), u = {};
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[OPT.style]));
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
+  }
+  function useScene(scene) {
+    if (!gl) return;
+    var key = OPT.style === 'landscape' ? scene : '-';
+    if (!progs[key]) progs[key] = build(scene);
+    var g = progs[key];
+    gl.useProgram(g.pr); U = g.U;
+    gl.enableVertexAttribArray(g.loc); gl.vertexAttribPointer(g.loc, 2, gl.FLOAT, false, 0, 0);
+  }
   function initGl() {
     try { gl = canvas.getContext('webgl', {antialias: false, depth: false, alpha: false, powerPreference: 'low-power'}) ||
                canvas.getContext('experimental-webgl'); } catch (e) { gl = null; }
     if (!gl) return false;
-    function sh(type, src) {
-      var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-      return s;
-    }
     try {
-      var pr = gl.createProgram();
-      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS_HEAD + '\n' + FS[OPT.style]));
-      gl.linkProgram(pr);
-      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-      gl.useProgram(pr);
+      progs = {};
       var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed'].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
+      useScene(S.scene);
     } catch (e) { console.log('art: WebGL failed, Canvas 2D instead: ' + e.message); gl = null; return false; }
-    canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
-    canvas.addEventListener('webglcontextrestored', function(){ initGl(); });
     return true;
   }
+  canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
+  canvas.addEventListener('webglcontextrestored', function(){ initGl(); });
   if (initGl()) kind = 'webgl';
   else { kind = 'canvas'; ctx2d = canvas.getContext('2d'); }
 
@@ -307,6 +418,7 @@
     gl.uniform4f(U.uA, a[0] * c.react, a[1], a[2] * c.react, a[3]);
     gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, c.density);
     gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
+    gl.uniform1f(U.uFade, S.fade);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /* fallback: a few large soft spots wandering over the ground color */
@@ -350,6 +462,10 @@
     var kp = 1 - Math.exp(-dt / S.palTau), kc = 1 - Math.exp(-dt / 3000);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
     ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
+    if (S.sceneTo && S.sceneTo !== S.scene) {               /* another landscape: fade out, switch, fade in */
+      S.fade = artFollow(S.fade, 0, dt, 700, 700);
+      if (S.fade < 0.02) { S.scene = S.sceneTo; S.sceneTo = ''; useScene(S.scene); }
+    } else S.fade = artFollow(S.fade, 1, dt, 1500, 1500);
     S.seed[0] = lerp(S.seed[0], S.seedTo[0], kc * 0.5); S.seed[1] = lerp(S.seed[1], S.seedTo[1], kc * 0.5);
 
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
@@ -372,7 +488,7 @@
   }
   function stats(jsMs) {
     var a = S.a;
-    statsEl.textContent = OPT.style + ' · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
+    statsEl.textContent = OPT.style + (OPT.style === 'landscape' ? ' (' + S.scene + ')' : '') + ' · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
       fpsShown.toFixed(1) + '/' + OPT.fps + ' fps · JS ' + jsMs.toFixed(1) + ' ms\n' +
       (OPT.mode === 'live' ? 'Live' : 'Independent') + ' · ' + S.status + ' · VU ' + S.vu +
       (S.info ? ' · Energy ' + (S.info.energy == null ? '–' : S.info.energy) + ' · ' + (S.info.bpm || '–') + ' BPM' : '') +

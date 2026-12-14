@@ -1249,9 +1249,10 @@ Nadeln unten.
 
 ## Xplorio Art (Prototyp)
 
-Ein großes, langsam bewegtes Bild für den Fernseher in drei Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
-(ein sich langsam drehendes Dreiecksraster, dessen Felder mit Bass, Mitten oder Höhen aufleuchten) und „Particles“
-(drei Ebenen von Lichtpunkten). Die Farben kommen aus dem Cover, das Tempo und die
+Ein großes, langsam bewegtes Bild für den Fernseher in vier Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
+(ein sich langsam drehendes Dreiecksraster, dessen Felder mit Bass, Mitten oder Höhen aufleuchten), „Particles“
+(drei Ebenen von Lichtpunkten) und „Landscape“ (gemalte Landschaften mit Tiefe: eine weite Ebene am Wasser, Gebirge oder
+eine Stadt bei Nacht mit Spiegelung; der Bass macht langsame Wellen, die Höhen kleine Lichtreflexe). Die Farben kommen aus dem Cover, das Tempo und die
 Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters. Bei
 „Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
 läuft das Bild langsam allein weiter, mit ruhigen Farben, die alle drei Minuten wechseln.
@@ -1263,7 +1264,8 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`):
 
 | Option | Bedeutung |
 |---|---|
-| `style=geometric`, `style=particles` | anderer Stil (Standard `fluid`) |
+| `style=geometric`, `style=particles`, `style=landscape` | anderer Stil (Standard `fluid`) |
+| `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
 | `title=0` | beim Titelwechsel keinen Künstler und Titel einblenden |

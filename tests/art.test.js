@@ -55,6 +55,13 @@ t('character: calm mood slows down, dynamics scale the reaction', function(){
   assert.strictEqual(artCharacter(null, 'nonsense').react, artCharacter(null, 'calm').react);
 });
 
+t('scene: energy and mood pick the landscape', function(){
+  assert.strictEqual(artScene(null), 'plain');
+  assert.strictEqual(artScene({energy: 2, mood: ['calm']}), 'plain');
+  assert.strictEqual(artScene({energy: 5, mood: []}), 'mountains');
+  assert.strictEqual(artScene({energy: 2, mood: ['aggressive']}), 'mountains');
+  assert.strictEqual(artScene({energy: 2, mood: ['melancholic']}), 'city');
+});
 t('groups: 32 bands, bass up to about 180 Hz, highs from about 2 kHz', function(){
   var g = artGroups();
   assert.strictEqual(g.length, 32);

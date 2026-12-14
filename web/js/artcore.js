@@ -112,6 +112,17 @@ function artCharacter(info, dyn) {
   return c;
 }
 
+/* landscape scene for ?scene=auto, from Essentia's values (not from the genre, which is often imprecise):
+   much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, else the wide plain */
+function artScene(info) {
+  info = info || {};
+  var mood = info.mood || [], e = typeof info.energy === 'number' ? info.energy : null;
+  function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
+  if ((e !== null && e >= 4) || has(['aggressive', 'intense'])) return 'mountains';
+  if (has(['dark', 'melancholic', 'sad'])) return 'city';
+  return 'plain';
+}
+
 /* band index -> 0 bass, 1 mids, 2 highs (by the band's middle frequency) */
 function artGroups(spec) {
   spec = spec || ART_SPEC;
