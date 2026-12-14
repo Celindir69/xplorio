@@ -100,7 +100,10 @@
   function onState(st) {
     if (!st) return;
     S.status = st.status || 'stop';
-    S.seekMs = +st.seek || 0; S.seekAt = performance.now();
+    /* st.at: when the tag service asked MPD (the same clock when the picture runs on the Mac itself); a message that
+       arrives late would otherwise hold the lyrics back by that much */
+    var late = st.at && S.status === 'play' && !EMBED ? Date.now() - st.at : 0;   /* not in the phone's preview: another clock */
+    S.seekMs = (+st.seek || 0) + (late > 0 && late < 15000 ? late : 0); S.seekAt = performance.now();
     var key = [st.artist, st.album, st.title].join('\u0001');
     if (key !== S.key) { newTrack(key, st); lyrTrack(st); }
     vuWanted();
@@ -195,6 +198,10 @@
     var es = new EventSource(TAGS + '/mpd/events');
     es.addEventListener('state', function(e){ try { onState(JSON.parse(e.data)); } catch (x) { /* broken line */ } });
     fetch(TAGS + '/mpd/state').then(function(r){ return r.json(); }).then(onState).catch(function(){});
+    setInterval(function(){                                /* lyrics: the position fresh every 5 s, as Xplorio itself does */
+      if (OPT.lyrics && L.lines.length && S.status === 'play' && visible() && !document.hidden)
+        fetch(TAGS + '/mpd/state').then(function(r){ return r.json(); }).then(onState).catch(function(){});
+    }, 5000);
   } else {
     var askState = function(){
       fetch('/api/v1/getState').then(function(r){ return r.json(); }).then(onState).catch(function(){});
