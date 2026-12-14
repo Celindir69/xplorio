@@ -595,8 +595,8 @@
       '}'
     ].join('\n'),
     /* Aurora over a lake: wide, mostly horizontal ribbons of light (folded, with faint rays upwards) over a shore of
-       trees, mirrored in still water that ripples with the bass. Mids drive the flow (uT), energy makes the light
-       flicker, highs let the stars twinkle. Colors: the palette, half way towards one of four natural looks (uAu, artcore.js artAuroraTint) */
+       trees, mirrored in still water that ripples with the bass. Loudness (level) brightens the light, quiet parts stay
+       faint; mids drive the flow (uT), energy makes the light flicker, highs let the stars twinkle. Colors: the palette, half way towards one of four natural looks (uAu, artcore.js artAuroraTint) */
     aurora: [
       'uniform vec3 uAu[3];',
       'float shore(float x){',
@@ -618,7 +618,7 @@
       '  float patch=.25+.75*smoothstep(.25,.65,fbm3(vec2(x*.55+t*.025,fk*6.+1.)));',
       '  float rib=exp(-dy*dy/(th*th))*(.35+.9*fbm3(vec2(x*1.8-t*.05,fk*3.)));',
       '  float up=smoothstep(-.01,0.,dy)*exp(-max(dy,0.)/(.1+.05*fk))*(.25+.5*smoothstep(.35,.8,fbm3(vec2(x*9.+2.*sin(t*.15+fk),t*(.15+.4*uK.w)))));',
-      '  float I=(rib+up)*patch*2.*(.55+.45*uA.y)*(1.+.6*uK.w*uA.x*(noise(vec2(x*5.,t*2.))))*(.85-.2*fk);',
+      '  float I=(rib+up)*patch*2.*(.3+.5*uA.w+.2*uA.y)*(1.+.6*uK.w*uA.x*(noise(vec2(x*5.,t*2.))))*(.85-.2*fk);',
       '  vec3 lo=mix(uC2,uAu[0],.5),hi=mix(uC1,uAu[1],.45);',
       '  c+=mix(lo,hi,smoothstep(-th,th*3.5,dy))*I;',
       ' }',
@@ -766,7 +766,9 @@
     /* Landscapes (2,5D): sky with clouds and a wandering light behind, ridges in front of each other (1D noise, the
        farther the paler), in front water or a wet street that mirrors the scene. SCENE (set before compiling):
        0 wide misty plain with water, 1 mountains, 2 city at night. Bass: slow waves, in the mountains the fir tops in front sway
-       (the mountains stay still); highs: small glints; level: strength of the light */
+       (the mountains stay still); highs: small glints; level: strength of the light. Passing by: every layer moves
+       sideways with the flow (uT: tempo, energy, mids), the nearer the faster, so the scene drifts past like from a
+       slow train; a ridge crosses the screen in one to a few minutes */
     landscape: [
       'float ridge(float x,float k){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(vec2(x,k));x*=2.03;a*=.5;}return v;}',
       'float rridge(float x,float k){float v=0.,a=.55;for(int i=0;i<4;i++){float n=noise(vec2(x,k));v+=a*(1.-abs(2.*n-1.));x*=2.1;a*=.5;}return v;}',
@@ -794,14 +796,14 @@
       ' float x=uv.x*asp+uSeed.y;',
       ' vec3 fog=mix(uC1,uC3,.3);',
       '#if SCENE==0',
-      ' float h1=.39+.13*ridge(x*.9+t*.004,1.),h2=.385+.06*ridge(x*2.+t*.008,2.);',
+      ' float h1=.39+.13*ridge(x*.9+t*.02,1.),h2=.385+.06*ridge(x*2.+t*.04,2.);',
       ' c=mix(c,mix(uC1*.6,fog,.6),cut(uv.y,h1));',
       ' c=mix(c,mix(uC2*.45,fog,.35),cut(uv.y,h2));',
-      ' c=mix(c,fog*.9+.05,smoothstep(.1,0.,abs(uv.y-.4))*.35*(.6+.4*fbm3(vec2(x*2.+t*.03,uv.y*8.))));',
+      ' c=mix(c,fog*.9+.05,smoothstep(.1,0.,abs(uv.y-.4))*.35*(.6+.4*fbm3(vec2(x*2.+t*.07,uv.y*8.))));',
       '#elif SCENE==1',
       ' float ru=1.+.6*uK.w;',
-      ' float h1=.42+.26*ru*rridge(x*.8+t*.003,1.),h2=.30+.24*ru*rridge(x*1.5+t*.006,2.);',
-      ' float h3=.10+.2*ru*rridge(x*2.6+t*.011,3.);',
+      ' float h1=.42+.26*ru*rridge(x*.8+t*.015,1.),h2=.30+.24*ru*rridge(x*1.5+t*.03,2.);',
+      ' float h3=.10+.2*ru*rridge(x*2.6+t*.055,3.);',
       ' float lt=.5+.5*sin(t*.05);',
       ' vec3 l1=mix(mix(uC1*.5,fog,.6),uC3*.6+fog*.3,smoothstep(h1-.05,h1,uv.y)*(.25+.45*uA.z));',
       ' c=mix(c,mix(l1,fog,smoothstep(h1-.12,h1-.3,uv.y)*.6),cut(uv.y,h1));',
@@ -811,7 +813,7 @@
       ' c=mix(c,near,cut(uv.y,h3));',
       ' c=mix(c,fog*.8,smoothstep(.25,0.,uv.y)*.25);',
       /* in front: a row of fir tops; they sway with the bass (the tips most), the mountains stay still */
-      ' float xs=x*6.5,tr=0.;',
+      ' float xs=(x+t*.032)*6.5,tr=0.;',   /* nearest: fastest */
       ' for(int i=-1;i<=1;i++){',
       '  float id=floor(xs)+float(i),h=hash(vec2(id,7.));',
       '  float th=.13+.12*h,f=uv.y/th;',
@@ -822,12 +824,14 @@
       ' }',
       ' c=mix(c,uC0*.45+uC3*.05*smoothstep(.0,.25,uv.y),tr);',
       '#else',
-      ' float n1=floor(x*16.),h1=.33+.14*hash(vec2(n1,1.))*step(.2,hash(vec2(n1,4.)));',
-      ' float n2=floor(x*9.+.37),h2=.31+.26*pow(hash(vec2(n2,2.)),1.5)*step(.15,hash(vec2(n2,5.)));',
+      ' float xf=x+t*.004,xn=x+t*.009;',   /* far and near houses pass at their own speed */
+      ' float n1=floor(xf*16.),h1=.33+.14*hash(vec2(n1,1.))*step(.2,hash(vec2(n1,4.)));',
+      ' float n2=floor(xn*9.+.37),h2=.31+.26*pow(hash(vec2(n2,2.)),1.5)*step(.15,hash(vec2(n2,5.)));',
       ' vec3 far=mix(uC0*1.3,uC1*.35,.4),nb=uC0*1.15;',
       ' c=mix(c,far,cut(uv.y,h1));',
       ' c=mix(c,nb,cut(uv.y,h2));',
-      ' vec2 w=vec2(x*90.,uv.y*170.);vec2 wi=floor(w),wf=fract(w);',
+      ' float xw=cut(uv.y,h2-.008)>.5?xn:xf;',   /* windows go with their house */
+      ' vec2 w=vec2(xw*90.,uv.y*170.);vec2 wi=floor(w),wf=fract(w);',
       ' float on=step(.86,hash(wi+floor(t*.012+hash(wi)*5.)))*step(.3,wf.x)*step(.35,wf.y)*step(.35,noise(wi*.15+n2));',
       ' float inb=max(cut(uv.y,h2-.008),cut(uv.y,h1-.008)*.5)*step(.305,uv.y);',
       ' c+=mix(uC3,vec3(1.,.85,.6),.3)*on*inb*(.5+.15*uA.w+.06*uA.z*uK.w*hash(wi+3.));',
