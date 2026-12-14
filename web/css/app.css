@@ -1883,3 +1883,5 @@ html.vinylNow.vinylScrob #vnScrobble { display:inline-flex; }
 .artTileSub { font-size:calc(2.8 * var(--vw)); color:rgba(var(--fg-rgb),.6); line-height:1.3; margin-top:2px; }
 @media (min-width:700px) { .artTileName { font-size:14px; } .artTileSub { font-size:12px; } }
 .syNote.artWarn { color:#e0a040; }
+#artView { position:fixed; inset:0; top:0; left:0; width:100%; height:100%; z-index:9999; background:#000; }
+#artView iframe { display:block; width:100%; height:100%; border:0; }

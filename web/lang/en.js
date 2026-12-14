@@ -1143,7 +1143,7 @@ langRegister('en', 'English', {
   'art.titleShow': 'Show title',
   'art.here': 'On this device',
   'art.hereBtn': 'View here',
-  'art.hereNote': 'Shows the picture on this device. A tap shows ✕ at the top right, which leads back to Xplorio. Double click or key F: full screen (not on iPhone).',
+  'art.hereNote': 'Shows the picture here over Xplorio, playback continues. A tap shows ✕ at the top right to go back. Double click or key F: full screen (not on iPhone).',
   'html.remote': 'Amplifier',
   'pb.amp': 'Amplifier',
   'pb.ampOffline': 'The {amp} service does not respond.',

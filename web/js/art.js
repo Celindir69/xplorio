@@ -634,6 +634,7 @@
      iPhone and the home-screen app have no full screen for pages, so a double tap alone would leave no way out */
   var closeEl = document.getElementById('close'), hideTimer = null;
   function leave() {
+    if (window.parent && window.parent !== window) { window.parent.postMessage('xplorio-art-close', location.origin); return; }   /* layer in Xplorio */
     if (window.opener && !window.opener.closed) { window.close(); return; }
     if (history.length > 1) { history.back(); return; }
     location.href = '../';

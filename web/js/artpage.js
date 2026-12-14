@@ -123,15 +123,37 @@ function artRender() {
 
   var here = sysCard(T('art.here'));
   var b = histEl('button', 'mxChip mxSmall', T('art.hereBtn'));
-  b.addEventListener('click', function(){
-    /* home-screen app: in the same window (a new one would open without a way back), else a new tab */
-    var standalone = window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    if (standalone) location.href = 'web/art.html'; else window.open('web/art.html', '_blank');
-  });
+  b.addEventListener('click', artViewOpen);
   here.appendChild(b);
   here.appendChild(histEl('div', 'syNote', T('art.hereNote')));
   grid.appendChild(here);
 }
+
+/* "View here": the picture as a layer over Xplorio (an iframe), not as another page: leaving the page would stop the
+   playback on this device (stream output on the phone), and the home-screen app has no tabs to go back to.
+   The close button inside the picture (web/js/art.js) asks for closing with postMessage */
+var artView = null;
+function artViewOpen() {
+  if (artView) return;
+  artView = document.createElement('div');
+  artView.id = 'artView';
+  var fr = document.createElement('iframe');
+  fr.src = 'web/art.html';
+  fr.setAttribute('allow', 'fullscreen');
+  fr.setAttribute('allowfullscreen', '');
+  artView.appendChild(fr);
+  document.body.appendChild(artView);
+}
+function artViewClose() {
+  if (!artView) return;
+  var fr = artView.querySelector('iframe');
+  if (fr) fr.src = 'about:blank';                          /* stops drawing and the spectrum at once */
+  artView.parentNode.removeChild(artView);
+  artView = null;
+}
+window.addEventListener('message', function(e){
+  if (e.origin === location.origin && e.data === 'xplorio-art-close') artViewClose();
+});
 
 document.getElementById('closeArt').addEventListener('click', function(){ artClosed(); navClose(); });
 document.getElementById('artBack').addEventListener('click', function(){ artClosed(); navBackOrMenu(); });
