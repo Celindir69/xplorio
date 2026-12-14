@@ -1254,10 +1254,10 @@ Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid�
 Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, nach drei Stilen kehrt es zum Cover zurück, und der nächste Durchgang zeigt die anderen drei, so kommen alle sechs dran; bei lebhafter Musik kommen Pop-Art, Op-Art und Expressionismus eher zuerst; ein neues Album beginnt wieder mit dem Cover).
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
-neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln),
+neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln; pro Album eine von vier natürlichen Farbstimmungen: grün, grün mit rot bei kraftvoller Musik, türkis und blau bei ruhiger, violett und rosa bei verträumter),
 „Klangtopografie“ (das Spektrum der letzten Sekunden als Reihen von Linien, Bass in der Mitte, Höhen außen: die Musik
 zieht als Gebirge vorbei), „Licht durch Glas“ (farbige Scheiben, mit lesbarem Cover aus dem Cover, und wanderndes
-Licht wie auf dem Grund eines Pools) und „Pinselstriche“ (das Bild malt sich Strich für Strich; bei ruhiger, weicher
+Licht wie auf dem Grund eines Pools; die Scheiben wandern langsam und wechseln nach und nach ihre Farbe) und „Pinselstriche“ (das Bild malt sich Strich für Strich; bei ruhiger, weicher
 Musik als Tuschmalerei auf hellem Grund). „Pinselstriche“ und „Klangtopografie“ rechnen am meisten; auf dem Mac mini
 macht die automatische Auflösung das Bild dann etwas kleiner.
 
@@ -1267,7 +1267,7 @@ rund, streng wiederholt oder frei, filigrane Linien, transparente Flächen. Der 
 eher weich), Energy, Stimmung, Tanzbarkeit und ein instrumentaler Klang verschieben sie weiter. Ein langsames,
 melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energiegeladener Fusion.
 
-**Auto:** Xplorio wählt die Kunstwelt selbst, einmal pro Album, aus der Analyse: ruhig und weich ergibt eher „Fluid“,
+**Auto:** Xplorio wählt die Kunstwelt selbst, einmal pro Album (Schalter „Neu pro Titel“: mit jedem Titel), aus der Analyse: ruhig und weich ergibt eher „Fluid“,
 regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
 melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
 Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
@@ -1279,7 +1279,12 @@ Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Alb
 **Mixe:** Wechselt das Album bei zwei Titeln hintereinander, gilt das als Mix (Mood Mix, AutoDJ, Smart Playlists,
 gemischte Warteschlange). Dann bleiben Ort, Kunstwelt und Landschaft stehen, statt mit jedem Titel zu wechseln. Neu
 gewählt wird erst nach 20 Minuten oder wenn sich die Energy um 2 oder mehr ändert. Farben, Tempo und Formen folgen
-weiter jedem Titel, aber fließend. Drei Titel in Folge aus einem Album beenden den Mix.
+weiter jedem Titel, aber fließend. Drei Titel in Folge aus einem Album beenden den Mix. Mit „Neu pro Titel“ gilt
+diese Regel nicht, die Welt wechselt dann mit jedem Titel.
+
+**Mood Mix:** „Mix abspielen“ teilt Art die Vorgaben des Mixes mit (Stimmungen, Energie, Stile). Solange ein Titel aus
+dem Mix läuft, wählt Auto die Kunstwelt aus diesen Vorgaben, für den ganzen Mix dieselbe; nach 20 Minuten die
+nächstbeste. Der Tag-Dienst merkt sich die letzten drei Mixe bis zum Neustart.
 
 **Lyrics (optional):** Auf der Art-Seite unter „Lyrics einblenden“. Gezeigt wird nur die aktuelle Zeile der synchronen
 Lyrics von LRCLIB, weich eingeblendet, in Schrift und Farbe passend zur Kunstwelt. Jede neue Zeile erscheint an einer
@@ -1318,7 +1323,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
-| `title=0` | beim Titelwechsel keinen Künstler und Titel einblenden |
+| `title=0` | beim Titelwechsel kein Cover, keinen Künstler und Titel unten links einblenden (Standard: alle drei für 7 Sekunden) |
 | `stats=1` | Messwerte gleich zeigen (Bildgröße, Bilder pro Sekunde, VU-Daten) |
 | `width=…` | größte Breite, in der gerechnet wird (Standard 960 Pixel, hochskaliert auf den Bildschirm) |
 | `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 30) |

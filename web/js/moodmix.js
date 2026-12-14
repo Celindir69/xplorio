@@ -494,8 +494,15 @@ function mixItems(tracks) {
     return {uri: 'music-library/' + x.f, service: 'mpd', type: 'song', title: x.ti, artist: x.ar, album: x.al};
   });
 }
+/* tell Xplorio Art which mix plays, so "auto" chooses one world from the criteria for the whole mix (tags/art.js) */
+function mixTellArt(tracks) {
+  if (typeof tagPost !== 'function') return;
+  tagPost('/art/mix', {moods: mixCrit.moods, emin: mixCrit.emin, emax: mixCrit.emax, styles: mixCrit.styles,
+    tracks: tracks.map(function(x){ return {ar: x.ar, ti: x.ti}; })}).catch(function(){ /* without Art: nothing to tell */ });
+}
 function mixPlay(tracks, replace) {
   var items = mixItems(tracks);
+  mixTellArt(tracks);
   if (!replace && typeof amPlayItems === 'function' && amPlayItems(items, true)) return;   /* "Apple Music" mode: append there */
   if (!replace) { player.add(items); closeAllOverlays(); showToast(T('mix.added', {n: items.length})); return; }
   playItems(items);

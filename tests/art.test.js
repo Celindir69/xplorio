@@ -205,4 +205,23 @@ t('artWorld: worlds left out are never chosen', function(){
   }
   assert.strictEqual(artWorld(info, true, 'glass', 1, ART_WORLDS_AUTO.filter(function(w){ return w !== 'glass'; })), 'glass');
 });
+t('artAuroraTint: green most often, calm leans to blue, energetic to red, stable per seed', function(){
+  var n = [0, 0, 0, 0], calm = [0, 0, 0, 0], hot = [0, 0, 0, 0];
+  for (var s = 0; s < 1000; s++) {
+    n[artAuroraTint({energy: 3}, s)]++;
+    calm[artAuroraTint({energy: 1, mood: ['calm']}, s)]++;
+    hot[artAuroraTint({energy: 5, mood: ['epic']}, s)]++;
+  }
+  assert(n[0] > n[1] && n[0] > n[2] && n[0] > n[3], 'green first ' + n);
+  assert(calm[2] > n[2] * 2, 'calm: more blue ' + calm);
+  assert(hot[1] > n[1] * 2, 'energetic: more red ' + hot);
+  assert.strictEqual(artAuroraTint({energy: 3}, 77), artAuroraTint({energy: 3}, 77));
+  assert.strictEqual(ART_AURORA.length, 4);
+});
+t('artMixInfo and artTrackKey', function(){
+  var i = artMixInfo({moods: ['dreamy'], emin: 1, emax: 2, styles: ['ambient']});
+  assert.strictEqual(i.energy, 2); assert.strictEqual(i.mood[0], 'dreamy'); assert.strictEqual(i.style[0], 'ambient');
+  assert.strictEqual(artMixInfo(null), null);
+  assert.strictEqual(artTrackKey(' Pink  Floyd', 'Time '), artTrackKey('pink floyd', 'TIME'));
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

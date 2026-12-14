@@ -52,7 +52,8 @@
     seed: [0, 0], seedTo: null, startAt: performance.now(), ready: false, artKnown: false, infoKnown: false,
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
-    cur: {style: OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', fade: 0, mix: artMixMem(),
+    cur: {style: OPT.style === 'auto' ? 'fluid' : OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', fade: 0, mix: artMixMem(), autoPer: 'album',
+    moodMix: {id: 0, at: 0, n: 0, seed: [0, 0]}, au: copyPal(ART_AURORA[0]), auTo: ART_AURORA[0],
     artOn: false, dark: false,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
   };
@@ -74,6 +75,7 @@
     if (!FROM_URL.title) OPT.title = a.title;
     if (!FROM_URL.lyrMove) OPT.lyrMove = a.lyrMove;
     S.autoSkip = a.autoSkip || [];
+    S.autoPer = a.autoPer || 'album';
     if (S.autoSkip.indexOf(S.autoWorld) >= 0) S.autoWorld = artWorld(S.info, !!S.coverUrl, '', artHash(S.albumKey || ''), S.autoSkip);   /* just left out: choose again */
     if (!FROM_URL.lyrics && a.lyrics !== OPT.lyrics) { OPT.lyrics = a.lyrics; lyrLoad(); }
     if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
@@ -105,11 +107,12 @@
   }
   function newTrack(key, st) {
     S.key = key;
-    var album = (st.artist || '') + '|' + (st.album || ''), h = artHash(album);
+    var album = (st.artist || '') + '|' + (st.album || ''), perTrack = S.autoPer === 'track', h = artHash(perTrack ? key : album);
     var readable = /^\/mpd\//.test(st.albumart || '') || /^\/(albumart|music-library)/.test(st.albumart || '');   /* own cover, Album Art can read it */
     var sd = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64], now = Date.now();
     S.albumKey = album;
-    var mt = artMixTrack(S.mix, album, now);                /* album: new place per album; mix: held (artcore) */
+    /* album: new place per album; mix: held (artcore); switch "per track": new with every track */
+    var mt = perTrack ? {mix: false, due: true} : artMixTrack(S.mix, album, now);
     if (mt.due) {
       if (!S.seedTo) S.seed = sd.slice();                  /* first track: in place at once, no flight across the picture */
       S.seedTo = sd; artMixChosen(S.mix, album, null, now);
@@ -118,9 +121,9 @@
     S.chrTo = artCharacter(null, OPT.dyn); S.formTo = artForm(null);
     setPalette();
     if (!st.title && !st.artist) { S.infoKnown = true; return; }
-    showTitle(st);
     var art = st.albumart || '';
     if (art.indexOf('/mpd/') === 0) art = TAGS + art;
+    showTitle(st, art);
     if (art !== S.coverUrl) S.covTo = 0;                    /* Album Art: no readable cover yet, the palette picture */
     else if (art) S.covTo = 1;
     if (art) coverPalette(art, function(p, img){
@@ -129,24 +132,42 @@
       if (img && art !== S.coverUrl) { S.coverUrl = art; S.covImg = img; coverTexture(img); }   /* kept ready for a switch to Album Art */
     });
     if (st.artist && st.title) {
-      fetch(TAGS + '/moodtags?artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title) +
-            '&album=' + encodeURIComponent(st.album || ''))
-        .then(function(r){ return r.json(); })
-        .then(function(j){
+      var q = 'artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title);
+      var moodMix = fetch(TAGS + '/art/mix?' + q).then(function(r){ return r.json(); })
+        .then(function(j){ return j && j.mix || null; }, function(){ return null; });
+      Promise.all([fetch(TAGS + '/moodtags?' + q + '&album=' + encodeURIComponent(st.album || '')).then(function(r){ return r.json(); }), moodMix])
+        .then(function(both){
           if (S.key !== key) return;
           S.infoKnown = true;
-          var res = j && j.result || null;
+          var j = both[0], res = j && j.result || null;
+          if (both[1]) { if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); S.formTo = artForm(res); } moodMixTrack(both[1], readable); return; }
+          S.moodMix.id = 0;
           if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); S.formTo = artForm(res); }
           var jump = !mt.due && mt.mix && artMixJump(S.mix, res);   /* mix: a clear change of energy */
           if (jump) { S.seedTo = sd; artMixChosen(S.mix, album, res, Date.now()); }
           else if (mt.due && res) S.mix.energy = res.energy != null ? res.energy : null;
           if (mt.due || jump) {                            /* world and landscape: per album, in a mix held */
             S.autoScene = artScene(res);
-            S.autoWorld = artWorld(res, readable, S.autoWorld, artHash(album), S.autoSkip);
+            S.autoWorld = artWorld(res, readable, S.autoWorld, artHash(perTrack ? key : album), S.autoSkip);
+            S.auTo = ART_AURORA[artAuroraTint(res, artHash(album))];
           }
         })
         .catch(function(){ S.infoKnown = true; });
     } else S.infoKnown = true;
+  }
+  /* a mood mix plays (started on the page "Mood Mix", tags/art.js): one world from its criteria for the whole mix;
+     after ART_MIX_HOLD the next best one, so it does not get monotonous. The place stays meanwhile */
+  function moodMixTrack(m, readable) {
+    var now = Date.now(), M = S.moodMix;
+    var same = M.id === m.id, due = !same || now - M.at >= ART_MIX_HOLD;
+    if (!due) { S.seedTo = M.seed.slice(); return; }
+    M.n = same ? M.n + 1 : 0; M.id = m.id; M.at = now;
+    var h = artHash('mix' + m.id + ':' + M.n), info = artMixInfo(m);
+    M.seed = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
+    S.seedTo = M.seed.slice();
+    S.autoScene = artScene(info);
+    S.autoWorld = artWorld(info, readable, same ? S.autoWorld : '', h, S.autoSkip);
+    S.auTo = ART_AURORA[artAuroraTint(info, h)];
   }
   function setPalette() {
     var music = OPT.mode === 'live' && S.key && S.status !== 'stop';
@@ -236,12 +257,21 @@
 
   /* ---------- Title on a track change ---------- */
   var titleTimer = null;
-  function showTitle(st) {
+  /* artist and title, with the cover in front (left out when there is none or it does not load) */
+  function showTitle(st, art) {
     if (!OPT.title || OPT.mode !== 'live' || !visible()) return;
     titleEl.innerHTML = '';
     var a = document.createElement('div'); a.className = 'artist'; a.textContent = st.artist || '';
     var t = document.createElement('div'); t.className = 'track'; t.textContent = st.title || '';
-    titleEl.appendChild(a); titleEl.appendChild(t);
+    var txt = document.createElement('div'); txt.className = 'text';
+    txt.appendChild(a); txt.appendChild(t);
+    if (art) {
+      var img = document.createElement('img'); img.className = 'cover'; img.alt = '';
+      img.onerror = function(){ if (img.parentNode) img.parentNode.removeChild(img); };
+      img.src = art;
+      titleEl.appendChild(img);
+    }
+    titleEl.appendChild(txt);
     titleEl.classList.add('on');
     clearTimeout(titleTimer);
     titleTimer = setTimeout(function(){ titleEl.classList.remove('on'); }, 7000);
@@ -541,8 +571,9 @@
     ].join('\n'),
     /* Aurora over a lake: wide, mostly horizontal ribbons of light (folded, with faint rays upwards) over a shore of
        trees, mirrored in still water that ripples with the bass. Mids drive the flow (uT), energy makes the light
-       flicker, highs let the stars twinkle. Colors: the palette, a quarter towards the natural green and violet */
+       flicker, highs let the stars twinkle. Colors: the palette, half way towards one of four natural looks (uAu, artcore.js artAuroraTint) */
     aurora: [
+      'uniform vec3 uAu[3];',
       'float shore(float x){',
       ' float m=smoothstep(.05,.38,abs(x-.42-.07*sin(uSeed.x*3.)))*(1.35-.6*smoothstep(-.9,.9,x));',
       ' float tx=x*40.+1.5*noise(vec2(x*6.,5.)),th=hash(vec2(floor(tx),3.)),tr=pow(1.-abs(2.*fract(tx)-1.),.8+th)*(.25+.75*th)*.03;',
@@ -550,7 +581,7 @@
       '}',
       'vec3 sky(vec2 p,float t){',
       ' vec3 c=mix(uC0*.22+vec3(.02,.02,.05),uC0*.06+vec3(0.,0.,.015),smoothstep(0.,.6,p.y));',
-      ' c+=mix(uC1,vec3(.8,.35,.45),.4)*.32*exp(-p.y*3.5)*(.5+.5*fbm3(vec2(p.x*.7+t*.02,3.)));',
+      ' c+=mix(uC1,uAu[2],.4)*.32*exp(-p.y*3.5)*(.5+.5*fbm3(vec2(p.x*.7+t*.02,3.)));',
       ' vec2 sg=(p+5.)*uRes.y/540.*150.;vec2 si=floor(sg);float h=hash(si+floor(uSeed*7.));',
       ' c+=step(.993,h)*smoothstep(.45,0.,length(fract(sg)-.5))*(.8+.2*sin(t*(.6+.8*uA.z*uK.w)+h*90.))*(.5+.5*h)*vec3(.85,.9,1.)*smoothstep(.02,.12,p.y);',
       ' for(int k=0;k<3;k++){',
@@ -563,7 +594,7 @@
       '  float rib=exp(-dy*dy/(th*th))*(.35+.9*fbm3(vec2(x*1.8-t*.05,fk*3.)));',
       '  float up=smoothstep(-.01,0.,dy)*exp(-max(dy,0.)/(.1+.05*fk))*(.25+.5*smoothstep(.35,.8,fbm3(vec2(x*9.+2.*sin(t*.15+fk),t*(.15+.4*uK.w)))));',
       '  float I=(rib+up)*patch*2.*(.55+.45*uA.y)*(1.+.6*uK.w*uA.x*(noise(vec2(x*5.,t*2.))))*(.85-.2*fk);',
-      '  vec3 lo=mix(uC2,vec3(.2,1.,.5),.5),hi=mix(uC1,vec3(.6,.3,1.),.45);',
+      '  vec3 lo=mix(uC2,uAu[0],.5),hi=mix(uC1,uAu[1],.45);',
       '  c+=mix(lo,hi,smoothstep(-th,th*3.5,dy))*I;',
       ' }',
       ' return c;',
@@ -584,7 +615,7 @@
       '  c=mix(c,dark,smoothstep(.0,.3,d)*.35);',
       /* left foreground: the lake ends at a shore with large stones (their mirror images darken the water) */
       '  float sx=-.5*asp+.1+.62*pow(d/hz,1.5)+.07*(fbm3(vec2(d*6.,9.))-.5);',
-      '  vec3 glow=mix(uC2,vec3(.2,1.,.5),.5)*.12+mix(uC1,vec3(.8,.35,.45),.4)*.05;',
+      '  vec3 glow=mix(uC2,uAu[0],.5)*.12+mix(uC1,uAu[2],.4)*.05;',
       '  if(x<sx)c=(uC0*.07+.012)*(.7+.6*fbm3(vec2(x,uv.y)*25.))+glow*.3*smoothstep(sx-.06,sx,x);',
       '  for(int i=0;i<7;i++){',
       '   float fi=float(i),h=hash(vec2(fi,uSeed.x));',
@@ -634,7 +665,8 @@
     ].join('\n'),
     /* Light through glass: panes of colored glass (cells, the cover or the palette as glass) with lead between them,
        and caustics moving over them like sunlight on the floor of a pool: ridges of warped noise. Bass makes the light
-       waver, mids move it, level brightens it */
+       waver, mids move it, level brightens it. The panes wander slowly and change their color one by one (a new color
+       about every 80 s of flow per pane, crossfaded), so the window rearranges itself over minutes */
     glass: [
       'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;',
       'vec3 cov(vec2 st){st=1.-abs(1.-mod(st,2.));return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
@@ -646,13 +678,15 @@
       ' float d1=9.,d2=9.;',
       ' for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){',
       '  vec2 o=vec2(float(x),float(y)),hh=vec2(hash(gi+o),hash(gi+o+17.));',
-      '  vec2 r=o+.15+.7*hh+.04*sin(t*.15+hh*6.)-gf;',
+      '  vec2 r=o+.5+.35*sin(hh*6.28+t*.02*(.6+.8*hh.yx))+.03*sin(t*.15+hh*6.)-gf;',
       '  float d=dot(r,r);',
       '  if(d<d1){d2=d1;d1=d;cid=gi+o;}else if(d<d2)d2=d;',
       ' }',
       ' float edge=sqrt(d2)-sqrt(d1);',
       ' vec2 cc=(cid+.5-uSeed)/sc;',
-      ' vec3 gc=mix(uC1,uC2,hash(cid));gc=mix(gc,uC3,step(.82,hash(cid+3.))*.6);',
+      ' float ph=t*.012+hash(cid+7.)*10.,k=floor(ph),fk=smoothstep(.72,1.,fract(ph));',
+      ' float hv=mix(hash(cid+k*3.1),hash(cid+k*3.1+3.1),fk),hw=mix(hash(cid+k*3.1+5.),hash(cid+k*3.1+8.1),fk);',
+      ' vec3 gc=mix(uC1,uC2,hv);gc=mix(gc,uC3,smoothstep(.8,.86,hw)*.6);',
       ' gc=mix(gc,cov(vec2(cc.x,-cc.y)*.7+.5)*1.1,uCov*.85);',
       ' vec2 q=p*2.6+vec2(t*.07,t*.045);',
       ' vec2 w=vec2(fbm3(q*.6+t*.03),fbm3(q*.6+5.-t*.03));',
@@ -820,7 +854,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function useProgram(c) {
@@ -981,6 +1015,7 @@
     if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
     if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
+    if (U.uAu) gl.uniform3fv(U.uAu, [].concat(S.au[0], S.au[1], S.au[2]));
     if (U.uHist) {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, histTex);
       if (hist.dirty) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 32, 48, gl.LUMINANCE, gl.UNSIGNED_BYTE, hist.data); hist.dirty = false; }
@@ -1034,6 +1069,7 @@
 
     var kp = 1 - Math.exp(-dt / S.palTau), kc = 1 - Math.exp(-dt / 3000);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
+    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) S.au[i][j] = lerp(S.au[i][j], S.auTo[i][j], kp);   /* aurora colors, as slowly */
     ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
     ['edge', 'regular', 'fine', 'soft'].forEach(function(k){ S.form[k] = lerp(S.form[k], S.formTo[k], kc * 0.6); });
     /* start: stay dark until the settings, the track and its analysis are known (at most 2.5 s), so the picture does not

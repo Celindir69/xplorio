@@ -362,3 +362,38 @@ function artAlbumStyles(info, seed, cycle) {
   }
   return cycle % 2 ? order.slice(3) : order.slice(0, 3);
 }
+
+/* Aurora colors: one of four natural looks, per album (never the cover's own colors: a brown or orange aurora looks
+   false). 0 green (most often), 1 green with red (energetic, epic), 2 teal and blue (calm), 3 violet and pink
+   (dreamy, romantic, melancholic). Weighted draw with the seed, so an album keeps its look.
+   ART_AURORA[i] = [low band, high band, glow at the horizon], rgb 0..1 */
+var ART_AURORA = [
+  [[0.2, 1, 0.5], [0.6, 0.3, 1], [0.8, 0.35, 0.45]],
+  [[0.25, 1, 0.42], [1, 0.22, 0.28], [0.95, 0.3, 0.3]],
+  [[0.1, 0.85, 0.95], [0.3, 0.42, 1], [0.3, 0.45, 0.9]],
+  [[0.72, 0.35, 1], [1, 0.4, 0.72], [0.85, 0.35, 0.6]]
+];
+function artAuroraTint(info, seed) {
+  info = info || {};
+  var mood = info.mood || [], e = typeof info.energy === 'number' ? info.energy : 3;
+  function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
+  var w = [1.2, 0.25, 0.3, 0.3];
+  if (e >= 4 || has(['intense', 'epic', 'aggressive', 'uplifting'])) w[1] += 0.9;
+  if (e <= 2 || has(['calm', 'relaxed', 'atmospheric', 'reflective'])) w[2] += 0.7;
+  if (has(['dreamy', 'romantic', 'sensual', 'melancholic', 'sad', 'emotional'])) w[3] += 0.7;
+  var sum = w.reduce(function(a, b){ return a + b; }, 0), r = ((seed >>> 0) % 1000) / 1000 * sum;
+  for (var i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; }
+  return 0;
+}
+
+/* Mood mixes: the criteria of a mix that plays (moods, energy range, styles) as an "info" for artWorld, artScene and
+   artAuroraTint, so the whole mix gets one fitting world instead of one per track */
+function artMixInfo(c) {
+  if (!c) return null;
+  var lo = +c.emin || 1, hi = +c.emax || 5;
+  return {mood: (c.moods || []).slice(), energy: Math.round((lo + hi) / 2), style: (c.styles || []).slice()};
+}
+/* track key for matching a playing track to the tracks of a mix */
+function artTrackKey(artist, title) {
+  return (String(artist || '') + '|' + String(title || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+}

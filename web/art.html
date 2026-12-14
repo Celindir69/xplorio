@@ -17,6 +17,10 @@
   #title { position: fixed; left: 5vw; bottom: 6vh; color: #fff; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
            text-shadow: 0 1px 18px rgba(0,0,0,.55); opacity: 0; transition: opacity 2.2s ease; pointer-events: none; max-width: 60vw; }
   #title.on { opacity: .88; transition-duration: 1.6s; }
+  #title { display: flex; align-items: center; gap: max(1.2vw, 1.2vh); }
+  #title .cover { height: max(5.4vw, 5.4vh); width: max(5.4vw, 5.4vh); object-fit: cover; border-radius: max(.5vw, .5vh);
+                  box-shadow: 0 2px 22px rgba(0,0,0,.5); flex: none; }
+  #title .text { min-width: 0; }
   #title .artist { font-size: max(2.2vw, 2.2vh); font-weight: 600; letter-spacing: .01em; }
   #close { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 14px);
            width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.45); display: flex; align-items: center;

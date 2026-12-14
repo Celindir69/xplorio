@@ -121,6 +121,8 @@ function artRender() {
 
   if (s.world === 'auto') {
     wc.appendChild(histEl('div', 'syNote', T('art.w.autoNote')));
+    wc.appendChild(artChips(['album', 'track'], s.autoPer || 'album', function(v){ return T('art.per.' + v); }, function(v){ artSet({autoPer: v}); }));
+    wc.appendChild(histEl('div', 'syNote', T('art.per.note')));
     var skip = s.autoSkip || [], box = histEl('div', 'mxChips');   /* worlds "auto" may choose: tap to leave one out */
     wc.appendChild(histEl('div', 'syNote', T('art.w.autoPick')));
     ART_WORLDS.forEach(function(w){

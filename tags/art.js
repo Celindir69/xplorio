@@ -1,5 +1,5 @@
 /* Xplorio Art (web/art.html, page "Art" in the menu): the wished state, kept in art.json, and who shows it.
-   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove, autoSkip}); the pictures follow it live over
+   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove, autoSkip, autoPer}); the pictures follow it live over
    GET /art/events (server-sent events "state"). A screen that draws for the TV (Xplorio.app on the Mac) reports itself
    with POST /art/seen {renderer, status, detail} every few seconds; seen within RENDERER_TTL_MS = connected.
    No commands are carried out: nothing here starts programs or touches files other than art.json.
@@ -10,9 +10,10 @@ var WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', '
 var SCENES = ['auto', 'plain', 'mountains', 'city'];
 var DYNS = ['calm', 'balanced', 'intense'];
 var MODES = ['live', 'independent'];
-var LYRMOVES = ['line', 'verse'];                         /* lyrics: every line or every verse at another place */
+var LYRMOVES = ['line', 'verse'];
+var AUTOPERS = ['album', 'track'];                       /* auto: a new world per album or per track */                         /* lyrics: every line or every verse at another place */
 var STATUSES = ['running', 'idle', 'nodisplay', 'error'];
-var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line', autoSkip: []};
+var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line', autoSkip: [], autoPer: 'album'};
 
 /* worlds left out of "auto": a list of known worlds (not auto), sorted, at least one world must remain -> list or null */
 function skipList(v) {
@@ -23,6 +24,28 @@ function skipList(v) {
   return out.sort();
 }
 var RENDERER_TTL_MS = 8000;
+
+/* Mood mixes that were started (web/js/moodmix.js, POST /art/mix): their criteria and tracks, so "auto" can choose one
+   world for the whole mix (GET /art/mix?artist=&title= from the picture). Only in memory, the last MIX_KEEP mixes.
+   body {moods, emin, emax, styles, tracks: [{ar, ti}]} -> {moods, emin, emax, styles, keys: {key: 1}} or null */
+var MIX_KEEP = 3, MIX_TRACKS = 1000;
+function trackKey(artist, title) {                         /* the same as web/js/artcore.js artTrackKey */
+  return (String(artist || '') + '|' + String(title || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function mixClean(b) {
+  if (!b || !Array.isArray(b.tracks) || !b.tracks.length) return null;
+  function words(v) {
+    return (Array.isArray(v) ? v : []).filter(function(x){ return typeof x === 'string' && /^[\w &'-]{1,40}$/.test(x); }).slice(0, 20);
+  }
+  function en(v, d) { v = Math.round(+v); return v >= 1 && v <= 5 ? v : d; }
+  var keys = {}, n = 0;
+  b.tracks.slice(0, MIX_TRACKS).forEach(function(t){
+    if (t && (t.ar || t.ti)) { keys[trackKey(t.ar, t.ti)] = 1; n++; }
+  });
+  if (!n) return null;
+  var lo = en(b.emin, 1), hi = en(b.emax, 5);
+  return {moods: words(b.moods), emin: Math.min(lo, hi), emax: Math.max(lo, hi), styles: words(b.styles), keys: keys};
+}
 
 /* anything read from the file or sent -> a valid state (unknown keys dropped, wrong values: default) */
 function clean(o) {
@@ -36,15 +59,16 @@ function clean(o) {
     title: o.title !== false,
     lyrics: o.lyrics === true,
     lyrMove: LYRMOVES.indexOf(o.lyrMove) >= 0 ? o.lyrMove : DEFAULTS.lyrMove,
-    autoSkip: skipList(o.autoSkip) || []
+    autoSkip: skipList(o.autoSkip) || [],
+    autoPer: AUTOPERS.indexOf(o.autoPer) >= 0 ? o.autoPer : DEFAULTS.autoPer
   };
 }
 
 /* state + changes from a request -> {state, changed, error}. Only known keys, only allowed values; one wrong value
    rejects the whole request (nothing half applied) */
 function apply(state, body) {
-  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove', 'autoSkip'];
-  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES, lyrMove: LYRMOVES};
+  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove', 'autoSkip', 'autoPer'];
+  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES, lyrMove: LYRMOVES, autoPer: AUTOPERS};
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
     if (!body || body[k] === undefined) continue;
@@ -77,7 +101,7 @@ function renderers(map, now) {
    Xplorio.app; Windows, Linux and the Volumio plugin have none: there a browser at the TV shows web/art.html).
    info().tv tells the page. store(file, write): -> {get, set(body) -> {ok, error?}, seen(body), info(), listen(res)} */
 function store(file, write, tvApp) {
-  var state = clean(null), seenMap = {}, clients = [];
+  var state = clean(null), seenMap = {}, clients = [], mixes = [], mixSeq = 0;
   try { state = clean(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (e) { /* first start: defaults */ }
   function info() {
     var r = renderers(seenMap, Date.now());
@@ -114,6 +138,21 @@ function store(file, write, tvApp) {
       if (!before || before.status !== st || before.detail !== detail || Date.now() - before.at >= RENDERER_TTL_MS) { lastList = ''; push(); }
       return info();
     },
+    mixSet: function(body) {
+      var m = mixClean(body);
+      if (!m) return {ok: false, error: 'invalid mix'};
+      m.id = ++mixSeq;
+      mixes.unshift(m); mixes.length = Math.min(mixes.length, MIX_KEEP);
+      return {ok: true, id: m.id};
+    },
+    mixFind: function(artist, title) {                     /* newest mix that holds this track */
+      var k = trackKey(artist, title);
+      for (var i = 0; i < mixes.length; i++) {
+        var m = mixes[i];
+        if (m.keys[k]) return {ok: true, mix: {id: m.id, moods: m.moods, emin: m.emin, emax: m.emax, styles: m.styles}};
+      }
+      return {ok: true, mix: null};
+    },
     listen: function(res) {
       clients.push(res);
       try { res.write('event: state\ndata: ' + JSON.stringify(info()) + '\n\n'); } catch (e) { /* gone */ }
@@ -122,5 +161,5 @@ function store(file, write, tvApp) {
   };
 }
 
-module.exports = {clean: clean, apply: apply, rendererId: rendererId, renderers: renderers, store: store,
+module.exports = {clean: clean, apply: apply, mixClean: mixClean, trackKey: trackKey, rendererId: rendererId, renderers: renderers, store: store,
   WORLDS: WORLDS, SCENES: SCENES, DEFAULTS: DEFAULTS, RENDERER_TTL_MS: RENDERER_TTL_MS};
