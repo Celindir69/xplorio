@@ -53,7 +53,7 @@
     seed: [0, 0], seedTo: null, startAt: performance.now(), trackAt: 0, ready: false, artKnown: false, infoKnown: false,
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
-    cur: {style: OPT.style === 'auto' ? 'fluid' : OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', recent: [], geoLay: 0, fade: 0, mix: artMixMem(), autoPer: 'album',
+    cur: {style: OPT.style === 'auto' ? 'fluid' : OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', wind: 0, gust: 0, recent: [], geoLay: 0, fade: 0, mix: artMixMem(), autoPer: 'album',
     moodMix: {id: 0, at: 0, n: 0, seed: [0, 0]}, au: copyPal(ART_AURORA[0]), auTo: ART_AURORA[0],
     artOn: false, dark: false,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
@@ -447,10 +447,12 @@
       '}'
     ].join('\n'),
     /* Particles: three layers of light points, each point alone in its cell (cheap: no neighbours to look at), drifting
-       with the flow over a faint nebula. Far layer twinkles with the highs, middle with the mids, near one swells with the bass */
+       with the flow over a faint nebula, up and to the left, turned up and to the right by gusts of wind (uWind, with
+       the mids). Far layer twinkles with the highs, middle with the mids, near one swells with the bass */
     particles: [
+      'uniform float uWind;',
       'vec3 layer(vec2 p,float n,float sp,float rad,vec3 col,float e,float k){',
-      ' vec2 s=p*n+vec2(uT*sp,-uT*sp*.6)+k*7.1;',
+      ' vec2 s=p*n+vec2(uWind*sp,-uT*sp*.6)+k*7.1;',
       ' vec2 i=floor(s),f=fract(s);',
       ' float h=hash(i+k),h2=hash(i+k+3.7);',
       ' vec2 c=.5+.1*vec2(sin(uT*.6*(.5+h)+h*40.),cos(uT*.5*(.5+h2)+h2*40.));',
@@ -878,7 +880,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu', 'uLay', 'uPulse'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu', 'uLay', 'uPulse', 'uWind'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function useProgram(c) {
@@ -1048,6 +1050,7 @@
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
     if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
     if (U.uAu) gl.uniform3fv(U.uAu, [].concat(S.au[0], S.au[1], S.au[2]));
+    if (U.uWind) gl.uniform1f(U.uWind, S.wind);
     if (U.uLay) gl.uniform1f(U.uLay, OPT.layout >= 0 ? OPT.layout : S.geoLay);
     if (U.uPulse) gl.uniform1f(U.uPulse, Math.min(20, (performance.now() - geoBeat.at) / 1000));
     if (U.uHist) {
@@ -1132,6 +1135,12 @@
 
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
     S.t += dt / 1000 * flow;
+    /* Particles: a light wind. Mostly they drift up and to the left; gusts that grow with the mids turn them up and
+       to the right for a while. g follows slowly (about 3 s), so the turn is a soft curve, never a jerk */
+    var gust = (0.5 + 0.5 * Math.sin(S.t * 0.07 + 1.3)) * (0.25 + 0.75 * (live() ? S.a[1] : 0.3));
+    S.gust = artFollow(S.gust, gust, dt, 3000, 3000);
+    S.wind += dt / 1000 * flow * (1 - 1.7 * S.gust);
+    if (S.wind > 10000 || S.wind < -10000) S.wind = 0;
     if (S.t > 10000) S.t -= 10000;
 
     if (!visible() && S.fade < 0.02) {                       /* switched off: one black picture, then rest */
