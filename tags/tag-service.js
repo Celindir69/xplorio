@@ -3594,7 +3594,7 @@ setInterval(function(){                                  /* safety: nobody liste
 /* ---------- Xplorio Art (tags/art.js, web/art.html) ----------
    GET /art -> {ok, state, renderers}; GET /art/events: server-sent events "state" with the same; POST /art {on?, world?,
    scene?, dyn?, mode?, title?}; POST /art/seen {renderer, status, detail} (Xplorio.app's TV window, every few seconds) */
-var artState = require('./art.js').store(path.join(DATA_DIR, 'art.json'), writeAtomic);
+var artState = require('./art.js').store(path.join(DATA_DIR, 'art.json'), writeAtomic, process.platform === 'darwin');   /* TV window: Xplorio.app on the Mac */
 function doArtEvents(req, res) {
   var h = guard.corsHeaders(res.xplorioOrigin);
   h['Content-Type'] = 'text/event-stream'; h['Cache-Control'] = 'no-cache, no-store'; h['X-Accel-Buffering'] = 'no';

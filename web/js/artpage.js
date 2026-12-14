@@ -84,11 +84,19 @@ function artRender() {
   var s = artData.state;
 
   var tv = sysCard(T('art.tv'), 'syWide');
+  if (artData.tv === false) {                              /* Windows, Linux, Volumio: no TV window, a browser at the TV instead */
+    var url = location.protocol + '//' + location.host + '/web/art.html';
+    tv.appendChild(histEl('div', 'syNote', T('art.tvNone')));
+    tv.appendChild(histEl('div', 'syNote', url));
+    if (artMsg) tv.appendChild(histEl('div', 'syNote artWarn', artMsg));
+    grid.appendChild(tv);
+  } else {
   tv.appendChild(artChips([false, true], s.on, function(v){ return T(v ? 'art.on' : 'art.off'); }, function(v){ artSet({on: v}); }));
   var st = artTvStatus(artData), stEl = histEl('div', 'syNote' + (st.warn ? ' artWarn' : ''), st.text);
   tv.appendChild(stEl);
   if (artMsg) tv.appendChild(histEl('div', 'syNote artWarn', artMsg));
   grid.appendChild(tv);
+  }
 
   var wc = sysCard(T('art.world'), 'syWide'), tiles = histEl('div', 'artTiles');
   ART_WORLDS.forEach(function(w){

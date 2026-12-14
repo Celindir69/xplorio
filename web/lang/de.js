@@ -1102,6 +1102,7 @@ langRegister('de', 'Deutsch', {
   'art.offline': 'Der Tag-Dienst ist nicht erreichbar.',
   'art.error': 'Die Einstellung wurde nicht gespeichert.',
   'art.tv': 'Fernseher',
+  'art.tvNone': 'Auf diesem System gibt es kein eigenes Fernsehfenster (das bietet nur das Mac-Programm). Öffne Art im Browser eines Geräts am Fernseher unter dieser Adresse, im Vollbild:',
   'art.on': 'Ein',
   'art.off': 'Aus',
   'art.st.noapp': 'Das Mac-Programm Xplorio meldet sich nicht. Ist es auf dem Mac am Fernseher geöffnet?',

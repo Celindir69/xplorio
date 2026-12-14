@@ -1102,6 +1102,7 @@ langRegister('it', 'Italiano', {
   'art.offline': 'Il servizio tag non è raggiungibile.',
   'art.error': 'L\'impostazione non è stata salvata.',
   'art.tv': 'TV',
+  'art.tvNone': 'Questo sistema non ha una finestra TV propria (la offre solo il programma per Mac). Apri Art nel browser di un dispositivo collegato al televisore a questo indirizzo, a schermo intero:',
   'art.on': 'Acceso',
   'art.off': 'Spento',
   'art.st.noapp': 'Il programma Mac Xplorio non risponde. È aperto sul Mac collegato alla TV?',

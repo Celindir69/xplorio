@@ -73,11 +73,16 @@ function renderers(map, now) {
   });
 }
 
-/* store(file, write): write(file, text) writes atomically. -> {get, set(body) -> {ok, error?}, seen(body), info(), listen(res)} */
-function store(file, write) {
+/* store(file, write, tvApp): write(file, text) writes atomically; tvApp: a TV window can exist here (the Mac program,
+   Xplorio.app; Windows, Linux and the Volumio plugin have none: there a browser at the TV shows web/art.html).
+   info().tv tells the page. store(file, write): -> {get, set(body) -> {ok, error?}, seen(body), info(), listen(res)} */
+function store(file, write, tvApp) {
   var state = clean(null), seenMap = {}, clients = [];
   try { state = clean(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (e) { /* first start: defaults */ }
-  function info() { return {ok: true, state: clean(state), renderers: renderers(seenMap, Date.now())}; }
+  function info() {
+    var r = renderers(seenMap, Date.now());
+    return {ok: true, state: clean(state), renderers: r, tv: !!tvApp || r.length > 0};
+  }
   function push() {
     var line = 'event: state\ndata: ' + JSON.stringify(info()) + '\n\n';
     clients.forEach(function(r){ try { r.write(line); } catch (e) { /* gone, removed on close */ } });

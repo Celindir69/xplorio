@@ -1102,6 +1102,7 @@ langRegister('es', 'Español', {
   'art.offline': 'El servicio de etiquetas no está disponible.',
   'art.error': 'El ajuste no se ha guardado.',
   'art.tv': 'Televisor',
+  'art.tvNone': 'Este sistema no tiene ventana propia para el televisor (solo el programa para Mac la ofrece). Abre Art en el navegador de un dispositivo conectado al televisor en esta dirección, a pantalla completa:',
   'art.on': 'Encendido',
   'art.off': 'Apagado',
   'art.st.noapp': 'El programa de Mac Xplorio no responde. ¿Está abierto en el Mac conectado al televisor?',

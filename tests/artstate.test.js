@@ -51,6 +51,8 @@ t('store: saves, loads again, sends events, rejects bad input', function(){
   stop();
   var again = art.store(file, function(){});
   assert.strictEqual(again.get().world, 'album'); assert.strictEqual(again.get().on, true);
+  assert.strictEqual(again.info().tv, false);                       /* no Mac program, nobody reported: no TV window */
+  assert.strictEqual(art.store(file, function(){}, true).info().tv, true);
 });
 
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

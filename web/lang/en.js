@@ -1104,6 +1104,7 @@ langRegister('en', 'English', {
   'art.offline': 'The tag service cannot be reached.',
   'art.error': 'The setting was not saved.',
   'art.tv': 'TV',
+  'art.tvNone': 'This system has no TV window of its own (only the Mac program offers one). Open Art in the browser of a device at the TV at this address, in full screen:',
   'art.on': 'On',
   'art.off': 'Off',
   'art.st.noapp': 'The Xplorio Mac program does not respond. Is it open on the Mac at the TV?',

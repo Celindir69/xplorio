@@ -1103,6 +1103,7 @@ langRegister('fr', 'Français', {
   'art.offline': 'Le service de tags est injoignable.',
   'art.error': 'Le réglage n\'a pas été enregistré.',
   'art.tv': 'Télévision',
+  'art.tvNone': 'Ce système n\'a pas de fenêtre TV propre (seul le programme Mac en propose une). Ouvrez Art dans le navigateur d\'un appareil relié au téléviseur à cette adresse, en plein écran :',
   'art.on': 'Marche',
   'art.off': 'Arrêt',
   'art.st.noapp': 'Le programme Mac Xplorio ne répond pas. Est-il ouvert sur le Mac relié à la télévision ?',
