@@ -925,8 +925,9 @@
       S.covTo = 1;
     } catch (e) { S.covTo = 0; }
   }
-  canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
+  canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); S.lost = true; });   /* draw nothing until it is back */
   canvas.addEventListener('webglcontextrestored', function(){          /* everything on the graphics card is new: programs, textures */
+    S.lost = false;
     if (initGl()) { W = H = 0; size(); hist.dirty = true; if (S.covImg) coverTexture(S.covImg); }
   });
   if (initGl()) kind = 'webgl';
@@ -946,7 +947,14 @@
     var w = Math.max(160, Math.round(full * adapt)), h = Math.max(90, Math.round(w * ch / cw));
     if (w !== W || h !== H) { W = canvas.width = w; H = canvas.height = h; if (gl) { gl.viewport(0, 0, w, h); if (U.uRes) drawGl(); } }   /* a resized canvas is empty: fill it at once, no black flash */
   }
-  window.addEventListener('resize', function(){ resizedAt = performance.now(); adaptCeil = 1; size(); });   /* turned: measure anew */
+  /* turning the phone: Safari reports many sizes during the animation; a WebGL canvas made anew for each of them can
+     bring the graphics down. So: draw nothing while it turns, take the size once it has been still for 400 ms */
+  var resizeTimer = null;
+  window.addEventListener('resize', function(){
+    resizedAt = performance.now(); adaptCeil = 1; S.turning = true;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){ S.turning = false; size(); }, 400);
+  });
   size();
 
   function drawGl() {
@@ -1046,6 +1054,7 @@
       return;
     }
     S.dark = false;
+    if (S.turning || S.lost) return;
     if (gl) drawGl(); else draw2d();
     win.n++; win.js += performance.now() - t0;
 
