@@ -20,8 +20,8 @@ var MENU_ITEMS = [
    icon: 'M3 13h4l3-8 4 14 3-6h4v2h-2.8L14 22 10 9.4 8.4 15H3z'},
   {id: 'playback', needsTags: !ROTEL_ON, title: T('menu.playback'), sub: T('menu.playbackSub'), open: function(){ openPlayback(); },
    icon: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z'},
-  {id: 'art', needsTags: true, title: T('art.title'), sub: T('menu.artSub'), open: function(){ openArt(); },
-   icon: 'M12 3a9 9 0 0 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z'},
+  {id: 'art', needsTags: true, evenodd: true, title: T('art.title'), sub: T('menu.artSub'), open: function(){ openArt(); },
+   icon: 'M12.5 3C6.7 3 2 6.9 2 11.6c0 3.1 2.3 5.1 4.9 5.1 1.7 0 2.6.8 2.6 2.1 0 1.4 1 2.2 2.6 2.2C17.9 21 22 17 22 11.8 22 6.8 17.8 3 12.5 3zM5.05 10.6a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM8.65 7.1a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM13.45 6.9a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM16.65 10.4a1.55 1.55 0 1 0 3.1 0 1.55 1.55 0 1 0-3.1 0zM13.2 15.4a2 2 0 1 0 4 0 2 2 0 1 0-4 0z'},
   {id: 'macsettings', needsTags: true, mpdOnly: true, title: T('mac.title'), sub: T('mac.menuSub'), open: function(){ openMacSettings(); },
    icon: 'M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.61l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.84a.5.5 0 0 0-.49.42l-.36 2.54a7.3 7.3 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.48a.5.5 0 0 0 .12.61l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.61l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.05.7 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54a7.3 7.3 0 0 0 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.61zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z'},
   {id: 'volumio', volumioOnly: true, title: T('menu.volumio'), sub: T('menu.volumioSub'), open: function(){ openVolumio(); },
@@ -35,11 +35,12 @@ var MENU_ITEMS = [
 ];
 var MENU_CHEVRON = 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z';
 
-function menuSvg(d, cls) {
+function menuSvg(d, cls, evenodd) {
   var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
   svg.setAttribute('viewBox', '0 0 24 24');
   if (cls) svg.setAttribute('class', cls);
   p.setAttribute('d', d);
+  if (evenodd) p.setAttribute('fill-rule', 'evenodd');     /* icons with holes (the palette's paint spots) */
   svg.appendChild(p);
   return svg;
 }
@@ -54,7 +55,7 @@ function menuRender() {
     if (it.volumioOnly && player.kind === 'mpd') return;
     if (it.linuxOnly && !(typeof tagsHealth !== 'undefined' && tagsHealth && tagsHealth.linux)) return;   /* Xplorio4Linux only */
     var row = document.createElement('div'); row.className = 'menuRow';
-    var icon = document.createElement('div'); icon.className = 'menuIcon'; icon.appendChild(menuSvg(it.icon));
+    var icon = document.createElement('div'); icon.className = 'menuIcon'; icon.appendChild(menuSvg(it.icon, '', it.evenodd));
     var text = document.createElement('div'); text.className = 'menuText';
     var ti = document.createElement('div'); ti.className = 'menuTitle'; ti.textContent = it.title;
     var sub = document.createElement('div'); sub.className = 'menuSub'; sub.textContent = it.sub || '';
