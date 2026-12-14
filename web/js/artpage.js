@@ -178,12 +178,14 @@ function artViewOpen() {
   });
   artView.appendChild(fr);
   document.body.appendChild(artView);
+  document.body.classList.add('artViewOn');   /* the page below rests while the picture covers it (memory on phones) */
 }
 function artViewClose() {
   if (!artView) return;
   var fr = artView.querySelector('iframe');
   if (fr) fr.src = 'about:blank';                          /* stops drawing and the spectrum at once */
   artView.parentNode.removeChild(artView);
+  document.body.classList.remove('artViewOn');
   artView = null;
 }
 window.addEventListener('message', function(e){

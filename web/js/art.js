@@ -804,7 +804,7 @@
 
   /* one program per scene (only landscapes have scenes), built when first needed */
   var SCENES = ['plain', 'mountains', 'city'];
-  var gl = null, U = {}, progs = {}, ctx2d = null, kind = '';
+  var gl = null, U = {}, progs = {}, progCur = '', progPrev = '', ctx2d = null, kind = '';
   function build(style, scene) {
     function sh(type, src) {
       var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x);
@@ -822,7 +822,15 @@
   function useProgram(c) {
     if (!gl) return;
     var key = c.style + '|' + (c.style === 'landscape' ? c.scene : '');
-    if (!progs[key]) progs[key] = build(c.style, c.scene);
+    if (key !== progCur) { progPrev = progCur; progCur = key; }
+    if (!progs[key]) {
+      /* keep at most the program shown and the one before: each compiled style costs memory, and on a phone many of
+         them (swiping through all worlds) can make iOS reload the page */
+      Object.keys(progs).forEach(function(k){
+        if (k !== progPrev) { try { gl.deleteProgram(progs[k].pr); } catch (e) { /* gone with the context */ } delete progs[k]; }
+      });
+      progs[key] = build(c.style, c.scene);
+    }
     var g = progs[key];
     gl.useProgram(g.pr); U = g.U;
     gl.enableVertexAttribArray(g.loc); gl.vertexAttribPointer(g.loc, 2, gl.FLOAT, false, 0, 0);
