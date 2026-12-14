@@ -1,5 +1,5 @@
 /* Xplorio Art (web/art.html, page "Art" in the menu): the wished state, kept in art.json, and who shows it.
-   The interface only sets a state ({on, world, scene, dyn, mode, title}); the pictures follow it live over
+   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove}); the pictures follow it live over
    GET /art/events (server-sent events "state"). A screen that draws for the TV (Xplorio.app on the Mac) reports itself
    with POST /art/seen {renderer, status, detail} every few seconds; seen within RENDERER_TTL_MS = connected.
    No commands are carried out: nothing here starts programs or touches files other than art.json.
@@ -10,8 +10,9 @@ var WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album']; 
 var SCENES = ['auto', 'plain', 'mountains', 'city'];
 var DYNS = ['calm', 'balanced', 'intense'];
 var MODES = ['live', 'independent'];
+var LYRMOVES = ['line', 'verse'];                         /* lyrics: every line or every verse at another place */
 var STATUSES = ['running', 'idle', 'nodisplay', 'error'];
-var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true};
+var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line'};
 var RENDERER_TTL_MS = 8000;
 
 /* anything read from the file or sent -> a valid state (unknown keys dropped, wrong values: default) */
@@ -23,20 +24,22 @@ function clean(o) {
     scene: SCENES.indexOf(o.scene) >= 0 ? o.scene : DEFAULTS.scene,
     dyn: DYNS.indexOf(o.dyn) >= 0 ? o.dyn : DEFAULTS.dyn,
     mode: MODES.indexOf(o.mode) >= 0 ? o.mode : DEFAULTS.mode,
-    title: o.title !== false
+    title: o.title !== false,
+    lyrics: o.lyrics === true,
+    lyrMove: LYRMOVES.indexOf(o.lyrMove) >= 0 ? o.lyrMove : DEFAULTS.lyrMove
   };
 }
 
 /* state + changes from a request -> {state, changed, error}. Only known keys, only allowed values; one wrong value
    rejects the whole request (nothing half applied) */
 function apply(state, body) {
-  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title'];
-  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES};
+  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove'];
+  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES, lyrMove: LYRMOVES};
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
     if (!body || body[k] === undefined) continue;
     var v = body[k];
-    if (k === 'on' || k === 'title') { if (typeof v !== 'boolean') return {state: clean(state), changed: false, error: k}; }
+    if (k === 'on' || k === 'title' || k === 'lyrics') { if (typeof v !== 'boolean') return {state: clean(state), changed: false, error: k}; }
     else if (allowed[k].indexOf(v) < 0) return {state: clean(state), changed: false, error: k};
     if (next[k] !== v) { next[k] = v; changed = true; }
   }

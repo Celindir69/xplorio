@@ -121,6 +121,11 @@ function artRender() {
   var ti = sysCard(T('art.titleShow'));
   ti.appendChild(artChips([false, true], s.title, function(v){ return T(v ? 'art.on' : 'art.off'); }, function(v){ artSet({title: v}); }));
   grid.appendChild(ti);
+  var ly = sysCard(T('art.lyrics'));
+  ly.appendChild(artChips([false, true], !!s.lyrics, function(v){ return T(v ? 'art.on' : 'art.off'); }, function(v){ artSet({lyrics: v}); }));
+  if (s.lyrics) ly.appendChild(artChips(['line', 'verse'], s.lyrMove || 'line', function(v){ return T('art.ly.' + v); }, function(v){ artSet({lyrMove: v}); }));
+  ly.appendChild(histEl('div', 'syNote', T('art.lyricsNote')));
+  grid.appendChild(ly);
 
   var here = sysCard(T('art.here'));
   var b = histEl('button', 'mxChip mxSmall', T('art.hereBtn'));

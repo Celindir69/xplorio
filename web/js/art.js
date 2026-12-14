@@ -10,7 +10,7 @@
 
    Address options: style=auto|fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
-   stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
+   lyrics=1|verse (the current line of synchronized lyrics; each line or each verse at another place), stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
    while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
    of the page "Art" in Xplorio live (GET /art/events, tags/art.js); a change of style fades out and in.
    Pure parts in artcore.js. Classic script, ES5. */
@@ -27,6 +27,8 @@
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
     title: param('title') !== '0',
+    lyrics: param('lyrics') === '1' || param('lyrics') === 'verse',
+    lyrMove: param('lyrics') === 'verse' ? 'verse' : 'line',
     stats: param('stats') === '1',
     fps: artClamp(+param('fps') || 30, 10, 60),
     width: artClamp(+param('width') || 960, 320, 3840),
@@ -34,7 +36,7 @@
     target: /^[a-z0-9][a-z0-9-]{0,31}$/.test(param('target')) ? param('target') : ''
   };
   /* what the address sets stays; the rest follows the settings of the page "Art" in Xplorio (GET /art/events) */
-  var FROM_URL = {style: !!param('style'), scene: !!param('scene'), mode: !!param('mode'), dyn: !!param('dyn'), title: !!param('title')};
+  var FROM_URL = {style: !!param('style'), scene: !!param('scene'), mode: !!param('mode'), dyn: !!param('dyn'), title: !!param('title'), lyrics: !!param('lyrics'), lyrMove: !!param('lyrics')};
 
   var canvas = document.getElementById('art'), statsEl = document.getElementById('stats'), titleEl = document.getElementById('title');
   statsEl.style.display = OPT.stats ? '' : 'none';
@@ -69,6 +71,8 @@
     if (!FROM_URL.style) OPT.style = a.world;
     if (!FROM_URL.scene) OPT.scene = a.scene;
     if (!FROM_URL.title) OPT.title = a.title;
+    if (!FROM_URL.lyrMove) OPT.lyrMove = a.lyrMove;
+    if (!FROM_URL.lyrics && a.lyrics !== OPT.lyrics) { OPT.lyrics = a.lyrics; lyrLoad(); }
     if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
     if (!FROM_URL.mode && a.mode !== OPT.mode) { OPT.mode = a.mode; setPalette(); }
     S.artOn = a.on; S.artKnown = true;
@@ -83,8 +87,9 @@
   function onState(st) {
     if (!st) return;
     S.status = st.status || 'stop';
+    S.seekMs = +st.seek || 0; S.seekAt = performance.now();
     var key = [st.artist, st.album, st.title].join('\u0001');
-    if (key !== S.key) newTrack(key, st);
+    if (key !== S.key) { newTrack(key, st); lyrTrack(st); }
     vuWanted();
   }
   function newTrack(key, st) {
@@ -221,6 +226,63 @@
     titleEl.classList.add('on');
     clearTimeout(titleTimer);
     titleTimer = setTimeout(function(){ titleEl.classList.remove('on'); }, 7000);
+  }
+
+  /* ---------- Lyrics (optional, ?lyrics=1 or the switch on the page "Art"): the current synchronized line from
+     LRCLIB, like Xplorio's lyrics, with the same offset per track (GET /lyricsoffset). One line at a time, faded in
+     and out; with each line (or each verse, artcore.js artLrc) it moves to another place, the old line fading meanwhile. Only DOM work when the line changes. ---------- */
+  var lyricEl = document.getElementById('lyric');
+  var L = {track: null, key: '', lines: [], offset: 0, at: -2, spot: -1, el: null, tick: 0};
+  function lyrTrack(st) {
+    L.track = st.service === 'webradio' || !st.artist || !st.title ? null : {artist: st.artist, title: st.title};
+    L.key = ''; L.lines = []; L.offset = 0; lyrShow(-1);
+    lyrLoad();
+  }
+  function lyrLoad() {
+    if (!OPT.lyrics) { lyrShow(-1); return; }
+    var tr = L.track;
+    if (!tr) return;
+    var key = artLyrKey(tr.artist, tr.title);
+    if (key === L.key) return;
+    L.key = key;
+    fetch('https://lrclib.net/api/get?artist_name=' + encodeURIComponent(tr.artist) + '&track_name=' + encodeURIComponent(tr.title))
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ if (L.key === key) L.lines = j && typeof j.syncedLyrics === 'string' ? artLrc(j.syncedLyrics) : []; })
+      .catch(function(){});
+    fetch(TAGS + '/lyricsoffset?key=' + encodeURIComponent(key)).then(function(r){ return r.json(); })
+      .then(function(j){ if (L.key === key && j && j.ok) L.offset = +j.ms || 0; }).catch(function(){});
+  }
+  function lyrPos(now) { return S.seekMs + (S.status === 'play' ? now - S.seekAt : 0) - L.offset; }
+  function lyrShow(i) {
+    if (i === L.at) return;
+    L.at = i;
+    if (L.el) {                                            /* the old line rises a little and fades */
+      var old = L.el; old.classList.remove('in'); old.classList.add('out');
+      setTimeout(function(){ if (old.parentNode) old.parentNode.removeChild(old); }, 1600);
+      L.el = null;
+    }
+    if (i < 0) return;
+    var line = L.lines[i], p = artLyricSpot(OPT.lyrMove === 'verse' ? line.b : i, L.key);   /* every line or every verse elsewhere */
+    var el = document.createElement('div');
+    el.className = 'line ' + p.align; el.textContent = line.text;
+    el.style.left = (p.x * 100) + 'vw'; el.style.top = (p.y * 100) + 'vh';
+    el.style.maxWidth = (Math.min(p.x, 1 - p.x) * 200 - 8) + 'vw';
+    lyricEl.appendChild(el);
+    void el.offsetWidth;                                   /* start the transition from the hidden state */
+    el.classList.add('in');
+    L.el = el;
+  }
+  function lyrStep(now, style) {
+    var on = OPT.lyrics && OPT.mode === 'live' && visible() && S.ready && S.status !== 'stop' && L.lines.length;
+    lyrShow(on ? artLyricAt(L.lines, lyrPos(now)) : -1);
+    if (!L.el || now - L.tick < 250) return;               /* colors and the soft glow: 4 times a second is plenty */
+    L.tick = now;
+    var hl = artRgb2hsl(S.pal[3][0], S.pal[3][1], S.pal[3][2]);
+    var c = artHsl2rgb(hl[0], Math.min(hl[1], 0.45), 0.9), g = S.pal[0];
+    lyricEl.className = 'w-' + style;
+    lyricEl.style.color = 'rgb(' + c.map(function(v){ return Math.round(v * 255); }).join(',') + ')';
+    lyricEl.style.setProperty('--sh', 'rgba(' + [g[0] * 80, g[1] * 80, g[2] * 80].map(Math.round).join(',') + ',.75)');
+    lyricEl.style.setProperty('--glow', (0.25 + 0.35 * Math.min(1, S.a[0])).toFixed(2));
   }
 
   /* ---------- Drawing ---------- */
@@ -594,6 +656,7 @@
     /* start: stay dark until the settings, the track and its analysis are known (at most 2.5 s), so the picture does not
        first show defaults and then switch style, scene and colors one after the other */
     if (!S.ready && ((S.artKnown && S.infoKnown) || now - S.startAt > 2500)) S.ready = true;
+    lyrStep(now, S.cur.style);
     var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
     var other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
     if (other || seedNew || !visible() || !S.ready) {        /* other style, scene or album place, off, or not ready: fade out */

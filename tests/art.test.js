@@ -150,4 +150,23 @@ t('mix: album playback changes per album, a mix holds the choice', function(){
   artMixTrack(m, 'E', 0); r = artMixTrack(m, 'E', 0); assert.ok(!r.mix);   /* 3 tracks of one album: album playback again */
   assert.ok(artMixTrack(m, 'F', 0).due);
 });
+t('lyrics: lines, verses, the line to show', function(){
+  var L = artLrc('[ti:x]\n[00:01.00]One\n[00:03.5]Two\n[00:05.20]Three\n[00:07.00]Four\n[00:09.00]Five\n[00:11.00]\n[00:30.00]Six\n[00:32.00][01:00.00]Again');
+  assert.deepStrictEqual(L.map(function(l){ return l.t; }), [1000, 3500, 5200, 7000, 9000, 11000, 30000, 32000, 60000]);
+  assert.deepStrictEqual(L.map(function(l){ return l.b; }), [0, 0, 0, 0, 1, 1, 2, 2, 3]);   /* 4 lines, empty line, gap */
+  assert.strictEqual(artLyricAt(L, 500), -1);
+  assert.strictEqual(L[artLyricAt(L, 3600)].text, 'Two');
+  assert.strictEqual(artLyricAt(L, 12000), -1);                       /* empty line: nothing */
+  assert.strictEqual(artLyricAt(L, 32000 + ART_LYR_HOLD + 1), -1);   /* held too long */
+});
+t('lyrics: the place changes with every verse, never twice in a row', function(){
+  for (var s = 0; s < 30; s++) {
+    var prev = -1;
+    for (var b = 0; b < 12; b++) {
+      var p = artLyricSpot(b, 'track' + s);
+      assert.ok(p.k !== prev && p.x > 0 && p.y > 0); prev = p.k;
+      assert.deepStrictEqual(p, artLyricSpot(b, 'track' + s));
+    }
+  }
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

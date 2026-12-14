@@ -1270,6 +1270,12 @@ gemischte Warteschlange). Dann bleiben Ort, Kunstwelt und Landschaft stehen, sta
 gewählt wird erst nach 20 Minuten oder wenn sich die Energy um 2 oder mehr ändert. Farben, Tempo und Formen folgen
 weiter jedem Titel, aber fließend. Drei Titel in Folge aus einem Album beenden den Mix.
 
+**Lyrics (optional):** Auf der Art-Seite unter „Lyrics einblenden“. Gezeigt wird nur die aktuelle Zeile der synchronen
+Lyrics von LRCLIB, weich eingeblendet, in Schrift und Farbe passend zur Kunstwelt. Jede neue Zeile erscheint an einer
+anderen Stelle, während die alte ausblendet; „Pro Strophe“ ist ruhiger. Unten links bleibt frei für den Titel. Die
+Verschiebung, die du in Xplorio bei den Lyrics pro Titel einstellst, gilt auch hier. Ohne synchrone Lyrics, bei
+Webradio und in instrumentalen Teilen bleibt das Bild frei.
+
 Die Farben kommen aus dem Cover, das Tempo und die
 Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters. Bei
 „Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
@@ -1296,6 +1302,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 | Option | Bedeutung |
 |---|---|
 | `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=auto` | anderer Stil (Standard `fluid`) |
+| `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |

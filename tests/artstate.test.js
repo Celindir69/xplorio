@@ -8,12 +8,14 @@ function t(name, fn) { try { fn(); console.log('ok   ' + name); } catch (e) { fa
 t('clean: defaults, wrong values replaced, unknown keys dropped', function(){
   assert.deepStrictEqual(art.clean(null), art.DEFAULTS);
   var c = art.clean({on: 'yes', world: 'video', scene: 'city', dyn: 'x', mode: 'independent', title: false, cmd: 'rm -rf'});
-  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false});
+  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false, lyrics: false, lyrMove: 'line'});
 });
 t('apply: changes known keys, reports a change', function(){
   var r = art.apply(art.DEFAULTS, {on: true, world: 'landscape'});
   assert.strictEqual(r.changed, true); assert.strictEqual(r.state.on, true); assert.strictEqual(r.state.world, 'landscape');
   assert.strictEqual(art.apply(r.state, {world: 'landscape'}).changed, false);
+  assert.strictEqual(art.apply(r.state, {lyrics: true}).state.lyrics, true);
+  assert.ok(art.apply(r.state, {lyrics: 'ja'}).error);
 });
 t('apply: one wrong value rejects all', function(){
   var r = art.apply(art.DEFAULTS, {on: true, world: 'nope'});

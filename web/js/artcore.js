@@ -257,3 +257,57 @@ function artMixJump(mem, info) {
 function artMixChosen(mem, album, info, now) {
   mem.chosen = album; mem.at = now; mem.energy = info && info.energy != null ? info.energy : null;
 }
+
+/* Lyrics (optional): synchronized lines from LRCLIB, one line at a time. artLrc(text) -> [{t: ms, text, b: block}].
+   A block is a verse: it starts after an empty line, a gap of ART_LYR_GAP or 4 lines; with each block the line moves
+   to another place on the screen (artLyricSpot). */
+var ART_LYR_GAP = 7000, ART_LYR_HOLD = 9000;
+var ART_LYR_SPOTS = [                                     /* x, y (centre of the line, 0..1), alignment; bottom left stays */
+  [0.5, 0.76, 'center'], [0.32, 0.28, 'left'], [0.68, 0.64, 'right'], [0.5, 0.2, 'center'],   /* free for the title */
+  [0.66, 0.36, 'right'], [0.36, 0.5, 'left'], [0.5, 0.48, 'center'], [0.7, 0.8, 'right']
+];
+function artLrc(text) {
+  var out = [], re = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+  String(text || '').split(/\r?\n/).forEach(function(raw){
+    var m, times = [];
+    re.lastIndex = 0;
+    while ((m = re.exec(raw)) !== null) {
+      var f = m[3] || '0', ms = f.length === 1 ? +f * 100 : f.length === 2 ? +f * 10 : +f.slice(0, 3);
+      times.push(+m[1] * 60000 + +m[2] * 1000 + ms);
+    }
+    var txt = raw.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+    times.forEach(function(t){ out.push({t: t, text: txt}); });
+  });
+  out.sort(function(a, b){ return a.t - b.t; });
+  var b = 0, n = 0;
+  for (var i = 0; i < out.length; i++) {
+    var prev = out[i - 1];
+    if (prev && (!prev.text || out[i].t - prev.t > ART_LYR_GAP || n >= 4)) { b++; n = 0; }
+    if (out[i].text) n++;
+    out[i].b = b;
+  }
+  return out;
+}
+/* key of a track for the lyrics offset, the same as Xplorio's (web/js/lyrics.js lyrKeyOf) */
+function artLyrKey(artist, title) {
+  function k(s) { s = String(s || ''); if (s.normalize) s = s.normalize('NFKD'); return s.replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  return k(artist) + '|' + k(title);
+}
+/* index of the line to show at pos (ms) or -1: none yet, an empty line, or held too long (instrumental part) */
+function artLyricAt(lines, pos) {
+  var i = -1;
+  for (var k = 0; k < lines.length && lines[k].t <= pos; k++) i = k;
+  if (i < 0 || !lines[i].text || pos - lines[i].t > ART_LYR_HOLD) return -1;
+  return i;
+}
+/* place of a block: from the seed of the track, never the same place twice in a row -> {x, y, align} */
+function artLyricSpot(block, seed) {
+  var n = ART_LYR_SPOTS.length, k = -1;
+  for (var b = 0; b <= block; b++) {                       /* each block from the one before: never twice in a row */
+    var j = artHash(seed + ':' + b) % n;
+    if (j === k) j = (j + 1 + artHash(seed + '+' + b) % (n - 1)) % n;
+    k = j;
+  }
+  var s = ART_LYR_SPOTS[k];
+  return {x: s[0], y: s[1], align: s[2], k: k};
+}
