@@ -1875,7 +1875,7 @@ html.vinylNow.vinylScrob #vnScrobble { display:inline-flex; }
 
 /* page "Art" (web/js/artpage.js): the five art worlds as tiles with a still picture */
 .artTiles { display:grid; grid-template-columns:repeat(2, 1fr); gap:calc(2.5 * var(--vw)); margin-top:calc(1.5 * var(--vw)); }
-@media (min-width:700px) { .artTiles { grid-template-columns:repeat(5, 1fr); gap:10px; } }
+@media (min-width:700px) { .artTiles { grid-template-columns:repeat(6, 1fr); gap:10px; } }
 .artTile { cursor:pointer; border-radius:12px; padding:6px; border:2px solid transparent; background:rgba(var(--fg-rgb),.04); }
 .artTile.on { border-color:var(--accent); background:rgba(var(--fg-rgb),.08); }
 .artTile img { display:block; width:100%; aspect-ratio:16 / 9; object-fit:cover; border-radius:8px; background:#000; }

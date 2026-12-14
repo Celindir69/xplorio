@@ -1260,6 +1260,16 @@ rund, streng wiederholt oder frei, filigrane Linien, transparente Flächen. Der 
 eher weich), Energy, Stimmung, Tanzbarkeit und ein instrumentaler Klang verschieben sie weiter. Ein langsames,
 melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energiegeladener Fusion.
 
+**Auto:** Xplorio wählt die Kunstwelt selbst, einmal pro Album, aus der Analyse: ruhig und weich ergibt eher „Fluid“,
+regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
+melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover). Dieselbe
+Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Album gestreut.
+
+**Mixe:** Wechselt das Album bei zwei Titeln hintereinander, gilt das als Mix (Mood Mix, AutoDJ, Smart Playlists,
+gemischte Warteschlange). Dann bleiben Ort, Kunstwelt und Landschaft stehen, statt mit jedem Titel zu wechseln. Neu
+gewählt wird erst nach 20 Minuten oder wenn sich die Energy um 2 oder mehr ändert. Farben, Tempo und Formen folgen
+weiter jedem Titel, aber fließend. Drei Titel in Folge aus einem Album beenden den Mix.
+
 Die Farben kommen aus dem Cover, das Tempo und die
 Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters. Bei
 „Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
@@ -1285,7 +1295,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 
 | Option | Bedeutung |
 |---|---|
-| `style=geometric`, `style=particles`, `style=landscape`, `style=album` | anderer Stil (Standard `fluid`) |
+| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=auto` | anderer Stil (Standard `fluid`) |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |

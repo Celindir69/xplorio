@@ -80,6 +80,21 @@ t('form: slow melancholic jazz differs clearly from energetic fusion', function(
   var dist = Math.abs(a.edge - b.edge) + Math.abs(a.soft - b.soft) + Math.abs(a.regular - b.regular);
   assert(dist > 0.8, dist);
 });
+t('world auto: calm ambient -> abstract, danceable energy -> particles', function(){
+  assert.strictEqual(artWorld({style: ['ambient'], energy: 1, mood: ['calm'], voice: 0.6}, true, '', 1), 'fluid');
+  assert.strictEqual(artWorld({style: ['house'], energy: 5, mood: ['happy'], dance: 0.95, voice: 0.6}, false, '', 1), 'particles');
+});
+t('world auto: instrumental melancholic -> landscape, songs with a cover -> album art', function(){
+  assert.strictEqual(artWorld({style: ['post-rock'], energy: 2, mood: ['melancholic'], voice: 0.05}, true, '', 1), 'landscape');
+  assert.strictEqual(artWorld({style: ['singer-songwriter'], energy: 3, mood: [], voice: 0.95, dance: 0.4}, true, '', 1), 'album');
+});
+t('world auto: no album art without a readable cover, not twice in a row without analysis, same album same world', function(){
+  for (var i = 0; i < 40; i++) {
+    assert.notStrictEqual(artWorld({style: ['singer-songwriter'], energy: 3, voice: 0.95}, false, '', i), 'album');
+    assert.notStrictEqual(artWorld(null, true, 'fluid', i), 'fluid');
+  }
+  assert.strictEqual(artWorld(null, true, '', 77), artWorld(null, true, '', 77));
+});
 t('groups: 32 bands, bass up to about 180 Hz, highs from about 2 kHz', function(){
   var g = artGroups();
   assert.strictEqual(g.length, 32);
@@ -122,4 +137,17 @@ t('hash: same text same seed', function(){
   assert.notStrictEqual(artHash('a|b'), artHash('a|c'));
 });
 
+t('mix: album playback changes per album, a mix holds the choice', function(){
+  var m = artMixMem(), t0 = 0, r;
+  r = artMixTrack(m, 'A', t0); assert.ok(r.due && !r.mix); artMixChosen(m, 'A', {energy: 2}, t0);
+  assert.ok(!artMixTrack(m, 'A', 1).due);
+  r = artMixTrack(m, 'B', 2); assert.ok(r.due && !r.mix); artMixChosen(m, 'B', {energy: 2}, 2);
+  r = artMixTrack(m, 'C', 3); assert.ok(r.mix && !r.due);             /* second change in a row: mix */
+  r = artMixTrack(m, 'D', 4); assert.ok(r.mix && !r.due);
+  assert.ok(artMixJump(m, {energy: 4}) && !artMixJump(m, {energy: 3}) && !artMixJump(m, null));
+  r = artMixTrack(m, 'E', 2 + ART_MIX_HOLD); assert.ok(r.mix && r.due);
+  artMixChosen(m, 'E', {energy: 3}, 2 + ART_MIX_HOLD);
+  artMixTrack(m, 'E', 0); r = artMixTrack(m, 'E', 0); assert.ok(!r.mix);   /* 3 tracks of one album: album playback again */
+  assert.ok(artMixTrack(m, 'F', 0).due);
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

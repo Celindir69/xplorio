@@ -155,6 +155,41 @@ function artForm(info) {
   return f;
 }
 
+/* art world for "auto", chosen once per album from several properties (never one world per genre):
+   info = /moodtags result (may be null), hasCover = a cover from the own library (readable), prev = the world of the
+   album before (not twice in a row if another fits nearly as well), seed = artHash of the album (small tie-break, so the
+   choice stays the same for the same album). Without any analysis: by the seed, so albums still vary.
+   Leanings: soft and calm -> abstract (fluid); strict rhythm or hard edges -> geometric; much energy and danceable ->
+   particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art */
+var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album'];
+function artWorld(info, hasCover, prev, seed) {
+  seed = seed >>> 0;
+  var known = info && (info.energy != null || (info.mood || []).length || (info.style || []).length);
+  if (!known) {
+    var pool = ART_WORLDS_AUTO.filter(function(w){ return (hasCover || w !== 'album') && w !== prev; });
+    return pool[seed % pool.length];
+  }
+  var f = artForm(info), mood = info.mood || [];
+  var e = typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
+  var dance = typeof info.dance === 'number' ? info.dance : 0.5, voice = typeof info.voice === 'number' ? info.voice : 0.5;
+  function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
+  var styles = (info.style || []).join(' ').toLowerCase();
+  var sc = {
+    fluid: 0.6 * f.soft + 0.3 * (1 - e) + (has(['calm', 'relaxed']) ? 0.2 : 0),
+    geometric: 0.5 * Math.max(f.regular, f.edge) + 0.2 * e + (/electronic|techno|house|minimal|rock|metal|industrial/.test(styles) ? 0.15 : 0),
+    particles: 0.45 * e + 0.35 * dance + (has(['happy', 'uplifting', 'party']) ? 0.15 : 0),
+    landscape: 0.45 * (1 - voice) + 0.25 * f.fine + (has(['melancholic', 'sad', 'dark']) ? 0.2 : 0) +
+               (/cinematic|post-rock|soundtrack|ambient|classical|orchestral/.test(styles) ? 0.15 : 0),
+    album: hasCover ? 0.3 + 0.35 * voice + (/singer-songwriter|soul|r&b|pop|folk|indie/.test(styles) ? 0.1 : 0) : -1
+  };
+  var best = null, bestV = -9;
+  ART_WORLDS_AUTO.forEach(function(w, i){
+    var v = sc[w] + ((seed >>> (i * 3)) & 7) / 7 * 0.08 - (w === prev ? 0.12 : 0);
+    if (v > bestV) { bestV = v; best = w; }
+  });
+  return best;
+}
+
 /* band index -> 0 bass, 1 mids, 2 highs (by the band's middle frequency) */
 function artGroups(spec) {
   spec = spec || ART_SPEC;
@@ -202,3 +237,23 @@ function artParseVu(line) {
   return {rms: [v[0], v[2]], bands: v.slice(4)};
 }
 
+
+/* Mixes: tracks from changing albums. Per album the picture would change with every track, so in a mix the place,
+   the art world and the landscape stay and change only after ART_MIX_HOLD, or when the energy jumps by 2 or more.
+   A mix starts when the album changes on two tracks in a row and ends after 3 tracks in a row from one album.
+   mem = {last: album of the last track, changed, mix, run, chosen: album of the last choice, at: ms, energy}. */
+var ART_MIX_HOLD = 20 * 60 * 1000;
+function artMixMem() { return {last: null, changed: false, mix: false, run: 0, chosen: null, at: 0, energy: null}; }
+function artMixTrack(mem, album, now) {
+  var change = mem.last !== null && album !== mem.last;
+  if (change) { if (mem.changed) mem.mix = true; mem.run = 1; }
+  else if (++mem.run >= 3) mem.mix = false;
+  mem.changed = change; mem.last = album;
+  return {mix: mem.mix, due: mem.chosen === null || (mem.mix ? now - mem.at >= ART_MIX_HOLD : album !== mem.chosen)};
+}
+function artMixJump(mem, info) {
+  return !!(info && info.energy != null && mem.energy != null && Math.abs(info.energy - mem.energy) >= 2);
+}
+function artMixChosen(mem, album, info, now) {
+  mem.chosen = album; mem.at = now; mem.energy = info && info.energy != null ? info.energy : null;
+}

@@ -7,7 +7,7 @@ var overlayArt = document.getElementById('overlayArt');
 var artBody = document.getElementById('artBody');
 var btnArt = document.getElementById('btnArt');
 var artData = null, artSeq = 0, artMsg = '', artEs = null;
-var ART_WORLDS = ['fluid', 'geometric', 'particles', 'landscape', 'album'];
+var ART_WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album'];
 var ART_SCENES = ['auto', 'plain', 'mountains', 'city'];
 
 function openArt() {
@@ -104,7 +104,8 @@ function artRender() {
   wc.appendChild(tiles);
   grid.appendChild(wc);
 
-  if (s.world === 'landscape') {
+  if (s.world === 'auto') wc.appendChild(histEl('div', 'syNote', T('art.w.autoNote')));
+  if (s.world === 'landscape' || s.world === 'auto') {
     var sc = sysCard(T('art.scene'), 'syWide');
     sc.appendChild(artChips(ART_SCENES, s.scene, function(v){ return T('art.sc.' + v); }, function(v){ artSet({scene: v}); }));
     if (s.scene === 'auto') sc.appendChild(histEl('div', 'syNote', T('art.sc.autoNote')));

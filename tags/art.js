@@ -6,7 +6,7 @@
    Pure parts (clean, apply, renderers) tested in tests/artstate.test.js. Node 8, ES5 only. */
 var fs = require('fs');
 
-var WORLDS = ['fluid', 'geometric', 'particles', 'landscape', 'album'];
+var WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album'];   /* auto: chosen per album (web/js/artcore.js artWorld) */
 var SCENES = ['auto', 'plain', 'mountains', 'city'];
 var DYNS = ['calm', 'balanced', 'intense'];
 var MODES = ['live', 'independent'];

@@ -8,7 +8,7 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: style=fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
+   Address options: style=auto|fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
    while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
@@ -22,7 +22,7 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(fluid|geometric|particles|landscape|album)$/.test(param('style')) ? param('style') : 'fluid',
+    style: /^(auto|fluid|geometric|particles|landscape|album)$/.test(param('style')) ? param('style') : 'fluid',
     scene: /^(plain|mountains|city|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
@@ -49,7 +49,7 @@
     seed: [0, 0], seedTo: null, startAt: performance.now(), ready: false, artKnown: false, infoKnown: false,
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
-    cur: {style: OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', fade: 0, album: null,
+    cur: {style: OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', fade: 0, mix: artMixMem(),
     artOn: false, dark: false,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
   };
@@ -57,7 +57,10 @@
   function copyPal(p) { return p.map(function(c){ return c.slice(); }); }
   function live() { return OPT.mode === 'live' && S.status === 'play' && visible(); }
   function visible() { return !OPT.target || S.artOn; }
-  function wanted() { return {style: OPT.style, scene: OPT.style !== 'landscape' ? '' : OPT.scene === 'auto' ? S.autoScene : OPT.scene}; }
+  function wanted() {
+    var st = OPT.style === 'auto' ? S.autoWorld : OPT.style;
+    return {style: st, scene: st !== 'landscape' ? '' : OPT.scene === 'auto' ? S.autoScene : OPT.scene};
+  }
 
   /* ---------- Settings from Xplorio (page "Art") ---------- */
   function onArt(j) {
@@ -87,9 +90,13 @@
   function newTrack(key, st) {
     S.key = key;
     var album = (st.artist || '') + '|' + (st.album || ''), h = artHash(album);
-    var sd = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
-    if (!S.seedTo) S.seed = sd.slice();                    /* first track: in place at once, no flight across the picture */
-    S.seedTo = sd;
+    var readable = /^\/mpd\//.test(st.albumart || '') || /^\/(albumart|music-library)/.test(st.albumart || '');   /* own cover, Album Art can read it */
+    var sd = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64], now = Date.now();
+    var mt = artMixTrack(S.mix, album, now);                /* album: new place per album; mix: held (artcore) */
+    if (mt.due) {
+      if (!S.seedTo) S.seed = sd.slice();                  /* first track: in place at once, no flight across the picture */
+      S.seedTo = sd; artMixChosen(S.mix, album, null, now);
+    }
     S.info = null; S.coverPal = null;
     S.chrTo = artCharacter(null, OPT.dyn); S.formTo = artForm(null);
     setPalette();
@@ -113,7 +120,13 @@
           S.infoKnown = true;
           var res = j && j.result || null;
           if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); S.formTo = artForm(res); }
-          if (album !== S.album) { S.album = album; S.autoScene = artScene(res); }     /* the landscape changes per album only */
+          var jump = !mt.due && mt.mix && artMixJump(S.mix, res);   /* mix: a clear change of energy */
+          if (jump) { S.seedTo = sd; artMixChosen(S.mix, album, res, Date.now()); }
+          else if (mt.due && res) S.mix.energy = res.energy != null ? res.energy : null;
+          if (mt.due || jump) {                            /* world and landscape: per album, in a mix held */
+            S.autoScene = artScene(res);
+            S.autoWorld = artWorld(res, readable, S.autoWorld, artHash(album));
+          }
         })
         .catch(function(){ S.infoKnown = true; });
     } else S.infoKnown = true;
@@ -502,7 +515,10 @@
   canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
   canvas.addEventListener('webglcontextrestored', function(){ initGl(); });
   if (initGl()) kind = 'webgl';
-  else { kind = 'canvas'; ctx2d = canvas.getContext('2d'); }
+  else {                                                   /* WebGL broke after the context was made: a fresh canvas for 2D */
+    kind = 'canvas'; ctx2d = canvas.getContext('2d');
+    if (!ctx2d) { var c2 = canvas.cloneNode(false); canvas.parentNode.replaceChild(c2, canvas); canvas = c2; ctx2d = canvas.getContext('2d'); }
+  }
 
   /* resolution: at most OPT.width pixels wide, times the scale the frame rate allows (adapt) */
   var adapt = 1, adaptCeil = 1, W = 0, H = 0;
