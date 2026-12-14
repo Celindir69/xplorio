@@ -1254,6 +1254,14 @@ Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid�
 Ebene am Wasser, Gebirge oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend, langsam
 wandernd und wie Flüssigkeit verformt; ein neues Cover blendet über das alte).
 
+Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
+neuen Tropfen), „Nordlicht“ (Lichtvorhänge über einem Horizont mit Sternen, die Höhen lassen sie funkeln),
+„Klangtopografie“ (das Spektrum der letzten Sekunden als Reihen von Linien, Bass in der Mitte, Höhen außen: die Musik
+zieht als Gebirge vorbei), „Licht durch Glas“ (farbige Scheiben, mit lesbarem Cover aus dem Cover, und wanderndes
+Licht wie auf dem Grund eines Pools) und „Pinselstriche“ (das Bild malt sich Strich für Strich; bei ruhiger, weicher
+Musik als Tuschmalerei auf hellem Grund). „Pinselstriche“ und „Klangtopografie“ rechnen am meisten; auf dem Mac mini
+macht die automatische Auflösung das Bild dann etwas kleiner.
+
 Bei „Geometric“ entsteht die Formensprache aus mehreren Eigenschaften zusammen, nicht aus dem Genre allein: kantig oder
 rund, streng wiederholt oder frei, filigrane Linien, transparente Flächen. Der Stil der Analyse gibt eine Richtung
 (Rock eher kantig, elektronische Musik eher regelmäßig, Jazz eher frei und organisch, Klassik eher filigran, Ambient
@@ -1262,7 +1270,9 @@ melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energieg
 
 **Auto:** Xplorio wählt die Kunstwelt selbst, einmal pro Album, aus der Analyse: ruhig und weich ergibt eher „Fluid“,
 regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
-melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover). Dieselbe
+melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
+Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
+Neoklassik „Tinte im Wasser“. Dieselbe
 Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Album gestreut.
 
 **Mixe:** Wechselt das Album bei zwei Titeln hintereinander, gilt das als Mix (Mood Mix, AutoDJ, Smart Playlists,
@@ -1301,7 +1311,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 
 | Option | Bedeutung |
 |---|---|
-| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=auto` | anderer Stil (Standard `fluid`) |
+| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=auto` | anderer Stil (Standard `fluid`) |
 | `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |

@@ -1,4 +1,5 @@
-/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles", "landscape", "album".
+/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles", "landscape", "album",
+   "ink" (ink in water), "aurora", "topo" (sound relief), "glass" (light through glass), "brush" (brushwork).
    Live: colors from the cover, character from Essentia (energy, BPM, mood), the moment from the spectrum of the
    VU meter (GET /vu?spec=1 of the tag service, the same reader the meters use, so no second fifo reader).
    Without music (paused, stopped, or ?mode=independent): the same picture slowly on its own, with calm palettes,
@@ -8,7 +9,7 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: style=auto|fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
+   Address options: style=auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush, scene=plain|mountains|city|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    lyrics=1|verse (the current line of synchronized lyrics; each line or each verse at another place), stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
    while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
@@ -22,7 +23,7 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(auto|fluid|geometric|particles|landscape|album)$/.test(param('style')) ? param('style') : 'fluid',
+    style: /^(auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush)$/.test(param('style')) ? param('style') : 'fluid',
     scene: /^(plain|mountains|city|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
@@ -213,6 +214,13 @@
     if (!last) return;
     var lv = artLevels(last.bands, groups), rms = 10 * Math.log(Math.max(1e-10, (Math.pow(10, last.rms[0] / 10) + Math.pow(10, last.rms[1] / 10)) / 2)) / Math.LN10;
     S.aTo = [gains[0].feed(lv[0], dt), gains[1].feed(lv[1], dt), gains[2].feed(lv[2], dt), gains[3].feed(rms, dt)];
+    if (S.cur.style === 'topo') {                          /* per band against its group's level, with a short hold */
+      if (!S.bands) S.bands = [];
+      for (var b = 0; b < last.bands.length && b < 32; b++) {
+        var v = artClamp((last.bands[b] - gains[groups[b]].ref() + 34) / 34, 0, 1);
+        S.bands[b] = Math.max(v, (S.bands[b] || 0) * 0.88);
+      }
+    }
   }
 
   /* ---------- Title on a track change ---------- */
@@ -422,6 +430,167 @@
       ' gl_FragColor=vec4(finish(col,uv),1.);',
       '}'
     ].join('\n'),
+    /* Ink in water: clouds of color sinking slowly through dark water. Drops (uDrop: x, y, age in s, color mix;
+       age < 0 = empty) come with bass beats (art.js inkStep), the plume grows, trails a stem and dissolves after
+       half a minute. Bass stirs the tendrils, level lights the densest parts */
+    ink: [
+      'uniform vec4 uDrop[6];',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT;',
+      ' vec3 c=mix(uC0*.5+.03,mix(uC0,uC3,.25)*.9+.1,smoothstep(-.7,.6,p.y))+.05*(fbm3(p*2.5+vec2(0.,t*.04))-.5);',
+      ' for(int i=0;i<6;i++){',
+      '  vec4 d=uDrop[i];',
+      '  if(d.z<0.)continue;',
+      '  float a=d.z,r=.06+.028*a;',
+      '  vec2 q=p-vec2(d.x,d.y-.03*a);',
+      '  if(length(q*vec2(1.,.55))>r*2.4+.08)continue;',
+      '  q/=r;',
+      '  vec2 w=vec2(fbm3(q*1.3+vec2(d.x*9.,t*.12)),fbm3(q*1.3+vec2(4.,d.x*7.-t*.1)))-.5;',
+      '  vec2 k=q+w*(1.3+.8*uK.x)*(1.+.6*uA.x);',
+      '  float head=exp(-dot(k*vec2(1.,1.35),k*vec2(1.,1.35)));',
+      '  float stem=exp(-k.x*k.x*5.)*smoothstep(-.2,1.6,k.y)*smoothstep(3.2,1.,k.y)*.55;',
+      '  float f=fbm4(k*2.1+vec2(d.x*13.,a*.07));',
+      '  float dn=(head+stem)*smoothstep(.2,.62,f)*1.9*smoothstep(0.,.9,a)*smoothstep(34.,14.,a);',
+      '  vec3 ink=mix(uC1,uC2,d.w)*(.55+.45*smoothstep(.3,.9,f));ink=mix(ink,uC3,smoothstep(.68,1.,f)*.55*(.4+.6*uA.w));',
+      '  c=mix(c,ink,clamp(dn,0.,.92));',
+      ' }',
+      ' c+=(noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*6.,-t*4.))-.5)*.05*uA.z;',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Aurora: three curtains of light over a dark horizon under stars. Mids drive the flow (uT), energy makes the
+       rays flicker, bass a short flare, highs let the stars twinkle. Colors: the palette, a quarter towards the
+       natural green and violet */
+    aurora: [
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT;',
+      ' vec3 c=mix(uC0*.22+vec3(.01,.015,.035),uC0*.06,smoothstep(-.3,.5,p.y));',
+      ' vec2 sg=gl_FragCoord.xy*(540./uRes.y)*.28;vec2 si=floor(sg);float h=hash(si+floor(uSeed*7.));',
+      ' float tw=.55+.45*sin(t*(2.+3.*uA.z)+h*90.);',
+      ' c+=step(.982,h)*smoothstep(.45,0.,length(fract(sg)-.5))*tw*vec3(.85,.9,1.)*smoothstep(-.25,.1,p.y);',
+      ' for(int k=0;k<3;k++){',
+      '  float fk=float(k);',
+      '  float x=p.x*(.85+.25*fk)+uSeed.x+fk*3.1;',
+      '  float y0=-.06+.09*fk+.2*(fbm3(vec2(x*.7+t*.035,fk*5.+uSeed.y))-.5)+.04*sin(x*1.6+t*.13+fk);',
+      '  float dy=p.y-y0;',
+      '  float hg=.2+.12*fbm3(vec2(x*1.4-t*.05,fk+9.))+.08*uA.w;',
+      '  float body=smoothstep(-.014,.004,dy)*exp(-max(dy,0.)/hg);',
+      '  float rays=.3+.7*smoothstep(.3,.8,fbm3(vec2(x*13.+2.5*sin(t*.2+fk),t*(.2+.5*uK.w))));',
+      '  float fl=1.+uK.w*uA.x*(noise(vec2(x*6.,t*3.))-.3);',
+      '  float I=body*rays*fl*(.55+.45*uA.y)*(.75-.17*fk);',
+      '  vec3 lo=mix(uC2,vec3(.25,1.,.55),.25),hi=mix(uC1,vec3(.65,.3,1.),.25);',
+      '  c+=(mix(lo,hi,smoothstep(0.,hg*1.5,dy))+uC3*.25*smoothstep(.03,0.,abs(dy)))*I*1.15;',
+      ' }',
+      ' float g=-.36+.05*fbm3(vec2(p.x*2.2+uSeed.x,1.7));',
+      ' c=mix(c,uC0*.05,smoothstep(g+.004,g-.004,p.y));',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Sound relief: the spectrum of the last seconds as rows of lines, the newest in front (uHist: 32 bands x 48 rows,
+       row 0 newest, art.js histStep). Bass in the middle, highs to the sides; each row hides the ones behind it, so
+       the music passes by as a range of mountains. Energy: higher peaks */
+    topo: [
+      'uniform sampler2D uHist;',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' vec3 gr=uC0*.3;',
+      ' vec3 c=mix(gr,uC0*.12,smoothstep(-.5,.5,p.y));',
+      ' float lw=1.7/uRes.y;',
+      ' for(int j=0;j<36;j++){',
+      '  float i=float(35-j),z=i/36.;',
+      '  float ps=1.-.55*z;',
+      '  float base=-.42+.95*z*(1.-.3*z);',
+      '  if(p.y>base+.32*ps+lw*2.)continue;',
+      '  if(p.y<base-lw*2.){c=gr*(.75+.25*z);continue;}',
+      '  float ax=abs(p.x/ps);',
+      '  float v=texture2D(uHist,vec2((clamp(ax/.62,0.,1.)*31.+.5)/32.,(i*1.3+.5)/48.)).r;',
+      '  float env=smoothstep(.66,.18,ax);',
+      '  float hh=(v*v*.26*(.55+.8*uK.w)+.008*sin(p.x*40./ps+i*1.7+uT*.3))*env*ps;',
+      '  float d=p.y-(base+hh);',
+      '  if(d<0.)c=gr*(.75+.25*z);',
+      '  vec3 lc=mix(mix(uC1,uC2,z),uC3,smoothstep(.55,.95,v*env))*(1.15-.6*z);',
+      '  c=mix(c,lc,smoothstep(lw*1.6,0.,abs(d))*(.65+.35*env));',
+      ' }',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Light through glass: panes of colored glass (cells, the cover or the palette as glass) with lead between them,
+       and caustics moving over them like sunlight on the floor of a pool: ridges of warped noise. Bass makes the light
+       waver, mids move it, level brightens it */
+    glass: [
+      'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;',
+      'vec3 cov(vec2 st){st=1.-abs(1.-mod(st,2.));return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT,sc=3.2+2.2*uK.w;',
+      ' vec2 g=p*sc+uSeed,gi=floor(g),gf=fract(g),cid=gi;',
+      ' float d1=9.,d2=9.;',
+      ' for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){',
+      '  vec2 o=vec2(float(x),float(y)),hh=vec2(hash(gi+o),hash(gi+o+17.));',
+      '  vec2 r=o+.15+.7*hh+.04*sin(t*.15+hh*6.)-gf;',
+      '  float d=dot(r,r);',
+      '  if(d<d1){d2=d1;d1=d;cid=gi+o;}else if(d<d2)d2=d;',
+      ' }',
+      ' float edge=sqrt(d2)-sqrt(d1);',
+      ' vec2 cc=(cid+.5-uSeed)/sc;',
+      ' vec3 gc=mix(uC1,uC2,hash(cid));gc=mix(gc,uC3,step(.82,hash(cid+3.))*.6);',
+      ' gc=mix(gc,cov(vec2(cc.x,-cc.y)*.7+.5)*1.1,uCov*.85);',
+      ' vec2 q=p*2.6+vec2(t*.07,t*.045);',
+      ' vec2 w=vec2(fbm3(q*.6+t*.03),fbm3(q*.6+5.-t*.03));',
+      ' float n1=noise(q+w*(1.4+.8*uA.x)),n2=noise(q*1.7-w*1.1+3.+t*.06);',
+      ' float ca=pow(1.-abs(2.*n1-1.),8.)+.8*pow(1.-abs(2.*n2-1.),8.);',
+      ' float lit=.32+.5*fbm3(p*1.6+vec2(t*.02,0.));',
+      ' vec3 c=gc*lit+gc*ca*(.55+.5*uA.w)+uC3*ca*ca*.12;',
+      ' c*=mix(.07,1.,smoothstep(.015,.05,edge));',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Brushwork: the picture paints itself stroke by stroke. Two layers of strokes in cells; each stroke has its own
+       cycle: it is painted on along its length, stays, fades and comes back elsewhere in another color. The
+       direction follows a slow flow field. uG.soft (calm, soft music) with low energy turns it into ink wash on paper:
+       dark strokes on a light ground; otherwise impressionist strokes in the palette. Bass brightens the light strokes */
+    brush: [
+      'uniform vec4 uG;',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT*.8;',
+      ' float mono=smoothstep(.5,.8,uG.w*(1.-.6*uK.w));',
+      ' vec3 c=mix(uC0*.55+.03,vec3(.84,.82,.76),mono)*(.93+.07*noise(gl_FragCoord.xy*(540./uRes.y)*.6));',
+      ' for(int L=0;L<2;L++){',
+      '  float fl=float(L),sc=(fl<.5?3.2:6.)*(1.+.35*uK.w);',
+      '  vec2 g=p*sc+uSeed*(1.+fl),gi=floor(g);',
+      '  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){',
+      '   vec2 o=vec2(float(x),float(y)),id=gi+o+fl*31.;',
+      '   float P=12.+10.*hash(id+5.),tt=t+hash(id)*30.,cy=floor(tt/P),age=mod(tt,P);',
+      '   vec2 hd=id+cy*7.31;',
+      '   vec2 ct=gi+o+vec2(hash(hd),hash(hd+1.));',
+      '   vec2 r=g-ct;if(dot(r,r)>1.75)continue;',
+      '   float an=3.6*noise(ct/sc*.8+uSeed)+.8*sin(t*.03)+(hash(hd+2.)-.5)*.45;',
+      '   vec2 dr=vec2(cos(an),sin(an));',
+      '   float u=dot(r,dr),v=dot(r,vec2(-dr.y,dr.x));',
+      '   float ln=.8+.5*hash(hd+3.),wd=.15+.1*hash(hd+4.)+.05*(1.-fl);',
+      '   if(abs(v)>wd*1.4||abs(u)>ln)continue;',
+      '   if(u>-ln+2.*ln*smoothstep(0.,1.6,age))continue;',
+      '   float br=.55+.45*noise(vec2(u*2.5,v*55./(wd*10.))+hd);',
+      '   float a=smoothstep(wd,wd*.55,abs(v)*(1.+.35*(noise(vec2(u*3.,hd.x))-.5)))*smoothstep(ln,ln*.55,abs(u))*br;',
+      '   a*=smoothstep(P,P*.82,age);',
+      '   float h=hash(hd+6.);',
+      '   vec3 col=h<.35?uC1:h<.7?uC2:h<.88?uC3*(1.+.35*uA.x):uC0*1.5+.05;',
+      '   col*=.85+.3*hash(hd+8.);',
+      '   col=mix(col,mix(vec3(.07,.07,.09)+uC0*.12,vec3(.45,.44,.42),hash(hd+9.)*.7),mono);',
+      '   c=mix(c,col,clamp(a,0.,1.)*.93);',
+      '  }',
+      ' }',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
     /* Landscapes (2,5D): sky with clouds and a wandering light behind, ridges in front of each other (1D noise, the
        farther the paler), in front water or a wet street that mirrors the scene. SCENE (set before compiling):
        0 wide misty plain with water, 1 mountains, 2 city at night. Bass: slow waves, in the mountains a swell of the
@@ -527,7 +696,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function useProgram(c) {
@@ -547,7 +716,7 @@
       var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       useProgram(S.cur);
-      makeTextures();
+      makeTextures(); makeHistTexture();
     } catch (e) { console.log('art: WebGL failed, Canvas 2D instead: ' + e.message); gl = null; return false; }
     return true;
   }
@@ -562,6 +731,53 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       return tx;
     });
+  }
+  /* Sound relief: the spectrum history, 32 bands x 48 rows (row 0 newest) as a luminance texture */
+  var histTex = null, hist = {data: new Uint8Array(32 * 48), dirty: true, at: 0};
+  function makeHistTexture() {
+    histTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, histTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 32, 48, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, hist.data);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function(w){ gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); });
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+  /* a new row every 110 ms (about 5 s on screen): the spectrum while music plays, else a slow made-up landscape */
+  function histStep(now) {
+    if (now - hist.at < 110) return;
+    hist.at = now;
+    var d = hist.data;
+    d.copyWithin(32, 0, 32 * 47);
+    for (var b = 0; b < 32; b++) {
+      var v = live() && S.bands ? S.bands[b] :
+        0.25 + 0.2 * Math.sin(S.t * 0.7 + b * 0.31) * Math.sin(S.t * 0.23 + b * 0.11) + 0.12 * Math.sin(S.t * 1.9 + b * 0.9);
+      d[b] = Math.round(artClamp(v, 0, 1) * 255);
+    }
+    hist.dirty = true;
+  }
+  /* Ink: up to 6 drops {x, y, born, col}; a new one with a bass beat (not more often than the energy allows), at the
+     latest every 9 s; the oldest gives way */
+  var ink = {drops: [], last: 0, high: false};
+  function inkDrop(now, age) {
+    var aspect = (W || 16) / (H || 9);
+    ink.drops.push({x: (Math.random() - 0.5) * aspect * 0.8, y: 0.32 + Math.random() * 0.12, born: now - (age || 0) * 1000, col: Math.random()});
+    if (ink.drops.length > 6) ink.drops.shift();
+    ink.last = now;
+  }
+  function inkStep(now) {
+    if (!ink.drops.length) { inkDrop(now, 12); inkDrop(now, 6); inkDrop(now, 2); }   /* not an empty picture at the start */
+    var bass = S.a[0], gap = 2600 - 1400 * S.chr.density;
+    if (live() && bass > 0.62 && !ink.high && now - ink.last > gap) inkDrop(now);
+    else if (now - ink.last > 9000) inkDrop(now);
+    if (bass > 0.62) ink.high = true; else if (bass < 0.45) ink.high = false;
+  }
+  var inkBuf = new Float32Array(24);
+  function inkUniform() {
+    var now = performance.now();
+    for (var i = 0; i < 6; i++) {
+      var d = ink.drops[i];
+      inkBuf.set(d ? [d.x, d.y, (now - d.born) / 1000, d.col] : [0, 0, -1, 0], i * 4);
+    }
+    return inkBuf;
   }
   function coverTexture(img) {
     if (!gl || !covTex.length) return;
@@ -604,6 +820,12 @@
     gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
     gl.uniform1f(U.uFade, S.fade);
     if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
+    if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
+    if (U.uHist) {
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, histTex);
+      if (hist.dirty) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 32, 48, gl.LUMINANCE, gl.UNSIGNED_BYTE, hist.data); hist.dirty = false; }
+      gl.uniform1i(U.uHist, 2);
+    }
     if (U.uCovA) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, covTex[covFrom]);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, covTex[1 - covFrom]);
@@ -658,6 +880,8 @@
        first show defaults and then switch style, scene and colors one after the other */
     if (!S.ready && ((S.artKnown && S.infoKnown) || now - S.startAt > 2500)) S.ready = true;
     lyrStep(now, S.cur.style);
+    if (S.cur.style === 'ink') inkStep(now);
+    if (S.cur.style === 'topo') histStep(now);
     var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
     var other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
     if (other || seedNew || !visible() || !S.ready) {        /* other style, scene or album place, off, or not ready: fade out */

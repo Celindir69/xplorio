@@ -169,4 +169,9 @@ t('lyrics: the place changes with every verse, never twice in a row', function()
     }
   }
 });
+t('artWorld: the new worlds come up for fitting music', function(){
+  assert.strictEqual(artWorld({style: ['techno'], energy: 4, mood: ['dark'], dance: 0.6, voice: 0.05}, false, '', 1), 'topo');
+  assert.strictEqual(artWorld({style: ['ambient', 'drone'], energy: 1, mood: ['dreamy'], voice: 0.02}, true, '', 1), 'aurora');
+  assert.strictEqual(artWorld({style: ['jazz', 'bossa nova'], energy: 3, mood: ['relaxed'], dance: 0.4, voice: 0.5}, true, '', 1), 'brush');
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }
