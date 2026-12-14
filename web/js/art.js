@@ -49,7 +49,7 @@
     status: 'stop', key: '', info: null, coverPal: null,
     pal: copyPal(ART_CALM[calmAt]), palTo: copyPal(ART_CALM[calmAt]), palTau: 4000,
     chr: artCharacter(null, OPT.dyn), chrTo: artCharacter(null, OPT.dyn),
-    seed: [0, 0], seedTo: null, startAt: performance.now(), ready: false, artKnown: false, infoKnown: false,
+    seed: [0, 0], seedTo: null, startAt: performance.now(), trackAt: 0, ready: false, artKnown: false, infoKnown: false,
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
     cur: {style: OPT.style === 'auto' ? 'fluid' : OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', fade: 0, mix: artMixMem(), autoPer: 'album',
@@ -123,6 +123,7 @@
     S.info = null; S.coverPal = null;
     S.chrTo = artCharacter(null, OPT.dyn); S.formTo = artForm(null);
     setPalette();
+    S.infoKnown = false; S.trackAt = performance.now();   /* the world may change with the analysis: wait for it (frame) */
     if (!st.title && !st.artist) { S.infoKnown = true; return; }
     var art = st.albumart || '';
     if (art.indexOf('/mpd/') === 0) art = TAGS + art;
@@ -849,6 +850,7 @@
 
   /* one program per scene (only landscapes have scenes), built when first needed */
   var SCENES = ['plain', 'mountains', 'city'];
+  var SMALL = EMBED || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
   var gl = null, U = {}, progs = {}, progCur = '', progPrev = '', ctx2d = null, kind = '';
   function build(style, scene) {
     function sh(type, src) {
@@ -869,9 +871,10 @@
     var key = c.style + '|' + (c.style === 'landscape' ? c.scene : '');
     if (key !== progCur) { progPrev = progCur; progCur = key; }
     if (!progs[key]) {
-      /* keep at most the program shown and the one before: each compiled style costs memory, and on a phone many of
-         them (swiping through all worlds) can make iOS reload the page */
-      Object.keys(progs).forEach(function(k){
+      /* on a phone or tablet keep at most the program shown and the one before: each compiled style costs memory, and
+         many of them (swiping through all worlds) can make iOS reload the page. A computer keeps them all: compiling
+         again takes seconds on an old graphics chip (HD 3000), the screen stays dark meanwhile */
+      if (SMALL) Object.keys(progs).forEach(function(k){
         if (k !== progPrev) { try { gl.deleteProgram(progs[k].pr); } catch (e) { /* gone with the context */ } delete progs[k]; }
       });
       progs[key] = build(c.style, c.scene);
@@ -1088,7 +1091,10 @@
     if (S.cur.style === 'topo') histStep(now);
     var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
     var other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
-    if (other || seedNew || !visible() || !S.ready) {        /* other style, scene or album place, off, or not ready: fade out */
+    /* a new track: keep the picture until its analysis is known (at most 2.5 s), then change place and world in one
+       fade instead of two (first the place, then the world chosen from the analysis) */
+    var wait = S.ready && !S.infoKnown && now - S.trackAt < 2500;
+    if ((!wait && (other || seedNew)) || !visible() || !S.ready) {   /* other style, scene or album place, off, or not ready: fade out */
       S.fade = artFollow(S.fade, 0, dt, 700, 700);
       if (S.fade < 0.02) {                                   /* dark now: switch, then fade in again */
         if (other) { S.cur = {style: w.style, scene: w.scene || 'plain'}; useProgram(S.cur); }
