@@ -10,7 +10,7 @@
 
    Address options: style=fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
-   stats=1 (measurements at the top left; key S), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
+   stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
    while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
    of the page "Art" in Xplorio live (GET /art/events, tags/art.js); a change of style fades out and in.
    Pure parts in artcore.js. Classic script, ES5. */
@@ -630,11 +630,24 @@
       fetch(TAGS + '/art', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: false})}).catch(function(){});
     }
   });
-  var hideTimer = null;
-  document.addEventListener('mousemove', function(){
+  /* back to Xplorio (not in the TV window): a tap or a mouse movement shows a close button for a few seconds.
+     iPhone and the home-screen app have no full screen for pages, so a double tap alone would leave no way out */
+  var closeEl = document.getElementById('close'), hideTimer = null;
+  function leave() {
+    if (window.opener && !window.opener.closed) { window.close(); return; }
+    if (history.length > 1) { history.back(); return; }
+    location.href = '../';
+  }
+  function wake() {
     document.body.classList.remove('nocursor');
+    if (!OPT.target) closeEl.classList.add('on');
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(function(){ document.body.classList.add('nocursor'); }, 2500);
-  });
+    hideTimer = setTimeout(function(){ document.body.classList.add('nocursor'); closeEl.classList.remove('on'); }, 3500);
+  }
+  closeEl.addEventListener('click', function(e){ e.stopPropagation(); leave(); });
+  document.addEventListener('mousemove', wake);
+  document.addEventListener('touchstart', wake, {passive: true});
+  document.addEventListener('click', wake);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !OPT.target && !(document.fullscreenElement || document.webkitFullscreenElement)) leave(); });
   document.body.classList.add('nocursor');
 })();

@@ -1141,7 +1141,7 @@ langRegister('de', 'Deutsch', {
   'art.titleShow': 'Titel einblenden',
   'art.here': 'Auf diesem Gerät',
   'art.hereBtn': 'Hier ansehen',
-  'art.hereNote': 'Öffnet das Bild in einem neuen Fenster. Doppeltippen oder Taste F: Vollbild.',
+  'art.hereNote': 'Zeigt das Bild auf diesem Gerät. Antippen blendet oben rechts ✕ ein, damit geht es zurück zu Xplorio. Doppelklick oder Taste F: Vollbild (nicht auf dem iPhone).',
   'html.remote': 'Verstärker',
   'pb.amp': 'Verstärker',
   'pb.ampOffline': 'Der {amp}-Dienst antwortet nicht.',

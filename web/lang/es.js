@@ -1141,7 +1141,7 @@ langRegister('es', 'Español', {
   'art.titleShow': 'Mostrar título',
   'art.here': 'En este dispositivo',
   'art.hereBtn': 'Ver aquí',
-  'art.hereNote': 'Abre la imagen en una ventana nueva. Doble toque o tecla F: pantalla completa.',
+  'art.hereNote': 'Muestra la imagen en este dispositivo. Al tocar aparece ✕ arriba a la derecha para volver a Xplorio. Doble clic o tecla F: pantalla completa (no en iPhone).',
   'html.remote': 'Amplificador',
   'pb.amp': 'Amplificador',
   'pb.ampOffline': 'El servicio {amp} no responde.',

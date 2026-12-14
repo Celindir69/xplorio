@@ -1142,7 +1142,7 @@ langRegister('fr', 'Français', {
   'art.titleShow': 'Afficher le titre',
   'art.here': 'Sur cet appareil',
   'art.hereBtn': 'Voir ici',
-  'art.hereNote': 'Ouvre l\'image dans une nouvelle fenêtre. Double toucher ou touche F : plein écran.',
+  'art.hereNote': 'Affiche l\'image sur cet appareil. Un toucher fait apparaître ✕ en haut à droite pour revenir à Xplorio. Double clic ou touche F : plein écran (pas sur iPhone).',
   'html.remote': 'Ampli',
   'pb.amp': 'Ampli',
   'pb.ampOffline': 'Le service {amp} ne répond pas.',

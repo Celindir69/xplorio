@@ -18,6 +18,12 @@
            text-shadow: 0 1px 18px rgba(0,0,0,.55); opacity: 0; transition: opacity 2.2s ease; pointer-events: none; max-width: 60vw; }
   #title.on { opacity: .88; transition-duration: 1.6s; }
   #title .artist { font-size: 2.2vw; font-weight: 600; letter-spacing: .01em; }
+  #close { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 14px);
+           width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.45); display: flex; align-items: center;
+           justify-content: center; opacity: 0; pointer-events: none; transition: opacity .4s; cursor: pointer;
+           -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  #close.on { opacity: 1; pointer-events: auto; }
+  #close svg { width: 24px; height: 24px; fill: #fff; }
   #title .track { font-size: 1.6vw; font-weight: 300; margin-top: .3em; }
 </style>
 <script>
@@ -29,6 +35,7 @@
 <canvas id="art"></canvas>
 <div id="title"></div>
 <div id="stats"></div>
+<div id="close" title="Zurück zu Xplorio"><svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></div>
 <script>
   document.write('<script src="js/artcore.js?t=' + Date.now() + '"><\/script>' +
                  '<script src="js/art.js?t=' + Date.now() + '"><\/script>');

@@ -123,7 +123,11 @@ function artRender() {
 
   var here = sysCard(T('art.here'));
   var b = histEl('button', 'mxChip mxSmall', T('art.hereBtn'));
-  b.addEventListener('click', function(){ window.open('web/art.html', '_blank'); });
+  b.addEventListener('click', function(){
+    /* home-screen app: in the same window (a new one would open without a way back), else a new tab */
+    var standalone = window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (standalone) location.href = 'web/art.html'; else window.open('web/art.html', '_blank');
+  });
   here.appendChild(b);
   here.appendChild(histEl('div', 'syNote', T('art.hereNote')));
   grid.appendChild(here);
