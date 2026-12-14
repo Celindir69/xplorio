@@ -347,17 +347,18 @@ function artAlbumPhase(sec, n) {
   }
   return {i: n - 1, j: n - 1, mix: 0, amt: 1 - ease(s / A.ramp)};
 }
-/* three styles for one cycle: the livelier the music (energy, danceability), the more often pop art, op art,
-   expressionism; calm music more impressionism, pointillism, cubism. No style twice in a cycle */
+/* three styles for one cycle. Two cycles in a row show all six: the livelier the music (energy, danceability), the
+   sooner pop art, op art and expressionism come; with calm music impressionism, pointillism and cubism first. The
+   order is drawn per pair of cycles from the album (seed), so it differs between albums */
 function artAlbumStyles(info, seed, cycle) {
   var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
   if (info && typeof info.dance === 'number') e = 0.7 * e + 0.3 * info.dance;
-  var out = [];
-  for (var k = 0; out.length < 3 && k < 40; k++) {
-    var h = artHash(seed + ':' + cycle + ':' + k);
-    var pool = (h % 1000) / 1000 < e ? ART_ALB_LIVELY : ART_ALB_CALM;
-    var st = pool[(h >>> 10) % 3];
-    if (out.indexOf(st) < 0) out.push(st);
+  var left = ART_ALB_CALM.concat(ART_ALB_LIVELY), order = [], pair = Math.floor(cycle / 2);
+  for (var k = 0; left.length; k++) {
+    var w = left.map(function(st){ return ART_ALB_LIVELY.indexOf(st) >= 0 ? e + 0.15 : 1.15 - e; });
+    var sum = w.reduce(function(a, b){ return a + b; }, 0), r = (artHash(seed + ':' + pair + ':' + k) % 10000) / 10000 * sum, i = 0;
+    while (i < left.length - 1 && r >= w[i]) { r -= w[i]; i++; }
+    order.push(left.splice(i, 1)[0]);
   }
-  return out;
+  return cycle % 2 ? order.slice(3) : order.slice(0, 3);
 }

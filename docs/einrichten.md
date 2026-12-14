@@ -1251,7 +1251,7 @@ Nadeln unten.
 
 Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
 (abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
-Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, bei lebhafter Musik eher die drei letzten; nach drei Stilen kehrt es zum Cover zurück, ein neues Album beginnt wieder mit dem Cover).
+Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, nach drei Stilen kehrt es zum Cover zurück, und der nächste Durchgang zeigt die anderen drei, so kommen alle sechs dran; bei lebhafter Musik kommen Pop-Art, Op-Art und Expressionismus eher zuerst; ein neues Album beginnt wieder mit dem Cover).
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
 neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln),

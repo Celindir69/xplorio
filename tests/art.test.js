@@ -184,13 +184,15 @@ t('album art: cover, slowly into a style, over into the next, back to the cover'
   r = artAlbumPhase(20 + 18 + 30 + 12 + 30 + 12 + 10, n); assert.strictEqual(r.i, 2); assert.strictEqual(r.amt, 1);
   r = artAlbumPhase(L - 0.01, n); assert.ok(r.amt < 0.01);
 });
-t('album art: lively music gets lively styles, no style twice', function(){
+t('album art: two cycles show all six styles, lively music starts with lively ones', function(){
   var calm = 0, lively = 0;
   for (var s = 0; s < 40; s++) {
-    var a = artAlbumStyles({energy: 1, dance: 0.1}, 'alb' + s, 0), b = artAlbumStyles({energy: 5, dance: 0.9}, 'alb' + s, 0);
-    assert.strictEqual(a.length, 3); assert.strictEqual(new Set(a).size, 3);
-    a.forEach(function(x){ if (ART_ALB_CALM.indexOf(x) >= 0) calm++; });
-    b.forEach(function(x){ if (ART_ALB_LIVELY.indexOf(x) >= 0) lively++; });
+    [{energy: 1, dance: 0.1}, {energy: 5, dance: 0.9}, null].forEach(function(info){
+      var all = artAlbumStyles(info, 'alb' + s, 2).concat(artAlbumStyles(info, 'alb' + s, 3));
+      assert.deepStrictEqual(all.slice().sort(), [0, 1, 2, 3, 4, 5]);
+    });
+    artAlbumStyles({energy: 1, dance: 0.1}, 'alb' + s, 0).forEach(function(x){ if (ART_ALB_CALM.indexOf(x) >= 0) calm++; });
+    artAlbumStyles({energy: 5, dance: 0.9}, 'alb' + s, 0).forEach(function(x){ if (ART_ALB_LIVELY.indexOf(x) >= 0) lively++; });
   }
   assert.ok(calm > 80 && lively > 80, calm + ' ' + lively);
 });
