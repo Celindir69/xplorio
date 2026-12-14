@@ -1,0 +1,340 @@
+/* Xplorio Art (web/art.html): a large generative picture for the TV, style "Fluid Canvas".
+   Live: colors from the cover, character from Essentia (energy, BPM, mood), the moment from the spectrum of the
+   VU meter (GET /vu?spec=1 of the tag service, the same reader the meters use, so no second fifo reader).
+   Without music (paused, stopped, or ?mode=independent): the same picture slowly on its own, with calm palettes,
+   no invented audio. The picture is drawn here on the device (WebGL, Canvas 2D as fallback), nothing is streamed.
+
+   Load: the Mac mini plays the music, so the picture is drawn small (at most ?width=960 pixels wide) and scaled up,
+   at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
+   the tag service then switches the fifo output on, and off again 5 s after the last listener.
+
+   Address options: mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
+   stats=1 (measurements at the top left; key S), width=…, fps=…. Double click or key F: full screen.
+   Pure parts in artcore.js. Classic script, ES5. */
+(function(){
+  var cfg = window.APP_CONFIG || {};
+  var TAGS = 'http://' + location.hostname + ':' + (cfg.TAGS_PORT || 8766);
+  var IS_MPD = String(cfg.PLAYER || 'volumio').toLowerCase() === 'mpd';
+  var VU_DELAY = typeof cfg.VU_DELAY_MS === 'number' ? Math.max(0, cfg.VU_DELAY_MS) : 400;
+
+  function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
+  var OPT = {
+    mode: param('mode') === 'independent' ? 'independent' : 'live',
+    dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
+    title: param('title') !== '0',
+    stats: param('stats') === '1',
+    fps: artClamp(+param('fps') || 30, 10, 60),
+    width: artClamp(+param('width') || 960, 320, 3840)
+  };
+
+  var canvas = document.getElementById('art'), statsEl = document.getElementById('stats'), titleEl = document.getElementById('title');
+  statsEl.style.display = OPT.stats ? '' : 'none';
+
+  /* ---------- State ---------- */
+  var groups = artGroups();
+  var calmAt = new Date().getHours() % ART_CALM.length, calmSince = 0;
+  var S = {
+    status: 'stop', key: '', info: null, coverPal: null,
+    pal: copyPal(ART_CALM[calmAt]), palTo: copyPal(ART_CALM[calmAt]), palTau: 4000,
+    chr: artCharacter(null, OPT.dyn), chrTo: artCharacter(null, OPT.dyn),
+    seed: [0, 0], seedTo: [0, 0],
+    a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
+    vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
+  };
+  var gains = [artGain(), artGain(), artGain(), artGain()];
+  function copyPal(p) { return p.map(function(c){ return c.slice(); }); }
+  function live() { return OPT.mode === 'live' && S.status === 'play'; }
+
+  /* ---------- Player state: MPD (events of the tag service) or Volumio (asked every 2 s) ---------- */
+  function onState(st) {
+    if (!st) return;
+    S.status = st.status || 'stop';
+    var key = [st.artist, st.album, st.title].join('\u0001');
+    if (key !== S.key) newTrack(key, st);
+    vuWanted();
+  }
+  function newTrack(key, st) {
+    S.key = key;
+    var h = artHash((st.artist || '') + '|' + (st.album || ''));
+    S.seedTo = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
+    S.info = null; S.coverPal = null;
+    S.chrTo = artCharacter(null, OPT.dyn);
+    setPalette();
+    if (!st.title && !st.artist) return;
+    showTitle(st);
+    var art = st.albumart || '';
+    if (art.indexOf('/mpd/') === 0) art = TAGS + art;
+    if (art) coverPalette(art, function(p){ if (S.key === key) { S.coverPal = p; setPalette(); } });
+    if (st.artist && st.title) {
+      fetch(TAGS + '/moodtags?artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title) +
+            '&album=' + encodeURIComponent(st.album || ''))
+        .then(function(r){ return r.json(); })
+        .then(function(j){ if (S.key === key && j && j.result) { S.info = j.result; S.chrTo = artCharacter(j.result, OPT.dyn); } })
+        .catch(function(){});
+    }
+  }
+  function setPalette() {
+    var music = OPT.mode === 'live' && S.key && S.status !== 'stop';
+    if (music && S.coverPal) { S.palTo = copyPal(S.coverPal); S.palTau = 2500; }
+    else if (music) { S.palTo = copyPal(ART_CALM[artHash(S.key) % ART_CALM.length]); S.palTau = 2500; }
+    else { S.palTo = copyPal(ART_CALM[calmAt]); S.palTau = 12000; }
+  }
+  function coverPalette(url, cb) {
+    var img = new Image();
+    img.crossOrigin = 'anonymous';                         /* foreign covers (Tidal, radio) cannot be read: calm palette */
+    img.onload = function(){
+      var p = null;
+      try {
+        var N = 32, cv = document.createElement('canvas'); cv.width = cv.height = N;
+        var ctx = cv.getContext('2d');
+        ctx.drawImage(img, 0, 0, N, N);
+        p = artPalette(ctx.getImageData(0, 0, N, N).data);
+      } catch (e) { p = null; }
+      cb(p);
+    };
+    img.onerror = function(){ cb(null); };
+    img.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'aw=art';
+  }
+  if (IS_MPD && typeof EventSource === 'function') {
+    var es = new EventSource(TAGS + '/mpd/events');
+    es.addEventListener('state', function(e){ try { onState(JSON.parse(e.data)); } catch (x) { /* broken line */ } });
+    fetch(TAGS + '/mpd/state').then(function(r){ return r.json(); }).then(onState).catch(function(){});
+  } else {
+    var askState = function(){
+      fetch('/api/v1/getState').then(function(r){ return r.json(); }).then(onState).catch(function(){});
+    };
+    askState(); setInterval(function(){ if (!document.hidden) askState(); }, 2000);
+  }
+
+  /* ---------- Spectrum (only while music plays in live mode) ---------- */
+  var vuSrc = null, vuQueue = [], vuOffTimer = null, vuChecked = false;
+  function vuWanted() {
+    if (live()) {
+      clearTimeout(vuOffTimer); vuOffTimer = null;
+      if (!vuSrc) vuOpen();
+    } else if (vuSrc && !vuOffTimer) {
+      vuOffTimer = setTimeout(vuClose, 3000);              /* short pauses and track changes keep the line */
+    }
+  }
+  function vuOpen() {
+    if (vuSrc || typeof EventSource !== 'function' || S.vu === 'none') return;
+    if (!vuChecked) {                                       /* without a VU output in MPD the line would only fail */
+      vuChecked = true;
+      fetch(TAGS + '/vustatus').then(function(r){ return r.json(); }).then(function(j){
+        if (j && j.available === false) { S.vu = 'none'; return; }
+        vuOpen();
+      }).catch(function(){ vuOpen(); });
+      return;
+    }
+    S.vu = 'wait';
+    vuSrc = new EventSource(TAGS + '/vu?spec=1');
+    vuSrc.onmessage = function(e){
+      var v = artParseVu(e.data);
+      if (!v || !v.bands.length) return;
+      S.vu = 'live';
+      vuQueue.push({at: performance.now() + VU_DELAY, v: v});   /* MPD fills the fifo ahead of the sound */
+      if (vuQueue.length > 200) vuQueue.splice(0, vuQueue.length - 200);
+    };
+    vuSrc.onerror = function(){ if (S.vu === 'live' || S.vu === 'wait') S.vu = 'error'; };
+  }
+  function vuClose() {
+    vuOffTimer = null;
+    if (vuSrc) { vuSrc.close(); vuSrc = null; }
+    vuQueue = [];
+    if (S.vu !== 'none') S.vu = 'off';
+  }
+  function vuTake(now, dt) {
+    var last = null;
+    while (vuQueue.length && vuQueue[0].at <= now) last = vuQueue.shift().v;
+    if (!live()) { S.aTo = [0, 0, 0, 0]; return; }
+    if (!last) return;
+    var lv = artLevels(last.bands, groups), rms = 10 * Math.log(Math.max(1e-10, (Math.pow(10, last.rms[0] / 10) + Math.pow(10, last.rms[1] / 10)) / 2)) / Math.LN10;
+    S.aTo = [gains[0].feed(lv[0], dt), gains[1].feed(lv[1], dt), gains[2].feed(lv[2], dt), gains[3].feed(rms, dt)];
+  }
+
+  /* ---------- Title on a track change ---------- */
+  var titleTimer = null;
+  function showTitle(st) {
+    if (!OPT.title || OPT.mode !== 'live') return;
+    titleEl.innerHTML = '';
+    var a = document.createElement('div'); a.className = 'artist'; a.textContent = st.artist || '';
+    var t = document.createElement('div'); t.className = 'track'; t.textContent = st.title || '';
+    titleEl.appendChild(a); titleEl.appendChild(t);
+    titleEl.classList.add('on');
+    clearTimeout(titleTimer);
+    titleTimer = setTimeout(function(){ titleEl.classList.remove('on'); }, 7000);
+  }
+
+  /* ---------- Drawing ---------- */
+  var VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  var FS = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH', 'precision highp float;', '#else', 'precision mediump float;', '#endif',
+    'uniform vec2 uRes;uniform float uT;uniform vec3 uC0,uC1,uC2,uC3;uniform vec4 uA;uniform vec4 uK;uniform vec2 uSeed;',
+    'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
+    'float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);',
+    ' return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),u.x),u.y);}',
+    'const mat2 R=mat2(1.6,1.2,-1.2,1.6);',
+    'float fbm3(vec2 p){float v=.5*noise(p);p=R*p;v+=.25*noise(p);p=R*p;v+=.125*noise(p);return v/.875;}',
+    'float fbm4(vec2 p){float v=.5*noise(p);p=R*p;v+=.25*noise(p);p=R*p;v+=.125*noise(p);p=R*p;v+=.0625*noise(p);return v/.9375;}',
+    'void main(){',
+    ' vec2 uv=gl_FragCoord.xy/uRes;',
+    ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y*1.5+uSeed;',
+    ' float t=uT;',
+    /* low: bass swells the large shapes; mids speed up the flow (in uT); highs add a fine shimmer */
+    ' vec2 q=vec2(fbm3(p+vec2(0.,.11*t)),fbm3(p+vec2(5.2,1.3)-.09*t));',
+    ' float w=uK.x*(1.+.45*uA.x);',
+    ' vec2 r=vec2(fbm3(p+w*q+vec2(1.7,9.2)+.07*t),fbm3(p+w*q+vec2(8.3,2.8)-.06*t));',
+    ' float f=fbm4(p+w*r);',
+    ' vec3 c=mix(uC0,uC1,smoothstep(.32,.7,f));',
+    ' c=mix(c,uC2,smoothstep(.2,.8,q.y*1.3-.15+.4*(r.x-.5))*smoothstep(.2,.5,f));',
+    ' c=mix(c,uC3,smoothstep(.62,.95,f*r.x*1.6)*(.35+.65*uA.w));',
+    ' float g=noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*7.,-t*5.));',
+    ' c+=(g-.5)*.07*uA.z;',
+    ' float l=dot(c,vec3(.299,.587,.114));',
+    ' c=mix(vec3(l),c,uK.z);',
+    ' c=(c-.35)*uK.y+.35;',
+    ' c*=.62+.38*smoothstep(1.1,.15,length((uv-.5)*vec2(1.25,1.)));',
+    ' gl_FragColor=vec4(clamp(c,0.,1.),1.);',
+    '}'
+  ].join('\n');
+
+  var gl = null, U = {}, ctx2d = null, kind = '';
+  function initGl() {
+    try { gl = canvas.getContext('webgl', {antialias: false, depth: false, alpha: false, powerPreference: 'low-power'}) ||
+               canvas.getContext('experimental-webgl'); } catch (e) { gl = null; }
+    if (!gl) return false;
+    function sh(type, src) {
+      var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    try {
+      var pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      gl.useProgram(pr);
+      var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed'].forEach(function(n){ U[n] = gl.getUniformLocation(pr, n); });
+    } catch (e) { console.log('art: WebGL failed, Canvas 2D instead: ' + e.message); gl = null; return false; }
+    canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
+    canvas.addEventListener('webglcontextrestored', function(){ initGl(); });
+    return true;
+  }
+  if (initGl()) kind = 'webgl';
+  else { kind = 'canvas'; ctx2d = canvas.getContext('2d'); }
+
+  /* resolution: at most OPT.width pixels wide, times the scale the frame rate allows (adapt) */
+  var adapt = 1, adaptCeil = 1, W = 0, H = 0;
+  function size() {
+    var cw = window.innerWidth || 1920, ch = window.innerHeight || 1080, dpr = window.devicePixelRatio || 1;
+    var full = Math.min(OPT.width, cw * dpr) * (kind === 'canvas' ? 0.5 : 1);
+    var w = Math.max(160, Math.round(full * adapt)), h = Math.max(90, Math.round(w * ch / cw));
+    if (w !== W || h !== H) { W = canvas.width = w; H = canvas.height = h; if (gl) gl.viewport(0, 0, w, h); }
+  }
+  window.addEventListener('resize', size);
+  size();
+
+  function drawGl() {
+    var c = S.chr, p = S.pal, a = S.a;
+    gl.uniform2f(U.uRes, W, H);
+    gl.uniform1f(U.uT, S.t);
+    gl.uniform3fv(U.uC0, p[0]); gl.uniform3fv(U.uC1, p[1]); gl.uniform3fv(U.uC2, p[2]); gl.uniform3fv(U.uC3, p[3]);
+    gl.uniform4f(U.uA, a[0] * c.react, a[1], a[2] * c.react, a[3]);
+    gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, 0);
+    gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  /* fallback: a few large soft spots wandering over the ground color */
+  function css(c, al) { return 'rgba(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ',' + al + ')'; }
+  function draw2d() {
+    var p = S.pal, t = S.t, a = S.a, c = S.chr;
+    ctx2d.fillStyle = css(p[0], 1); ctx2d.fillRect(0, 0, W, H);
+    for (var i = 0; i < 5; i++) {
+      var x = W * (0.5 + 0.38 * Math.sin(t * 0.13 * (1 + i * 0.21) + i * 1.7 + S.seed[0]));
+      var y = H * (0.5 + 0.34 * Math.cos(t * 0.11 * (1 + i * 0.17) + i * 2.3 + S.seed[1]));
+      var r = H * (0.35 + 0.12 * Math.sin(t * 0.2 + i)) * (1 + 0.25 * a[0] * c.react);
+      var g = ctx2d.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, css(p[1 + i % 3], 0.55)); g.addColorStop(1, css(p[1 + i % 3], 0));
+      ctx2d.fillStyle = g; ctx2d.fillRect(0, 0, W, H);
+    }
+  }
+
+  /* ---------- Loop ---------- */
+  var lastFrame = 0, lastTick = 0, win = {at: 0, n: 0, js: 0}, fpsShown = 0, goodWins = 0;
+  function lerp(x, y, k) { return x + (y - x) * k; }
+  function step(now) {
+    requestAnimationFrame(step);
+    if (now - lastFrame < 1000 / OPT.fps - 3) return;
+    var dt = lastFrame ? Math.min(100, now - lastFrame) : 16;
+    lastFrame = now;
+    var t0 = performance.now();
+
+    /* without music: a new calm palette every 3 minutes */
+    if (!(OPT.mode === 'live' && S.key && S.status !== 'stop')) {
+      calmSince += dt;
+      if (calmSince > 180000) { calmSince = 0; calmAt = (calmAt + 1) % ART_CALM.length; setPalette(); }
+    } else calmSince = 0;
+
+    vuTake(now, dt);
+    S.a[0] = artFollow(S.a[0], S.aTo[0], dt, 60, 260);      /* bass */
+    S.a[1] = artFollow(S.a[1], S.aTo[1], dt, 120, 400);     /* mids */
+    S.a[2] = artFollow(S.a[2], S.aTo[2], dt, 50, 180);      /* highs */
+    S.a[3] = artFollow(S.a[3], S.aTo[3], dt, 80, 500);      /* level */
+    S.slow = artFollow(S.slow, S.aTo[3], dt, 8000, 15000);  /* the last half minute or so: composition */
+
+    var kp = 1 - Math.exp(-dt / S.palTau), kc = 1 - Math.exp(-dt / 3000);
+    for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
+    ['warp', 'speed', 'react', 'contrast', 'sat'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
+    S.seed[0] = lerp(S.seed[0], S.seedTo[0], kc * 0.5); S.seed[1] = lerp(S.seed[1], S.seedTo[1], kc * 0.5);
+
+    var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
+    S.t += dt / 1000 * flow;
+    if (S.t > 10000) S.t -= 10000;
+
+    if (gl) drawGl(); else draw2d();
+    win.n++; win.js += performance.now() - t0;
+
+    /* every 2 s: measured frame rate; too few frames -> smaller picture, long enough fine -> a little larger again */
+    if (!win.at) win.at = now;
+    if (now - win.at >= 2000) {
+      fpsShown = win.n * 1000 / (now - win.at);
+      if (fpsShown < OPT.fps * 0.8 && adapt > 0.35) { adaptCeil = adapt * 0.95; adapt = Math.max(0.35, adapt * 0.85); goodWins = 0; size(); }
+      else if (fpsShown >= OPT.fps * 0.95 && adapt < adaptCeil && ++goodWins >= 5) { adapt = Math.min(adaptCeil, adapt * 1.08); goodWins = 0; size(); }
+      if (OPT.stats) stats(win.js / win.n);
+      win = {at: now, n: 0, js: 0};
+    }
+    lastTick = now;
+  }
+  function stats(jsMs) {
+    var a = S.a;
+    statsEl.textContent = 'Fluid · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
+      fpsShown.toFixed(1) + '/' + OPT.fps + ' fps · JS ' + jsMs.toFixed(1) + ' ms\n' +
+      (OPT.mode === 'live' ? 'Live' : 'Independent') + ' · ' + S.status + ' · VU ' + S.vu +
+      (S.info ? ' · Energy ' + (S.info.energy == null ? '–' : S.info.energy) + ' · ' + (S.info.bpm || '–') + ' BPM' : '') +
+      ' · Cover ' + (S.coverPal ? 'ja' : 'nein') + '\nBass ' + a[0].toFixed(2) + ' · Mitten ' + a[1].toFixed(2) + ' · Höhen ' + a[2].toFixed(2) + ' · Pegel ' + a[3].toFixed(2);
+  }
+  requestAnimationFrame(step);
+
+  /* ---------- Full screen, mouse pointer, keys ---------- */
+  function fullscreen() {
+    var d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    var f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (f) f.call(el);
+  }
+  document.addEventListener('dblclick', fullscreen);
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'f' || e.key === 'F') fullscreen();
+    if (e.key === 's' || e.key === 'S') { OPT.stats = !OPT.stats; statsEl.style.display = OPT.stats ? '' : 'none'; }
+  });
+  var hideTimer = null;
+  document.addEventListener('mousemove', function(){
+    document.body.classList.remove('nocursor');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function(){ document.body.classList.add('nocursor'); }, 2500);
+  });
+  document.body.classList.add('nocursor');
+})();

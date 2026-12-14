@@ -1247,6 +1247,32 @@ Gut zu wissen: Die Pegel kommen als Server-Sent Events (`GET /vu`) vom Tag-Diens
 die Instrumente sichtbar sind. Spotify Connect, AirPlay und Bluetooth laufen an MPD vorbei, dabei bleiben die
 Nadeln unten.
 
+## Xplorio Art (Prototyp)
+
+Ein großes, ruhig fließendes Bild für den Fernseher, Stil „Fluid“. Die Farben kommen aus dem Cover, das Tempo und die
+Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters: Bass
+verformt die großen Flächen, Mitten treiben die Strömung, Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
+läuft das Bild langsam allein weiter, mit ruhigen Farben, die alle drei Minuten wechseln.
+
+Aufruf im Browser des Rechners am Fernseher: `http://<player>:4040/web/art.html`, auf dem Mac selbst
+`http://localhost:4040/web/art.html`. Doppelklick oder Taste F: Vollbild. Taste S: Messwerte oben links.
+
+Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`):
+
+| Option | Bedeutung |
+|---|---|
+| `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
+| `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
+| `title=0` | beim Titelwechsel keinen Künstler und Titel einblenden |
+| `stats=1` | Messwerte gleich zeigen (Bildgröße, Bilder pro Sekunde, VU-Daten) |
+| `width=…` | größte Breite, in der gerechnet wird (Standard 960 Pixel, hochskaliert auf den Bildschirm) |
+| `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 30) |
+
+Damit die Wiedergabe nicht leidet, rechnet das Bild klein und wird hochskaliert; kommen die Bilder zu langsam, wird es
+von selbst kleiner. Das Spektrum fragt die Seite nur ab, solange Musik läuft; es kommt aus demselben VU-Ausgang wie
+die Anzeigen (ohne VU-Ausgang in MPD bewegt sich das Bild nur nach Cover und Analyse). Covers von Streamingdiensten
+kann der Browser nicht auslesen, dann bleiben ruhige Standardfarben.
+
 ## Volumio 2
 Der Plugin-Store für Volumio 4 nimmt nur Plugins für Debian bookworm an. Auf Volumio 2 (z. B. MX-Stream) läuft das Plugin
 ebenfalls; installiert und aktualisiert wird es dort mit [`xplorio-deploy`](#installieren). Unterschiede:

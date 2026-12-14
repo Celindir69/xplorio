@@ -1,0 +1,100 @@
+/* Tests the pure parts of Xplorio Art (web/js/artcore.js): palette from the cover, character from Essentia's values,
+   spectrum bands as bass/mids/highs, automatic gain, smoothing, the /vu line. Run: node tests/art.test.js */
+var fs = require('fs'), vm = require('vm'), assert = require('assert');
+vm.runInThisContext(fs.readFileSync(__dirname + '/../web/js/artcore.js', 'utf8'));
+
+var fail = 0;
+function t(name, fn) { try { fn(); console.log('ok   ' + name); } catch (e) { fail++; console.log('FAIL ' + name + ': ' + e.message.split('\n')[0]); } }
+function field(parts) { var out = []; parts.forEach(function(p){ for (var i = 0; i < p[3]; i++) out.push(p[0], p[1], p[2], 255); }); return out; }
+function hue(c) { return artRgb2hsl(c[0], c[1], c[2])[0]; }
+function near(h, target, tol) { var d = Math.abs(h - target) % 360; return Math.min(d, 360 - d) <= tol; }
+function lum(c) { return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
+
+t('palette: blue and orange cover -> blue first, orange second', function(){
+  var p = artPalette(field([[40, 80, 180, 600], [220, 120, 40, 300], [20, 20, 20, 124]]));
+  assert(p && p.length === 4);
+  assert(near(hue(p[1]), 222, 15), 'A ' + hue(p[1]));
+  assert(near(hue(p[2]), 28, 15), 'B ' + hue(p[2]));
+});
+t('palette: dark ground, light highlight', function(){
+  var p = artPalette(field([[200, 40, 60, 500], [40, 160, 90, 500]]));
+  assert(lum(p[0]) < 0.1 && lum(p[3]) > 0.6, JSON.stringify(p));
+});
+t('palette: one-colored cover gets a neighbour hue', function(){
+  var p = artPalette(field([[50, 160, 70, 1024]]));
+  var d = Math.abs(hue(p[2]) - hue(p[1]));
+  assert(d > 10 && d < 60, d);
+});
+t('palette: grey or black/white cover -> null', function(){
+  assert.strictEqual(artPalette(field([[120, 120, 120, 1024]])), null);
+  assert.strictEqual(artPalette(field([[0, 0, 0, 512], [255, 255, 255, 512]])), null);
+});
+t('palette: values within 0..1', function(){
+  var p = artPalette(field([[255, 0, 0, 400], [0, 0, 255, 400]]));
+  p.forEach(function(c){ c.forEach(function(v){ assert(v >= 0 && v <= 1, v); }); });
+});
+t('calm palettes are well formed', function(){
+  ART_CALM.forEach(function(p){ assert.strictEqual(p.length, 4); assert(lum(p[0]) < lum(p[3])); });
+});
+
+t('character: defaults without data', function(){
+  var c = artCharacter(null, 'calm');
+  ['warp', 'speed', 'react', 'contrast', 'sat'].forEach(function(k){ assert(typeof c[k] === 'number' && isFinite(c[k]), k); });
+});
+t('character: more energy -> more warp and speed', function(){
+  var lo = artCharacter({energy: 1, bpm: 90, mood: []}, 'balanced'), hi = artCharacter({energy: 5, bpm: 90, mood: []}, 'balanced');
+  assert(hi.warp > lo.warp && hi.speed > lo.speed);
+});
+t('character: faster BPM -> faster flow, absurd BPM ignored', function(){
+  assert(artCharacter({bpm: 160}, 'calm').speed > artCharacter({bpm: 70}, 'calm').speed);
+  assert.strictEqual(artCharacter({bpm: 900}, 'calm').speed, artCharacter({}, 'calm').speed);
+});
+t('character: calm mood slows down, dynamics scale the reaction', function(){
+  assert(artCharacter({mood: ['relaxed']}, 'calm').speed < artCharacter({mood: []}, 'calm').speed);
+  assert(artCharacter(null, 'intense').react > artCharacter(null, 'calm').react);
+  assert.strictEqual(artCharacter(null, 'nonsense').react, artCharacter(null, 'calm').react);
+});
+
+t('groups: 32 bands, bass up to about 180 Hz, highs from about 2 kHz', function(){
+  var g = artGroups();
+  assert.strictEqual(g.length, 32);
+  assert.deepStrictEqual(g.slice(0, 8), [0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.strictEqual(g[8], 1);
+  assert.strictEqual(g.indexOf(2), 21);
+  for (var i = 1; i < 32; i++) assert(g[i] >= g[i - 1]);
+});
+t('levels: power summed per group, silence stays -99', function(){
+  var g = artGroups(), db = [];
+  for (var i = 0; i < 32; i++) db.push(-99);
+  assert.deepStrictEqual(artLevels(db, g), [-99, -99, -99]);
+  db[0] = -10; db[1] = -10;
+  var lv = artLevels(db, g);
+  assert(Math.abs(lv[0] - (-10 + 3.01)) < 0.05, lv[0]);
+});
+t('gain: steady level settles high, much quieter part goes to 0', function(){
+  var gn = artGain(), v = 0;
+  for (var i = 0; i < 200; i++) v = gn.feed(-12, 25);
+  assert(v > 0.9, v);
+  assert.strictEqual(gn.feed(-60, 25), 0);
+});
+t('gain: quiet record also moves after a while', function(){
+  var gn = artGain(), v = 0;
+  for (var i = 0; i < 2400; i++) v = gn.feed(i % 2 ? -40 : -34, 25);   /* a minute of quiet music */
+  assert(v > 0.5, v);
+});
+t('follow: rises fast, falls slowly', function(){
+  var up = artFollow(0, 1, 50, 50, 500), down = artFollow(1, 0, 50, 50, 500);
+  assert(up > 0.6 && down > 0.85, up + ' ' + down);
+});
+t('vu line parsed, broken line -> null', function(){
+  var v = artParseVu('-20.1,-12,-21,-13,-30,-40');
+  assert.deepStrictEqual(v, {rms: [-20.1, -21], bands: [-30, -40]});
+  assert.strictEqual(artParseVu('x,y'), null);
+  assert.strictEqual(artParseVu(''), null);
+});
+t('hash: same text same seed', function(){
+  assert.strictEqual(artHash('a|b'), artHash('a|b'));
+  assert.notStrictEqual(artHash('a|b'), artHash('a|c'));
+});
+
+if (fail) { console.log(fail + ' failed'); process.exit(1); }
