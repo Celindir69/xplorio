@@ -162,6 +162,12 @@ function artViewOpen() {
   fr.src = 'web/art.html';
   fr.setAttribute('allow', 'fullscreen');
   fr.setAttribute('allowfullscreen', '');
+  fr.addEventListener('load', function(){                  /* names in the chosen language, for the label on a swipe */
+    var names = {};
+    ART_WORLDS.forEach(function(w){ names[w] = T('art.w.' + w); });
+    ART_SCENES.forEach(function(sc){ names['sc.' + sc] = T('art.sc.' + sc); });
+    try { fr.contentWindow.postMessage({type: 'xplorio-art-names', names: names}, location.origin); } catch (e) { /* closed meanwhile */ }
+  });
   artView.appendChild(fr);
   document.body.appendChild(artView);
 }

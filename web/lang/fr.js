@@ -1160,7 +1160,7 @@ langRegister('fr', 'Français', {
   'art.ly.verse': 'Chaque couplet ailleurs',
   'art.here': 'Sur cet appareil',
   'art.hereBtn': 'Voir ici',
-  'art.hereNote': 'Affiche l\'image ici par-dessus Xplorio, la lecture continue. Un toucher fait apparaître ✕ en haut à droite pour revenir. Double clic ou touche F : plein écran (pas sur iPhone).',
+  'art.hereNote': 'Affiche l\'image ici par-dessus Xplorio, la lecture continue. Un toucher fait apparaître ✕ en haut à droite pour revenir. Double clic ou touche F : plein écran (pas sur iPhone). Balayer vers la gauche ou la droite change d\'univers, aussi sur le téléviseur.',
   'html.remote': 'Ampli',
   'pb.amp': 'Ampli',
   'pb.ampOffline': 'Le service {amp} ne répond pas.',

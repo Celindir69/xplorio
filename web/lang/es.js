@@ -1159,7 +1159,7 @@ langRegister('es', 'Español', {
   'art.ly.verse': 'Cada estrofa en otro lugar',
   'art.here': 'En este dispositivo',
   'art.hereBtn': 'Ver aquí',
-  'art.hereNote': 'Muestra la imagen aquí sobre Xplorio, la reproducción continúa. Al tocar aparece ✕ arriba a la derecha para volver. Doble clic o tecla F: pantalla completa (no en iPhone).',
+  'art.hereNote': 'Muestra la imagen aquí sobre Xplorio, la reproducción continúa. Al tocar aparece ✕ arriba a la derecha para volver. Doble clic o tecla F: pantalla completa (no en iPhone). Desliza a la izquierda o a la derecha para cambiar de mundo, también en el televisor.',
   'html.remote': 'Amplificador',
   'pb.amp': 'Amplificador',
   'pb.ampOffline': 'El servicio {amp} no responde.',

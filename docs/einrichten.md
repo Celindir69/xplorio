@@ -1274,6 +1274,8 @@ Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz
 Neoklassik „Tinte im Wasser“. Dieselbe
 Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
 
+**Wischen:** In „Hier ansehen“ schaltet ein Wischen nach links zur nächsten Kunstwelt, nach rechts zur vorigen (Landschaft einmal je Szene), am Mac die Pfeiltasten. Das wird wie eine Wahl auf der Art-Seite gespeichert, der Fernseher schaltet also mit um; aus „Auto“ wird dabei eine feste Welt.
+
 **Mixe:** Wechselt das Album bei zwei Titeln hintereinander, gilt das als Mix (Mood Mix, AutoDJ, Smart Playlists,
 gemischte Warteschlange). Dann bleiben Ort, Kunstwelt und Landschaft stehen, statt mit jedem Titel zu wechseln. Neu
 gewählt wird erst nach 20 Minuten oder wenn sich die Energy um 2 oder mehr ändert. Farben, Tempo und Formen folgen

@@ -1159,7 +1159,7 @@ langRegister('de', 'Deutsch', {
   'art.ly.verse': 'Pro Strophe woanders',
   'art.here': 'Auf diesem Gerät',
   'art.hereBtn': 'Hier ansehen',
-  'art.hereNote': 'Zeigt das Bild hier über Xplorio, die Wiedergabe läuft weiter. Antippen blendet oben rechts ✕ ein, damit geht es zurück. Doppelklick oder Taste F: Vollbild (nicht auf dem iPhone).',
+  'art.hereNote': 'Zeigt das Bild hier über Xplorio, die Wiedergabe läuft weiter. Antippen blendet oben rechts ✕ ein, damit geht es zurück. Doppelklick oder Taste F: Vollbild (nicht auf dem iPhone). Wischen nach links oder rechts wechselt die Kunstwelt, auch auf dem Fernseher.',
   'html.remote': 'Verstärker',
   'pb.amp': 'Verstärker',
   'pb.ampOffline': 'Der {amp}-Dienst antwortet nicht.',

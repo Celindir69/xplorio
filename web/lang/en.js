@@ -1161,7 +1161,7 @@ langRegister('en', 'English', {
   'art.ly.verse': 'Each verse elsewhere',
   'art.here': 'On this device',
   'art.hereBtn': 'View here',
-  'art.hereNote': 'Shows the picture here over Xplorio, playback continues. A tap shows ✕ at the top right to go back. Double click or key F: full screen (not on iPhone).',
+  'art.hereNote': 'Shows the picture here over Xplorio, playback continues. A tap shows ✕ at the top right to go back. Double click or key F: full screen (not on iPhone). Swipe left or right to change the art world, on the TV too.',
   'html.remote': 'Amplifier',
   'pb.amp': 'Amplifier',
   'pb.ampOffline': 'The {amp} service does not respond.',

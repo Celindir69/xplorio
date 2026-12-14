@@ -1159,7 +1159,7 @@ langRegister('it', 'Italiano', {
   'art.ly.verse': 'Ogni strofa altrove',
   'art.here': 'Su questo dispositivo',
   'art.hereBtn': 'Guarda qui',
-  'art.hereNote': 'Mostra l\'immagine qui sopra Xplorio, la riproduzione continua. Un tocco mostra ✕ in alto a destra per tornare. Doppio clic o tasto F: schermo intero (non su iPhone).',
+  'art.hereNote': 'Mostra l\'immagine qui sopra Xplorio, la riproduzione continua. Un tocco mostra ✕ in alto a destra per tornare. Doppio clic o tasto F: schermo intero (non su iPhone). Scorri a sinistra o a destra per cambiare mondo, anche sul televisore.',
   'html.remote': 'Amplificatore',
   'pb.amp': 'Amplificatore',
   'pb.ampOffline': 'Il servizio {amp} non risponde.',

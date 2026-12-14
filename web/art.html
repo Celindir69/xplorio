@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <!-- Xplorio Art: generative picture for the TV (web/js/art.js). Address e.g. http://macmini.local:4040/web/art.html -->
 <style>
-  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; }
   body.nocursor { cursor: none; }
   #art { position: fixed; inset: 0; top: 0; left: 0; width: 100vw; height: 100vh; display: block; }
   #stats { position: fixed; top: 12px; left: 14px; font: 12px/1.45 ui-monospace, Menlo, monospace; color: #fff;
@@ -38,6 +38,11 @@
   #lyric.w-particles .line { font-weight: 200; font-size: max(3.5vw, 3.5vh); letter-spacing: .04em; }
   #lyric.w-landscape .line { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: max(2.9vw, 2.9vh); }
   #lyric.w-album .line { font-weight: 600; font-size: max(3.6vw, 3.6vh); letter-spacing: -.005em; }
+  #swipe { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 18px); left: 50%; transform: translateX(-50%);
+           padding: 8px 16px; border-radius: 18px; background: rgba(0,0,0,.45); color: #fff; white-space: nowrap;
+           font: 600 max(1.3vw, 15px)/1.2 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; opacity: 0;
+           transition: opacity .5s; pointer-events: none; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  #swipe.on { opacity: 1; }
   #title .track { font-size: max(1.6vw, 1.6vh); font-weight: 300; margin-top: .3em; }
 </style>
 <script>
@@ -50,6 +55,7 @@
 <div id="lyric"></div>
 <div id="title"></div>
 <div id="stats"></div>
+<div id="swipe"></div>
 <div id="close" title="Zurück zu Xplorio"><svg viewBox="0 0 24 24"><path d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></div>
 <script>
   document.write('<script src="js/artcore.js?t=' + Date.now() + '"><\/script>' +

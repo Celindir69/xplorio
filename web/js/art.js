@@ -1081,6 +1081,41 @@
       fetch(TAGS + '/art', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: false})}).catch(function(){});
     }
   });
+  /* swipe left/right (or arrow keys): the next or previous art world, the landscapes once per scene. It is saved
+     like a choice on the page "Art", so the TV follows when it shows Art; "auto" becomes that fixed world */
+  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'],
+                   ['album'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush']];
+  var swipeEl = document.getElementById('swipe'), swipeTimer = null, names = {};
+  window.addEventListener('message', function(e){
+    if (e.origin === location.origin && e.data && e.data.type === 'xplorio-art-names') names = e.data.names || {};
+  });
+  function swipe(dir) {
+    var w = wanted(), i = 0;
+    SWIPE_SEQ.forEach(function(it, k){ if (it[0] === w.style && (!it[1] || it[1] === (w.scene || 'plain'))) i = k; });
+    var it = SWIPE_SEQ[(i + dir + SWIPE_SEQ.length) % SWIPE_SEQ.length], body = {world: it[0]};
+    OPT.style = it[0];
+    if (it[1]) { OPT.scene = body.scene = it[1]; }
+    fetch(TAGS + '/art', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).catch(function(){});
+    swipeEl.textContent = (names[it[0]] || it[0]) + (it[1] ? ' · ' + (names['sc.' + it[1]] || it[1]) : '');
+    swipeEl.classList.add('on');
+    clearTimeout(swipeTimer);
+    swipeTimer = setTimeout(function(){ swipeEl.classList.remove('on'); }, 1800);
+  }
+  var touch = null;
+  document.addEventListener('touchstart', function(e){
+    var p = e.touches[0]; touch = e.touches.length === 1 ? {x: p.clientX, y: p.clientY, at: Date.now()} : null;
+  }, {passive: true});
+  document.addEventListener('touchend', function(e){
+    if (!touch) return;
+    var p = e.changedTouches[0], dx = p.clientX - touch.x, dy = p.clientY - touch.y, quick = Date.now() - touch.at < 900;
+    touch = null;
+    if (quick && Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) swipe(dx < 0 ? 1 : -1);   /* to the left: next */
+  }, {passive: true});
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowRight') swipe(1);
+    if (e.key === 'ArrowLeft') swipe(-1);
+  });
+
   /* back to Xplorio (not in the TV window): a tap or a mouse movement shows a close button for a few seconds.
      iPhone and the home-screen app have no full screen for pages, so a double tap alone would leave no way out */
   var closeEl = document.getElementById('close'), hideTimer = null;
