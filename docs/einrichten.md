@@ -1249,10 +1249,18 @@ Nadeln unten.
 
 ## Xplorio Art (Prototyp)
 
-Ein großes, langsam bewegtes Bild für den Fernseher in vier Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
-(ein sich langsam drehendes Dreiecksraster, dessen Felder mit Bass, Mitten oder Höhen aufleuchten), „Particles“
-(drei Ebenen von Lichtpunkten) und „Landscape“ (gemalte Landschaften mit Tiefe: eine weite Ebene am Wasser, Gebirge oder
-eine Stadt bei Nacht mit Spiegelung; der Bass macht langsame Wellen, die Höhen kleine Lichtreflexe). Die Farben kommen aus dem Cover, das Tempo und die
+Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
+(abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
+Ebene am Wasser, Gebirge oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend, langsam
+wandernd und wie Flüssigkeit verformt; ein neues Cover blendet über das alte).
+
+Bei „Geometric“ entsteht die Formensprache aus mehreren Eigenschaften zusammen, nicht aus dem Genre allein: kantig oder
+rund, streng wiederholt oder frei, filigrane Linien, transparente Flächen. Der Stil der Analyse gibt eine Richtung
+(Rock eher kantig, elektronische Musik eher regelmäßig, Jazz eher frei und organisch, Klassik eher filigran, Ambient
+eher weich), Energy, Stimmung, Tanzbarkeit und ein instrumentaler Klang verschieben sie weiter. Ein langsames,
+melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energiegeladener Fusion.
+
+Die Farben kommen aus dem Cover, das Tempo und die
 Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment aus dem Spektrum des VU-Meters. Bei
 „Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
 läuft das Bild langsam allein weiter, mit ruhigen Farben, die alle drei Minuten wechseln.
@@ -1264,7 +1272,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`):
 
 | Option | Bedeutung |
 |---|---|
-| `style=geometric`, `style=particles`, `style=landscape` | anderer Stil (Standard `fluid`) |
+| `style=geometric`, `style=particles`, `style=landscape`, `style=album` | anderer Stil (Standard `fluid`) |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |

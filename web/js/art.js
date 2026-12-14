@@ -1,4 +1,4 @@
-/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles", "landscape".
+/* Xplorio Art (web/art.html): a large generative picture for the TV, styles "fluid", "geometric", "particles", "landscape", "album".
    Live: colors from the cover, character from Essentia (energy, BPM, mood), the moment from the spectrum of the
    VU meter (GET /vu?spec=1 of the tag service, the same reader the meters use, so no second fifo reader).
    Without music (paused, stopped, or ?mode=independent): the same picture slowly on its own, with calm palettes,
@@ -8,7 +8,7 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: style=fluid|geometric|particles|landscape, scene=plain|mountains|city|auto (landscape only; auto:
+   Address options: style=fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    stats=1 (measurements at the top left; key S), width=…, fps=…. Double click or key F: full screen.
    Pure parts in artcore.js. Classic script, ES5. */
@@ -20,7 +20,7 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(fluid|geometric|particles|landscape)$/.test(param('style')) ? param('style') : 'fluid',
+    style: /^(fluid|geometric|particles|landscape|album)$/.test(param('style')) ? param('style') : 'fluid',
     scene: /^(plain|mountains|city|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
@@ -42,6 +42,7 @@
     chr: artCharacter(null, OPT.dyn), chrTo: artCharacter(null, OPT.dyn),
     seed: [0, 0], seedTo: [0, 0],
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
+    form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
     scene: OPT.scene === 'auto' ? 'plain' : OPT.scene, sceneTo: '', fade: 0, album: null,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
   };
@@ -62,13 +63,19 @@
     var album = (st.artist || '') + '|' + (st.album || ''), h = artHash(album);
     S.seedTo = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
     S.info = null; S.coverPal = null;
-    S.chrTo = artCharacter(null, OPT.dyn);
+    S.chrTo = artCharacter(null, OPT.dyn); S.formTo = artForm(null);
     setPalette();
     if (!st.title && !st.artist) return;
     showTitle(st);
     var art = st.albumart || '';
     if (art.indexOf('/mpd/') === 0) art = TAGS + art;
-    if (art) coverPalette(art, function(p){ if (S.key === key) { S.coverPal = p; setPalette(); } });
+    if (OPT.style === 'album' && art !== S.coverUrl) S.covTo = 0;          /* no readable cover yet: the palette picture */
+    if (art) coverPalette(art, function(p, img){
+      if (S.key !== key) return;
+      S.coverPal = p; setPalette();
+      if (OPT.style === 'album' && img && art !== S.coverUrl) { S.coverUrl = art; coverTexture(img); }
+      else if (OPT.style === 'album' && art === S.coverUrl) S.covTo = 1;
+    });
     if (st.artist && st.title) {
       fetch(TAGS + '/moodtags?artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title) +
             '&album=' + encodeURIComponent(st.album || ''))
@@ -76,7 +83,7 @@
         .then(function(j){
           if (S.key !== key) return;
           var res = j && j.result || null;
-          if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); }
+          if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); S.formTo = artForm(res); }
           if (album !== S.album) { S.album = album; if (OPT.style === 'landscape' && OPT.scene === 'auto') S.sceneTo = artScene(res); }
         })
         .catch(function(){});
@@ -99,9 +106,9 @@
         ctx.drawImage(img, 0, 0, N, N);
         p = artPalette(ctx.getImageData(0, 0, N, N).data);
       } catch (e) { p = null; }
-      cb(p);
+      cb(p, p ? img : null);
     };
-    img.onerror = function(){ cb(null); };
+    img.onerror = function(){ cb(null, null); };
     img.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'aw=art';
   }
   if (IS_MPD && typeof EventSource === 'function') {
@@ -211,32 +218,53 @@
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
     ].join('\n'),
-    /* Geometric: a slowly turning grid of triangles. Each triangle belongs by chance to bass, mids or highs and lights up
-       with them; a slow wave runs over the whole; energy makes the grid finer; thin lines in the highlight color */
+    /* Geometric: abstract shapes whose language comes from uG = edge (circle .. polygon), regular (jittered, own
+       rhythm per shape .. strict grid pulsing together), fine (outlines and contour lines), soft (transparent fills).
+       Two layers: a pattern of small shapes in cells and three large shapes drifting through, overlapping translucently.
+       Bass makes shapes swell, mids turn them, highs light up the lines */
     geometric: [
+      'uniform vec4 uG;',
+      'mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}',
+      /* "radius" of a shape: circle when edge=0, regular n-gon when edge=1; organic wobble when edge is low */
+      'float shape(vec2 p,float k,float t){',
+      ' float n=floor(3.+k*3.99),a=atan(p.y,p.x),r=length(p),sg=6.2832/n;',
+      ' float poly=cos(floor(.5+a/sg)*sg-a)*r;',
+      ' vec2 dir=r>0.?p/r:vec2(1.,0.);',
+      ' float wob=(1.-uG.x)*.22*(noise(dir*1.6+vec2(k*9.+t*.3,k*5.))-.5);',
+      ' return mix(r,poly,uG.x)*(1.+wob);',
+      '}',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;',
       ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
-      ' float t=uT;',
-      ' float a=.6+.25*sin(t*.021)+uSeed.x*.1;',
-      ' p=mat2(cos(a),-sin(a),sin(a),cos(a))*p;',
-      ' float sc=3.2+3.*uK.w;',
-      ' vec2 s=p*sc*(1.+.04*uA.x)+vec2(.05*t,.03*t)+uSeed;',
-      ' vec2 i=floor(s),f=fract(s);',
-      ' float up=step(f.y,f.x);',
-      ' vec2 id=i*2.+vec2(up,0.);',
-      ' float h=hash(id),h2=hash(id+17.3);',
-      ' float e=h<.4?uA.x:h<.75?uA.y:uA.z;',
-      ' float wave=.5+.5*sin(t*.35+h2*6.283+dot(p,vec2(1.7,1.1))*1.6);',
-      ' float slow=noise(id*.21+vec2(t*.04,-t*.03));',
-      ' vec3 base=h2<.45?uC1:h2<.85?uC2:uC3*.8;',
-      ' float lit=.12+.55*wave*slow+.55*e*step(.55,h2);',
-      ' vec3 c=mix(uC0,base,clamp(lit,0.,1.));',
-      ' float d=min(min(f.x,1.-f.x),min(f.y,1.-f.y));d=min(d,abs(f.x-f.y)*.7071);',
-      ' float px=sc/uRes.y*1.6;',
-      ' c=mix(c,uC3,(1.-smoothstep(px*.6,px*1.8,d))*(.18+.45*uA.w)*(.4+.6*slow));',
-      ' float ring=abs(fract(length(p)*1.4-t*.05)-.5);',
-      ' c+=uC3*smoothstep(.06,0.,ring)*.10*(.3+uA.x);',
+      ' float t=uT,px=1.5/uRes.y;',
+      ' vec3 c=mix(uC0,uC0*1.6+uC1*.08,smoothstep(1.,0.,length(p)));',
+      /* layer 1: pattern in cells */
+      ' float sc=3.5+3.*uK.w+2.*uG.z;',
+      ' vec2 q=rot(.15*sin(t*.02)+uSeed.x*.2)*p*sc+vec2(.04*t,.025*t)+uSeed;',
+      ' vec2 id=floor(q),f=fract(q)-.5;',
+      ' float h=hash(id),h2=hash(id+7.7);',
+      ' f+=(1.-uG.y)*.28*(vec2(noise(id+t*.07),noise(id+3.3-t*.06))-.5);',
+      ' float grp=h<.4?uA.x:h<.75?uA.y:uA.z;',
+      ' float beat=mix(.5+.5*sin(t*(.6+h2)+h*20.),.5+.5*sin(t*.8),uG.y);',
+      ' float sz=mix(.12+.2*h2,.26,uG.y)*(1.+.35*grp)*(.75+.35*beat);',
+      ' float on=mix(step(.35,h2),1.,uG.y);',
+      ' float d=shape(rot(t*.1*(h-.5)*2.*(1.-uG.y)+uG.y*t*.05)*f,mix(h,.5,uG.y),t)-sz;',
+      ' vec3 col=h2<.5?uC1:h2<.85?uC2:uC3*.85;',
+      ' float fill=smoothstep(px*sc,-px*sc,d)*on*mix(.85,.35,uG.w)*(1.-.55*uG.z);',
+      ' c=mix(c,col,fill*(.45+.4*beat));',
+      ' float line=smoothstep(px*sc*1.5,0.,abs(d))*on;',
+      ' c+=uC3*line*(.1+.8*uG.z)*(.4+.6*uA.z);',
+      ' c+=uC3*smoothstep(.08,0.,abs(fract(d*sc*2.5)-.5)-.42)*step(d,0.)*on*uG.z*uG.z*.35*(.5+uA.z);',
+      /* layer 2: three large shapes drifting */
+      ' for(int i=0;i<3;i++){',
+      '  float fi=float(i),k=hash(vec2(fi,uSeed.x));',
+      '  vec2 ce=vec2(.6*sin(t*.05*(1.+fi*.3)+fi*2.1+uSeed.y),.32*cos(t*.04*(1.+fi*.2)+fi*1.3));',
+      '  float R=(.22+.12*fi)*(1.+.25*uA.x);',
+      '  float D=shape(rot(t*.03*(fi-1.)+uA.y*.2)*(p-ce),k,t+fi)-R;',
+      '  vec3 sc2=i==0?uC1:i==1?uC2:mix(uC3,uC1,.5);',
+      '  c=mix(c,sc2,smoothstep(px*4.+uG.w*.12,-px*4.,D)*mix(.55,.22,uG.w));',
+      '  c+=uC3*smoothstep(px*2.5,0.,abs(D))*(.1+.35*uG.z)*(.5+.5*uA.w);',
+      ' }',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
     ].join('\n'),
@@ -264,6 +292,29 @@
       ' c+=layer(p,13.*dens,.18,.09,uC2+.15,uA.y,2.);',
       ' c+=layer(p,6.5*dens,.30,.11,mix(uC1,uC3,.5)+.1,uA.x,3.);',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Living Album Art: the cover itself, filling the screen, slowly panning and zooming, warped like a liquid
+       (more with energy and bass), softened by a few neighbouring samples (mids make it flow), a fine grain with the
+       highs. A new cover fades in over the old one. Without a readable cover: a soft picture in the palette */
+    album: [
+      'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;',
+      'vec3 cov(vec2 st){st=1.-abs(1.-mod(st,2.));return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT;',
+      ' float z=.6+.07*sin(t*.031);',
+      ' vec2 st=vec2(p.x,-p.y)*z+.5+.07*vec2(sin(t*.021+uSeed.x),cos(t*.017+uSeed.y));',
+      ' vec2 w=vec2(fbm3(st*2.6+vec2(0.,t*.07)),fbm3(st*2.6+vec2(4.1,-t*.06)))-.5;',
+      ' st+=w*(.05+.05*uK.w)*(1.+.9*uA.x);',
+      ' float o=.004+.008*uA.y;',
+      ' vec3 col=(cov(st)*2.+cov(st+vec2(o,0.))+cov(st-vec2(o,0.))+cov(st+vec2(0.,o))+cov(st-vec2(0.,o)))/6.;',
+      ' float f=fbm3(p*1.5+uSeed+vec2(t*.05,0.));',
+      ' vec3 alt=mix(uC0,mix(uC1,uC2,f),smoothstep(.3,.7,f));',
+      ' col=mix(alt,col*.88,uCov);',
+      ' col+=(noise(gl_FragCoord.xy*(540./uRes.y)*.45+vec2(t*7.,-t*5.))-.5)*.06*uA.z;',
+      ' gl_FragColor=vec4(finish(col,uv),1.);',
       '}'
     ].join('\n'),
     /* Landscapes (2,5D): sky with clouds and a wandering light behind, ridges in front of each other (1D noise, the
@@ -371,7 +422,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[OPT.style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function useScene(scene) {
@@ -391,8 +442,33 @@
       var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       useScene(S.scene);
+      makeTextures();
     } catch (e) { console.log('art: WebGL failed, Canvas 2D instead: ' + e.message); gl = null; return false; }
     return true;
+  }
+  /* Album Art: two textures, the new cover fades in over the old one (covFrom: the texture shown before) */
+  var covTex = [], covFrom = 0;
+  function makeTextures() {
+    covTex = [0, 1].map(function(){
+      var tx = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tx);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(function(w){ gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE); });
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      return tx;
+    });
+  }
+  function coverTexture(img) {
+    if (!gl || !covTex.length) return;
+    try {
+      var N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;     /* at most 512 pixels: enough when warped */
+      cv.getContext('2d').drawImage(img, 0, 0, N, N);
+      if (S.covMix > 0.5) covFrom = 1 - covFrom;          /* the cover on screen becomes the starting point */
+      gl.bindTexture(gl.TEXTURE_2D, covTex[1 - covFrom]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+      S.covMix = S.cov < 0.05 ? 1 : 0;                     /* nothing shown before: no fade from an old cover */
+      S.covTo = 1;
+    } catch (e) { S.covTo = 0; }
   }
   canvas.addEventListener('webglcontextlost', function(ev){ ev.preventDefault(); });
   canvas.addEventListener('webglcontextrestored', function(){ initGl(); });
@@ -419,6 +495,13 @@
     gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, c.density);
     gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
     gl.uniform1f(U.uFade, S.fade);
+    if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
+    if (U.uCovA) {
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, covTex[covFrom]);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, covTex[1 - covFrom]);
+      gl.uniform1i(U.uCovA, 0); gl.uniform1i(U.uCovB, 1);
+      gl.uniform1f(U.uCovMix, S.covMix); gl.uniform1f(U.uCov, S.cov);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   /* fallback: a few large soft spots wandering over the ground color */
@@ -462,10 +545,13 @@
     var kp = 1 - Math.exp(-dt / S.palTau), kc = 1 - Math.exp(-dt / 3000);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
     ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
+    ['edge', 'regular', 'fine', 'soft'].forEach(function(k){ S.form[k] = lerp(S.form[k], S.formTo[k], kc * 0.6); });
     if (S.sceneTo && S.sceneTo !== S.scene) {               /* another landscape: fade out, switch, fade in */
       S.fade = artFollow(S.fade, 0, dt, 700, 700);
       if (S.fade < 0.02) { S.scene = S.sceneTo; S.sceneTo = ''; useScene(S.scene); }
     } else S.fade = artFollow(S.fade, 1, dt, 1500, 1500);
+    S.covMix = artFollow(S.covMix, 1, dt, 2500, 2500);
+    S.cov = artFollow(S.cov, S.covTo, dt, 2000, 2000);
     S.seed[0] = lerp(S.seed[0], S.seedTo[0], kc * 0.5); S.seed[1] = lerp(S.seed[1], S.seedTo[1], kc * 0.5);
 
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;

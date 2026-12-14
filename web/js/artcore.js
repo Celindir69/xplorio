@@ -123,6 +123,38 @@ function artScene(info) {
   return 'plain';
 }
 
+/* form language for the style "geometric", from several properties together (never one look per genre):
+   info = /moodtags result {style: [...] strongest first, mood, energy, dance 0..1, voice 0..1}
+   -> {edge (0 organic, rounded .. 1 angular), regular (0 free, asymmetric .. 1 strict repetition),
+       fine (filigree lines and layering), soft (transparent, flowing fills)}, each 0..1.
+   Styles push in a direction (the first counts fully, later ones less), energy, mood, danceability and an
+   instrumental sound shift further. So a slow melancholic jazz piece and fast energetic fusion end up far apart */
+var ART_FORM_STYLES = [
+  [/ambient|atmospheric|chillout|downtempo|shoegaze|post-rock|cinematic|lo-fi|dub\b/, {soft: 0.8, edge: -0.3, regular: -0.1}],
+  [/jazz|bop|soul|funk|bossa|r&b|groovy|smooth|psychedelic|experimental|avant-garde/, {edge: -0.45, regular: -0.6, fine: 0.1}],
+  [/rock|metal|heavy|punk|industrial|noise|raw|driving|grunge/, {edge: 0.75, soft: -0.4, fine: -0.1}],
+  [/electronic|techno|house|minimal|trance|dance|drum and bass|dubstep|breakbeat|disco|rhythmic|hip-hop/, {regular: 0.8, edge: 0.3}],
+  [/classical|baroque|orchestral|soundtrack|acoustic|folk|singer-songwriter/, {fine: 0.8, soft: 0.2, regular: 0.2, edge: -0.1}]
+];
+function artForm(info) {
+  info = info || {};
+  var f = {edge: 0.4, regular: 0.5, fine: 0.35, soft: 0.4}, w = [1, 0.6, 0.4, 0.3];
+  function push(d, k) { Object.keys(d).forEach(function(x){ f[x] += d[x] * k; }); }
+  (info.style || []).slice(0, 4).forEach(function(st, i){
+    for (var j = 0; j < ART_FORM_STYLES.length; j++) if (ART_FORM_STYLES[j][0].test(String(st).toLowerCase())) { push(ART_FORM_STYLES[j][1], w[i] * 0.6); break; }
+  });
+  if (typeof info.energy === 'number') { var e = (artClamp(info.energy, 1, 5) - 3) / 2; push({edge: 0.25, soft: -0.3, regular: 0.1}, e); }
+  var mood = info.mood || [];
+  function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
+  if (has(['calm', 'relaxed', 'melancholic', 'sad'])) push({soft: 0.3, edge: -0.2}, 1);
+  if (has(['aggressive', 'intense', 'dark'])) push({edge: 0.3, soft: -0.15}, 1);
+  if (has(['happy', 'uplifting'])) push({regular: 0.1, fine: 0.05}, 1);
+  if (typeof info.dance === 'number') push({regular: 0.4}, info.dance - 0.5);
+  if (typeof info.voice === 'number') push({fine: 0.25}, 0.5 - info.voice);
+  Object.keys(f).forEach(function(x){ f[x] = artClamp(f[x], 0, 1); });
+  return f;
+}
+
 /* band index -> 0 bass, 1 mids, 2 highs (by the band's middle frequency) */
 function artGroups(spec) {
   spec = spec || ART_SPEC;

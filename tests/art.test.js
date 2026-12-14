@@ -62,6 +62,24 @@ t('scene: energy and mood pick the landscape', function(){
   assert.strictEqual(artScene({energy: 2, mood: ['aggressive']}), 'mountains');
   assert.strictEqual(artScene({energy: 2, mood: ['melancholic']}), 'city');
 });
+t('form: values within 0..1, defaults without data', function(){
+  var f = artForm(null);
+  ['edge', 'regular', 'fine', 'soft'].forEach(function(k){ assert(f[k] >= 0 && f[k] <= 1, k); });
+});
+t('form: rock more angular than ambient, ambient softer', function(){
+  var rock = artForm({style: ['rock'], energy: 4}), amb = artForm({style: ['ambient'], energy: 2});
+  assert(rock.edge > amb.edge + 0.3 && amb.soft > rock.soft + 0.3, JSON.stringify([rock, amb]));
+});
+t('form: electronic more regular than jazz, classical finer than rock', function(){
+  assert(artForm({style: ['techno']}).regular > artForm({style: ['jazz']}).regular + 0.5);
+  assert(artForm({style: ['classical']}).fine > artForm({style: ['rock']}).fine + 0.4);
+});
+t('form: slow melancholic jazz differs clearly from energetic fusion', function(){
+  var a = artForm({style: ['jazz'], energy: 1, mood: ['melancholic'], dance: 0.2}),
+      b = artForm({style: ['jazz fusion', 'progressive'], energy: 5, mood: ['intense'], dance: 0.7});
+  var dist = Math.abs(a.edge - b.edge) + Math.abs(a.soft - b.soft) + Math.abs(a.regular - b.regular);
+  assert(dist > 0.8, dist);
+});
 t('groups: 32 bands, bass up to about 180 Hz, highs from about 2 kHz', function(){
   var g = artGroups();
   assert.strictEqual(g.length, 32);
