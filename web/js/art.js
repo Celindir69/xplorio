@@ -265,8 +265,9 @@
     var line = L.lines[i], p = artLyricSpot(OPT.lyrMove === 'verse' ? line.b : i, L.key);   /* every line or every verse elsewhere */
     var el = document.createElement('div');
     el.className = 'line ' + p.align; el.textContent = line.text;
-    el.style.left = (p.x * 100) + 'vw'; el.style.top = (p.y * 100) + 'vh';
-    el.style.maxWidth = (Math.min(p.x, 1 - p.x) * 200 - 8) + 'vw';
+    var x = innerHeight > innerWidth ? 0.5 + (p.x - 0.5) * 0.35 : p.x;   /* portrait (phone): closer to the middle, wider lines */
+    el.style.left = (x * 100) + 'vw'; el.style.top = (p.y * 100) + 'vh';
+    el.style.maxWidth = (Math.min(x, 1 - x) * 200 - 8) + 'vw';
     lyricEl.appendChild(el);
     void el.offsetWidth;                                   /* start the transition from the hidden state */
     el.classList.add('in');

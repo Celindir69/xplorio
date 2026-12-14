@@ -17,7 +17,7 @@
   #title { position: fixed; left: 5vw; bottom: 6vh; color: #fff; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
            text-shadow: 0 1px 18px rgba(0,0,0,.55); opacity: 0; transition: opacity 2.2s ease; pointer-events: none; max-width: 60vw; }
   #title.on { opacity: .88; transition-duration: 1.6s; }
-  #title .artist { font-size: 2.2vw; font-weight: 600; letter-spacing: .01em; }
+  #title .artist { font-size: max(2.2vw, 2.2vh); font-weight: 600; letter-spacing: .01em; }
   #close { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 14px); right: calc(env(safe-area-inset-right, 0px) + 14px);
            width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.45); display: flex; align-items: center;
            justify-content: center; opacity: 0; pointer-events: none; transition: opacity .4s; cursor: pointer;
@@ -27,18 +27,18 @@
   /* lyrics: one line, placed by art.js; the look follows the art world (class w-…), color and glow from the palette */
   #lyric { position: fixed; inset: 0; pointer-events: none; --sh: rgba(0,0,0,.7); --glow: .3;
            font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; }
-  #lyric .line { position: absolute; transform: translate(-50%, calc(-50% + 1.4vh)); opacity: 0; filter: blur(6px);
-           font-size: 3.3vw; line-height: 1.25; font-weight: 300; letter-spacing: .01em;
+  #lyric .line { position: absolute; width: max-content; transform: translate(-50%, calc(-50% + 1.4vh)); opacity: 0; filter: blur(6px);
+           font-size: max(3.3vw, 3.3vh); line-height: 1.25; font-weight: 300; letter-spacing: .01em;
            text-shadow: 0 0 2.2vw var(--sh), 0 0 .9vw rgba(255,255,255,var(--glow));
            transition: opacity 1.3s ease, transform 1.6s ease, filter 1.3s ease; }
   #lyric .line.center { text-align: center; } #lyric .line.left { text-align: left; } #lyric .line.right { text-align: right; }
   #lyric .line.in { opacity: .95; transform: translate(-50%, -50%); filter: blur(0); }
   #lyric .line.out { opacity: 0; transform: translate(-50%, calc(-50% - 1.4vh)); filter: blur(4px); transition-duration: 1.1s; }
-  #lyric.w-geometric .line { font-weight: 500; font-size: 2.5vw; letter-spacing: .14em; text-transform: uppercase; }
-  #lyric.w-particles .line { font-weight: 200; font-size: 3.5vw; letter-spacing: .04em; }
-  #lyric.w-landscape .line { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 2.9vw; }
-  #lyric.w-album .line { font-weight: 600; font-size: 3.6vw; letter-spacing: -.005em; }
-  #title .track { font-size: 1.6vw; font-weight: 300; margin-top: .3em; }
+  #lyric.w-geometric .line { font-weight: 500; font-size: max(2.5vw, 2.5vh); letter-spacing: .14em; text-transform: uppercase; }
+  #lyric.w-particles .line { font-weight: 200; font-size: max(3.5vw, 3.5vh); letter-spacing: .04em; }
+  #lyric.w-landscape .line { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: max(2.9vw, 2.9vh); }
+  #lyric.w-album .line { font-weight: 600; font-size: max(3.6vw, 3.6vh); letter-spacing: -.005em; }
+  #title .track { font-size: max(1.6vw, 1.6vh); font-weight: 300; margin-top: .3em; }
 </style>
 <script>
   document.write('<script src="config.js?t=' + Date.now() + '"><\/script>' +
