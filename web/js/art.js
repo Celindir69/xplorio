@@ -30,6 +30,7 @@
     title: param('title') !== '0',
     lyrics: param('lyrics') === '1' || param('lyrics') === 'verse',
     lyrMove: param('lyrics') === 'verse' ? 'verse' : 'line',
+    layout: /^[0-2]$/.test(param('layout')) ? +param('layout') : -1,   /* Geometric: 0 grid, 1 spiral, 2 kaleidoscope (for trying) */
     stats: param('stats') === '1',
     fps: artClamp(+param('fps') || 30, 10, 60),
     width: artClamp(+param('width') || 960, 320, 3840),
@@ -52,7 +53,7 @@
     seed: [0, 0], seedTo: null, startAt: performance.now(), trackAt: 0, ready: false, artKnown: false, infoKnown: false,
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
-    cur: {style: OPT.style === 'auto' ? 'fluid' : OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', fade: 0, mix: artMixMem(), autoPer: 'album',
+    cur: {style: OPT.style === 'auto' ? 'fluid' : OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', autoWorld: 'fluid', recent: [], geoLay: 0, fade: 0, mix: artMixMem(), autoPer: 'album',
     moodMix: {id: 0, at: 0, n: 0, seed: [0, 0]}, au: copyPal(ART_AURORA[0]), auTo: ART_AURORA[0],
     artOn: false, dark: false,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
@@ -76,7 +77,7 @@
     if (!FROM_URL.lyrMove) OPT.lyrMove = a.lyrMove;
     S.autoSkip = a.autoSkip || [];
     S.autoPer = a.autoPer || 'album';
-    if (S.autoSkip.indexOf(S.autoWorld) >= 0) S.autoWorld = artWorld(S.info, !!S.coverUrl, '', artHash(S.albumKey || ''), S.autoSkip);   /* just left out: choose again */
+    if (S.autoSkip.indexOf(S.autoWorld) >= 0) S.autoWorld = pickWorld(S.info, !!S.coverUrl, artHash(S.albumKey || ''));   /* just left out: choose again */
     if (!FROM_URL.lyrics && a.lyrics !== OPT.lyrics) { OPT.lyrics = a.lyrics; lyrLoad(); }
     if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
     if (!FROM_URL.mode && a.mode !== OPT.mode) { OPT.mode = a.mode; setPalette(); }
@@ -152,7 +153,7 @@
           else if (mt.due && res) S.mix.energy = res.energy != null ? res.energy : null;
           if (mt.due || jump) {                            /* world and landscape: per album, in a mix held */
             S.autoScene = artScene(res);
-            S.autoWorld = artWorld(res, readable, S.autoWorld, artHash(perTrack ? key : album), S.autoSkip);
+            S.autoWorld = pickWorld(res, readable, artHash(perTrack ? key : album));
             S.auTo = ART_AURORA[artAuroraTint(res, artHash(album))];
           }
         })
@@ -161,6 +162,13 @@
   }
   /* a mood mix plays (started on the page "Mood Mix", tags/art.js): one world from its criteria for the whole mix;
      after ART_MIX_HOLD the next best one, so it does not get monotonous. The place stays meanwhile */
+  /* auto: the world for an album (or track or mix); the last three chosen get a penalty, for variety */
+  function pickWorld(info, readable, seed) {
+    var w = artWorld(info, readable, S.recent, seed, S.autoSkip);
+    S.geoLay = artGeoLayout(artForm(info), seed);           /* Geometric: grid, spiral or kaleidoscope */
+    S.recent = [w].concat(S.recent.filter(function(x){ return x !== w; })).slice(0, 3);
+    return w;
+  }
   function moodMixTrack(m, readable) {
     var now = Date.now(), M = S.moodMix;
     var same = M.id === m.id, due = !same || now - M.at >= ART_MIX_HOLD;
@@ -170,7 +178,7 @@
     M.seed = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64];
     S.seedTo = M.seed.slice();
     S.autoScene = artScene(info);
-    S.autoWorld = artWorld(info, readable, same ? S.autoWorld : '', h, S.autoSkip);
+    S.autoWorld = pickWorld(info, readable, h);
     S.auTo = ART_AURORA[artAuroraTint(info, h)];
   }
   function setPalette() {
@@ -386,7 +394,7 @@
        Two layers: a pattern of small shapes in cells and three large shapes drifting through, overlapping translucently.
        Bass makes shapes swell, mids turn them, highs light up the lines */
     geometric: [
-      'uniform vec4 uG;',
+      'uniform vec4 uG;uniform float uLay,uPulse;',
       'mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}',
       /* "radius" of a shape: circle when edge=0, regular n-gon when edge=1; organic wobble when edge is low */
       'float shape(vec2 p,float k,float t){',
@@ -401,21 +409,28 @@
       ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
       ' float t=uT,px=1.5/uRes.y;',
       ' vec3 c=mix(uC0,uC0*1.6+uC1*.08,smoothstep(1.,0.,length(p)));',
-      /* layer 1: pattern in cells */
-      ' float sc=3.5+3.*uK.w+2.*uG.z;',
-      ' vec2 q=rot(.15*sin(t*.02)+uSeed.x*.2)*p*sc+vec2(.04*t,.025*t)+uSeed;',
+      /* layer 1: pattern in cells; uLay (per album, artcore.js artGeoLayout): 0 grid, 1 spiral (log-polar: rings of
+         shapes flowing slowly into the centre), 2 kaleidoscope (the grid mirrored into six turning segments) */
+      ' float sc=3.5+3.*uK.w+2.*uG.z,rr=length(p),aa=atan(p.y,p.x);',
+      ' vec2 q;',
+      ' float ls=sc,N=floor(sc*2.);',
+      ' if(uLay>1.5){float sg=1.0472,ka=mod(aa+t*.012,sg);ka=abs(ka-.5*sg);q=vec2(cos(ka),sin(ka))*rr*sc+vec2(.03*t,0.)+uSeed;}',
+      ' else if(uLay>.5){ls=N/(6.2832*max(rr,.03));q=vec2(aa/6.2832*N+t*.004*N,log(rr+.001)*N/6.2832+t*.05+uSeed.y);}',
+      ' else q=rot(.15*sin(t*.02)+uSeed.x*.2)*p*sc+vec2(.04*t,.025*t)+uSeed;',
       ' vec2 id=floor(q),f=fract(q)-.5;',
+      ' if(uLay>.5&&uLay<1.5)id.x=mod(id.x,N);',   /* spiral: the same shapes on both sides of the seam */
       ' float h=hash(id),h2=hash(id+7.7);',
       ' f+=(1.-uG.y)*.28*(vec2(noise(id+t*.07),noise(id+3.3-t*.06))-.5);',
       ' float grp=h<.4?uA.x:h<.75?uA.y:uA.z;',
       ' float beat=mix(.5+.5*sin(t*(.6+h2)+h*20.),.5+.5*sin(t*.8),uG.y);',
-      ' float sz=mix(.12+.2*h2,.26,uG.y)*(1.+.35*grp)*(.75+.35*beat);',
-      ' float on=mix(step(.35,h2),1.,uG.y);',
+      ' float rip=exp(-pow((rr-uPulse*.75)*6.,2.))*exp(-uPulse*1.1);',
+      ' float sz=mix(.12+.2*h2,.26,uG.y)*(1.+.35*grp)*(.75+.35*beat)*(1.+.7*rip);',
+      ' float on=mix(step(.35,h2),1.,uG.y)*(uLay>.5&&uLay<1.5?smoothstep(.03,.14,rr):1.);',
       ' float d=shape(rot(t*.1*(h-.5)*2.*(1.-uG.y)+uG.y*t*.05)*f,mix(h,.5,uG.y),t)-sz;',
       ' vec3 col=h2<.5?uC1:h2<.85?uC2:uC3*.85;',
-      ' float fill=smoothstep(px*sc,-px*sc,d)*on*mix(.85,.35,uG.w)*(1.-.55*uG.z);',
-      ' c=mix(c,col,fill*(.45+.4*beat));',
-      ' float line=smoothstep(px*sc*1.5,0.,abs(d))*on;',
+      ' float fill=smoothstep(px*ls,-px*ls,d)*on*mix(.85,.35,uG.w)*(1.-.55*uG.z);',
+      ' c=mix(c,col,fill*(.45+.4*beat+.3*rip));',
+      ' float line=smoothstep(px*ls*1.5,0.,abs(d))*on;',
       ' c+=uC3*line*(.1+.8*uG.z)*(.4+.6*uA.z);',
       ' c+=uC3*smoothstep(.08,0.,abs(fract(d*sc*2.5)-.5)-.42)*step(d,0.)*on*uG.z*uG.z*.35*(.5+uA.z);',
       /* layer 2: three large shapes drifting */
@@ -863,7 +878,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu', 'uLay', 'uPulse'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function useProgram(c) {
@@ -938,6 +953,13 @@
     ink.drops.push({x: (Math.random() - 0.5) * aspect * 0.8, y: 0.32 + Math.random() * 0.12, born: now - (age || 0) * 1000, col: Math.random()});
     if (ink.drops.length > 6) ink.drops.shift();
     ink.last = now;
+  }
+  /* Geometric: a ring runs out from the centre with each bass beat and lets the shapes swell as it passes (uPulse) */
+  var geoBeat = {at: -1e9, high: false};
+  function geoStep(now) {
+    var bass = S.a[0];
+    if (live() && bass > 0.62 && !geoBeat.high && now - geoBeat.at > 450) geoBeat.at = now;
+    if (bass > 0.62) geoBeat.high = true; else if (bass < 0.45) geoBeat.high = false;
   }
   function inkStep(now) {
     if (!ink.drops.length) { inkDrop(now, 12); inkDrop(now, 6); inkDrop(now, 2); }   /* not an empty picture at the start */
@@ -1026,6 +1048,8 @@
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
     if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
     if (U.uAu) gl.uniform3fv(U.uAu, [].concat(S.au[0], S.au[1], S.au[2]));
+    if (U.uLay) gl.uniform1f(U.uLay, OPT.layout >= 0 ? OPT.layout : S.geoLay);
+    if (U.uPulse) gl.uniform1f(U.uPulse, Math.min(20, (performance.now() - geoBeat.at) / 1000));
     if (U.uHist) {
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, histTex);
       if (hist.dirty) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 32, 48, gl.LUMINANCE, gl.UNSIGNED_BYTE, hist.data); hist.dirty = false; }
@@ -1089,6 +1113,7 @@
     if (S.cur.style === 'ink') inkStep(now);
     if (S.cur.style === 'album') albumStep(now);
     if (S.cur.style === 'topo') histStep(now);
+    if (S.cur.style === 'geometric') geoStep(now);
     var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
     var other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
     /* a new track: keep the picture until its analysis is known (at most 2.5 s), then change place and world in one

@@ -224,4 +224,25 @@ t('artMixInfo and artTrackKey', function(){
   assert.strictEqual(artMixInfo(null), null);
   assert.strictEqual(artTrackKey(' Pink  Floyd', 'Time '), artTrackKey('pink floyd', 'TIME'));
 });
+t('artWorld: the last three worlds get a penalty, rock no longer mostly geometric', function(){
+  for (var k = 0; k < 40; k++) {
+    var w = artWorld(null, true, ['fluid', 'geometric', 'ink'], k);
+    assert(['fluid', 'geometric', 'ink'].indexOf(w) < 0, w);
+  }
+  var n = 0, recent = [];
+  for (k = 0; k < 400; k++) {
+    var h = artHash('r' + k);
+    w = artWorld({style: [['rock'], ['indie', 'pop'], ['hard rock']][h % 3], energy: 1 + (h >>> 3) % 5, mood: [], dance: ((h >>> 6) % 10) / 10, voice: ((h >>> 9) % 10) / 10}, true, recent, h, []);
+    recent = [w].concat(recent).slice(0, 3);
+    if (w === 'geometric') n++;
+  }
+  assert(n < 400 * 0.32, 'geometric ' + n);
+});
+t('artGeoLayout: all three layouts appear, regular music leans to grid and kaleidoscope', function(){
+  var reg = [0, 0, 0], free = [0, 0, 0];
+  for (var k = 0; k < 997; k++) { reg[artGeoLayout({regular: 0.95, edge: 0.6}, k)]++; free[artGeoLayout({regular: 0.05, edge: 0.2}, k)]++; }
+  assert(reg[0] > 0 && reg[1] > 0 && reg[2] > 0 && free[1] > 0, reg + ' ' + free);
+  assert(free[1] > reg[1] * 2, 'spiral for free music ' + reg + ' ' + free);
+  assert.strictEqual(artGeoLayout(null, 5), artGeoLayout(null, 5));
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

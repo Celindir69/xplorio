@@ -1265,14 +1265,17 @@ Bei „Geometric“ entsteht die Formensprache aus mehreren Eigenschaften zusamm
 rund, streng wiederholt oder frei, filigrane Linien, transparente Flächen. Der Stil der Analyse gibt eine Richtung
 (Rock eher kantig, elektronische Musik eher regelmäßig, Jazz eher frei und organisch, Klassik eher filigran, Ambient
 eher weich), Energy, Stimmung, Tanzbarkeit und ein instrumentaler Klang verschieben sie weiter. Ein langsames,
-melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energiegeladener Fusion.
+melancholisches Jazzstück sieht dadurch ganz anders aus als schneller, energiegeladener Fusion. Pro Album wählt Geometric
+außerdem eine Anordnung: Raster, Spirale (Ringe von Formen, die langsam zur Mitte fließen) oder Kaleidoskop (sechs
+gespiegelte, sich drehende Segmente). Strenge Musik bekommt eher Raster und Kaleidoskop, freie eher die Spirale. Mit
+jedem Bassschlag läuft ein Ring von der Mitte nach außen und lässt die Formen kurz anschwellen.
 
 **Auto:** Xplorio wählt die Kunstwelt selbst, einmal pro Album (Schalter „Neu pro Titel“: mit jedem Titel), aus der Analyse: ruhig und weich ergibt eher „Fluid“,
 regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
 melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
 Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
-Neoklassik „Tinte im Wasser“. Dieselbe
-Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
+Neoklassik „Tinte im Wasser“; Rock und Pop eher „Abstract“ und „Tinte im Wasser“. Die Welten
+der letzten drei Alben werden leicht gemieden, die letzte am stärksten. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
 
 **Wischen:** In „Hier ansehen“ schaltet ein Wischen nach links zur nächsten Kunstwelt, nach rechts zur vorigen (Landschaft einmal je Szene), am Mac die Pfeiltasten. Das wird wie eine Wahl auf der Art-Seite gespeichert, der Fernseher schaltet also mit um; aus „Auto“ wird dabei eine feste Welt.
 
@@ -1319,6 +1322,7 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 |---|---|
 | `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=auto` | anderer Stil (Standard `fluid`) |
 | `paint=0` … `paint=5` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art), zum Ausprobieren |
+| `layout=0` … `layout=2` | nur bei `geometric`: Anordnung fest wählen (0 Raster, 1 Spirale, 2 Kaleidoskop), zum Ausprobieren |
 | `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |

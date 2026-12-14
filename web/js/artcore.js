@@ -164,11 +164,14 @@ function artForm(info) {
 var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'ink', 'aurora', 'topo', 'glass', 'brush'];
 function artWorld(info, hasCover, prev, seed, skip) {
   seed = seed >>> 0; skip = skip || [];
+  var recent = Array.isArray(prev) ? prev : prev ? [prev] : [];   /* newest first: the last three worlds get a penalty */
+  prev = recent[0] || '';
   var worlds = ART_WORLDS_AUTO.filter(function(w){ return skip.indexOf(w) < 0; });
   if (!worlds.length) worlds = ART_WORLDS_AUTO;
   var known = info && (info.energy != null || (info.mood || []).length || (info.style || []).length);
   if (!known) {
-    var pool = worlds.filter(function(w){ return (hasCover || w !== 'album') && w !== prev; });
+    var pool = worlds.filter(function(w){ return (hasCover || w !== 'album') && recent.slice(0, 3).indexOf(w) < 0; });
+    if (!pool.length) pool = worlds.filter(function(w){ return (hasCover || w !== 'album') && w !== prev; });
     if (!pool.length) pool = worlds;
     return pool[seed % pool.length];
   }
@@ -178,14 +181,15 @@ function artWorld(info, hasCover, prev, seed, skip) {
   function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
   var styles = (info.style || []).join(' ').toLowerCase();
   var sc = {
-    fluid: 0.5 * f.soft + 0.25 * (1 - e) + (has(['calm', 'relaxed']) ? 0.15 : 0),
-    geometric: 0.5 * Math.max(f.regular, f.edge) + 0.2 * e + (/electronic|techno|house|minimal|rock|metal|industrial/.test(styles) ? 0.15 : 0),
+    fluid: 0.5 * f.soft + 0.25 * (1 - e) + (has(['calm', 'relaxed']) ? 0.15 : 0) + (/rock|pop|indie|alternative|grunge/.test(styles) ? 0.15 : 0),
+    geometric: 0.5 * (f.regular + f.edge) / 2 + 0.2 * e + (/electronic|techno|house|minimal|metal|industrial/.test(styles) ? 0.15 : 0),
     particles: 0.45 * e + 0.35 * dance + (has(['happy', 'uplifting', 'party']) ? 0.15 : 0),
     landscape: 0.45 * (1 - voice) + 0.25 * f.fine + (has(['melancholic', 'sad', 'dark']) ? 0.2 : 0) +
                (/cinematic|post-rock|soundtrack|ambient|classical|orchestral/.test(styles) ? 0.15 : 0),
     album: hasCover ? 0.3 + 0.35 * voice + (/singer-songwriter|soul|r&b|pop|folk|indie/.test(styles) ? 0.1 : 0) : -1,
     ink: 0.45 * f.soft + 0.25 * (1 - e) + (has(['sad', 'melancholic', 'dark']) ? 0.1 : 0) +
-         (/piano|singer-songwriter|chamber|modern classical|neoclassical/.test(styles) ? 0.35 : 0),
+         (/piano|singer-songwriter|chamber|modern classical|neoclassical/.test(styles) ? 0.35 : 0) +
+         (/rock|pop|indie|alternative|grunge/.test(styles) ? 0.15 : 0),
     aurora: 0.35 * (1 - voice) + 0.25 * (1 - e) + (/ambient|chill|downtempo|new age|space|drone|trance/.test(styles) ? 0.35 : 0) +
             (has(['dreamy', 'relaxed']) ? 0.1 : 0),
     topo: 0.3 * e + 0.3 * f.regular + (/electronic|techno|idm|post-punk|industrial|krautrock|synth/.test(styles) ? 0.35 : 0),
@@ -195,7 +199,8 @@ function artWorld(info, hasCover, prev, seed, skip) {
   var best = null, bestV = -9;
   worlds.forEach(function(w){
     var i = ART_WORLDS_AUTO.indexOf(w);
-    var v = sc[w] + ((seed >>> (i * 3)) & 7) / 7 * 0.08 - (w === prev ? 0.12 : 0);
+    var r = recent.slice(0, 3).indexOf(w);
+    var v = sc[w] + ((seed >>> (i * 3)) & 7) / 7 * 0.08 - (r < 0 ? 0 : [0.14, 0.09, 0.05][r]);
     if (v > bestV) { bestV = v; best = w; }
   });
   return best;
@@ -396,4 +401,15 @@ function artMixInfo(c) {
 /* track key for matching a playing track to the tracks of a mix */
 function artTrackKey(artist, title) {
   return (String(artist || '') + '|' + String(title || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/* Geometric: the layout of the small shapes, per album: 0 grid, 1 spiral (log-polar: rings of shapes that flow
+   slowly into the centre), 2 kaleidoscope (the grid mirrored into six segments around the centre). Strictly regular
+   music leans to grid and kaleidoscope, free and organic music to the spiral; the seed decides between them */
+function artGeoLayout(form, seed) {
+  form = form || {regular: 0.5, edge: 0.4};
+  var w = [0.5 + 0.6 * form.regular, 0.35 + 0.6 * (1 - form.regular), 0.3 + 0.4 * form.regular + 0.2 * form.edge];
+  var sum = w[0] + w[1] + w[2], r = ((seed >>> 0) % 997) / 997 * sum;
+  for (var i = 0; i < 3; i++) { r -= w[i]; if (r < 0) return i; }
+  return 0;
 }
