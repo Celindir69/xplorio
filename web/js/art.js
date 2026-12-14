@@ -593,8 +593,8 @@
     ].join('\n'),
     /* Landscapes (2,5D): sky with clouds and a wandering light behind, ridges in front of each other (1D noise, the
        farther the paler), in front water or a wet street that mirrors the scene. SCENE (set before compiling):
-       0 wide misty plain with water, 1 mountains, 2 city at night. Bass: slow waves, in the mountains a swell of the
-       near ridge; highs: small glints; level: strength of the light */
+       0 wide misty plain with water, 1 mountains, 2 city at night. Bass: slow waves, in the mountains the fir tops in front sway
+       (the mountains stay still); highs: small glints; level: strength of the light */
     landscape: [
       'float ridge(float x,float k){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(vec2(x,k));x*=2.03;a*=.5;}return v;}',
       'float rridge(float x,float k){float v=0.,a=.55;for(int i=0;i<4;i++){float n=noise(vec2(x,k));v+=a*(1.-abs(2.*n-1.));x*=2.1;a*=.5;}return v;}',
@@ -629,7 +629,7 @@
       '#elif SCENE==1',
       ' float ru=1.+.6*uK.w;',
       ' float h1=.42+.26*ru*rridge(x*.8+t*.003,1.),h2=.30+.24*ru*rridge(x*1.5+t*.006,2.);',
-      ' float h3=.10+.2*ru*rridge(x*2.6+t*.011,3.)*(1.+.12*uA.x);',
+      ' float h3=.10+.2*ru*rridge(x*2.6+t*.011,3.);',
       ' float lt=.5+.5*sin(t*.05);',
       ' vec3 l1=mix(mix(uC1*.5,fog,.6),uC3*.6+fog*.3,smoothstep(h1-.05,h1,uv.y)*(.25+.45*uA.z));',
       ' c=mix(c,mix(l1,fog,smoothstep(h1-.12,h1-.3,uv.y)*.6),cut(uv.y,h1));',
@@ -638,6 +638,18 @@
       ' vec3 near=uC0*1.3+uC1*.08+uC3*.12*smoothstep(h3-.04,h3,uv.y)*(.4+.6*lt);',
       ' c=mix(c,near,cut(uv.y,h3));',
       ' c=mix(c,fog*.8,smoothstep(.25,0.,uv.y)*.25);',
+      /* in front: a row of fir tops; they sway with the bass (the tips most), the mountains stay still */
+      ' float xs=x*6.5,tr=0.;',
+      ' for(int i=-1;i<=1;i++){',
+      '  float id=floor(xs)+float(i),h=hash(vec2(id,7.));',
+      '  float th=.13+.12*h,f=uv.y/th;',
+      '  if(f>1.)continue;',
+      '  float sw=(.05*sin(t*.5+h*6.)+.22*uA.x*(.6+.4*sin(t*2.1+h*9.)))*f*f;',
+      '  float hw=(1.-f)*(.36+.14*h)*(.72+.28*fract(f*(6.+3.*h)+h));',
+      '  float dx=abs(xs-(id+.5+.3*(h-.5))-sw);',
+      '  tr=max(tr,smoothstep(hw+.03,hw-.03,dx));',
+      ' }',
+      ' c=mix(c,uC0*.45+uC3*.05*smoothstep(.0,.25,uv.y),tr);',
       '#else',
       ' float n1=floor(x*16.),h1=.33+.14*hash(vec2(n1,1.))*step(.2,hash(vec2(n1,4.)));',
       ' float n2=floor(x*9.+.37),h2=.31+.26*pow(hash(vec2(n2,2.)),1.5)*step(.15,hash(vec2(n2,5.)));',

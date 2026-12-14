@@ -1251,7 +1251,7 @@ Nadeln unten.
 
 Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
 (abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
-Ebene am Wasser, Gebirge oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend, langsam
+Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend, langsam
 wandernd und wie Flüssigkeit verformt; ein neues Cover blendet über das alte).
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
