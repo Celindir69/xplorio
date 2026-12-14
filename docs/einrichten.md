@@ -1255,7 +1255,7 @@ Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wieg
 wandernd und wie Flüssigkeit verformt; ein neues Cover blendet über das alte).
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
-neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem bewaldeten Seeufer, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln),
+neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln),
 „Klangtopografie“ (das Spektrum der letzten Sekunden als Reihen von Linien, Bass in der Mitte, Höhen außen: die Musik
 zieht als Gebirge vorbei), „Licht durch Glas“ (farbige Scheiben, mit lesbarem Cover aus dem Cover, und wanderndes
 Licht wie auf dem Grund eines Pools) und „Pinselstriche“ (das Bild malt sich Strich für Strich; bei ruhiger, weicher
