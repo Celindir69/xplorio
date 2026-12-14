@@ -1129,7 +1129,7 @@ langRegister('es', 'Español', {
   'art.w.ink': 'Tinta en el agua',
   'art.w.inkSub': 'Nubes de color que se hunden en el agua',
   'art.w.aurora': 'Aurora boreal',
-  'art.w.auroraSub': 'Cortinas de luz sobre el horizonte',
+  'art.w.auroraSub': 'Cintas de luz sobre un lago',
   'art.w.topo': 'Relieve sonoro',
   'art.w.topoSub': 'El espectro como montañas que pasan',
   'art.w.glass': 'Luz a través del vidrio',

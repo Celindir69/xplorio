@@ -1129,7 +1129,7 @@ langRegister('de', 'Deutsch', {
   'art.w.ink': 'Tinte im Wasser',
   'art.w.inkSub': 'Farbwolken sinken durchs Wasser',
   'art.w.aurora': 'Nordlicht',
-  'art.w.auroraSub': 'Lichtvorhänge über dem Horizont',
+  'art.w.auroraSub': 'Lichtbänder über einem See',
   'art.w.topo': 'Klangtopografie',
   'art.w.topoSub': 'Das Spektrum als vorbeiziehendes Gebirge',
   'art.w.glass': 'Licht durch Glas',

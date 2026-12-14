@@ -1129,7 +1129,7 @@ langRegister('it', 'Italiano', {
   'art.w.ink': 'Inchiostro nell\'acqua',
   'art.w.inkSub': 'Nuvole di colore che scendono nell\'acqua',
   'art.w.aurora': 'Aurora boreale',
-  'art.w.auroraSub': 'Tende di luce sopra l\'orizzonte',
+  'art.w.auroraSub': 'Nastri di luce sopra un lago',
   'art.w.topo': 'Rilievo sonoro',
   'art.w.topoSub': 'Lo spettro come montagne che scorrono',
   'art.w.glass': 'Luce attraverso il vetro',

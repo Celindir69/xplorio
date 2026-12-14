@@ -1131,7 +1131,7 @@ langRegister('en', 'English', {
   'art.w.ink': 'Ink in water',
   'art.w.inkSub': 'Clouds of color sinking through water',
   'art.w.aurora': 'Aurora',
-  'art.w.auroraSub': 'Curtains of light above the horizon',
+  'art.w.auroraSub': 'Ribbons of light over a lake',
   'art.w.topo': 'Sound relief',
   'art.w.topoSub': 'The spectrum as passing mountains',
   'art.w.glass': 'Light through glass',

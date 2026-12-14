@@ -1130,7 +1130,7 @@ langRegister('fr', 'Français', {
   'art.w.ink': 'Encre dans l\'eau',
   'art.w.inkSub': 'Des nuages de couleur coulent dans l\'eau',
   'art.w.aurora': 'Aurore boréale',
-  'art.w.auroraSub': 'Des voiles de lumière au-dessus de l\'horizon',
+  'art.w.auroraSub': 'Rubans de lumière au-dessus d\'un lac',
   'art.w.topo': 'Relief sonore',
   'art.w.topoSub': 'Le spectre comme des montagnes qui défilent',
   'art.w.glass': 'Lumière à travers le verre',
