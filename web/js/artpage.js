@@ -1,0 +1,139 @@
+/* Page "Art" (gear menu, and the palette button at the top right): Xplorio Art on the TV.
+   Sets only the wished state in the tag service (GET/POST /art, tags/art.js); the TV window of Xplorio.app and every
+   open art page (web/art.html) follow it live. While the page is open it listens to GET /art/events, so the status of
+   the TV (running, no screen, program not connected) stays current. The button at the top right is lit while Art is on.
+   Classic script, shared global scope; see xplorio.html for load order. */
+var overlayArt = document.getElementById('overlayArt');
+var artBody = document.getElementById('artBody');
+var btnArt = document.getElementById('btnArt');
+var artData = null, artSeq = 0, artMsg = '', artEs = null;
+var ART_WORLDS = ['fluid', 'geometric', 'particles', 'landscape', 'album'];
+var ART_SCENES = ['auto', 'plain', 'mountains', 'city'];
+
+function openArt() {
+  closeAllOverlays();
+  overlayArt.classList.add('on');
+  artSeq++; artMsg = '';
+  if (!artData) { while (artBody.firstChild) artBody.removeChild(artBody.firstChild); artBody.appendChild(browseNote(T('hist.loading'))); }
+  else artRender();
+  artLoad();
+  artListen(true);
+}
+function artClosed() { artSeq++; artListen(false); }
+function artLoad() {
+  var seq = artSeq;
+  return tagGetJson('/art').then(function(r){
+    if (!r || !r.ok) throw new Error('no data');
+    artData = r; artButton();
+    if (seq === artSeq && overlayArt.classList.contains('on')) artRender();
+  }).catch(function(){
+    if (seq === artSeq && overlayArt.classList.contains('on') && !artData) { artMsg = T('art.offline'); artRender(); }
+  });
+}
+function artListen(on) {
+  if (!on) { if (artEs) { artEs.close(); artEs = null; } return; }
+  if (artEs || typeof EventSource !== 'function' || typeof TAGS === 'undefined') return;
+  artEs = new EventSource(TAGS + '/art/events');
+  artEs.addEventListener('state', function(e){
+    var r;
+    try { r = JSON.parse(e.data); } catch (x) { return; }
+    artData = r; artButton();
+    if (overlayArt.classList.contains('on')) artRender();
+  });
+}
+function artSet(body) {
+  if (!artData) return;
+  Object.keys(body).forEach(function(k){ artData.state[k] = body[k]; });   /* show it at once */
+  artMsg = ''; artButton(); artRender();
+  tagPostJson('/art', body).then(function(r){
+    if (r && r.ok) artData = r; else artMsg = T('art.error');
+    artButton(); if (overlayArt.classList.contains('on')) artRender();
+  }).catch(function(){ artMsg = T('art.error'); artRender(); });
+}
+/* button at the top right: shown once the tag service knows Art, lit while it is on */
+function artButton() {
+  if (!btnArt) return;
+  btnArt.style.display = artData ? '' : 'none';
+  btnArt.classList.toggle('on', !!(artData && artData.state && artData.state.on));
+}
+
+function artChips(list, cur, label, fn) {
+  var box = histEl('div', 'mxChips');
+  list.forEach(function(v){
+    var c = histEl('div', 'mxChip mxSmall' + (v === cur ? ' on' : ''), label(v));
+    c.addEventListener('click', function(){ if (v !== cur) fn(v); });
+    box.appendChild(c);
+  });
+  return box;
+}
+/* the TV: status from what Xplorio.app reports (POST /art/seen, renderer "mac") */
+function artTvStatus(d) {
+  var mac = (d.renderers || []).filter(function(r){ return r.id === 'mac'; })[0];
+  if (!mac) return {text: T(d.state.on ? 'art.st.noapp' : 'art.st.noappOff'), warn: d.state.on};
+  if (mac.status === 'nodisplay') return {text: T('art.st.nodisplay'), warn: true};
+  if (mac.status === 'error') return {text: T('art.st.error'), warn: true};
+  if (mac.status === 'running') return {text: mac.detail ? T('art.st.running', {screen: mac.detail}) : T('art.st.runningPlain'), warn: false};
+  return {text: T(d.state.on ? 'art.st.starting' : 'art.st.ready'), warn: false};
+}
+
+function artRender() {
+  while (artBody.firstChild) artBody.removeChild(artBody.firstChild);
+  var grid = histEl('div', 'syGridBox');
+  artBody.appendChild(grid);
+  if (!artData) { grid.appendChild(histEl('div', 'syNote', artMsg || T('hist.loading'))); return; }
+  var s = artData.state;
+
+  var tv = sysCard(T('art.tv'), 'syWide');
+  tv.appendChild(artChips([false, true], s.on, function(v){ return T(v ? 'art.on' : 'art.off'); }, function(v){ artSet({on: v}); }));
+  var st = artTvStatus(artData), stEl = histEl('div', 'syNote' + (st.warn ? ' artWarn' : ''), st.text);
+  tv.appendChild(stEl);
+  if (artMsg) tv.appendChild(histEl('div', 'syNote artWarn', artMsg));
+  grid.appendChild(tv);
+
+  var wc = sysCard(T('art.world'), 'syWide'), tiles = histEl('div', 'artTiles');
+  ART_WORLDS.forEach(function(w){
+    var tl = histEl('div', 'artTile' + (w === s.world ? ' on' : ''));
+    var img = document.createElement('img');
+    img.src = 'web/icons/art/' + w + '.jpg'; img.alt = ''; img.loading = 'lazy';
+    tl.appendChild(img);
+    tl.appendChild(histEl('div', 'artTileName', T('art.w.' + w)));
+    tl.appendChild(histEl('div', 'artTileSub', T('art.w.' + w + 'Sub')));
+    tl.addEventListener('click', function(){ if (w !== s.world) artSet({world: w}); });
+    tiles.appendChild(tl);
+  });
+  wc.appendChild(tiles);
+  grid.appendChild(wc);
+
+  if (s.world === 'landscape') {
+    var sc = sysCard(T('art.scene'), 'syWide');
+    sc.appendChild(artChips(ART_SCENES, s.scene, function(v){ return T('art.sc.' + v); }, function(v){ artSet({scene: v}); }));
+    if (s.scene === 'auto') sc.appendChild(histEl('div', 'syNote', T('art.sc.autoNote')));
+    grid.appendChild(sc);
+  }
+  var dy = sysCard(T('art.dyn'));
+  dy.appendChild(artChips(['calm', 'balanced', 'intense'], s.dyn, function(v){ return T('art.d.' + v); }, function(v){ artSet({dyn: v}); }));
+  grid.appendChild(dy);
+  var mo = sysCard(T('art.mode'));
+  mo.appendChild(artChips(['live', 'independent'], s.mode, function(v){ return T('art.m.' + v); }, function(v){ artSet({mode: v}); }));
+  mo.appendChild(histEl('div', 'syNote', T(s.mode === 'live' ? 'art.m.liveNote' : 'art.m.independentNote')));
+  grid.appendChild(mo);
+  var ti = sysCard(T('art.titleShow'));
+  ti.appendChild(artChips([false, true], s.title, function(v){ return T(v ? 'art.on' : 'art.off'); }, function(v){ artSet({title: v}); }));
+  grid.appendChild(ti);
+
+  var here = sysCard(T('art.here'));
+  var b = histEl('button', 'mxChip mxSmall', T('art.hereBtn'));
+  b.addEventListener('click', function(){ window.open('web/art.html', '_blank'); });
+  here.appendChild(b);
+  here.appendChild(histEl('div', 'syNote', T('art.hereNote')));
+  grid.appendChild(here);
+}
+
+document.getElementById('closeArt').addEventListener('click', function(){ artClosed(); navClose(); });
+document.getElementById('artBack').addEventListener('click', function(){ artClosed(); navBackOrMenu(); });
+if (btnArt) btnArt.addEventListener('click', function(){ if (overlayArt.classList.contains('on')) { artClosed(); closeAllOverlays(); } else openArt(); });
+/* the button: once at the start, then every 30 s while the page is visible (another device may switch Art) */
+if (typeof TAGS !== 'undefined') {
+  artLoad();
+  setInterval(function(){ if (!document.hidden && !artEs) artLoad(); }, 30000);
+}

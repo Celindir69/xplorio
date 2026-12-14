@@ -1,0 +1,51 @@
+/* Xplorio Art state (tags/art.js): cleaning, applying changes, renderers, the store with its file and events.
+   Run: node tests/artstate.test.js */
+var assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path');
+var art = require('../tags/art.js');
+var fail = 0;
+function t(name, fn) { try { fn(); console.log('ok   ' + name); } catch (e) { fail++; console.log('FAIL ' + name + ': ' + e.message.split('\n')[0]); } }
+
+t('clean: defaults, wrong values replaced, unknown keys dropped', function(){
+  assert.deepStrictEqual(art.clean(null), art.DEFAULTS);
+  var c = art.clean({on: 'yes', world: 'video', scene: 'city', dyn: 'x', mode: 'independent', title: false, cmd: 'rm -rf'});
+  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false});
+});
+t('apply: changes known keys, reports a change', function(){
+  var r = art.apply(art.DEFAULTS, {on: true, world: 'landscape'});
+  assert.strictEqual(r.changed, true); assert.strictEqual(r.state.on, true); assert.strictEqual(r.state.world, 'landscape');
+  assert.strictEqual(art.apply(r.state, {world: 'landscape'}).changed, false);
+});
+t('apply: one wrong value rejects all', function(){
+  var r = art.apply(art.DEFAULTS, {on: true, world: 'nope'});
+  assert.strictEqual(r.error, 'world'); assert.strictEqual(r.state.on, false);
+  assert.strictEqual(art.apply(art.DEFAULTS, {on: 1}).error, 'on');
+});
+t('renderer ids: short lower-case names only', function(){
+  assert.strictEqual(art.rendererId('mac'), 'mac');
+  assert.strictEqual(art.rendererId('ipad-wohnzimmer'), 'ipad-wohnzimmer');
+  ['', 'Mac', '../x', 'a b', new Array(40).join('a')].forEach(function(x){ assert.strictEqual(art.rendererId(x), null, x); });
+});
+t('renderers: only those seen recently', function(){
+  var now = 100000, map = {mac: {status: 'running', detail: 'TV', at: now - 1000}, old: {status: 'idle', detail: '', at: now - art.RENDERER_TTL_MS - 1}};
+  assert.deepStrictEqual(art.renderers(map, now), [{id: 'mac', status: 'running', detail: 'TV'}]);
+});
+t('store: saves, loads again, sends events, rejects bad input', function(){
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'art-')), file = path.join(dir, 'art.json');
+  var writes = 0, st = art.store(file, function(f, txt){ writes++; fs.writeFileSync(f, txt); });
+  var got = [], res = {write: function(x){ got.push(x); }};
+  var stop = st.listen(res);
+  assert.strictEqual(got.length, 1);
+  assert.strictEqual(st.set({on: true, world: 'album'}).ok, true);
+  assert.strictEqual(got.length, 2); assert(/"world":"album"/.test(got[1]));
+  st.set({on: true});                                       /* no change: no write, no event */
+  assert.strictEqual(writes, 1); assert.strictEqual(got.length, 2);
+  assert.strictEqual(st.set({world: 'x'}).ok, false);
+  assert.strictEqual(st.seen({renderer: 'mac', status: 'running', detail: 'HDMI'}).renderers[0].status, 'running');
+  assert.strictEqual(st.seen({renderer: '../x'}).ok, false);
+  stop();
+  var again = art.store(file, function(){});
+  assert.strictEqual(again.get().world, 'album'); assert.strictEqual(again.get().on, true);
+});
+
+if (fail) { console.log(fail + ' failed'); process.exit(1); }
+process.exit(0);

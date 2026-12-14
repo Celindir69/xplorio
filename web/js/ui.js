@@ -27,6 +27,8 @@ function closeAllOverlays() {
   if (ofl) ofl.classList.remove('on');
   var opb = document.getElementById('overlayPlayback');
   if (opb) opb.classList.remove('on');
+  var oar = document.getElementById('overlayArt');
+  if (oar && oar.classList.contains('on')) { oar.classList.remove('on'); if (typeof artClosed === 'function') artClosed(); }
   var ohl = document.getElementById('overlayHelp');
   if (ohl) ohl.classList.remove('on');
   var ow = document.getElementById('overlayWelcome');
@@ -43,7 +45,7 @@ function closeAllOverlays() {
    navChild(open) remembers what is shown now and then opens the next page; its back arrow and its X lead back there
    (navBack), layer by layer, with the page below as it was left (scrolled, folded, ticked). Only with nothing below do the
    back arrow open the menu and the X close everything. */
-var NAV_PAGES = ['overlayCheck', 'overlayHistory', 'overlaySystem', 'overlayTrash', 'overlayFiles', 'overlayPlayback', 'overlayMacSettings',
+var NAV_PAGES = ['overlayCheck', 'overlayHistory', 'overlaySystem', 'overlayTrash', 'overlayFiles', 'overlayPlayback', 'overlayArt', 'overlayMacSettings',
                  'overlayHelp', 'overlayWelcome', 'overlayVolumio', 'overlayTags', 'overlayBrowse'];
 /* when a page comes back: read again what may have changed meanwhile (the layer above moved or renamed files) */
 var NAV_RETURN = {

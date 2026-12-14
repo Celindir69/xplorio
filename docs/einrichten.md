@@ -1265,10 +1265,23 @@ Dichte aus der Essentia-Analyse (Energy, BPM, Stimmung), die Bewegung im Moment 
 „Fluid“ verformt der Bass die großen Flächen, die Mitten treiben die Strömung, die Höhen geben ein feines Flirren. Ohne Musik (Pause, Stopp)
 läuft das Bild langsam allein weiter, mit ruhigen Farben, die alle drei Minuten wechseln.
 
-Aufruf im Browser des Rechners am Fernseher: `http://<player>:4040/web/art.html`, auf dem Mac selbst
+**Bedienung aus Xplorio:** Im Menü (Zahnrad) unter „Art“ oder über den Paletten-Knopf oben rechts. Dort schaltest du
+Art auf dem Fernseher ein und aus und wählst Kunstwelt, Szene, Dynamik, „Live“ oder „Ohne Musik“ und die
+Titel-Einblendung. Jede Änderung wirkt sofort auf allen offenen Bildern, die Musik läuft ungestört weiter. Der Knopf
+leuchtet, solange Art an ist.
+
+**Auf dem Fernseher (Mac):** Das Mac-Programm Xplorio öffnet bei „Ein“ ein randloses Vollbildfenster mit dem Bild auf dem
+angeschlossenen Bildschirm (bei einem MacBook auf dem externen) und schließt es bei „Aus“ wieder; der Fernseher selbst
+bleibt an. Solange das Fenster offen ist, geht der Bildschirm nicht in den Ruhezustand. Esc im Fenster oder
+„Darstellung > Art ausschalten“ (⇧⌘A) schaltet Art aus. Unter „Art“ zeigt Xplorio, ob das Bild läuft, ob kein Bildschirm
+da ist oder das Programm nicht verbunden ist. Dafür muss das Programm nach dem Update einmal neu gebaut werden
+(`bash tools/mac/make-app.sh`). Xplorio setzt dabei nur einen Zustand (`GET/POST /art`, `GET /art/events` des
+Tag-Dienstes, gespeichert in `art.json`); es werden keine Befehle ausgeführt.
+
+**Auf einem anderen Gerät** (iPad, iPhone): „Hier ansehen“ auf der Seite „Art“, oder die Adresse direkt im Browser: `http://<player>:4040/web/art.html`, auf dem Mac selbst
 `http://localhost:4040/web/art.html`. Doppelklick oder Taste F: Vollbild. Taste S: Messwerte oben links.
 
-Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`):
+Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt das Bild den Einstellungen der Seite „Art“):
 
 | Option | Bedeutung |
 |---|---|

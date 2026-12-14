@@ -10,7 +10,9 @@
 
    Address options: style=fluid|geometric|particles|landscape|album, scene=plain|mountains|city|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
-   stats=1 (measurements at the top left; key S), width=…, fps=…. Double click or key F: full screen.
+   stats=1 (measurements at the top left; key S), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
+   while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
+   of the page "Art" in Xplorio live (GET /art/events, tags/art.js); a change of style fades out and in.
    Pure parts in artcore.js. Classic script, ES5. */
 (function(){
   var cfg = window.APP_CONFIG || {};
@@ -27,8 +29,12 @@
     title: param('title') !== '0',
     stats: param('stats') === '1',
     fps: artClamp(+param('fps') || 30, 10, 60),
-    width: artClamp(+param('width') || 960, 320, 3840)
+    width: artClamp(+param('width') || 960, 320, 3840),
+    /* target=mac (Xplorio.app's TV window): only visible while Art is switched on in Xplorio */
+    target: /^[a-z0-9][a-z0-9-]{0,31}$/.test(param('target')) ? param('target') : ''
   };
+  /* what the address sets stays; the rest follows the settings of the page "Art" in Xplorio (GET /art/events) */
+  var FROM_URL = {style: !!param('style'), scene: !!param('scene'), mode: !!param('mode'), dyn: !!param('dyn'), title: !!param('title')};
 
   var canvas = document.getElementById('art'), statsEl = document.getElementById('stats'), titleEl = document.getElementById('title');
   statsEl.style.display = OPT.stats ? '' : 'none';
@@ -43,12 +49,32 @@
     seed: [0, 0], seedTo: [0, 0],
     a: [0, 0, 0, 0], aTo: [0, 0, 0, 0], slow: 0, t: 0,
     form: artForm(null), formTo: artForm(null), coverUrl: '', cov: 0, covTo: 0, covMix: 1,
-    scene: OPT.scene === 'auto' ? 'plain' : OPT.scene, sceneTo: '', fade: 0, album: null,
+    cur: {style: OPT.style, scene: OPT.scene === 'auto' ? 'plain' : OPT.scene}, autoScene: 'plain', fade: 0, album: null,
+    artOn: false, dark: false,
     vu: 'off'               /* off | wait | live | none (no VU output in MPD) | error */
   };
   var gains = [artGain(), artGain(), artGain(), artGain()];
   function copyPal(p) { return p.map(function(c){ return c.slice(); }); }
-  function live() { return OPT.mode === 'live' && S.status === 'play'; }
+  function live() { return OPT.mode === 'live' && S.status === 'play' && visible(); }
+  function visible() { return !OPT.target || S.artOn; }
+  function wanted() { return {style: OPT.style, scene: OPT.style !== 'landscape' ? '' : OPT.scene === 'auto' ? S.autoScene : OPT.scene}; }
+
+  /* ---------- Settings from Xplorio (page "Art") ---------- */
+  function onArt(j) {
+    var a = j && j.state;
+    if (!a) return;
+    if (!FROM_URL.style) OPT.style = a.world;
+    if (!FROM_URL.scene) OPT.scene = a.scene;
+    if (!FROM_URL.title) OPT.title = a.title;
+    if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
+    if (!FROM_URL.mode && a.mode !== OPT.mode) { OPT.mode = a.mode; setPalette(); }
+    S.artOn = a.on;
+    vuWanted();
+  }
+  if (typeof EventSource === 'function') {
+    var artEs = new EventSource(TAGS + '/art/events');
+    artEs.addEventListener('state', function(e){ try { onArt(JSON.parse(e.data)); } catch (x) { /* broken line */ } });
+  }
 
   /* ---------- Player state: MPD (events of the tag service) or Volumio (asked every 2 s) ---------- */
   function onState(st) {
@@ -69,12 +95,12 @@
     showTitle(st);
     var art = st.albumart || '';
     if (art.indexOf('/mpd/') === 0) art = TAGS + art;
-    if (OPT.style === 'album' && art !== S.coverUrl) S.covTo = 0;          /* no readable cover yet: the palette picture */
+    if (art !== S.coverUrl) S.covTo = 0;                    /* Album Art: no readable cover yet, the palette picture */
+    else if (art) S.covTo = 1;
     if (art) coverPalette(art, function(p, img){
       if (S.key !== key) return;
       S.coverPal = p; setPalette();
-      if (OPT.style === 'album' && img && art !== S.coverUrl) { S.coverUrl = art; coverTexture(img); }
-      else if (OPT.style === 'album' && art === S.coverUrl) S.covTo = 1;
+      if (img && art !== S.coverUrl) { S.coverUrl = art; coverTexture(img); }   /* kept ready for a switch to Album Art */
     });
     if (st.artist && st.title) {
       fetch(TAGS + '/moodtags?artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title) +
@@ -84,7 +110,7 @@
           if (S.key !== key) return;
           var res = j && j.result || null;
           if (res) { S.info = res; S.chrTo = artCharacter(res, OPT.dyn); S.formTo = artForm(res); }
-          if (album !== S.album) { S.album = album; if (OPT.style === 'landscape' && OPT.scene === 'auto') S.sceneTo = artScene(res); }
+          if (album !== S.album) { S.album = album; S.autoScene = artScene(res); }     /* the landscape changes per album only */
         })
         .catch(function(){});
     }
@@ -171,7 +197,7 @@
   /* ---------- Title on a track change ---------- */
   var titleTimer = null;
   function showTitle(st) {
-    if (!OPT.title || OPT.mode !== 'live') return;
+    if (!OPT.title || OPT.mode !== 'live' || !visible()) return;
     titleEl.innerHTML = '';
     var a = document.createElement('div'); a.className = 'artist'; a.textContent = st.artist || '';
     var t = document.createElement('div'); t.className = 'track'; t.textContent = st.title || '';
@@ -411,7 +437,7 @@
   /* one program per scene (only landscapes have scenes), built when first needed */
   var SCENES = ['plain', 'mountains', 'city'];
   var gl = null, U = {}, progs = {}, ctx2d = null, kind = '';
-  function build(scene) {
+  function build(style, scene) {
     function sh(type, src) {
       var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x);
       if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
@@ -419,16 +445,16 @@
     }
     var pr = gl.createProgram(), u = {};
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[OPT.style]));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
-  function useScene(scene) {
+  function useProgram(c) {
     if (!gl) return;
-    var key = OPT.style === 'landscape' ? scene : '-';
-    if (!progs[key]) progs[key] = build(scene);
+    var key = c.style + '|' + (c.style === 'landscape' ? c.scene : '');
+    if (!progs[key]) progs[key] = build(c.style, c.scene);
     var g = progs[key];
     gl.useProgram(g.pr); U = g.U;
     gl.enableVertexAttribArray(g.loc); gl.vertexAttribPointer(g.loc, 2, gl.FLOAT, false, 0, 0);
@@ -441,7 +467,7 @@
       progs = {};
       var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      useScene(S.scene);
+      useProgram(S.cur);
       makeTextures();
     } catch (e) { console.log('art: WebGL failed, Canvas 2D instead: ' + e.message); gl = null; return false; }
     return true;
@@ -546,9 +572,10 @@
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++) S.pal[i][j] = lerp(S.pal[i][j], S.palTo[i][j], kp);
     ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = lerp(S.chr[k], S.chrTo[k], kc); });
     ['edge', 'regular', 'fine', 'soft'].forEach(function(k){ S.form[k] = lerp(S.form[k], S.formTo[k], kc * 0.6); });
-    if (S.sceneTo && S.sceneTo !== S.scene) {               /* another landscape: fade out, switch, fade in */
+    var w = wanted(), other = w.style !== S.cur.style || (w.style === 'landscape' && w.scene !== S.cur.scene);
+    if (other || !visible()) {                               /* other style or scene, or switched off: fade out (and switch) */
       S.fade = artFollow(S.fade, 0, dt, 700, 700);
-      if (S.fade < 0.02) { S.scene = S.sceneTo; S.sceneTo = ''; useScene(S.scene); }
+      if (S.fade < 0.02 && other) { S.cur = {style: w.style, scene: w.scene || 'plain'}; useProgram(S.cur); }
     } else S.fade = artFollow(S.fade, 1, dt, 1500, 1500);
     S.covMix = artFollow(S.covMix, 1, dt, 2500, 2500);
     S.cov = artFollow(S.cov, S.covTo, dt, 2000, 2000);
@@ -558,6 +585,12 @@
     S.t += dt / 1000 * flow;
     if (S.t > 10000) S.t -= 10000;
 
+    if (!visible() && S.fade < 0.02) {                       /* switched off: one black picture, then rest */
+      if (!S.dark) { if (gl) drawGl(); else { ctx2d.fillStyle = '#000'; ctx2d.fillRect(0, 0, W, H); } S.dark = true; }
+      win = {at: now, n: 0, js: 0};
+      return;
+    }
+    S.dark = false;
     if (gl) drawGl(); else draw2d();
     win.n++; win.js += performance.now() - t0;
 
@@ -574,7 +607,7 @@
   }
   function stats(jsMs) {
     var a = S.a;
-    statsEl.textContent = OPT.style + (OPT.style === 'landscape' ? ' (' + S.scene + ')' : '') + ' · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
+    statsEl.textContent = S.cur.style + (S.cur.style === 'landscape' ? ' (' + S.cur.scene + ')' : '') + ' · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
       fpsShown.toFixed(1) + '/' + OPT.fps + ' fps · JS ' + jsMs.toFixed(1) + ' ms\n' +
       (OPT.mode === 'live' ? 'Live' : 'Independent') + ' · ' + S.status + ' · VU ' + S.vu +
       (S.info ? ' · Energy ' + (S.info.energy == null ? '–' : S.info.energy) + ' · ' + (S.info.bpm || '–') + ' BPM' : '') +
@@ -593,6 +626,9 @@
   document.addEventListener('keydown', function(e){
     if (e.key === 'f' || e.key === 'F') fullscreen();
     if (e.key === 's' || e.key === 'S') { OPT.stats = !OPT.stats; statsEl.style.display = OPT.stats ? '' : 'none'; }
+    if (e.key === 'Escape' && OPT.target && S.artOn) {     /* TV window: Esc switches Art off (Xplorio.app closes it) */
+      fetch(TAGS + '/art', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({on: false})}).catch(function(){});
+    }
   });
   var hideTimer = null;
   document.addEventListener('mousemove', function(){

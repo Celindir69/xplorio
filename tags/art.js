@@ -1,0 +1,102 @@
+/* Xplorio Art (web/art.html, page "Art" in the menu): the wished state, kept in art.json, and who shows it.
+   The interface only sets a state ({on, world, scene, dyn, mode, title}); the pictures follow it live over
+   GET /art/events (server-sent events "state"). A screen that draws for the TV (Xplorio.app on the Mac) reports itself
+   with POST /art/seen {renderer, status, detail} every few seconds; seen within RENDERER_TTL_MS = connected.
+   No commands are carried out: nothing here starts programs or touches files other than art.json.
+   Pure parts (clean, apply, renderers) tested in tests/artstate.test.js. Node 8, ES5 only. */
+var fs = require('fs');
+
+var WORLDS = ['fluid', 'geometric', 'particles', 'landscape', 'album'];
+var SCENES = ['auto', 'plain', 'mountains', 'city'];
+var DYNS = ['calm', 'balanced', 'intense'];
+var MODES = ['live', 'independent'];
+var STATUSES = ['running', 'idle', 'nodisplay', 'error'];
+var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true};
+var RENDERER_TTL_MS = 8000;
+
+/* anything read from the file or sent -> a valid state (unknown keys dropped, wrong values: default) */
+function clean(o) {
+  o = o && typeof o === 'object' ? o : {};
+  return {
+    on: o.on === true,
+    world: WORLDS.indexOf(o.world) >= 0 ? o.world : DEFAULTS.world,
+    scene: SCENES.indexOf(o.scene) >= 0 ? o.scene : DEFAULTS.scene,
+    dyn: DYNS.indexOf(o.dyn) >= 0 ? o.dyn : DEFAULTS.dyn,
+    mode: MODES.indexOf(o.mode) >= 0 ? o.mode : DEFAULTS.mode,
+    title: o.title !== false
+  };
+}
+
+/* state + changes from a request -> {state, changed, error}. Only known keys, only allowed values; one wrong value
+   rejects the whole request (nothing half applied) */
+function apply(state, body) {
+  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title'];
+  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES};
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (!body || body[k] === undefined) continue;
+    var v = body[k];
+    if (k === 'on' || k === 'title') { if (typeof v !== 'boolean') return {state: clean(state), changed: false, error: k}; }
+    else if (allowed[k].indexOf(v) < 0) return {state: clean(state), changed: false, error: k};
+    if (next[k] !== v) { next[k] = v; changed = true; }
+  }
+  return {state: next, changed: changed, error: null};
+}
+
+/* renderer ids: short, lower case (e.g. "mac", "ipad-wohnzimmer") */
+function rendererId(s) { s = String(s || ''); return /^[a-z0-9][a-z0-9-]{0,31}$/.test(s) ? s : null; }
+
+/* {id: {status, detail, at}} -> list of the connected ones (seen within the TTL), sorted */
+function renderers(map, now) {
+  return Object.keys(map).filter(function(id){ return now - map[id].at < RENDERER_TTL_MS; }).sort().map(function(id){
+    var r = map[id];
+    return {id: id, status: r.status, detail: r.detail};
+  });
+}
+
+/* store(file, write): write(file, text) writes atomically. -> {get, set(body) -> {ok, error?}, seen(body), info(), listen(res)} */
+function store(file, write) {
+  var state = clean(null), seenMap = {}, clients = [];
+  try { state = clean(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (e) { /* first start: defaults */ }
+  function info() { return {ok: true, state: clean(state), renderers: renderers(seenMap, Date.now())}; }
+  function push() {
+    var line = 'event: state\ndata: ' + JSON.stringify(info()) + '\n\n';
+    clients.forEach(function(r){ try { r.write(line); } catch (e) { /* gone, removed on close */ } });
+  }
+  var lastList = '';
+  setInterval(function(){                                  /* a renderer that stopped reporting: tell the pages */
+    var l = JSON.stringify(renderers(seenMap, Date.now()));
+    if (l !== lastList) { lastList = l; push(); }
+  }, 2000).unref();
+  return {
+    get: function(){ return clean(state); },
+    info: info,
+    set: function(body) {
+      var r = apply(state, body);
+      if (r.error) return {ok: false, error: 'invalid ' + r.error};
+      if (r.changed) {
+        state = r.state;
+        try { write(file, JSON.stringify(state)); } catch (e) { console.log('art: saving failed: ' + e.message); }
+        push();
+      }
+      return info();
+    },
+    seen: function(body) {
+      var id = rendererId(body && body.renderer);
+      if (!id) return {ok: false, error: 'invalid renderer'};
+      var st = STATUSES.indexOf(body.status) >= 0 ? body.status : 'idle';
+      var before = seenMap[id], detail = String(body.detail || '').slice(0, 80);
+      seenMap[id] = {status: st, detail: detail, at: Date.now()};
+      if (!before || before.status !== st || before.detail !== detail || Date.now() - before.at >= RENDERER_TTL_MS) { lastList = ''; push(); }
+      return info();
+    },
+    listen: function(res) {
+      clients.push(res);
+      try { res.write('event: state\ndata: ' + JSON.stringify(info()) + '\n\n'); } catch (e) { /* gone */ }
+      return function(){ var i = clients.indexOf(res); if (i >= 0) clients.splice(i, 1); };
+    }
+  };
+}
+
+module.exports = {clean: clean, apply: apply, rendererId: rendererId, renderers: renderers, store: store,
+  WORLDS: WORLDS, SCENES: SCENES, DEFAULTS: DEFAULTS, RENDERER_TTL_MS: RENDERER_TTL_MS};
