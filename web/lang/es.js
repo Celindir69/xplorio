@@ -1116,6 +1116,7 @@ langRegister('es', 'Español', {
   'art.w.auto': 'Auto',
   'art.w.autoSub': 'Según cada álbum',
   'art.w.autoNote': 'Elige el mundo artístico una vez por álbum según la energía, el estado de ánimo, el estilo, la bailabilidad y la voz del análisis, nunca el mismo dos veces seguidas. Sin análisis cambia de un álbum a otro. La escena se aplica cuando se elige un paisaje.',
+  'art.w.autoPick': 'Auto elige entre (toca para quitar o añadir):',
   'art.w.fluid': 'Abstract',
   'art.w.fluidSub': 'Superficies de color fluidas',
   'art.w.geometric': 'Geometric',

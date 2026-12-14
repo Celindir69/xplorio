@@ -1,5 +1,5 @@
 /* Xplorio Art (web/art.html, page "Art" in the menu): the wished state, kept in art.json, and who shows it.
-   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove}); the pictures follow it live over
+   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove, autoSkip}); the pictures follow it live over
    GET /art/events (server-sent events "state"). A screen that draws for the TV (Xplorio.app on the Mac) reports itself
    with POST /art/seen {renderer, status, detail} every few seconds; seen within RENDERER_TTL_MS = connected.
    No commands are carried out: nothing here starts programs or touches files other than art.json.
@@ -12,7 +12,16 @@ var DYNS = ['calm', 'balanced', 'intense'];
 var MODES = ['live', 'independent'];
 var LYRMOVES = ['line', 'verse'];                         /* lyrics: every line or every verse at another place */
 var STATUSES = ['running', 'idle', 'nodisplay', 'error'];
-var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line'};
+var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line', autoSkip: []};
+
+/* worlds left out of "auto": a list of known worlds (not auto), sorted, at least one world must remain -> list or null */
+function skipList(v) {
+  if (!Array.isArray(v)) return null;
+  var all = WORLDS.filter(function(w){ return w !== 'auto'; }), out = [];
+  for (var i = 0; i < v.length; i++) { if (all.indexOf(v[i]) < 0) return null; if (out.indexOf(v[i]) < 0) out.push(v[i]); }
+  if (out.length >= all.length) return null;
+  return out.sort();
+}
 var RENDERER_TTL_MS = 8000;
 
 /* anything read from the file or sent -> a valid state (unknown keys dropped, wrong values: default) */
@@ -26,19 +35,26 @@ function clean(o) {
     mode: MODES.indexOf(o.mode) >= 0 ? o.mode : DEFAULTS.mode,
     title: o.title !== false,
     lyrics: o.lyrics === true,
-    lyrMove: LYRMOVES.indexOf(o.lyrMove) >= 0 ? o.lyrMove : DEFAULTS.lyrMove
+    lyrMove: LYRMOVES.indexOf(o.lyrMove) >= 0 ? o.lyrMove : DEFAULTS.lyrMove,
+    autoSkip: skipList(o.autoSkip) || []
   };
 }
 
 /* state + changes from a request -> {state, changed, error}. Only known keys, only allowed values; one wrong value
    rejects the whole request (nothing half applied) */
 function apply(state, body) {
-  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove'];
+  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove', 'autoSkip'];
   var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES, lyrMove: LYRMOVES};
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
     if (!body || body[k] === undefined) continue;
     var v = body[k];
+    if (k === 'autoSkip') {
+      var sk = skipList(v);
+      if (!sk) return {state: clean(state), changed: false, error: k};
+      if (sk.join() !== next.autoSkip.join()) { next.autoSkip = sk; changed = true; }
+      continue;
+    }
     if (k === 'on' || k === 'title' || k === 'lyrics') { if (typeof v !== 'boolean') return {state: clean(state), changed: false, error: k}; }
     else if (allowed[k].indexOf(v) < 0) return {state: clean(state), changed: false, error: k};
     if (next[k] !== v) { next[k] = v; changed = true; }

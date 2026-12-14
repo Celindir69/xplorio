@@ -1118,6 +1118,7 @@ langRegister('en', 'English', {
   'art.w.auto': 'Auto',
   'art.w.autoSub': 'Matching each album',
   'art.w.autoNote': 'Chooses the art world once per album from the energy, mood, style, danceability and vocals of the analysis, not the same one twice in a row. Without an analysis it changes from album to album. The scene applies when a landscape is chosen.',
+  'art.w.autoPick': 'Auto chooses from (tap to leave out or add):',
   'art.w.fluid': 'Abstract',
   'art.w.fluidSub': 'Flowing colour fields',
   'art.w.geometric': 'Geometric',

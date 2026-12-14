@@ -8,7 +8,7 @@ function t(name, fn) { try { fn(); console.log('ok   ' + name); } catch (e) { fa
 t('clean: defaults, wrong values replaced, unknown keys dropped', function(){
   assert.deepStrictEqual(art.clean(null), art.DEFAULTS);
   var c = art.clean({on: 'yes', world: 'video', scene: 'city', dyn: 'x', mode: 'independent', title: false, cmd: 'rm -rf'});
-  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false, lyrics: false, lyrMove: 'line'});
+  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false, lyrics: false, lyrMove: 'line', autoSkip: []});
 });
 t('apply: changes known keys, reports a change', function(){
   var r = art.apply(art.DEFAULTS, {on: true, world: 'landscape'});
@@ -16,6 +16,10 @@ t('apply: changes known keys, reports a change', function(){
   assert.strictEqual(art.apply(r.state, {world: 'landscape'}).changed, false);
   assert.strictEqual(art.apply(r.state, {lyrics: true}).state.lyrics, true);
   assert.ok(art.apply(r.state, {lyrics: 'ja'}).error);
+  var k = art.apply(r.state, {autoSkip: ['topo', 'album', 'topo']});
+  assert.deepStrictEqual(k.state.autoSkip, ['album', 'topo']); assert.ok(k.changed);
+  assert.ok(art.apply(r.state, {autoSkip: ['auto']}).error); assert.ok(art.apply(r.state, {autoSkip: 'topo'}).error);
+  assert.ok(art.apply(r.state, {autoSkip: ['fluid', 'geometric', 'particles', 'landscape', 'album', 'ink', 'aurora', 'topo', 'glass', 'brush']}).error);   /* none left */
 });
 t('apply: one wrong value rejects all', function(){
   var r = art.apply(art.DEFAULTS, {on: true, world: 'nope'});

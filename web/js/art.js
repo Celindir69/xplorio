@@ -73,6 +73,8 @@
     if (!FROM_URL.scene) OPT.scene = a.scene;
     if (!FROM_URL.title) OPT.title = a.title;
     if (!FROM_URL.lyrMove) OPT.lyrMove = a.lyrMove;
+    S.autoSkip = a.autoSkip || [];
+    if (S.autoSkip.indexOf(S.autoWorld) >= 0) S.autoWorld = artWorld(S.info, !!S.coverUrl, '', artHash(S.albumKey || ''), S.autoSkip);   /* just left out: choose again */
     if (!FROM_URL.lyrics && a.lyrics !== OPT.lyrics) { OPT.lyrics = a.lyrics; lyrLoad(); }
     if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
     if (!FROM_URL.mode && a.mode !== OPT.mode) { OPT.mode = a.mode; setPalette(); }
@@ -132,7 +134,7 @@
           else if (mt.due && res) S.mix.energy = res.energy != null ? res.energy : null;
           if (mt.due || jump) {                            /* world and landscape: per album, in a mix held */
             S.autoScene = artScene(res);
-            S.autoWorld = artWorld(res, readable, S.autoWorld, artHash(album));
+            S.autoWorld = artWorld(res, readable, S.autoWorld, artHash(album), S.autoSkip);
           }
         })
         .catch(function(){ S.infoKnown = true; });

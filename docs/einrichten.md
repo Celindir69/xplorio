@@ -1272,7 +1272,7 @@ regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Ta
 melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
 Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
 Neoklassik „Tinte im Wasser“. Dieselbe
-Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Album gestreut.
+Welt zweimal hintereinander wird leicht gemieden. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
 
 **Mixe:** Wechselt das Album bei zwei Titeln hintereinander, gilt das als Mix (Mood Mix, AutoDJ, Smart Playlists,
 gemischte Warteschlange). Dann bleiben Ort, Kunstwelt und Landschaft stehen, statt mit jedem Titel zu wechseln. Neu

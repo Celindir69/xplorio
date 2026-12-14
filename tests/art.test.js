@@ -194,4 +194,13 @@ t('album art: lively music gets lively styles, no style twice', function(){
   }
   assert.ok(calm > 80 && lively > 80, calm + ' ' + lively);
 });
+t('artWorld: worlds left out are never chosen', function(){
+  var info = {style: ['techno'], energy: 4, mood: ['dark'], dance: 0.6, voice: 0.05};
+  assert.notStrictEqual(artWorld(info, false, '', 1, ['topo']), 'topo');
+  for (var s = 0; s < 30; s++) {
+    var w = artWorld(null, true, '', s, ['fluid', 'album', 'ink']);
+    assert.ok(['fluid', 'album', 'ink'].indexOf(w) < 0, w);
+  }
+  assert.strictEqual(artWorld(info, true, 'glass', 1, ART_WORLDS_AUTO.filter(function(w){ return w !== 'glass'; })), 'glass');
+});
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

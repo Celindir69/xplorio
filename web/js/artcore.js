@@ -162,11 +162,14 @@ function artForm(info) {
    Leanings: soft and calm -> abstract (fluid); strict rhythm or hard edges -> geometric; much energy and danceable ->
    particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art */
 var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'ink', 'aurora', 'topo', 'glass', 'brush'];
-function artWorld(info, hasCover, prev, seed) {
-  seed = seed >>> 0;
+function artWorld(info, hasCover, prev, seed, skip) {
+  seed = seed >>> 0; skip = skip || [];
+  var worlds = ART_WORLDS_AUTO.filter(function(w){ return skip.indexOf(w) < 0; });
+  if (!worlds.length) worlds = ART_WORLDS_AUTO;
   var known = info && (info.energy != null || (info.mood || []).length || (info.style || []).length);
   if (!known) {
-    var pool = ART_WORLDS_AUTO.filter(function(w){ return (hasCover || w !== 'album') && w !== prev; });
+    var pool = worlds.filter(function(w){ return (hasCover || w !== 'album') && w !== prev; });
+    if (!pool.length) pool = worlds;
     return pool[seed % pool.length];
   }
   var f = artForm(info), mood = info.mood || [];
@@ -190,7 +193,8 @@ function artWorld(info, hasCover, prev, seed) {
     brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0)
   };
   var best = null, bestV = -9;
-  ART_WORLDS_AUTO.forEach(function(w, i){
+  worlds.forEach(function(w){
+    var i = ART_WORLDS_AUTO.indexOf(w);
     var v = sc[w] + ((seed >>> (i * 3)) & 7) / 7 * 0.08 - (w === prev ? 0.12 : 0);
     if (v > bestV) { bestV = v; best = w; }
   });

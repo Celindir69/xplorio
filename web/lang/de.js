@@ -1116,6 +1116,7 @@ langRegister('de', 'Deutsch', {
   'art.w.auto': 'Auto',
   'art.w.autoSub': 'Passend zu jedem Album',
   'art.w.autoNote': 'Wählt die Kunstwelt einmal pro Album aus Energie, Stimmung, Stil, Tanzbarkeit und Gesangsanteil der Analyse, nicht zweimal hintereinander dieselbe. Ohne Analyse wechselt sie von Album zu Album. Die Szene gilt, wenn eine Landschaft gewählt wird.',
+  'art.w.autoPick': 'Auto wählt aus (antippen zum Ab- oder Zuwählen):',
   'art.w.fluid': 'Abstract',
   'art.w.fluidSub': 'Fließende Farbflächen',
   'art.w.geometric': 'Geometric',

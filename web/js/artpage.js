@@ -104,7 +104,22 @@ function artRender() {
   wc.appendChild(tiles);
   grid.appendChild(wc);
 
-  if (s.world === 'auto') wc.appendChild(histEl('div', 'syNote', T('art.w.autoNote')));
+  if (s.world === 'auto') {
+    wc.appendChild(histEl('div', 'syNote', T('art.w.autoNote')));
+    var skip = s.autoSkip || [], box = histEl('div', 'mxChips');   /* worlds "auto" may choose: tap to leave one out */
+    wc.appendChild(histEl('div', 'syNote', T('art.w.autoPick')));
+    ART_WORLDS.forEach(function(w){
+      if (w === 'auto') return;
+      var on = skip.indexOf(w) < 0, c = histEl('div', 'mxChip mxSmall' + (on ? ' on' : ''), T('art.w.' + w));
+      c.addEventListener('click', function(){
+        var next = on ? skip.concat([w]) : skip.filter(function(x){ return x !== w; });
+        if (next.length >= ART_WORLDS.length - 1) return;   /* at least one world stays */
+        artSet({autoSkip: next});
+      });
+      box.appendChild(c);
+    });
+    wc.appendChild(box);
+  }
   if (s.world === 'landscape' || s.world === 'auto') {
     var sc = sysCard(T('art.scene'), 'syWide');
     sc.appendChild(artChips(ART_SCENES, s.scene, function(v){ return T('art.sc.' + v); }, function(v){ artSet({scene: v}); }));
