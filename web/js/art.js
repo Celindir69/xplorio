@@ -695,8 +695,8 @@
       'vec3 sky(vec2 p,float t){',
       ' vec3 c=mix(uC0*.22+vec3(.02,.02,.05),uC0*.06+vec3(0.,0.,.015),smoothstep(0.,.6,p.y));',
       ' c+=mix(uC1,uAu[2],.4)*.32*exp(-p.y*3.5)*(.5+.5*fbm3(vec2(p.x*.7+t*.02,3.)));',
-      ' vec2 sg=(p+5.)*uRes.y/540.*150.;vec2 si=floor(sg);float h=hash(si+floor(uSeed*7.));',
-      ' c+=step(.993,h)*smoothstep(.45,0.,length(fract(sg)-.5))*(.8+.2*sin(t*(.6+.8*uA.z*uK.w)+h*90.))*(.5+.5*h)*vec3(.85,.9,1.)*smoothstep(.02,.12,p.y);',
+      ' vec2 sg=(p+5.)*110.;vec2 si=floor(sg);float h=hash(si+floor(uSeed*7.)),sr=clamp(1.8*110./uRes.y,.12,.45);',   /* fixed grid: the stars stay put when the resolution adapts; size in pixels */
+      ' c+=step(.993,h)*smoothstep(sr,0.,length(fract(sg)-.5))*(.8+.2*sin(t*(.6+.8*uA.z*uK.w)+h*90.))*(.5+.5*h)*vec3(.85,.9,1.)*smoothstep(.02,.12,p.y);',
       ' for(int k=0;k<3;k++){',
       '  float fk=float(k);',
       '  float x=p.x*(.7+.2*fk)+uSeed.x+fk*2.3;',
