@@ -60,7 +60,7 @@
   };
   var gains = [artGain(), artGain(), artGain(), artGain()];
   function copyPal(p) { return p.map(function(c){ return c.slice(); }); }
-  function live() { return OPT.mode === 'live' && S.status === 'play' && visible(); }
+  function live() { return OPT.mode === 'live' && !S.vinyl && S.status === 'play' && visible(); }   /* a record: without music */
   function visible() { return !OPT.target || S.artOn; }
   function wanted() {
     var st = OPT.style === 'auto' ? S.autoWorld : OPT.style;
@@ -98,8 +98,29 @@
   }
 
   /* ---------- Player state: MPD (events of the tag service) or Volumio (asked every 2 s) ---------- */
+  /* a record on the turntable (chosen in Xplorio, tag service /vinyl?now=1): while the player itself does not play
+     (or plays the analog input), Art shows the record: its Discogs cover, artist and album, and runs without music
+     (the record does not pass the computer, so there is no spectrum) */
+  var vinylNow = null, lastSt = null;
+  function vinylState(st) {
+    if (!vinylNow || !vinylNow.item || (st.status === 'play' && st.trackType !== 'input')) return null;
+    var it = vinylNow.item;
+    return {status: 'play', artist: it.ar || '', album: it.al || '', title: it.al || '', albumart: '/vinyl/cover?id=' + it.id, vinyl: true};
+  }
+  function vinylCheck() {
+    if (document.hidden) return;
+    fetch(TAGS + '/vinyl?now=1').then(function(r){ return r.json(); }).then(function(j){
+      var n = j && j.ok && j.now || null, was = vinylNow ? vinylNow.item.id + '|' + vinylNow.at : '';
+      vinylNow = n;
+      if ((n ? n.item.id + '|' + n.at : '') !== was && lastSt) onState(lastSt);
+    }).catch(function(){});
+  }
+  setTimeout(vinylCheck, 1000); setInterval(vinylCheck, 5000);
   function onState(st) {
     if (!st) return;
+    lastSt = st;
+    st = vinylState(st) || st;
+    S.vinyl = !!st.vinyl;
     S.status = st.status || 'stop';
     /* st.at: when the tag service asked MPD (the same clock when the picture runs on the Mac itself); a message that
        arrives late would otherwise hold the lyrics back by that much */
@@ -112,7 +133,7 @@
   function newTrack(key, st) {
     S.key = key;
     var album = (st.artist || '') + '|' + (st.album || ''), perTrack = S.autoPer === 'track', h = artHash(perTrack ? key : album);
-    var readable = /^\/mpd\//.test(st.albumart || '') || /^\/(albumart|music-library)/.test(st.albumart || '');   /* own cover, Album Art can read it */
+    var readable = /^\/(mpd|vinyl)\//.test(st.albumart || '') || /^\/(albumart|music-library)/.test(st.albumart || '');   /* own cover, Album Art can read it */
     var sd = [(h & 1023) / 64, ((h >>> 10) & 1023) / 64], now = Date.now();
     S.albumKey = album;
     /* album: new place per album; mix: held (artcore); switch "per track": new with every track */
@@ -127,7 +148,7 @@
     S.infoKnown = false; S.trackAt = performance.now();   /* the world may change with the analysis: wait for it (frame) */
     if (!st.title && !st.artist) { S.infoKnown = true; return; }
     var art = st.albumart || '';
-    if (art.indexOf('/mpd/') === 0) art = TAGS + art;
+    if (art.indexOf('/mpd/') === 0 || art.indexOf('/vinyl/') === 0) art = TAGS + art;
     var cands = artCandidates(st, art);
     if (cands.length && cands[0].indexOf(TAGS) === 0) readable = true;   /* web radio: cover and logo from the tag service */
     showTitle(st, cands);
@@ -371,7 +392,7 @@
     L.el = el;
   }
   function lyrStep(now, style) {
-    var on = OPT.lyrics && OPT.mode === 'live' && visible() && S.ready && S.status !== 'stop' && L.lines.length;
+    var on = OPT.lyrics && OPT.mode === 'live' && !S.vinyl && visible() && S.ready && S.status !== 'stop' && L.lines.length;
     lyrShow(on ? artLyricAt(L.lines, lyrPos(now)) : -1);
     if (!L.el || now - L.tick < 250) return;               /* colors and the soft glow: 4 times a second is plenty */
     L.tick = now;
@@ -1392,7 +1413,7 @@
     var a = S.a;
     statsEl.textContent = S.cur.style + (S.cur.style === 'landscape' ? ' (' + S.cur.scene + ')' : '') + ' · ' + kind + ' · ' + W + '×' + H + ' (' + Math.round(adapt * 100) + ' %) · ' +
       fpsShown.toFixed(1) + '/' + OPT.fps + ' fps · JS ' + jsMs.toFixed(1) + ' ms\n' +
-      (OPT.mode === 'live' ? 'Live' : 'Independent') + ' · ' + S.status + ' · VU ' + S.vu +
+      (S.vinyl ? 'Vinyl' : OPT.mode === 'live' ? 'Live' : 'Independent') + ' · ' + S.status + ' · VU ' + S.vu +
       (S.info ? ' · Energy ' + (S.info.energy == null ? '–' : S.info.energy) + ' · ' + (S.info.bpm || '–') + ' BPM' : '') +
       ' · Cover ' + (S.coverPal ? 'ja' : 'nein') + '\nBass ' + a[0].toFixed(2) + ' · Mitten ' + a[1].toFixed(2) + ' · Höhen ' + a[2].toFixed(2) + ' · Pegel ' + a[3].toFixed(2);
   }
