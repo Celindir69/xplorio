@@ -630,10 +630,14 @@
       ' vec2 l=gf-cp;c*=1.+.18*dot(l,vec2(-.6,.8))*(1.+.4*uA.x);',
       ' return mix(vec3(.78,.76,.72),c,smoothstep(.03,.09,sqrt(d2)-sqrt(d1)));',
       '}',
-      'vec3 paint(float s,vec2 st){',
-      ' if(s<.5)return impr(st);if(s<1.5)return expr(st);if(s<2.5)return cubi(st);',
-      ' if(s<3.5)return poin(st);if(s<4.5)return opar(st);if(s<5.5)return popa(st);',
-      ' if(s<6.5)return aqua(st);if(s<7.5)return warh(st);if(s<8.5)return comi(st);return mosa(st);',
+      'vec3 paint(float s,vec2 st){',   /* only the two styles of this program (PA, PB, art.js albumSource) */
+      '#if PA>=0&&PB>=0',
+      ' if(abs(s-float(PA))<.5)return SA(st);return SB(st);',
+      '#elif PA>=0',
+      ' return SA(st);',
+      '#else',
+      ' return cov(st);',
+      '#endif',
       '}',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;',
@@ -1013,7 +1017,27 @@
   var SCENES = ['plain', 'mountains', 'city'];
   var SMALL = EMBED || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
   var gl = null, U = {}, progs = {}, progCur = '', progPrev = '', ctx2d = null, kind = '';
-  function build(style, scene) {
+  /* Album Art: one program holds only the two styles it needs (a pair: the style held and the next one), not all
+     ten: compiling all at once took about 20 s on the HD 3000. The functions of the other styles are left out of the
+     source; the next pair is compiled ahead while the cover or a style is held (albumPrefetch) */
+  var ALB_FN = ['impr', 'expr', 'cubi', 'poin', 'opar', 'popa', 'aqua', 'warh', 'comi', 'mosa'];
+  function albumSource(pa, pb) {
+    var src = FS.album;
+    ALB_FN.forEach(function(name, k){
+      if (k === pa || k === pb) return;
+      var a = src.indexOf('vec3 ' + name + '(vec2 st){\n'), b = src.indexOf('\n}\n', a);
+      if (a >= 0 && b > a) src = src.slice(0, a) + src.slice(b + 3);
+    });
+    return '#define PA ' + pa + '\n#define PB ' + pb + '\n' + (pa >= 0 ? '#define SA ' + ALB_FN[pa] + '\n' : '') +
+           (pb >= 0 ? '#define SB ' + ALB_FN[pb] + '\n' : '') + src;
+  }
+  function albumPair(a, b) {                               /* normalized: -1 none; same style once */
+    a = a == null ? -1 : a; b = b == null ? -1 : b;
+    if (a === b) b = -1;
+    if (a < 0) { a = b; b = -1; }
+    return b >= 0 && b < a ? [b, a] : [a, b];
+  }
+  function build(style, scene, pair) {
     function sh(type, src) {
       var x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x);
       if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x));
@@ -1021,15 +1045,28 @@
     }
     var pr = gl.createProgram(), u = {};
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
-    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + FS[style]));
+    var body = style === 'album' ? albumSource(pair ? pair[0] : -1, pair ? pair[1] : -1) : FS[style];
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + body));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu', 'uLay', 'uPulse', 'uWind'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
-  function useProgram(c) {
+  function progKey(c, pair) {
+    return c.style + '|' + (c.style === 'landscape' ? c.scene : '') + (c.style === 'album' ? '|' + (pair || [-1, -1]).join(',') : '');
+  }
+  function ensureProgram(c, pair, keep) {                  /* compile ahead without switching (keep: the program in use) */
+    var key = progKey(c, pair);
+    if (progs[key]) return;
+    if (SMALL) Object.keys(progs).forEach(function(k){
+      if (k !== keep) { try { gl.deleteProgram(progs[k].pr); } catch (e) { /* gone */ } delete progs[k]; }
+    });
+    progs[key] = build(c.style, c.scene, pair);
+  }
+  function useProgram(c, pair) {
     if (!gl) return;
-    var key = c.style + '|' + (c.style === 'landscape' ? c.scene : '');
+    if (c.style === 'album' && !pair) pair = (typeof alb === 'object' && alb.pair) || [-1, -1];
+    var key = progKey(c, pair);
     if (key !== progCur) { progPrev = progCur; progCur = key; }
     if (!progs[key]) {
       /* on a phone or tablet keep at most the program shown and the one before: each compiled style costs memory, and
@@ -1038,7 +1075,7 @@
       if (SMALL) Object.keys(progs).forEach(function(k){
         if (k !== progPrev) { try { gl.deleteProgram(progs[k].pr); } catch (e) { /* gone with the context */ } delete progs[k]; }
       });
-      progs[key] = build(c.style, c.scene);
+      progs[key] = build(c.style, c.scene, pair);
     }
     var g = progs[key];
     gl.useProgram(g.pr); U = g.U;
@@ -1118,7 +1155,7 @@
   var alb = {key: '', start: 0, cycle: 0, seq: [0, 3, 2], a: 0, b: 0, mix: 0, amt: 0};
   function albumStep(now) {
     var fixed = /^[0-9]$/.test(param('paint')) ? +param('paint') : -1;   /* ?paint=0..9: one style, fully (for trying) */
-    if (fixed >= 0) { alb.a = alb.b = fixed; alb.mix = 0; alb.amt = 1; return; }
+    if (fixed >= 0) { alb.a = alb.b = fixed; alb.mix = 0; alb.amt = 1; alb.pair = [fixed, -1]; alb.next = null; return; }
     var key = S.albumKey || '';
     if (key !== alb.key) { alb.key = key; alb.start = now; alb.cycle = 0; alb.seq = null; }
     var sec = (now - alb.start) / 1000;
@@ -1138,6 +1175,30 @@
       r = artAlbumPhase((now - alb.start) / 1000, n);
     }
     alb.a = seq[r.i]; alb.b = seq[r.j]; alb.mix = r.mix; alb.amt = r.amt;
+    /* the program needed now and the one to compile ahead. Per cycle two: (1st, 2nd) for the way in, the first style
+       and the change to the second; (2nd, 3rd) from then on. The cover alone (before the way in) runs on any */
+    alb.pair = null; alb.next = null;
+    if (!alb.seq) {
+      if (S.infoKnown) { var s0 = artAlbumStyles(S.info, key, alb.cycle); alb.next = albumPair(s0[0], s0[1]); }
+      return;
+    }
+    if (n < 2) { alb.pair = albumPair(seq[0], -1); return; }
+    var lo = r.j > r.i ? r.i : Math.min(r.i, n - 2);
+    if (r.amt > 0 || sec >= A.plain) alb.pair = albumPair(seq[lo], seq[lo + 1]);
+    if (lo + 2 < n) alb.next = albumPair(seq[lo + 1], seq[lo + 2]);
+    else if (r.i === n - 1) { var ns = artAlbumStyles(S.info, key, alb.cycle + 1); alb.next = albumPair(ns[0], ns[1]); }
+  }
+  /* switch to the program the moment needs (compiles it if it is not ready), and compile the next one ahead while a
+     style or the cover is held, at most one every 2 s */
+  var albCompiledAt = 0;
+  function albumPrograms(now) {
+    if (!gl) return;
+    var want = alb.pair || (progCur.indexOf('album|') === 0 ? null : [-1, -1]);
+    if (want && progKey(S.cur, want) !== progCur) useProgram(S.cur, want);
+    if (alb.next && !progs[progKey(S.cur, alb.next)] && alb.mix === 0 && S.fade > 0.9 && now - albCompiledAt > 2000) {
+      albCompiledAt = now;
+      try { ensureProgram(S.cur, alb.next, progCur); } catch (e) { console.log('art: ' + e.message); }
+    }
   }
   var inkBuf = new Float32Array(24);
   function inkUniform() {
@@ -1270,7 +1331,7 @@
     if (!S.ready && ((S.artKnown && S.infoKnown) || now - S.startAt > 2500)) S.ready = true;
     lyrStep(now, S.cur.style);
     if (S.cur.style === 'ink') inkStep(now);
-    if (S.cur.style === 'album') albumStep(now);
+    if (S.cur.style === 'album') { albumStep(now); albumPrograms(now); }
     if (S.cur.style === 'topo') histStep(now);
     if (S.cur.style === 'geometric') geoStep(now);
     var w = wanted(), seedNew = S.seedTo && (S.seed[0] !== S.seedTo[0] || S.seed[1] !== S.seedTo[1]);
