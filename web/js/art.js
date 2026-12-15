@@ -796,10 +796,10 @@
       ' float x=uv.x*asp+uSeed.y;',
       ' vec3 fog=mix(uC1,uC3,.3);',
       '#if SCENE==0',
-      ' float h1=.39+.13*ridge(x*.9+t*.02,1.),h2=.385+.06*ridge(x*2.+t*.04,2.);',
+      ' float h1=.39+.13*ridge(x*.9+t*.05,1.),h2=.385+.06*ridge(x*2.+t*.11,2.);',
       ' c=mix(c,mix(uC1*.6,fog,.6),cut(uv.y,h1));',
       ' c=mix(c,mix(uC2*.45,fog,.35),cut(uv.y,h2));',
-      ' c=mix(c,fog*.9+.05,smoothstep(.1,0.,abs(uv.y-.4))*.35*(.6+.4*fbm3(vec2(x*2.+t*.07,uv.y*8.))));',
+      ' c=mix(c,fog*.9+.05,smoothstep(.1,0.,abs(uv.y-.4))*.35*(.6+.4*fbm3(vec2(x*2.+t*.16,uv.y*8.))));',
       '#elif SCENE==1',
       ' float ru=1.+.6*uK.w;',
       ' float h1=.42+.26*ru*rridge(x*.8+t*.015,1.),h2=.30+.24*ru*rridge(x*1.5+t*.03,2.);',
@@ -824,7 +824,7 @@
       ' }',
       ' c=mix(c,uC0*.45+uC3*.05*smoothstep(.0,.25,uv.y),tr);',
       '#else',
-      ' float xf=x+t*.004,xn=x+t*.009;',   /* far and near houses pass at their own speed */
+      ' float xf=x+t*.0015,xn=x+t*.0035;',   /* far and near houses pass at their own speed */
       ' float n1=floor(xf*16.),h1=.33+.14*hash(vec2(n1,1.))*step(.2,hash(vec2(n1,4.)));',
       ' float n2=floor(xn*9.+.37),h2=.31+.26*pow(hash(vec2(n2,2.)),1.5)*step(.15,hash(vec2(n2,5.)));',
       ' vec3 far=mix(uC0*1.3,uC1*.35,.4),nb=uC0*1.15;',
