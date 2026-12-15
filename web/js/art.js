@@ -645,9 +645,9 @@
       '  float fk=float(k);',
       '  float x=p.x*(.7+.2*fk)+uSeed.x+fk*2.3;',
       '  float yc=.16+.09*fk+.22*(fbm3(vec2(x*.4+t*.03,fk*4.+uSeed.y))-.5)+.09*sin(x*.45+fk*1.7+uSeed.y+t*.02)+.03*sin(x*1.3+t*.07+fk*2.);',
-      '  float th=.03+.035*fbm3(vec2(x*1.1-t*.04,fk+7.));',
+      '  float th=.03+.035*noise(vec2(x*1.1-t*.04,fk+7.));',
       '  float dy=p.y-yc;',
-      '  float patch=.25+.75*smoothstep(.25,.65,fbm3(vec2(x*.55+t*.025,fk*6.+1.)));',
+      '  float patch=.25+.75*smoothstep(.25,.65,noise(vec2(x*.55+t*.025,fk*6.+1.)));',
       '  float rib=exp(-dy*dy/(th*th))*(.35+.9*fbm3(vec2(x*1.8-t*.05,fk*3.)));',
       '  float up=smoothstep(-.01,0.,dy)*exp(-max(dy,0.)/(.1+.05*fk))*(.25+.5*smoothstep(.35,.8,fbm3(vec2(x*9.+2.*sin(t*.15+fk),t*(.15+.4*uK.w)))));',
       '  float I=(rib+up)*patch*2.*(.3+.5*uA.w+.2*uA.y)*(1.+.6*uK.w*uA.x*(noise(vec2(x*5.,t*2.))))*(.85-.2*fk);',
@@ -660,14 +660,13 @@
       ' vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y,t=uT,hz=.34;',
       ' float x=(uv.x-.5)*asp,sh=shore(x);',
       ' vec3 c,dark=uC0*.05+.004;',
-      ' if(uv.y>=hz){',
-      '  float y=uv.y-hz;',
-      '  c=y<sh?dark:sky(vec2(x,y),t);',
-      ' }else{',
-      '  float d=hz-uv.y;',
-      '  float wv=((noise(vec2(x*5.,d*30./(d*3.+.15)-t*.2))-.5)*.008+.003*sin(x*4.+d*30.-t*.5)*uA.x)*(1.+.6*uA.x)*(d*3.+.15);',
-      '  float y=d+wv;',
-      '  c=y<sh?dark:sky(vec2(x+wv*.5,y),t)*.62;',
+      /* one call of sky() for sky and mirror image: the shader stays half as long (compiling it takes seconds on an
+         old graphics chip) */
+      ' float d=hz-uv.y,wv=0.;',
+      ' if(d>0.)wv=((noise(vec2(x*5.,d*30./(d*3.+.15)-t*.2))-.5)*.008+.003*sin(x*4.+d*30.-t*.5)*uA.x)*(1.+.6*uA.x)*(d*3.+.15);',
+      ' float y=d>0.?d+wv:uv.y-hz;',
+      ' c=y<sh?dark:sky(vec2(x+wv*.5,y),t)*(d>0.?.62:1.);',
+      ' if(d>0.){',
       '  c*=.8+.2*noise(vec2(x*30.,d*8.));',
       '  c=mix(c,dark,smoothstep(.0,.3,d)*.35);',
       /* left foreground: the lake ends at a shore with large stones (their mirror images darken the water) */
@@ -1124,6 +1123,7 @@
     requestAnimationFrame(step);
     if (now - lastFrame < 1000 / OPT.fps - 3) return;
     var dt = lastFrame ? Math.min(100, now - lastFrame) : 16;
+    var fdt = lastFrame ? Math.min(400, now - lastFrame) : 16;   /* fades in real time, also when a heavy world draws only a few frames */
     lastFrame = now;
     var t0 = performance.now();
 
@@ -1159,13 +1159,13 @@
        fade instead of two (first the place, then the world chosen from the analysis) */
     var wait = S.ready && !S.infoKnown && now - S.trackAt < 2500;
     if ((!wait && (other || seedNew)) || !visible() || !S.ready) {   /* other style, scene or album place, off, or not ready: fade out */
-      S.fade = artFollow(S.fade, 0, dt, 700, 700);
+      S.fade = artFollow(S.fade, 0, fdt, 700, 700);
       if (S.fade < 0.02) {                                   /* dark now: switch, then fade in again */
         if (other) { S.cur = {style: w.style, scene: w.scene || 'plain'}; useProgram(S.cur); }
         if (seedNew) S.seed = S.seedTo.slice();
         if (seedNew || !S.ready) { S.pal = copyPal(S.palTo); ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = S.chrTo[k]; }); }
       }
-    } else S.fade = artFollow(S.fade, 1, dt, 1500, 1500);
+    } else S.fade = artFollow(S.fade, 1, fdt, 1500, 1500);
     S.covMix = artFollow(S.covMix, 1, dt, 2500, 2500);
     S.cov = artFollow(S.cov, S.covTo, dt, 2000, 2000);
 
