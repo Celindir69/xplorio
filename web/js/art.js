@@ -955,7 +955,8 @@
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
     ].join('\n'),
-    /* Camera flight (2.5D): the cover as a relief. Brightness is read as nearness (smoothed over a few taps), and the
+    /* Camera flight (2.5D): the cover as a relief. Brightness, smoothed wide (so faces and fine shapes do not warp), and the
+       height in the picture (lower is nearer) are read as nearness, and the
        picture is shifted by the camera per depth (parallax), so bright parts stand out in front of dark ones. The
        camera glides slowly over the whole cover (about a minute for a pass) and zooms in and out (no bass push, too
        restless); mids sway it a little, highs make dust in the light glitter, level brightens. Far parts are a little
@@ -965,7 +966,9 @@
       'vec3 cov(vec2 st){st=clamp(st,.002,.998);return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
       'float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}',
       'float dep(vec2 st){',
-      ' float d=lu(cov(st))*.2+(lu(cov(st+vec2(.05,0.)))+lu(cov(st-vec2(.05,0.)))+lu(cov(st+vec2(0.,.05)))+lu(cov(st-vec2(0.,.05))))*.2;',
+      ' float d=0.;',
+      ' for(int i=0;i<8;i++){float a=float(i)*.785+.39,r=i<4?.07:.14;d+=lu(cov(st+r*vec2(cos(a),sin(a))));}',
+      ' d=mix(d*.125,st.y,.45);',
       ' float n=fbm3(st*3.+uSeed);',
       ' return mix(n,d,uCov);',
       '}',
@@ -978,9 +981,9 @@
       ' vec2 c=.5+(.5-hw)*vec2(sin(t*.023+uSeed.y),sin(t*.017+1.3+uSeed.x));',
       ' vec2 st0=c+p/(asp*z);',
       ' st0.y=1.-st0.y;',
-      ' vec2 cam=vec2(sin(t*.05+uSeed.x),cos(t*.041))*(.026+.005*uA.y);',
+      ' vec2 cam=vec2(sin(t*.05+uSeed.x),cos(t*.041))*(.014+.003*uA.y);',
       ' vec2 st=st0;float d=.5;',
-      ' for(int i=0;i<3;i++){d=dep(st);st=st0+cam*(d-.5);}',
+      ' for(int i=0;i<2;i++){d=dep(st);st=st0+cam*(d-.5);}',
       ' vec3 col=cov(st);',
       ' vec3 pc=mix(uC0,mix(uC1,uC2,d),smoothstep(.2,.8,d));',
       ' col=mix(pc,col,uCov);',
