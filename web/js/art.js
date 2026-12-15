@@ -9,7 +9,7 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: style=auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush, scene=plain|mountains|city|auto (landscape only; auto:
+   Address options: style=auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush, scene=plain|mountains|city|beach|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    lyrics=1|verse (the current line of synchronized lyrics; each line or each verse at another place), stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
    while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
@@ -24,7 +24,7 @@
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
     style: /^(auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush|depth)$/.test(param('style')) ? param('style') : 'fluid',
-    scene: /^(plain|mountains|city|auto)$/.test(param('scene')) ? param('scene') : 'auto',
+    scene: /^(plain|mountains|city|beach|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
     title: param('title') !== '0',
@@ -961,9 +961,78 @@
       '#endif',
       ' return c;',
       '}',
+      '#if SCENE==3',
+      /* beach at sunset: a palm as silhouette (trunk bent, fronds drooping with notched edges), swaying with the bass */
+      'float palm(vec2 p,float bx,float h,float ln,float sw){',
+      ' float f=clamp(p.y/h,0.,1.),cx=bx+(ln+sw)*f*f;',
+      ' float m=smoothstep(.004,0.,abs(p.x-cx)-.011*(1.-.45*f))*step(p.y,h)*step(0.,p.y);',
+      ' vec2 tp=vec2(bx+ln+sw,h);',
+      ' if(length(p-tp)<.36){',   /* fronds: each a drooping curve of five pieces, tapered, with a notched edge */
+      ' for(int k=0;k<8;k++){',
+      '  float fk=float(k),a=-.45+fk*.58+.06*sin(fk*3.7);',
+      '  vec2 nd=normalize(vec2(cos(a),.55*sin(a)+.2));',
+      '  float L=.24+.05*sin(fk*1.7),dr=1.6+.8*abs(nd.x);',
+      '  vec2 pa=tp;',
+      '  for(int i=1;i<=5;i++){',
+      '   float s1=L*float(i)/5.;',
+      '   vec2 pb=tp+nd*s1-vec2(0.,dr*s1*s1+sw*.6*s1);',
+      '   vec2 ab=pb-pa,ap=p-pa;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);',
+      '   float s=(float(i)-1.+u)/5.;',
+      '   float w=.02*pow(sin(3.1416*min(1.,s*1.1)),.5)*(.7+.3*sin(s*L*170.+fk))+.002;',
+      '   m=max(m,smoothstep(.003,0.,length(ap-ab*u)-w));',
+      '   pa=pb;',
+      '  }',
+      ' }',
+      ' }',
+      ' return m;',
+      '}',
+      'vec3 beach(vec2 uv,float asp,float t){',
+      ' float x=uv.x*asp,hz=.36;',
+      ' vec3 top=mix(uC0,vec3(.1,.05,.2),.55),mid=mix(uC1,vec3(.75,.28,.35),.55),hor=mix(uC3,vec3(1.,.55,.22),.6);',
+      ' vec2 sun=vec2(asp*(.5+.12*sin(t*.01+uSeed.x)),hz+.07);',
+      ' vec3 c;',
+      ' if(uv.y>=hz){',
+      '  float y=uv.y-hz;',
+      '  c=mix(hor,mid,smoothstep(0.,.25,y));c=mix(c,top,smoothstep(.2,.64,y));',
+      '  float sd=length(vec2(x,uv.y)-sun);',
+      '  c+=hor*(.35+.25*uA.w)*exp(-sd*sd*12.)+vec3(1.,.75,.45)*smoothstep(.062,.058,sd)*.9;',
+      '  float cl=fbm3(vec2(x*.9+t*.02,y*9.)+uSeed);',   /* thin streaks of cloud lit from below */
+      '  c=mix(c,mix(mid,hor,.6)*1.1,smoothstep(.55,.8,cl)*smoothstep(.04,.12,y)*smoothstep(.45,.2,y)*.6);',
+      '  float is=.022*ridge(x*3.+uSeed.y,4.)*step(.6,noise(vec2(x*.8+uSeed.x,1.)));',   /* low islands on the horizon */
+      '  c=mix(c,top*.6,smoothstep(is+.002,is,y));',
+      ' }else{',
+      '  float d=hz-uv.y,wash=.5+.5*sin(t*.35),shore=.16+.018*sin(x*1.7+uSeed.x)+.012*noise(vec2(x*4.,3.))+.03*wash*(1.+.6*uA.x);',
+      '  if(uv.y>shore){',   /* sea: the sky mirrored, darker towards the viewer, the sun's path of glitter */
+      '   float wv=(noise(vec2(x*6.,d*50./(d*5.+.1)-t*.25))-.5)*.02*(d*5.+.2);',
+      '   float ry=hz+d*.9+wv;c=mix(hor,mid,smoothstep(0.,.25,ry-hz))*.7;',
+      '   c=mix(c,top*.7,smoothstep(0.,.2,d));',
+      '   float pw=.03+.25*d,path=smoothstep(pw,0.,abs(x-sun.x+wv*2.));',
+      '   c+=hor*path*(.25+.2*uA.w);',
+      '   c+=vec3(1.,.85,.6)*pow(noise(vec2(x*70.,d*260./(d*4.+.2)-t*.6)),14.)*path*(.6+1.2*uA.z*uK.w);',
+      '   for(int k=0;k<3;k++){',   /* waves rolling in: foam lines that move towards the shore and fade */
+      '    float ph=fract(t*.07+float(k)/3.),yl=shore+(1.-ph)*(hz-shore)*.6+.008*sin(x*3.+float(k)*2.+t*.05)+.006*noise(vec2(x*6.,float(k)));',
+      '    c+=vec3(.9,.85,.8)*smoothstep(.006,0.,abs(uv.y-yl))*ph*(1.-ph)*(1.2+.8*uA.x)*(.5+.5*noise(vec2(x*12.,float(k)*5.+floor(t*.07+float(k)/3.))));',
+      '   }',
+      '   c+=vec3(.95,.9,.85)*smoothstep(.012,0.,uv.y-shore)*(.5+.5*noise(vec2(x*20.,t*.3)));',
+      '  }else{',   /* sand: wet and mirroring near the water, dry and warm further down */
+      '   float ws=smoothstep(shore-.05,shore,uv.y);',
+      '   vec3 sand=mix(vec3(.62,.42,.28),uC2,.25)*mix(.45,.75,uv.y/shore)*(.9+.1*noise(vec2(x*40.,uv.y*60.)));',
+      '   c=mix(sand,hor*.45+mid*.2,ws*.7);',
+      '  }',
+      ' }',
+      ' vec3 sil=top*.18;',   /* palms in front, by the album: one or two on the left, one on the right */
+      ' float sw=.012*sin(t*.4)+.03*uA.x*(.6+.4*sin(t*1.7));',
+      ' float m=palm(vec2(x,uv.y+.02),asp*(.08+.06*fract(uSeed.y)),.78,.10,sw);',
+      ' m=max(m,palm(vec2(x,uv.y+.06),asp*(.2+.05*fract(uSeed.x)),.52,.06,sw*.8)*step(.4,fract(uSeed.x+uSeed.y)));',
+      ' m=max(m,palm(vec2(x,uv.y+.03),asp*(.9-.05*fract(uSeed.x)),.66,-.12,sw*1.1));',
+      ' return mix(c,sil,m);',
+      '}',
+      '#endif',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;float t=uT;',
-      '#if SCENE==1',
+      '#if SCENE==3',
+      ' vec3 c=beach(uv,asp,t);',
+      '#elif SCENE==1',
       ' vec3 c=land(uv,asp,t);',
       '#else',
       '#if SCENE==0',
@@ -1040,7 +1109,7 @@
   };
 
   /* one program per scene (only landscapes have scenes), built when first needed */
-  var SCENES = ['plain', 'mountains', 'city'];
+  var SCENES = ['plain', 'mountains', 'city', 'beach'];
   var SMALL = EMBED || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
   var gl = null, U = {}, progs = {}, progCur = '', progPrev = '', ctx2d = null, kind = '';
   /* Album Art: one program holds only the two styles it needs (a pair: the style held and the next one), not all
@@ -1443,7 +1512,7 @@
   });
   /* swipe left/right (or arrow keys): the next or previous art world, the landscapes once per scene. It is saved
      like a choice on the page "Art", so the TV follows when it shows Art; "auto" becomes that fixed world */
-  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'],
+  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'], ['landscape', 'beach'],
                    ['album'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush']];
   var swipeEl = document.getElementById('swipe'), swipeTimer = null, names = {};
   window.addEventListener('message', function(e){

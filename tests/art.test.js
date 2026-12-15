@@ -61,6 +61,9 @@ t('scene: energy and mood pick the landscape', function(){
   assert.strictEqual(artScene({energy: 5, mood: []}), 'mountains');
   assert.strictEqual(artScene({energy: 2, mood: ['aggressive']}), 'mountains');
   assert.strictEqual(artScene({energy: 2, mood: ['melancholic']}), 'city');
+  assert.strictEqual(artScene({energy: 2, mood: [], style: ['Lounge', 'Downtempo']}), 'beach');
+  assert.strictEqual(artScene({energy: 3, mood: ['relaxed', 'happy']}), 'beach');
+  assert.strictEqual(artScene({energy: 5, mood: [], style: ['bossa nova']}), 'mountains');
 });
 t('form: values within 0..1, defaults without data', function(){
   var f = artForm(null);

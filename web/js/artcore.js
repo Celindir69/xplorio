@@ -113,13 +113,17 @@ function artCharacter(info, dyn) {
 }
 
 /* landscape scene for ?scene=auto, from Essentia's values (not from the genre, which is often imprecise):
-   much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, else the wide plain */
+   much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, lounge, chillout, bossa and
+   the like or a relaxed and happy mood -> the beach at sunset, else the wide plain */
 function artScene(info) {
   info = info || {};
   var mood = info.mood || [], e = typeof info.energy === 'number' ? info.energy : null;
   function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
   if ((e !== null && e >= 4) || has(['aggressive', 'intense'])) return 'mountains';
   if (has(['dark', 'melancholic', 'sad'])) return 'city';
+  var styles = (info.style || []).join(' ').toLowerCase();
+  if (/lounge|chill|downtempo|bossa|latin|reggae|tropical|balearic|smooth jazz|nu jazz|exotica/.test(styles) ||
+      (has(['relaxed', 'calm']) && has(['happy', 'uplifting']))) return 'beach';
   return 'plain';
 }
 
