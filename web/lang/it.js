@@ -1131,6 +1131,8 @@ langRegister('it', 'Italiano', {
   'art.w.landscapeSub': 'Paesaggi immaginari',
   'art.w.album': 'Album Art',
   'art.w.albumSub': 'La copertina diventa un dipinto',
+  'art.w.depth': 'Carrellata',
+  'art.w.depthSub': 'La telecamera scivola nella copertina in rilievo',
   'art.w.ink': 'Inchiostro nell\'acqua',
   'art.w.inkSub': 'Nuvole di colore che scendono nell\'acqua',
   'art.w.aurora': 'Aurora boreale',

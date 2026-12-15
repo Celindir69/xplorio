@@ -1251,7 +1251,7 @@ Nadeln unten.
 
 Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
 (abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten, die nach oben schweben; Windböen mit den Mitten lenken sie zeitweise nach rechts ab), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
-Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung; alles zieht langsam vorbei, das Nahe schneller als das Ferne, im Tempo der Musik) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, nach drei Stilen kehrt es zum Cover zurück, und der nächste Durchgang zeigt die anderen drei, so kommen alle sechs dran; bei lebhafter Musik kommen Pop-Art, Op-Art und Expressionismus eher zuerst; ein neues Album beginnt wieder mit dem Cover).
+Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung; alles zieht langsam vorbei, das Nahe schneller als das Ferne, im Tempo der Musik) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art, Pop-Art, Aquarell, Warhol-Raster (vier Kopien in wechselnden Farben), Comic (Konturen und Rasterpunkte) oder Mosaik, nach drei Stilen kehrt es zum Cover zurück, und die nächsten Durchgänge zeigen die übrigen, so kommen nach vier Durchgängen alle zehn dran; bei lebhafter Musik kommen Pop-Art, Op-Art, Expressionismus, Warhol und Comic eher zuerst; springt die Lautheit innerhalb eines Titels deutlich nach oben, wechselt der Stil sofort statt nach Plan, höchstens alle 25 Sekunden; beim Titelwechsel zerfällt das alte Cover in Kacheln, aus denen sich das neue aufbaut; ein neues Album beginnt wieder mit dem Cover). Mit lesbarem Cover gibt es außerdem „Kamerafahrt“: Das Cover wird als Relief gelesen (Helles liegt vorn, Dunkles hinten), die Kamera gleitet langsam darüber und zoomt, Nahes verschiebt sich stärker als Fernes; der Bass schiebt die Kamera etwas vor, die Höhen lassen Staub im Licht glitzern.
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
 neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln, die Lautheit die Helligkeit; pro Album eine von vier natürlichen Farbstimmungen: grün, grün mit rot bei kraftvoller Musik, türkis und blau bei ruhiger, violett und rosa bei verträumter),
@@ -1274,7 +1274,7 @@ jedem Bassschlag läuft ein Ring von der Mitte nach außen und lässt die Formen
 regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
 melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
 Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
-Neoklassik „Tinte im Wasser“; Rock und Pop eher „Abstract“ und „Tinte im Wasser“. Die Welten
+Neoklassik „Tinte im Wasser“, ruhige, verträumte oder filmische Musik mit lesbarem Cover auch „Kamerafahrt“; Rock und Pop eher „Abstract“ und „Tinte im Wasser“. Die Welten
 der letzten drei Alben werden leicht gemieden, die letzte am stärksten. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
 
 **Wischen:** In „Hier ansehen“ schaltet ein Wischen nach links zur nächsten Kunstwelt, nach rechts zur vorigen (Landschaft einmal je Szene), am Mac die Pfeiltasten. Das wird wie eine Wahl auf der Art-Seite gespeichert, der Fernseher schaltet also mit um; aus „Auto“ wird dabei eine feste Welt.
@@ -1320,8 +1320,8 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 
 | Option | Bedeutung |
 |---|---|
-| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=auto` | anderer Stil (Standard `fluid`) |
-| `paint=0` … `paint=5` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art), zum Ausprobieren |
+| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=depth` (Kamerafahrt), `style=auto` | anderer Stil (Standard `fluid`) |
+| `paint=0` … `paint=9` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art, 6 Aquarell, 7 Warhol-Raster, 8 Comic, 9 Mosaik), zum Ausprobieren |
 | `layout=0` … `layout=2` | nur bei `geometric`: Anordnung fest wählen (0 Raster, 1 Spirale, 2 Kaleidoskop), zum Ausprobieren |
 | `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
 | `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |

@@ -1133,6 +1133,8 @@ langRegister('en', 'English', {
   'art.w.landscapeSub': 'Imaginary landscapes',
   'art.w.album': 'Album Art',
   'art.w.albumSub': 'The cover turns into a painting',
+  'art.w.depth': 'Camera flight',
+  'art.w.depthSub': 'The camera glides through the cover as a relief',
   'art.w.ink': 'Ink in water',
   'art.w.inkSub': 'Clouds of color sinking through water',
   'art.w.aurora': 'Aurora',

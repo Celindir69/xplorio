@@ -1131,6 +1131,8 @@ langRegister('es', 'Español', {
   'art.w.landscapeSub': 'Paisajes imaginarios',
   'art.w.album': 'Album Art',
   'art.w.albumSub': 'La portada se convierte en cuadro',
+  'art.w.depth': 'Travelling',
+  'art.w.depthSub': 'La cámara se desliza por la portada en relieve',
   'art.w.ink': 'Tinta en el agua',
   'art.w.inkSub': 'Nubes de color que se hunden en el agua',
   'art.w.aurora': 'Aurora boreal',

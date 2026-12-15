@@ -23,7 +23,7 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush)$/.test(param('style')) ? param('style') : 'fluid',
+    style: /^(auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush|depth)$/.test(param('style')) ? param('style') : 'fluid',
     scene: /^(plain|mountains|city|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
@@ -514,7 +514,20 @@
        move the strokes, highs a fine grain. Without a readable cover: a soft picture in the palette */
     album: [
       'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;uniform vec4 uSt;',
-      'vec3 cov(vec2 st){st=1.-abs(1.-mod(st,2.));return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
+      /* a new cover: the old one falls apart into tiles that shrink away one after the other, the new one builds up from
+         tiles growing in their place (uCovMix 0..1, each tile with its own moment) */
+      'vec3 cov(vec2 st){',
+      ' st=1.-abs(1.-mod(st,2.));',
+      ' if(uCovMix>.995)return texture2D(uCovB,st).rgb;',
+      ' vec2 g=st*9.,id=floor(g),f=fract(g)-.5;',
+      ' float h=hash(id+floor(uSeed*3.)),m=clamp(uCovMix*1.7-h*.7,0.,1.);',
+      ' float so=1.-smoothstep(0.,.5,m),sn=smoothstep(.5,1.,m);',
+      ' vec2 dr=(vec2(hash(id+1.),hash(id+2.))-.5)*.5*(1.-so);',
+      ' vec3 bg=mix(texture2D(uCovA,(id+.5)/9.).rgb,texture2D(uCovB,(id+.5)/9.).rgb,m)*.5;',
+      ' if(max(abs(f.x-dr.x),abs(f.y-dr.y))<.5*so)return texture2D(uCovA,(id+.5+(f-dr))/9.).rgb;',
+      ' if(max(abs(f.x),abs(f.y))<.5*sn)return texture2D(uCovB,st).rgb;',
+      ' return bg;',
+      '}',
       'float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}',
       'vec3 sat(vec3 c,float s){return clamp(mix(vec3(lum(c)),c,s),0.,1.);}',
       'vec3 impr(vec2 st){',
@@ -575,9 +588,52 @@
       ' vec3 q=l<.28?vec3(.06,.03,.1):l<.5?mix(A,B,dot_*.8):l<.72?B:C;',
       ' return q*(1.-.9*smoothstep(.12,.3,e));',
       '}',
+      /* watercolor: soft washes, colors run into each other, dark rims where the pigment pools, paper showing */
+      'vec3 aqua(vec2 st){',
+      ' vec2 w=st+.012*vec2(noise(st*9.+uT*.02),noise(st*9.+5.-uT*.02))-.006;',
+      ' float r=.011;vec3 c=(cov(w)*2.+cov(w+vec2(r,0.))+cov(w-vec2(r,0.))+cov(w+vec2(0.,r))+cov(w-vec2(0.,r)))/6.;',
+      ' float lev=lum(c)*5.+.7*noise(st*14.),rim=smoothstep(.8,1.,1.-abs(fract(lev)-.5)*2.);',
+      ' vec3 paper=vec3(.96,.94,.89)*(.94+.06*noise(st*260.));',
+      ' c=mix(paper,sat(c,1.15),.55+.4*smoothstep(.15,.7,1.-lum(c)));',
+      ' return c*(1.-.22*rim)*(.97+.06*noise(st*60.));',
+      '}',
+      'vec3 hsv(float h,float s,float v){vec3 k=clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);return v*mix(vec3(1.),k,s);}',
+      /* Warhol: the cover four times, each in its own loud colors (three tones); the colors move on, tile by tile */
+      'vec3 warh(vec2 st){',
+      ' vec2 g=(st-.5)*2.15+1.,id=floor(g),q=fract(g);',
+      ' float edge=step(.035,q.x)*step(q.x,.965)*step(.035,q.y)*step(q.y,.965);',
+      ' float l=lum(cov(q));',
+      ' float k=id.x+2.*id.y+floor(uT*.06+hash(id)*.5),h0=hash(vec2(k,uSeed.x));',
+      ' vec3 a=hsv(h0,.85,.95),b=hsv(fract(h0+.38),.9,.9),dk=hsv(fract(h0+.62),.7,.25);',
+      ' vec3 c=l<.33?dk:l<.62?b:a;',
+      ' return mix(vec3(.97),c,edge);',
+      '}',
+      /* comic: flat colors from the cover, thick black ink lines, Ben-Day dots in the shadows */
+      'vec3 comi(vec2 st){',
+      ' float o=.003;vec3 c=cov(st),cx=cov(st+vec2(o,0.)),cy=cov(st+vec2(0.,o)),cz=cov(st-vec2(o,o));',
+      ' float e=length(c-cx)+length(c-cy)+length(c-cz);',
+      ' vec3 f=floor(sat(c,1.7)*3.+.5)/3.;',
+      ' float l=lum(c);',
+      ' vec2 g=mat2(.707,-.707,.707,.707)*st*95.;float dt=step(length(fract(g)-.5),.36*(1.-l)+.04*uA.x);',
+      ' f=mix(f,f*.35,dt*smoothstep(.55,.2,l));',
+      ' f=mix(f,vec3(.98,.96,.88),smoothstep(.75,.95,l));',
+      ' return f*(1.-smoothstep(.1,.22,e));',
+      '}',
+      /* mosaic: small stones in the cover's colors, light grout, each stone slightly bevelled */
+      'vec3 mosa(vec2 st){',
+      ' vec2 g=st*38.,gi=floor(g),gf=fract(g),cid=gi,cp=vec2(.5);float d1=9.,d2=9.;',
+      ' for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){',
+      '  vec2 o=vec2(float(x),float(y)),pt=o+.25+.5*vec2(hash(gi+o),hash(gi+o+5.)),r=pt-gf;float d=dot(r,r);',
+      '  if(d<d1){d2=d1;d1=d;cid=gi+o;cp=pt;}else if(d<d2)d2=d;',
+      ' }',
+      ' vec3 c=sat(cov((gi+cp)/38.),1.2)*(.86+.22*hash(cid+3.));',
+      ' vec2 l=gf-cp;c*=1.+.18*dot(l,vec2(-.6,.8))*(1.+.4*uA.x);',
+      ' return mix(vec3(.78,.76,.72),c,smoothstep(.03,.09,sqrt(d2)-sqrt(d1)));',
+      '}',
       'vec3 paint(float s,vec2 st){',
       ' if(s<.5)return impr(st);if(s<1.5)return expr(st);if(s<2.5)return cubi(st);',
-      ' if(s<3.5)return poin(st);if(s<4.5)return opar(st);return popa(st);',
+      ' if(s<3.5)return poin(st);if(s<4.5)return opar(st);if(s<5.5)return popa(st);',
+      ' if(s<6.5)return aqua(st);if(s<7.5)return warh(st);if(s<8.5)return comi(st);return mosa(st);',
       '}',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;',
@@ -587,8 +643,8 @@
       ' vec2 st=vec2(p.x,-p.y)*z+.5+.035*vec2(sin(t*.015+uSeed.x),cos(t*.012+uSeed.y));',
       ' vec3 col=cov(st);',
       ' if(uSt.w>.002&&uCov>.02){',
-      '  vec3 pa=paint(uSt.x,st);',
-      '  if(uSt.z>.002)pa=mix(pa,paint(uSt.y,st),uSt.z);',
+      '  vec3 pa=vec3(0.);',   /* one place that calls paint(): the shader stays shorter (compiling takes long on old chips) */
+      '  for(int k=0;k<2;k++){float w=k==0?1.-uSt.z:uSt.z;if(w>.002)pa+=paint(k==0?uSt.x:uSt.y,st)*w;}',
       '  col=mix(col,pa,uSt.w);',
       ' }',
       ' float f=fbm3(p*1.5+uSeed+vec2(t*.05,0.));',
@@ -898,6 +954,50 @@
       '#endif',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
+    ].join('\n'),
+    /* Camera flight (2.5D): the cover as a relief. Brightness is read as nearness (smoothed over a few taps), and the
+       picture is shifted by the camera per depth (parallax), so bright parts stand out in front of dark ones. The
+       camera glides slowly over the whole cover (about a minute for a pass) and zooms in and out; bass pushes it a
+       little forward, mids sway it, highs make dust in the light glitter, level brightens. Far parts are a little
+       darker and softer. Without a readable cover a relief of the palette (noise) */
+    depth: [
+      'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;',
+      'vec3 cov(vec2 st){st=clamp(st,.002,.998);return mix(texture2D(uCovA,st).rgb,texture2D(uCovB,st).rgb,uCovMix);}',
+      'float lu(vec3 c){return dot(c,vec3(.299,.587,.114));}',
+      'float dep(vec2 st){',
+      ' float d=lu(cov(st))*.2+(lu(cov(st+vec2(.05,0.)))+lu(cov(st-vec2(.05,0.)))+lu(cov(st+vec2(0.,.05)))+lu(cov(st-vec2(0.,.05))))*.2;',
+      ' float n=fbm3(st*3.+uSeed);',
+      ' return mix(n,d,uCov);',
+      '}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT,asp=uRes.x/uRes.y;',
+      ' float z=1.0+.12*sin(t*.031+uSeed.x)+.05*uA.x;',
+      ' vec2 hw=vec2(.5*asp,.5)/(asp*z);',
+      ' vec2 c=.5+(.5-hw)*vec2(sin(t*.023+uSeed.y),sin(t*.017+1.3+uSeed.x));',
+      ' vec2 st0=c+p/(asp*z);',
+      ' st0.y=1.-st0.y;',
+      ' vec2 cam=vec2(sin(t*.05+uSeed.x),cos(t*.041))*(.026+.01*uA.y);',
+      ' vec2 st=st0;float d=.5;',
+      ' for(int i=0;i<3;i++){d=dep(st);st=st0+cam*(d-.5);}',
+      ' vec3 col=cov(st);',
+      ' vec3 pc=mix(uC0,mix(uC1,uC2,d),smoothstep(.2,.8,d));',
+      ' col=mix(pc,col,uCov);',
+      ' col*=.62+.5*d+.12*uA.w;',
+      ' vec3 dust=vec3(0.);',
+      ' for(int l=0;l<2;l++){',
+      '  float fl=float(l),sz=18.+14.*fl;',
+      '  vec2 q=(p+cam*(2.5-fl)*3.+vec2(t*.004,t*.006)*(1.+fl))*sz;',
+      '  vec2 gi=floor(q),gf=fract(q)-.5;',
+      '  vec2 o=(vec2(hash(gi+fl*7.),hash(gi+fl*7.+3.))-.5)*.7;',
+      '  float h=hash(gi+11.+fl);',
+      '  float b=smoothstep(.12,0.,length(gf-o))*step(.82,h)*(.25+.75*sin(t*(1.+h*2.)+h*30.)*sin(t*(1.+h*2.)+h*30.));',
+      '  dust+=mix(uC3,vec3(1.),.5)*b*(.15+.6*uA.z*uK.w);',
+      ' }',
+      ' col+=dust;',
+      ' gl_FragColor=vec4(finish(col,uv),1.);',
+      '}'
     ].join('\n')
   };
 
@@ -1009,7 +1109,7 @@
   /* Album Art: which painting styles and how far (artcore.js artAlbumPhase); a new album starts with the plain cover */
   var alb = {key: '', start: 0, cycle: 0, seq: [0, 3, 2], a: 0, b: 0, mix: 0, amt: 0};
   function albumStep(now) {
-    var fixed = /^[0-5]$/.test(param('paint')) ? +param('paint') : -1;   /* ?paint=0..5: one style, fully (for trying) */
+    var fixed = /^[0-9]$/.test(param('paint')) ? +param('paint') : -1;   /* ?paint=0..9: one style, fully (for trying) */
     if (fixed >= 0) { alb.a = alb.b = fixed; alb.mix = 0; alb.amt = 1; return; }
     var key = S.albumKey || '';
     if (key !== alb.key) { alb.key = key; alb.start = now; alb.cycle = 0; alb.seq = null; }
@@ -1018,6 +1118,17 @@
     var n = alb.seq ? alb.seq.length : 3;
     if (alb.seq && sec >= artAlbumCycle(n)) { alb.start = now; alb.cycle++; alb.seq = null; sec = 0; }
     var r = artAlbumPhase(sec, n), seq = alb.seq || [0, 0, 0];
+    /* with the music: when the music clearly takes off while a style is held (a chorus after a quiet verse, a drop),
+       the next style starts now instead of when the clock says */
+    var lvl = S.a[3] || 0, fd = Math.min(250, now - (alb.t || now)); alb.t = now;
+    alb.slow = artFollow(alb.slow || 0, lvl, fd, 8000, 8000); alb.quick = artFollow(alb.quick || 0, lvl, fd, 500, 500);
+    var A = ART_ALB, held = sec - A.plain - A.ramp - r.i * (A.hold + A.cross);
+    if (live() && alb.seq && r.amt === 1 && r.mix === 0 && held > 6 && now - (alb.jumpAt || 0) > 25000 &&
+        alb.quick > 0.45 && alb.quick > alb.slow * 1.3 + 0.08) {
+      alb.jumpAt = now;
+      alb.start = now - (A.plain + A.ramp + r.i * (A.hold + A.cross) + A.hold) * 1000;
+      r = artAlbumPhase((now - alb.start) / 1000, n);
+    }
     alb.a = seq[r.i]; alb.b = seq[r.j]; alb.mix = r.mix; alb.amt = r.amt;
   }
   var inkBuf = new Float32Array(24);
@@ -1159,6 +1270,12 @@
     /* a new track: keep the picture until its analysis is known (at most 2.5 s), then change place and world in one
        fade instead of two (first the place, then the world chosen from the analysis) */
     var wait = S.ready && !S.infoKnown && now - S.trackAt < 2500;
+    /* Album Art stays on: the cover itself falls apart into tiles and builds up anew, so no fade */
+    if (seedNew && !other && S.cur.style === 'album' && visible() && S.ready) {
+      S.seed = S.seedTo.slice(); S.pal = copyPal(S.palTo);
+      ['warp', 'speed', 'react', 'contrast', 'sat', 'density'].forEach(function(k){ S.chr[k] = S.chrTo[k]; });
+      seedNew = false;
+    }
     if ((!wait && (other || seedNew)) || !visible() || !S.ready) {   /* other style, scene or album place, off, or not ready: fade out */
       S.fade = artFollow(S.fade, 0, fdt, 700, 700);
       if (S.fade < 0.02) {                                   /* dark now: switch, then fade in again */
@@ -1230,7 +1347,7 @@
   /* swipe left/right (or arrow keys): the next or previous art world, the landscapes once per scene. It is saved
      like a choice on the page "Art", so the TV follows when it shows Art; "auto" becomes that fixed world */
   var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'],
-                   ['album'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush']];
+                   ['album'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush']];
   var swipeEl = document.getElementById('swipe'), swipeTimer = null, names = {};
   window.addEventListener('message', function(e){
     if (e.origin === location.origin && e.data && e.data.type === 'xplorio-art-names') names = e.data.names || {};

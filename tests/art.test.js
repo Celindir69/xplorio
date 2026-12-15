@@ -184,12 +184,14 @@ t('album art: cover, slowly into a style, over into the next, back to the cover'
   r = artAlbumPhase(20 + 18 + 30 + 12 + 30 + 12 + 10, n); assert.strictEqual(r.i, 2); assert.strictEqual(r.amt, 1);
   r = artAlbumPhase(L - 0.01, n); assert.ok(r.amt < 0.01);
 });
-t('album art: two cycles show all six styles, lively music starts with lively ones', function(){
+t('album art: four cycles show all ten styles, lively music starts with lively ones', function(){
   var calm = 0, lively = 0;
   for (var s = 0; s < 40; s++) {
     [{energy: 1, dance: 0.1}, {energy: 5, dance: 0.9}, null].forEach(function(info){
-      var all = artAlbumStyles(info, 'alb' + s, 2).concat(artAlbumStyles(info, 'alb' + s, 3));
-      assert.deepStrictEqual(all.slice().sort(), [0, 1, 2, 3, 4, 5]);
+      var all = [4, 5, 6, 7].reduce(function(a, c){ return a.concat(artAlbumStyles(info, 'alb' + s, c)); }, []);
+      var uniq = all.filter(function(x, i){ return all.indexOf(x) === i; }).sort(function(a, b){ return a - b; });
+      assert.deepStrictEqual(uniq, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      assert.deepStrictEqual(all.slice(0, 9).slice().sort().join(), all.slice(0, 9).filter(function(x, i){ return all.indexOf(x) === i; }).sort().join());
     });
     artAlbumStyles({energy: 1, dance: 0.1}, 'alb' + s, 0).forEach(function(x){ if (ART_ALB_CALM.indexOf(x) >= 0) calm++; });
     artAlbumStyles({energy: 5, dance: 0.9}, 'alb' + s, 0).forEach(function(x){ if (ART_ALB_LIVELY.indexOf(x) >= 0) lively++; });
@@ -244,5 +246,12 @@ t('artGeoLayout: all three layouts appear, regular music leans to grid and kalei
   assert(reg[0] > 0 && reg[1] > 0 && reg[2] > 0 && free[1] > 0, reg + ' ' + free);
   assert(free[1] > reg[1] * 2, 'spiral for free music ' + reg + ' ' + free);
   assert.strictEqual(artGeoLayout(null, 5), artGeoLayout(null, 5));
+});
+t('artWorld: camera flight needs a cover and leans to calm, cinematic music', function(){
+  var calm = {style: ['ambient', 'cinematic'], energy: 1, mood: ['dreamy'], dance: 0.2, voice: 0.1};
+  for (var sd = 0; sd < 40; sd++) assert.notStrictEqual(artWorld(calm, false, '', sd), 'depth');
+  var n = 0;
+  for (sd = 0; sd < 40; sd++) if (artWorld(calm, true, ['aurora', 'landscape'], sd, ['album']) === 'depth') n++;
+  assert.ok(n > 0, 'depth chosen ' + n);
 });
 if (fail) { console.log(fail + ' failed'); process.exit(1); }
