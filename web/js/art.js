@@ -128,14 +128,22 @@
     if (!st.title && !st.artist) { S.infoKnown = true; return; }
     var art = st.albumart || '';
     if (art.indexOf('/mpd/') === 0) art = TAGS + art;
-    showTitle(st, art);
+    var cands = artCandidates(st, art);
+    if (cands.length && cands[0].indexOf(TAGS) === 0) readable = true;   /* web radio: cover and logo from the tag service */
+    showTitle(st, cands);
+    art = cands[0] || '';
     if (art !== S.coverUrl) S.covTo = 0;                    /* Album Art: no readable cover yet, the palette picture */
     else if (art) S.covTo = 1;
-    if (art) coverPalette(art, function(p, img){
-      if (S.key !== key) return;
-      S.coverPal = p; setPalette();
-      if (img && art !== S.coverUrl) { S.coverUrl = art; S.covImg = img; coverTexture(img); }   /* kept ready for a switch to Album Art */
-    });
+    (function tryCover(i){                                  /* the first that loads and can be read; web radio: song, then station */
+      if (i >= cands.length) return;
+      var u = cands[i];
+      coverPalette(u, function(p, img){
+        if (S.key !== key) return;
+        if (!p && i + 1 < cands.length) return tryCover(i + 1);
+        S.coverPal = p; setPalette();
+        if (img && u !== S.coverUrl) { S.coverUrl = u; S.covImg = img; coverTexture(img); }   /* kept ready for a switch to Album Art */
+      });
+    })(0);
     if (st.artist && st.title) {
       var q = 'artist=' + encodeURIComponent(st.artist) + '&title=' + encodeURIComponent(st.title);
       var moodMix = fetch(TAGS + '/art/mix?' + q).then(function(r){ return r.json(); })
@@ -273,18 +281,34 @@
 
   /* ---------- Title on a track change ---------- */
   var titleTimer = null;
-  /* artist and title, with the cover in front (left out when there is none or it does not load) */
-  function showTitle(st, art) {
+  /* pictures for a track, best first. Web radio ("Artist - Title" in the stream): the song's cover the tag service
+     finds (iTunes, Deezer, as Xplorio shows it), then the station's logo from the state, then the logo the tag
+     service keeps for the station's name. A logo from elsewhere cannot be read (no CORS) and is skipped */
+  function artCandidates(st, art) {
+    var radio = st.service === 'webradio' || st.trackType === 'webradio';
+    if (!radio) return art ? [art] : [];
+    var out = [], t = st.title || '', p = t.indexOf(' - ');
+    if (p > 0 && t.slice(0, p).trim() && t.slice(p + 3).trim())
+      out.push(TAGS + '/radiocover?artist=' + encodeURIComponent(t.slice(0, p).trim()) + '&title=' + encodeURIComponent(t.slice(p + 3).trim()));
+    if (art) out.push(art);
+    var name = st.name || st.album || '';
+    if (name && name !== t) out.push(TAGS + '/stationlogo?name=' + encodeURIComponent(name));
+    return out;
+  }
+  /* artist and title, with the cover in front (the next picture when one does not load, none when all fail) */
+  function showTitle(st, cands) {
     if (!OPT.title || OPT.mode !== 'live' || !visible()) return;
     titleEl.innerHTML = '';
-    var a = document.createElement('div'); a.className = 'artist'; a.textContent = st.artist || '';
-    var t = document.createElement('div'); t.className = 'track'; t.textContent = st.title || '';
+    var ar = st.artist || '', ti = st.title || '', cut = ti.indexOf(' - ');
+    if ((st.service === 'webradio' || st.trackType === 'webradio') && cut > 0) { ar = ti.slice(0, cut).trim(); ti = ti.slice(cut + 3).trim(); }   /* stream title "Artist - Title" */
+    var a = document.createElement('div'); a.className = 'artist'; a.textContent = ar;
+    var t = document.createElement('div'); t.className = 'track'; t.textContent = ti;
     var txt = document.createElement('div'); txt.className = 'text';
     txt.appendChild(a); txt.appendChild(t);
-    if (art) {
-      var img = document.createElement('img'); img.className = 'cover'; img.alt = '';
-      img.onerror = function(){ if (img.parentNode) img.parentNode.removeChild(img); };
-      img.src = art;
+    if (cands.length) {
+      var img = document.createElement('img'), i = 0; img.className = 'cover'; img.alt = '';
+      img.onerror = function(){ if (++i < cands.length) img.src = cands[i]; else if (img.parentNode) img.parentNode.removeChild(img); };
+      img.src = cands[0];
       titleEl.appendChild(img);
     }
     titleEl.appendChild(txt);
