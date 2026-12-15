@@ -650,8 +650,9 @@
       '  float patch=.25+.75*smoothstep(.25,.65,noise(vec2(x*.55+t*.025,fk*6.+1.)));',
       '  float rib=exp(-dy*dy/(th*th))*(.35+.9*fbm3(vec2(x*1.8-t*.05,fk*3.)));',
       '  float up=smoothstep(-.01,0.,dy)*exp(-max(dy,0.)/(.1+.05*fk))*(.25+.5*smoothstep(.35,.8,fbm3(vec2(x*9.+2.*sin(t*.15+fk),t*(.15+.4*uK.w)))));',
-      '  float I=(rib+up)*patch*2.*(.3+.5*uA.w+.2*uA.y)*(1.+.6*uK.w*uA.x*(noise(vec2(x*5.,t*2.))))*(.85-.2*fk);',
+      '  float I=(rib+up)*patch*2.*(.35+.3*uA.w+.2*uA.y)*(1.+.6*uK.w*uA.x*(noise(vec2(x*5.,t*2.))))*(.85-.2*fk);',
       '  vec3 lo=mix(uC2,uAu[0],.5),hi=mix(uC1,uAu[1],.45);',
+      '  I=I/(1.+.5*I);',   /* soft ceiling: loud parts glow, the band never burns out to white */
       '  c+=mix(lo,hi,smoothstep(-th,th*3.5,dy))*I;',
       ' }',
       ' return c;',
