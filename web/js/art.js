@@ -957,8 +957,8 @@
     ].join('\n'),
     /* Camera flight (2.5D): the cover as a relief. Brightness is read as nearness (smoothed over a few taps), and the
        picture is shifted by the camera per depth (parallax), so bright parts stand out in front of dark ones. The
-       camera glides slowly over the whole cover (about a minute for a pass) and zooms in and out; bass pushes it a
-       little forward, mids sway it, highs make dust in the light glitter, level brightens. Far parts are a little
+       camera glides slowly over the whole cover (about a minute for a pass) and zooms in and out (no bass push, too
+       restless); mids sway it a little, highs make dust in the light glitter, level brightens. Far parts are a little
        darker and softer. Without a readable cover a relief of the palette (noise) */
     depth: [
       'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;',
@@ -973,12 +973,12 @@
       ' vec2 uv=gl_FragCoord.xy/uRes;',
       ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
       ' float t=uT,asp=uRes.x/uRes.y;',
-      ' float z=1.0+.12*sin(t*.031+uSeed.x)+.05*uA.x;',
+      ' float z=1.0+.12*sin(t*.031+uSeed.x);',
       ' vec2 hw=vec2(.5*asp,.5)/(asp*z);',
       ' vec2 c=.5+(.5-hw)*vec2(sin(t*.023+uSeed.y),sin(t*.017+1.3+uSeed.x));',
       ' vec2 st0=c+p/(asp*z);',
       ' st0.y=1.-st0.y;',
-      ' vec2 cam=vec2(sin(t*.05+uSeed.x),cos(t*.041))*(.026+.01*uA.y);',
+      ' vec2 cam=vec2(sin(t*.05+uSeed.x),cos(t*.041))*(.026+.005*uA.y);',
       ' vec2 st=st0;float d=.5;',
       ' for(int i=0;i<3;i++){d=dep(st);st=st0+cam*(d-.5);}',
       ' vec3 col=cov(st);',
