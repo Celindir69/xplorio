@@ -7,8 +7,8 @@ var overlayArt = document.getElementById('overlayArt');
 var artBody = document.getElementById('artBody');
 var btnArt = document.getElementById('btnArt');
 var artData = null, artSeq = 0, artMsg = '', artEs = null;
-var ART_WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush'];
-var ART_SCENES = ['auto', 'plain', 'mountains', 'city', 'beach'];
+var ART_WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire'];
+var ART_SCENES = ['auto', 'plain', 'mountains', 'city', 'beach', 'camp'];
 
 function openArt() {
   closeAllOverlays();

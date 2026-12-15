@@ -19,7 +19,7 @@ t('apply: changes known keys, reports a change', function(){
   var k = art.apply(r.state, {autoSkip: ['topo', 'album', 'topo']});
   assert.deepStrictEqual(k.state.autoSkip, ['album', 'topo']); assert.ok(k.changed);
   assert.ok(art.apply(r.state, {autoSkip: ['auto']}).error); assert.ok(art.apply(r.state, {autoSkip: 'topo'}).error);
-  assert.ok(art.apply(r.state, {autoSkip: ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush']}).error);   /* none left */
+  assert.ok(art.apply(r.state, {autoSkip: ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire']}).error);   /* none left */
 });
 t('apply: one wrong value rejects all', function(){
   var r = art.apply(art.DEFAULTS, {on: true, world: 'nope'});

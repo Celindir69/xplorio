@@ -114,13 +114,15 @@ function artCharacter(info, dyn) {
 
 /* landscape scene for ?scene=auto, from Essentia's values (not from the genre, which is often imprecise):
    much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, lounge, chillout, bossa and
-   the like or a relaxed and happy mood -> the beach at sunset, else the wide plain */
+   the like or a relaxed and happy mood -> the beach at sunset, folk, country and acoustic songs -> the campfire,
+   else the wide plain */
 function artScene(info) {
   info = info || {};
   var mood = info.mood || [], e = typeof info.energy === 'number' ? info.energy : null;
   function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
   if ((e !== null && e >= 4) || has(['aggressive', 'intense'])) return 'mountains';
   if (has(['dark', 'melancholic', 'sad'])) return 'city';
+  if (/folk|country|americana|acoustic|singer-songwriter/.test((info.style || []).join(' ').toLowerCase())) return 'camp';
   var styles = (info.style || []).join(' ').toLowerCase();
   if (/lounge|chill|downtempo|bossa|latin|reggae|tropical|balearic|smooth jazz|nu jazz|exotica/.test(styles) ||
       (has(['relaxed', 'calm']) && has(['happy', 'uplifting']))) return 'beach';
@@ -166,7 +168,7 @@ function artForm(info) {
    Leanings: soft and calm -> abstract (fluid); strict rhythm or hard edges -> geometric; much energy and danceable ->
    particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art;
    a readable cover with calm, cinematic or dreamy music -> camera flight (depth) */
-var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush'];
+var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire'];
 var ART_COVER_WORLDS = ['album', 'depth'];   /* need a readable cover */
 function artWorld(info, hasCover, prev, seed, skip) {
   seed = seed >>> 0; skip = skip || [];
@@ -202,7 +204,9 @@ function artWorld(info, hasCover, prev, seed, skip) {
             (has(['dreamy', 'relaxed']) ? 0.1 : 0),
     topo: 0.3 * e + 0.3 * f.regular + (/electronic|techno|idm|post-punk|industrial|krautrock|synth/.test(styles) ? 0.35 : 0),
     glass: 0.35 * f.fine + 0.2 * (1 - e) + (/classical|choral|baroque|organ|sacred|gospel|chamber/.test(styles) ? 0.35 : 0),
-    brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0)
+    brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0),
+    fire: 0.35 * (1 - e) + 0.2 * f.soft + (/acoustic|singer-songwriter|folk|country|americana|blues|christmas|holiday/.test(styles) ? 0.4 : 0) +
+          (has(['calm', 'relaxed', 'romantic']) ? 0.1 : 0)
   };
   var best = null, bestV = -9;
   worlds.forEach(function(w){

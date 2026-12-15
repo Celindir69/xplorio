@@ -63,6 +63,7 @@ t('scene: energy and mood pick the landscape', function(){
   assert.strictEqual(artScene({energy: 2, mood: ['melancholic']}), 'city');
   assert.strictEqual(artScene({energy: 2, mood: [], style: ['Lounge', 'Downtempo']}), 'beach');
   assert.strictEqual(artScene({energy: 3, mood: ['relaxed', 'happy']}), 'beach');
+  assert.strictEqual(artScene({energy: 2, mood: [], style: ['Folk', 'Acoustic']}), 'camp');
   assert.strictEqual(artScene({energy: 5, mood: [], style: ['bossa nova']}), 'mountains');
 });
 t('form: values within 0..1, defaults without data', function(){
@@ -256,5 +257,10 @@ t('artWorld: camera flight needs a cover and leans to calm, cinematic music', fu
   var n = 0;
   for (sd = 0; sd < 40; sd++) if (artWorld(calm, true, ['aurora', 'landscape'], sd, ['album']) === 'depth') n++;
   assert.ok(n > 0, 'depth chosen ' + n);
+});
+t('artWorld: fireplace for calm acoustic music', function(){
+  var n = 0;
+  for (var sd = 0; sd < 40; sd++) if (artWorld({style: ['acoustic', 'singer-songwriter'], energy: 1, mood: ['calm'], dance: 0.2, voice: 0.8}, false, ['brush', 'ink'], sd) === 'fire') n++;
+  assert.ok(n > 0, 'fire chosen ' + n);
 });
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

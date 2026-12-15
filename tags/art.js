@@ -6,8 +6,8 @@
    Pure parts (clean, apply, renderers) tested in tests/artstate.test.js. Node 8, ES5 only. */
 var fs = require('fs');
 
-var WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush'];   /* auto: chosen per album (web/js/artcore.js artWorld) */
-var SCENES = ['auto', 'plain', 'mountains', 'city', 'beach'];
+var WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire'];   /* auto: chosen per album (web/js/artcore.js artWorld) */
+var SCENES = ['auto', 'plain', 'mountains', 'city', 'beach', 'camp'];
 var DYNS = ['calm', 'balanced', 'intense'];
 var MODES = ['live', 'independent'];
 var LYRMOVES = ['line', 'verse'];

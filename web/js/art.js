@@ -9,7 +9,7 @@
    at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
-   Address options: style=auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush, scene=plain|mountains|city|beach|auto (landscape only; auto:
+   Address options: style=auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush, scene=plain|mountains|city|beach|camp|auto (landscape only; auto:
    by energy and mood, chosen once per album), mode=live|independent, dyn=calm|balanced|intense, title=0 (no artist/title on a track change),
    lyrics=1|verse (the current line of synchronized lyrics; each line or each verse at another place), stats=1 (measurements at the top left; key S); a tap shows a close button (back to Xplorio), width=…, fps=…, target=mac (Xplorio.app's TV window: only shown
    while Art is on). Double click or key F: full screen. Without an option in the address the page follows the settings
@@ -23,8 +23,8 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush|depth)$/.test(param('style')) ? param('style') : 'fluid',
-    scene: /^(plain|mountains|city|beach|auto)$/.test(param('scene')) ? param('scene') : 'auto',
+    style: /^(auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush|depth|fire)$/.test(param('style')) ? param('style') : 'fluid',
+    scene: /^(plain|mountains|city|beach|camp|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
     title: param('title') !== '0',
@@ -122,6 +122,7 @@
     st = vinylState(st) || st;
     S.vinyl = !!st.vinyl;
     S.status = st.status || 'stop';
+    S.dur = +st.duration || 0;
     /* st.at: when the tag service asked MPD (the same clock when the picture runs on the Mac itself); a message that
        arrives late would otherwise hold the lyrics back by that much */
     var late = st.at && S.status === 'play' && !EMBED ? Date.now() - st.at : 0;   /* not in the phone's preview: another clock */
@@ -986,16 +987,20 @@
       ' }',
       ' return m;',
       '}',
+      'uniform float uProg;',   /* how far the track is (0..1): the sun sets with it, just gone at the end */
       'vec3 beach(vec2 uv,float asp,float t){',
-      ' float x=uv.x*asp,hz=.36;',
+      ' float x=uv.x*asp,hz=.36,set=clamp(uProg/.9,0.,1.),dusk=smoothstep(.86,1.,uProg);',
       ' vec3 top=mix(uC0,vec3(.1,.05,.2),.55),mid=mix(uC1,vec3(.75,.28,.35),.55),hor=mix(uC3,vec3(1.,.55,.22),.6);',
-      ' vec2 sun=vec2(asp*(.5+.12*sin(t*.01+uSeed.x)),hz+.07);',
+      ' top*=1.-.55*set;mid=mix(mid,mid*vec3(.9,.6,.7),set)*(1.-.45*dusk);hor=mix(hor,hor*vec3(1.,.7,.55),set)*(1.-.35*dusk);',
+      ' vec2 sun=vec2(asp*(.5+.12*sin(t*.01+uSeed.x)),hz+mix(.22,-.075,set));',
       ' vec3 c;',
       ' if(uv.y>=hz){',
       '  float y=uv.y-hz;',
       '  c=mix(hor,mid,smoothstep(0.,.25,y));c=mix(c,top,smoothstep(.2,.64,y));',
       '  float sd=length(vec2(x,uv.y)-sun);',
       '  c+=hor*(.35+.25*uA.w)*exp(-sd*sd*12.)+vec3(1.,.75,.45)*smoothstep(.062,.058,sd)*.9;',
+      '  vec2 sg=(vec2(x,uv.y)+5.)*110.;float hs=hash(floor(sg)+floor(uSeed*7.)),sr=clamp(1.8*110./uRes.y,.12,.45);',   /* first stars after sunset */
+      '  c+=step(.993,hs)*smoothstep(sr,0.,length(fract(sg)-.5))*dusk*smoothstep(.1,.4,y)*vec3(.85,.9,1.)*(.7+.3*sin(t+hs*90.));',
       '  float cl=fbm3(vec2(x*.9+t*.02,y*9.)+uSeed);',   /* thin streaks of cloud lit from below */
       '  c=mix(c,mix(mid,hor,.6)*1.1,smoothstep(.55,.8,cl)*smoothstep(.04,.12,y)*smoothstep(.45,.2,y)*.6);',
       '  float is=.022*ridge(x*3.+uSeed.y,4.)*step(.6,noise(vec2(x*.8+uSeed.x,1.)));',   /* low islands on the horizon */
@@ -1007,6 +1012,7 @@
       '   float ry=hz+d*.9+wv;c=mix(hor,mid,smoothstep(0.,.25,ry-hz))*.7;',
       '   c=mix(c,top*.7,smoothstep(0.,.2,d));',
       '   float pw=.03+.25*d,path=smoothstep(pw,0.,abs(x-sun.x+wv*2.));',
+      '   float sv=smoothstep(-.06,.0,sun.y-hz);path*=sv;',   /* no glitter once the sun is gone */
       '   c+=hor*path*(.25+.2*uA.w);',
       '   c+=vec3(1.,.85,.6)*pow(noise(vec2(x*70.,d*260./(d*4.+.2)-t*.6)),14.)*path*(.6+1.2*uA.z*uK.w);',
       '   for(int k=0;k<3;k++){',   /* waves rolling in: foam lines that move towards the shore and fade */
@@ -1028,10 +1034,70 @@
       ' return mix(c,sil,m);',
       '}',
       '#endif',
+      '#if SCENE==4',
+      /* campfire on a lake shore at night: stars, a row of firs on the far shore, still water mirroring the fire,
+         the fire on the near shore in a ring of stones, sparks rising high into the sky */
+      'vec3 fram(float f){return clamp(vec3(1.5*f,1.5*f*f-.12,2.2*f*f*f*f-.35),0.,1.);}',
+      'vec3 camp(vec2 uv,float asp,float t){',
+      ' float x=uv.x*asp,cx=.5*asp,hz=.42,ft=uT*.4;',
+      ' float amp=.55+.45*uA.w+.15*uA.x;',
+      ' vec3 top=vec3(.015,.02,.06)+uC0*.12,hor=mix(uC1*.5,vec3(.1,.12,.24),.55);',
+      ' vec3 c=mix(hor,top,smoothstep(hz,1.,uv.y));',
+      ' vec2 sg=(vec2(x,uv.y)+5.)*110.;vec2 si=floor(sg);float hs=hash(si+floor(uSeed*7.)),sr=clamp(1.8*110./uRes.y,.12,.45);',
+      ' c+=step(.992,hs)*smoothstep(sr,0.,length(fract(sg)-.5))*(.7+.3*sin(t*(.6+.8*uA.z*uK.w)+hs*90.))*vec3(.85,.9,1.)*smoothstep(hz+.02,hz+.15,uv.y);',
+      ' float xs=x*14.+uSeed.y*3.,tr=0.;',   /* firs on the far shore */
+      ' for(int i=-1;i<=1;i++){',
+      '  float id=floor(xs)+float(i),h=hash(vec2(id,3.));',
+      '  float th=.07+.1*h,f=(uv.y-hz)/th,dx=abs(xs-(id+.5+.3*(h-.5)));',
+      '  tr=max(tr,smoothstep(.05,0.,dx-(1.-f)*(.4+.15*h))*step(f,1.)*step(-.02,f));',
+      ' }',
+      ' tr=max(tr,smoothstep(.003,0.,uv.y-hz-.012-.012*noise(vec2(x*3.,1.)))*step(hz,uv.y));',
+      ' c=mix(c,vec3(.006,.006,.01),tr);',
+      ' float fy=.12,gl=exp(-dot(vec2(x-cx,(uv.y-fy)*1.6),vec2(x-cx,(uv.y-fy)*1.6))*9.)*amp;',   /* light of the fire */
+      ' float sh=.22+.025*noise(vec2(x*2.5+uSeed.x,5.))+.01*noise(vec2(x*12.,6.));',
+      ' if(uv.y<hz&&uv.y>sh){',   /* the lake: sky and trees mirrored, a column of fire light */
+      '  float d=hz-uv.y,wv=(noise(vec2(x*8.,d*60./(d*4.+.1)-t*.2))-.5)*.012*(1.+.6*uA.x);',
+      '  c=mix(hor,top,smoothstep(0.,.3,d))*.6;',
+      '  c=mix(c,vec3(.006,.006,.01),smoothstep(.003,0.,d-.03-.02*noise(vec2((x+wv)*14.,2.))));',
+      '  float col=smoothstep(.06+.25*d,0.,abs(x-cx+wv*3.));',
+      '  c+=vec3(1.,.45,.12)*col*(.15+.25*amp)*(.6+.4*noise(vec2(x*40.,d*90.-t*1.5)));',
+      ' }else if(uv.y<=sh){',   /* the near shore: dark ground lit by the fire */
+      '  c=vec3(.03,.025,.03)*(.8+.4*noise(vec2(x*30.,uv.y*40.)));',
+      '  c=mix(c,vec3(.06,.05,.06),smoothstep(sh-.006,sh,uv.y));',
+      '  c+=vec3(.6,.25,.08)*gl*.8;',
+      ' }',
+      ' vec2 p=vec2(x-cx,uv.y-fy);',   /* the fire */
+      ' float xm=1.-smoothstep(.025,.1,abs(p.x));',
+      ' float h=(.14+.12*amp*(.75+.25*noise(vec2(p.x*9.,ft*.7))))*(.4+.6*xm);',
+      ' float y=max(p.y,0.);',
+      ' vec2 q=vec2(p.x*22.,y*8.5-ft*3.6);',
+      ' float n=fbm4(q+vec2(fbm3(q*.8+ft*.4)*.9,0.));',
+      ' float f=clamp((n*1.6-y/h*1.1+.05)*1.15,0.,1.)*xm*smoothstep(-.005,.01,p.y);',
+      ' c+=fram(smoothstep(.05,.95,f))*1.15;',
+      ' float st=0.;',   /* ring of stones and the logs */
+      ' for(int k=0;k<6;k++){float a=float(k)*1.047+.3;vec2 sc=vec2(cos(a)*.085,sin(a)*.018-.008);st=max(st,smoothstep(.004,0.,length((p-sc)*vec2(1.,1.6))-.016));}',
+      ' vec3 stc=vec3(.08,.07,.07)+vec3(.5,.22,.07)*smoothstep(-.02,.02,-(p.y+.004))*0.+vec3(.45,.2,.06)*amp*.5;',
+      ' c=mix(c,stc*(.6+.4*noise(p*90.)),st*step(p.y,.012));',
+      ' float lg=smoothstep(.003,0.,length(vec2(max(abs(p.x)-.05,0.),p.y-.006))-.008);',
+      ' c=mix(c,vec3(.05,.03,.02)+vec3(1.,.35,.08)*pow(noise(vec2(p.x*120.,p.y*200.)),5.)*amp,lg);',
+      ' for(int l=0;l<2;l++){',   /* sparks rising high */
+      '  float fl=float(l),sz=60.+30.*fl;',
+      '  vec2 sq=vec2((x-cx)*sz,(uv.y-fy)*sz-ft*(6.+3.*fl));',
+      '  vec2 gi=floor(sq),gf=fract(sq)-.5;',
+      '  float hh=hash(gi+fl*13.);',
+      '  vec2 o=vec2(.3*sin(ft*2.+hh*20.),hh-.5)*.6;',
+      '  float up=uv.y-fy;',
+      '  c+=vec3(1.,.6,.25)*smoothstep(.12,0.,length(gf-o))*step(.9-.1*uA.z*uK.w,hh)*smoothstep(.02,.06,up)*smoothstep(.45,.1,up)*smoothstep(.03+up*.4,0.,abs(x-cx))*(.6+.6*uA.z);',
+      ' }',
+      ' return c;',
+      '}',
+      '#endif',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;float t=uT;',
       '#if SCENE==3',
       ' vec3 c=beach(uv,asp,t);',
+      '#elif SCENE==4',
+      ' vec3 c=camp(uv,asp,t);',
       '#elif SCENE==1',
       ' vec3 c=land(uv,asp,t);',
       '#else',
@@ -1056,6 +1122,59 @@
       '  c+=uC3*pow(noise(vec2(uv.x*asp*45.,d*140.+t*.5)),22.)*(.1+.2*uA.z*uK.w)*smoothstep(.0,.08,d);',
       ' }',
       '#endif',
+      ' gl_FragColor=vec4(finish(c,uv),1.);',
+      '}'
+    ].join('\n'),
+    /* Fireplace: flames over three logs in a hearth of dark bricks, a bed of glowing embers, sparks rising. Loudness
+       lets the fire blaze up slowly (no flashing to the beat), bass lifts the tongues a little, highs send sparks up,
+       quiet parts leave mostly the glow. The flames flicker at their own steady pace (not with the tempo); colors
+       are fire colors, a fifth towards the palette */
+    fire: [
+      'vec3 ramp(float f){return clamp(vec3(1.5*f,1.5*f*f-.12,2.2*f*f*f*f-.35),0.,1.);}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-vec2(.5*uRes.x,.0*uRes.y))/(uRes.y*1.15);',   /* the fire large on the screen */
+      ' float t=uT*.4+uSeed.x*.1;',
+      ' float amp=.55+.45*uA.w+.15*uA.x;',
+      ' vec3 c=vec3(.035,.02,.018);',
+      ' vec2 b=vec2(p.x*7.,p.y*14.);b.x+=.5*mod(floor(b.y),2.);',   /* back wall: bricks, lit from the fire */
+      ' vec2 bf=fract(b);float mort=smoothstep(.0,.06,bf.x)*smoothstep(1.,.94,bf.x)*smoothstep(.0,.1,bf.y)*smoothstep(1.,.9,bf.y);',
+      ' float glow=exp(-dot(p-vec2(0.,.2),p-vec2(0.,.2))*3.)*amp;',
+      ' c+=vec3(.5,.22,.1)*(.25+.35*hash(floor(b)))*mort*glow*.9;',
+      ' float fl=smoothstep(.2,.17,p.y);',   /* hearth floor */
+      ' c=mix(c,vec3(.08,.05,.04)*(1.+2.*glow),fl);',
+      ' float xs=p.x;',
+      ' float xm=1.-smoothstep(.1,.3,abs(xs));',   /* flames only over the logs */
+      ' float h=(.18+.3*amp*(.75+.25*noise(vec2(xs*3.,t*.7))))*(.45+.55*xm);',   /* flame height */
+      ' float y=max(p.y-.2,0.);',
+      ' vec2 q=vec2(xs*8.,y*3.4-t*3.6);',
+      ' float n=fbm4(q+vec2(fbm3(q*.8+t*.4)*.9,0.));',
+      ' float f=clamp((n*1.6-y/h*1.1+.05)*1.15,0.,1.)*xm*smoothstep(.17,.21,p.y);',
+      ' f=smoothstep(.05,.95,f);',
+      ' vec3 fc=mix(ramp(f),ramp(f)*mix(vec3(1.),uC3*1.6,.2),.5);',
+      ' c+=fc*1.15;',
+      ' for(int k=0;k<3;k++){',   /* logs: dark, with cracks that glow and breathe */
+      '  float fk=float(k),an=(fk-1.)*.35,cx=(fk-1.)*.13;',
+      '  vec2 r=p-vec2(cx,.22+.02*fk*(1.-fk*.5));r=vec2(cos(an)*r.x-sin(an)*r.y,sin(an)*r.x+cos(an)*r.y);',
+      '  float lg=smoothstep(.004,0.,length(vec2(max(abs(r.x)-.17,0.),r.y))-.028);',
+      '  float cr=pow(noise(vec2(r.x*30.+fk*7.,r.y*60.)),6.)*(.6+.4*sin(t*2.+fk*2.+r.x*20.));',
+      '  vec3 lc=vec3(.06,.035,.025)*(.6+.8*smoothstep(-.03,.03,-r.y))+vec3(1.,.35,.08)*cr*(.8+.7*amp);',
+      '  c=mix(c,lc,lg);',
+      ' }',
+      ' float bed=smoothstep(.21,.19,p.y)*smoothstep(.15,.18,p.y)*smoothstep(.3,.2,abs(p.x));',   /* embers under the logs */
+      ' float em=fbm3(vec2(p.x*22.,p.y*30.+t*.2));',
+      ' c+=vec3(1.,.3,.05)*bed*pow(em,3.)*(1.+1.5*amp)*(.7+.3*sin(t*3.+em*10.));',
+      ' for(int l=0;l<2;l++){',   /* sparks: rise, sway, fade */
+      '  float fl2=float(l),sz=26.+16.*fl2;',
+      '  vec2 sq=vec2(p.x*sz,(p.y-.22)*sz-t*(4.+2.*fl2));',
+      '  vec2 gi=floor(sq),gf=fract(sq)-.5;',
+      '  float hh=hash(gi+fl2*13.);',
+      '  vec2 o=vec2(.3*sin(t*2.+hh*20.),hh-.5)*.6;',
+      '  float sp=smoothstep(.12,0.,length(gf-o))*step(.9-.12*uA.z*uK.w,hh)*smoothstep(.05,.15,p.y-.22)*smoothstep(.8,.3,p.y)*smoothstep(.45,.1,abs(p.x));',
+      '  c+=vec3(1.,.6,.25)*sp*(.6+.6*uA.z);',
+      ' }',
+      ' c*=1.-.55*smoothstep(.55,1.,abs(uv.x-.5)*2.);',   /* the opening of the fireplace: darker to the sides and top */
+      ' c*=1.-.5*smoothstep(.6,1.,uv.y);',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
     ].join('\n'),
@@ -1109,7 +1228,7 @@
   };
 
   /* one program per scene (only landscapes have scenes), built when first needed */
-  var SCENES = ['plain', 'mountains', 'city', 'beach'];
+  var SCENES = ['plain', 'mountains', 'city', 'beach', 'camp'];
   var SMALL = EMBED || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
   var gl = null, U = {}, progs = {}, progCur = '', progPrev = '', ctx2d = null, kind = '';
   /* Album Art: one program holds only the two styles it needs (a pair: the style held and the next one), not all
@@ -1144,7 +1263,7 @@
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, '#define SCENE ' + Math.max(0, SCENES.indexOf(scene)) + '\n' + FS_HEAD + '\n' + body));
     gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu', 'uLay', 'uPulse', 'uWind'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
+    ['uRes', 'uT', 'uC0', 'uC1', 'uC2', 'uC3', 'uA', 'uK', 'uSeed', 'uFade', 'uG', 'uCov', 'uCovMix', 'uCovA', 'uCovB', 'uDrop', 'uHist', 'uSt', 'uAu', 'uLay', 'uPulse', 'uWind', 'uProg'].forEach(function(n){ u[n] = gl.getUniformLocation(pr, n); });
     return {pr: pr, U: u, loc: gl.getAttribLocation(pr, 'p')};
   }
   function progKey(c, pair) {
@@ -1350,6 +1469,12 @@
   });
   size();
 
+  /* position in the track (0..1) for the beach's sunset; without a known length the sun stays up (0.3) */
+  function trackProg(now) {
+    var d = S.dur || 0;
+    if (!(d > 0) || S.vinyl || OPT.mode !== 'live') return 0.3;
+    return Math.max(0, Math.min(1, (S.seekMs + (S.status === 'play' ? now - S.seekAt : 0)) / 1000 / d));
+  }
   function drawGl() {
     var c = S.chr, p = S.pal, a = S.a;
     gl.uniform2f(U.uRes, W, H);
@@ -1359,6 +1484,10 @@
     gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, c.density);
     gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
     gl.uniform1f(U.uFade, S.fade);
+    if (U.uProg) {                                       /* a new track: the sun glides back up within a few seconds */
+      var pn = performance.now(), pd = Math.min(400, pn - (S.progAt || pn)); S.progAt = pn;
+      S.prog = artFollow(S.prog == null ? 0.3 : S.prog, trackProg(pn), pd, 1500, 1500); gl.uniform1f(U.uProg, S.prog);
+    }
     if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
     if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
@@ -1512,8 +1641,8 @@
   });
   /* swipe left/right (or arrow keys): the next or previous art world, the landscapes once per scene. It is saved
      like a choice on the page "Art", so the TV follows when it shows Art; "auto" becomes that fixed world */
-  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'], ['landscape', 'beach'],
-                   ['album'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush']];
+  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'], ['landscape', 'beach'], ['landscape', 'camp'],
+                   ['album'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush'], ['fire']];
   var swipeEl = document.getElementById('swipe'), swipeTimer = null, names = {};
   window.addEventListener('message', function(e){
     if (e.origin === location.origin && e.data && e.data.type === 'xplorio-art-names') names = e.data.names || {};
