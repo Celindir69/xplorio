@@ -913,14 +913,19 @@
       ' c=mix(c,uC0*.45+uC3*.05*smoothstep(.0,.25,uv.y),tr);',
       '#else',
       ' float xf=x+t*.0015,xn=x+t*.0035;',   /* far and near houses pass at their own speed */
+      ' float px=asp/uRes.x;',   /* one pixel in x: the house edges are blended over it, so they glide instead of jumping pixel by pixel */
       ' float n1=floor(xf*16.),h1=.33+.14*hash(vec2(n1,1.))*step(.2,hash(vec2(n1,4.)));',
+      ' float g1=.33+.14*hash(vec2(n1+1.,1.))*step(.2,hash(vec2(n1+1.,4.)));',
       ' float n2=floor(xn*9.+.37),h2=.31+.26*pow(hash(vec2(n2,2.)),1.5)*step(.15,hash(vec2(n2,5.)));',
+      ' float g2=.31+.26*pow(hash(vec2(n2+1.,2.)),1.5)*step(.15,hash(vec2(n2+1.,5.)));',
+      ' float e1=smoothstep(1.-16.*px,1.,fract(xf*16.)),e2=smoothstep(1.-9.*px,1.,fract(xn*9.+.37));',
       ' vec3 far=mix(uC0*1.3,uC1*.35,.4),nb=uC0*1.15;',
-      ' c=mix(c,far,cut(uv.y,h1));',
-      ' c=mix(c,nb,cut(uv.y,h2));',
+      ' c=mix(c,far,mix(cut(uv.y,h1),cut(uv.y,g1),e1));',
+      ' c=mix(c,nb,mix(cut(uv.y,h2),cut(uv.y,g2),e2));',
       ' float xw=cut(uv.y,h2-.008)>.5?xn:xf;',   /* windows go with their house */
       ' vec2 w=vec2(xw*90.,uv.y*170.);vec2 wi=floor(w),wf=fract(w);',
-      ' float on=step(.86,hash(wi+floor(t*.012+hash(wi)*5.)))*step(.3,wf.x)*step(.35,wf.y)*step(.35,noise(wi*.15+n2));',
+      ' float wx=45.*px;',
+      ' float on=step(.86,hash(wi+floor(t*.012+hash(wi)*5.)))*smoothstep(.3-wx,.3+wx,wf.x)*smoothstep(1.,1.-2.*wx,wf.x)*step(.35,wf.y)*step(.35,noise(wi*.15+n2));',
       ' float inb=max(cut(uv.y,h2-.008),cut(uv.y,h1-.008)*.5)*step(.305,uv.y);',
       ' c+=mix(uC3,vec3(1.,.85,.6),.3)*on*inb*(.5+.15*uA.w+.06*uA.z*uK.w*hash(wi+3.));',
       '#endif',
