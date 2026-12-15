@@ -341,6 +341,14 @@
     fetch(TAGS + '/lyricsoffset?key=' + encodeURIComponent(key)).then(function(r){ return r.json(); })
       .then(function(j){ if (L.key === key && j && j.ok) L.offset = +j.ms || 0; }).catch(function(){});
   }
+  /* the offset can change while the track plays (Xplorio's lyrics, "earlier/later" on the phone): ask again every 4 s
+     while lines are shown */
+  setInterval(function(){
+    if (!OPT.lyrics || !L.key || !L.lines.length || !visible() || document.hidden) return;
+    var key = L.key;
+    fetch(TAGS + '/lyricsoffset?key=' + encodeURIComponent(key)).then(function(r){ return r.json(); })
+      .then(function(j){ if (L.key === key && j && j.ok) L.offset = +j.ms || 0; }).catch(function(){});
+  }, 4000);
   function lyrPos(now) { return S.seekMs + (S.status === 'play' ? now - S.seekAt : 0) - L.offset; }
   function lyrShow(i) {
     if (i === L.at) return;
