@@ -1200,7 +1200,9 @@
       alb.start = now - (A.plain + A.ramp + r.i * (A.hold + A.cross) + A.hold) * 1000;
       r = artAlbumPhase((now - alb.start) / 1000, n);
     }
-    alb.a = seq[r.i]; alb.b = seq[r.j]; alb.mix = r.mix; alb.amt = r.amt;
+    /* a change of style passes through the cover: in the middle of the change the original shows through again, so the
+       new style is seen growing from the cover, not from the painting before */
+    alb.a = seq[r.i]; alb.b = seq[r.j]; alb.mix = r.mix; alb.amt = r.amt * (1 - 0.65 * Math.sin(Math.PI * r.mix));
     /* the program needed now and the one to compile ahead. Per cycle two: (1st, 2nd) for the way in, the first style
        and the change to the second; (2nd, 3rd) from then on. The cover alone (before the way in) runs on any */
     alb.pair = null; alb.next = null;
