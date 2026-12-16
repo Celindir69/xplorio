@@ -385,6 +385,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var ringKey = "", ringH = 0, ringW = 0
     private var ringHi = [Int](repeating: 0, count: 3), ringLo = [Int](repeating: 0, count: 3), ringRef = [Int](repeating: 0, count: 3)
     private var ringFixedSeed = SIMD2<Float>.zero
+    private var ringBusyUntil = 0.0
 
     private func drawRing(_ cb: MTLCommandBuffer, _ key: String, _ passes: [String], _ ring: ArtKit.Ring, _ u: inout Uniforms) -> Bool {
         guard passes.count == 1, ring.depth.count == 3, let pLayer = pipelines[passes[0]], pipelines[key] != nil else { return false }
@@ -416,6 +417,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             if ringHi[k] < b {
                 let n = min(b - ringHi[k], 48)
                 jobs.append((k, ringHi[k], n)); ringHi[k] += n
+                if n > 4 { ringBusyUntil = Engine.ms() + 2500 }   /* filling: slow frames that say nothing about the size */
             }
             ringLo[k] = max(ringLo[k], ringHi[k] - w)
             if ringHi[k] < b { ready = false; continue }
@@ -455,7 +457,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         /* emergency: frames far over budget make the whole Apple TV sluggish, so shrink at once and in proportion */
         let hz0 = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
         let budget0 = 1000 / Double(min(halfRate ? 30 : targetFps, hz0 > 0 ? hz0 : targetFps))
-        if gpuN >= 3, now - resizedAt > 400 {
+        if gpuN >= 3, now - resizedAt > 400, now >= ringBusyUntil {
             let avg = gpuSum / Double(gpuN)
             if avg > budget0 * 2.5 && scale > minScale(view) {
                 scale = max(minScale(view), scale * CGFloat(max(0.3, (budget0 * 0.75 / avg).squareRoot())))
@@ -471,7 +473,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         let hz = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
         let target = Double(min(halfRate ? 30 : targetFps, hz > 0 ? hz : targetFps))
         if !adaptive { }
-        else if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 { /* start, fades: not fair */ }
+        else if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 || now < ringBusyUntil { /* start, fades: not fair */ }
         /* the frame rate decides: the GPU time of the Apple TV says little (Aurora in 1080p: 17 ms per frame
            and still all 60 fps, the GPU clocks down and works on frames in parallel). Down when frames are missed,
            up in small steps while every frame comes in time. A size that failed is not tried again for a minute. */
