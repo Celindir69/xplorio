@@ -303,7 +303,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         /* a step down that brought no more frames: the resolution is not what holds the frames back
            (the CPU, a cover loading, the system). Go back up and leave the size alone for half a minute. */
         else if shrunkFrom > 0 && fpsShown < shrunkFps * 1.05 {
-            scale = shrunkFrom; shrunkFrom = 0; holdUntil = now + 30000
+            scale = shrunkFrom; shrunkFrom = 0; holdUntil = now + 30000; failedScale = 9
             goodWins = 0; resizedAt = now; applySize(view)
         }
         else if fpsShown < target * 0.9 && scale > minScale(view) && now >= holdUntil {
@@ -314,8 +314,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         } else if fpsShown >= target * 0.95 && scale < 1 {
             shrunkFrom = 0
             goodWins += 1
-            let up = min(1, scale * 1.1)
-            if goodWins >= 3 && !(up >= failedScale * 0.99 && now - failedAt < 60000) {
+            let up = min(1, scale * 1.2)
+            if goodWins >= 2 && !(up >= failedScale * 0.99 && now - failedAt < 30000) {
                 scale = up; goodWins = 0; resizedAt = now; applySize(view)
             }
         } else { goodWins = 0; shrunkFrom = 0 }
