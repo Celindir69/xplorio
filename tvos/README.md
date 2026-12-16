@@ -7,6 +7,15 @@ Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple T
 - Gegenüber der Browser-Version mit ihren Standardwerten: native Auflösung statt 800 Pixel Breite, 60 statt 24 fps, volle Rechengenauigkeit, Cover bis 1024 Pixel. Mit „Feine Details“ rechnet die App eine Rauschebene mehr.
 - Auch Tidal- und Radio-Cover werden genutzt, denn für die App gelten die Browser-Sperren nicht.
 - Auf der Seite „Art“ in Xplorio erscheint das Apple TV als verbundener Bildschirm („appletv“).
+- Zusätzlich eine Welt, die es nur auf dem Apple TV gibt: **Landschaft 3D** (siehe unten).
+
+## Landschaft 3D (nur Apple TV)
+
+Ein ruhiger Flug über Bergseen und Wälder, gerechnet in echtem 3D im Look eines hochwertigen Spiels: kräftig blauer Himmel mit Haufenwolken, helle Kalkfelsen mit Rissen und Moos, Laubwald mit runden Kronen und Tannen dazwischen, Seen mit Spiegelung. Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt Licht und Wellen ein wenig, und bei energischer Musik fliegt die Kamera schneller. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
+
+Du erreichst sie mit der Fernbedienung: Sie liegt in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
+
+Die Welt ist deutlich aufwendiger als die anderen. Schafft das Apple TV keine 60 Bilder pro Sekunde, senkt die App die Auflösung von selbst. Mit „Feine Details“ rechnet sie mehr Schritte für Gelände, Schatten und Wolken.
 
 ## Voraussetzungen
 
@@ -81,3 +90,4 @@ Danach in Xcode neu bauen. Das Skript bricht mit einer klaren Meldung ab, wenn e
 | `XplorioArt/Net.swift` | Anfragen an den Tag-Service, Server-Sent Events |
 | `XplorioArt/ArtKit.json` | Erzeugt von `tools/artkit.js`, nicht von Hand ändern |
 | `tools/artkit.js` | Übersetzer WebGL → Metal |
+| `worlds/terra.glsl` | Landschaft 3D, die Welt nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit) |

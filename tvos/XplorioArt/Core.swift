@@ -14,6 +14,7 @@ struct ArtKit: Decodable {
     let worlds: [String]
     let scenes: [String]
     let swipe: [[String]]
+    let tvWorlds: [String]?        /* worlds only the Apple TV has (tvos/worlds), chosen with the remote */
     let names: [String: String]?
     let programs: [String: Program]
     let artcore: String

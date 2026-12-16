@@ -2,6 +2,7 @@
 /* Xplorio Art for Apple TV: builds tvos/XplorioArt/ArtKit.json from the web version, so both draw the same worlds.
    - the shaders of web/js/art.js (WebGL, GLSL ES 1.0) -> Metal (MSL) through glslang (GLSL -> SPIR-V) and
      SPIRV-Cross (SPIR-V -> MSL). One program per world, landscapes one per scene, Album Art with all ten styles.
+   - tvos/worlds/*.glsl: worlds only the Apple TV has (more than a Raspberry Pi can draw), compiled the same way
    - web/js/artcore.js as it is (the app runs it in JavaScriptCore: palette, character, choice of the world, lyrics …)
    Needs glslangValidator and spirv-cross (Mac: brew install glslang spirv-cross; Ubuntu: apt install glslang-tools spirv-cross).
    Usage: node tvos/tools/artkit.js [art.js] [artcore.js] [lang/de.js]   (default: the files of this repository)
@@ -84,8 +85,8 @@ function albumAll(body) {
   return body.slice(0, a) + fn + body.slice(b + 2);
 }
 
-function glsl(world, scene) {
-  var body = box.FS[world];
+function glsl(world, scene, own) {
+  var body = own || box.FS[world];
   if (world === 'album') body = albumAll(body);
   var code = quality(box.FS_HEAD) + '\n' + body;
   /* uniforms of the web version: all must be known here, they come from the block */
@@ -116,9 +117,9 @@ function run(cmd, args) {
   if (r.status !== 0) throw new Error(cmd + ' failed:\n' + (r.stdout || '') + (r.stderr || ''));
   return r.stdout;
 }
-function compile(key, world, scene) {
+function compile(key, world, scene, own) {
   var g = path.join(tmp, key + '.frag'), spv = path.join(tmp, key + '.spv'), msl = path.join(tmp, key + '.metal');
-  fs.writeFileSync(g, glsl(world, scene));
+  fs.writeFileSync(g, glsl(world, scene, own));
   try { run('glslangValidator', ['-V', '-S', 'frag', '-o', spv, g]); }
   catch (e) { throw new Error(key + ': ' + e.message + '\n(source in ' + g + ')'); }
   run('spirv-cross', [spv, '--msl', '--msl-version', '20100', '--msl-ios', '--msl-decoration-binding',
@@ -146,11 +147,24 @@ Object.keys(box.FS).forEach(function(world){
   });
 });
 
+/* worlds of the Apple TV only: tvos/worlds/<id>.glsl, written like the worlds in art.js (same FS_HEAD, same uniforms);
+   the first comment line names them: name: Landschaft 3D */
+var TVW = path.join(ROOT, 'tvos/worlds'), tvWorlds = [], tvNames = {};
+(fs.existsSync(TVW) ? fs.readdirSync(TVW) : []).filter(function(f){ return /\.glsl$/.test(f); }).sort().forEach(function(f){
+  var id = f.replace(/\.glsl$/, ''), body = fs.readFileSync(path.join(TVW, f), 'utf8');
+  if (box.FS[id]) throw new Error('tvos/worlds/' + f + ': the web version has a world with this name');
+  programs[id] = compile(id, id, '', body);
+  tvWorlds.push(id); n++;
+  var m = /name:\s*([^\n*]+)/.exec(body);
+  tvNames['w.' + id] = m ? m[1].trim() : id;
+});
+
 /* names of the worlds and scenes for the remote's swipe (the German texts of the page "Art") */
 var names = {};
 try {
   fs.readFileSync(LANG, 'utf8').replace(/'art\.(w|sc)\.([a-z]+)':\s*'([^']*)'/g, function(m, kind, id, text){ names[kind + '.' + id] = text; return m; });
 } catch (e) { console.warn('artkit: no names (' + e.message + ')'); }
+Object.keys(tvNames).forEach(function(k){ names[k] = tvNames[k]; });
 
 function git(args) { try { return cp.execFileSync('git', args, {cwd: ROOT, encoding: 'utf8'}).trim(); } catch (e) { return ''; } }
 var rel = path.relative(ROOT, ART);
@@ -160,10 +174,11 @@ var kit = {
   worlds: Object.keys(box.FS),
   scenes: box.SCENES,
   swipe: box.SWIPE_SEQ,
+  tvWorlds: tvWorlds,
   names: names,
   programs: programs,
   artcore: fs.readFileSync(CORE, 'utf8')
 };
 fs.writeFileSync(OUT, JSON.stringify(kit, null, 1) + '\n');
 fs.rmSync(tmp, {recursive: true, force: true});
-console.log('artkit: ' + n + ' programs, ' + kit.worlds.length + ' worlds -> ' + path.relative(ROOT, OUT));
+console.log('artkit: ' + n + ' programs, ' + kit.worlds.length + ' worlds + ' + tvWorlds.length + ' Apple TV only -> ' + path.relative(ROOT, OUT));
