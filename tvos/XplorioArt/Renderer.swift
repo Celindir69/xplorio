@@ -200,7 +200,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     private func resetAdapt() {
-        scale = 1; goodWins = 0; shrunkFrom = 0; holdUntil = 0; resizedAt = Engine.ms()
+        scale = 1; goodWins = 0; shrunkFrom = 0; holdUntil = 0; failedScale = 9; resizedAt = Engine.ms()
         view?.preferredFramesPerSecond = targetFps
         if let v = view { applySize(v) }
     }
@@ -314,8 +314,11 @@ final class Renderer: NSObject, MTKViewDelegate {
         } else if fpsShown >= target * 0.95 && scale < 1 {
             shrunkFrom = 0
             goodWins += 1
-            let up = min(1, scale * 1.2)
-            if goodWins >= 2 && !(up >= failedScale * 0.99 && now - failedAt < 30000) {
+            /* a size that missed frames is the ceiling for five minutes: stay just below it instead of
+               climbing back and failing again every half minute (the A15 is at its limit around 1080p) */
+            let cap: CGFloat = now - failedAt < 300000 ? failedScale * 0.92 : 1
+            let up = min(1, cap, scale * 1.2)
+            if goodWins >= 2 && up > scale * 1.01 {
                 scale = up; goodWins = 0; resizedAt = now; applySize(view)
             }
         } else { goodWins = 0; shrunkFrom = 0 }
