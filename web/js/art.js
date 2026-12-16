@@ -1086,12 +1086,12 @@
       ' float n=fbm4(fq+vec2(fbm3(fq*.7+vec2(0.,ft*.5))*1.3,0.));',
       ' float f=clamp((n*1.65-y/h*1.15+.02)*1.2,0.,1.)*xm*smoothstep(-.01,.02,fp.y);',
       ' vec3 fire=fram(smoothstep(.05,.95,f))*1.1+vec3(1.,.4,.1)*exp(-y/h*2.)*.12*amp*xm;',
-      ' for(int k=0;k<4;k++){',   /* logs leaning into the fire, one lying in front */
-      '  float fk=float(k);',
-      '  vec2 base=vec2(-.2+.13*fk+.03*sin(fk*3.),-.01-.012*mod(fk,2.)),tip=vec2(.03*(fk-1.5),.16+.03*hash(vec2(fk,2.)));',
-      '  if(k==3){base=vec2(-.22,-.025);tip=vec2(.2,.0);}',
+      ' for(int k=0;k<5;k++){',   /* logs leaning together over the middle from both sides, one lying in front */
+      '  float fk=float(k),sd=fk<1.5?-1.:1.,j=mod(fk,2.);',
+      '  vec2 base=vec2(sd*(.12+.08*j),-.012-.01*j),tip=vec2(-sd*(.015+.01*j),.15+.025*j);',
+      '  if(k==4){base=vec2(-.19,-.03);tip=vec2(.19,-.018);}',
       '  vec2 ab=tip-base,ap=fp-base;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);',
-      '  float r=.022-.006*u,lg=smoothstep(.003,0.,length(ap-ab*u)-r);',
+      '  float r=.017-.005*u,lg=smoothstep(.003,0.,length(ap-ab*u)-r);',
       '  float cr=pow(noise(vec2(u*25.+fk*7.,dot(ap,normalize(vec2(-ab.y,ab.x)))*200.)),4.);',
       '  float lit=smoothstep(-r,r,dot(ap-ab*u,normalize(vec2(-ab.y,ab.x)))*sign(ab.x+.001));',
       '  vec3 lc=vec3(.2,.13,.1)*(.5+.5*lit)*(.75+.25*noise(vec2(u*50.,fk)))+vec3(1.,.38,.08)*(cr*1.4+.3*(1.-u))*amp;',
@@ -1147,19 +1147,28 @@
        mirroring them; beside it a tall window onto city lights. Loudness lets the flames grow slowly (no flashing to
        the beat), bass lifts them a little, highs make the beads glint; the flames flicker at their own steady pace */
     fire: [
+      'vec2 leaf(vec2 p,vec2 o,float an,float L,float W,float bend){',   /* one leaf: a curved midrib, pointed at both ends; y = lit edge and midrib */
+      ' vec2 d=vec2(cos(an),sin(an)),n=vec2(-d.y,d.x),q=p-o;',
+      ' float u=dot(q,d)/L,v=dot(q,n)-bend*L*u*u;',
+      ' float w=W*L*pow(max(0.,sin(3.1416*clamp(u,0.,1.))),.8);',
+      ' float a=smoothstep(.006,-.002,abs(v)-w)*step(0.,u)*step(u,1.);',
+      ' return vec2(a,a*(smoothstep(.55,1.,v/max(w,.001))*.8+smoothstep(.004,0.,abs(v))*.35));',
+      '}',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;',
       ' vec2 p=(gl_FragCoord.xy-vec2(.5*uRes.x,0.))/uRes.y;',
       ' float asp=uRes.x/uRes.y,t=uT*.4+uSeed.x*.1;',
       ' float amp=.55+.45*uA.w+.12*uA.x;',
-      ' float x0=-.5,x1=.42,y0=.36,y1=.56,yb=.375;',   /* the opening of the fireplace and the top of the bead bed */
+      ' float x0=-.6,x1=.44,y0=.33,y1=.57,yb=.347,xs2=x1+.075;',   /* front glass, bead bed, and the side glass going round the corner to xs2 */
+      ' float kk=clamp((p.x-x1)/(xs2-x1),0.,1.),sb=y0+.012*kk,st=y1-.02*kk;',   /* the side pane recedes: its edges converge */
       ' vec2 fc=vec2(clamp(p.x,x0,x1),y0+.04);',
       ' float glow=exp(-pow(length((p-fc)*vec2(1.,1.8)),2.)*7.)*amp;',   /* light of the flames on the room */
       ' float mv=sin(p.x*3.+p.y*5.+fbm4(p*2.2+uSeed)*7.);',   /* stone: light marble with thin, irregular veins */
       ' float vein=pow(1.-abs(mv),22.)*.7+pow(1.-abs(sin(p.x*7.-p.y*4.+fbm3(p*4.+3.)*5.)),40.)*.3;',
       ' vec3 stone=mix(vec3(.62,.6,.58),uC1*.6+.3,.12)*(1.-vein*.35)*(.92+.08*noise(p*60.));',
       ' vec3 c=stone*(.16+.05*uv.y)+stone*vec3(1.,.62,.35)*glow*.75;',
-      ' float wx=.6;',   /* a tall window on the right: city lights at night */
+      ' c*=1.-.35*smoothstep(xs2-.03,xs2,p.x);',   /* the wall ends at the corner, its edge in shade */
+      ' float wx=xs2;',   /* beyond the corner: a tall window, city lights at night */
       ' if(p.x>wx&&p.y>.1){',
       '  vec2 w=p-vec2(wx,.1);',
       '  vec3 wc=mix(vec3(.01,.015,.04),uC0*.25+vec3(.02,.03,.08),smoothstep(0.,.9,w.y));',
@@ -1170,39 +1179,55 @@
       '   float lit=step(.7,hash(wi+bi+fk*30.))*step(.3,wf.x)*step(.35,wf.y);',
       '   vec3 tc=mix(vec3(.015,.018,.03),vec3(.03,.035,.05),fk);',
       '   vec3 lc=mix(vec3(1.,.8,.55),mix(uC3,vec3(.7,.85,1.),.5),step(.75,hash(wi+7.)));',
-      '   wc=mix(wc,tc+lc*lit*(.5-.25*fk),inb*(1.-fk*.0));',
+      '   wc=mix(wc,tc+lc*lit*(.5-.25*fk),inb);',
       '  }',
       '  wc+=vec3(.6,.4,.3)*glow*.08;',   /* the fire mirrored faintly in the pane */
       '  c=mix(c,wc,smoothstep(.0,.004,p.x-wx-.004));',
-      '  c*=1.-.6*smoothstep(.006,0.,abs(p.x-wx-.003));',
       ' }',
       ' float floor_=smoothstep(.1,.097,p.y);',   /* floor, dark wood, the fire's light on it */
       ' c=mix(c,vec3(.05,.035,.03)*(.8+.2*noise(vec2(p.x*3.,p.y*80.)))+vec3(.5,.25,.1)*glow*.35*smoothstep(-.3,.1,p.y),floor_);',
-      ' float inO=step(x0,p.x)*step(p.x,x1)*step(y0,p.y)*step(p.y,y1);',
-      ' if(inO>.5){',   /* inside the glass box */
-      '  float d=p.y-yb;',
-      '  vec3 ic=vec3(.012,.01,.012)+vec3(.25,.12,.05)*glow*.25*smoothstep(y1,y0,p.y);',
+      ' float inF=step(x0,p.x)*step(p.x,x1)*step(y0,p.y)*step(p.y,y1);',
+      ' float inS=step(x1,p.x)*step(p.x,xs2)*step(sb,p.y)*step(p.y,st);',
+      ' if(inF+inS>.5){',   /* inside the glass box (the side pane mapped onto the same box) */
+      '  vec2 pp=inS>.5?vec2(p.x,y0+(p.y-sb)/(st-sb)*(y1-y0)):p;',
+      '  float d=pp.y-yb;',
+      '  vec3 ic=vec3(.012,.01,.012)+vec3(.25,.12,.05)*glow*.25*smoothstep(y1,y0,pp.y);',
       '  float bead=step(d,0.);',   /* bed of glass beads, glinting */
-      '  vec2 bg=p*vec2(260.,300.);float bh=hash(floor(bg));',
+      '  vec2 bg=pp*vec2(260.,300.);float bh=hash(floor(bg));',
       '  ic=mix(ic,vec3(.05,.05,.06)+vec3(1.,.55,.2)*glow*.25+vec3(.9,.8,.6)*step(.93,bh)*(.3+.6*uA.z*uK.w)*(.5+.5*sin(t*3.+bh*40.)),bead);',
-      '  float xs=p.x;',
-      '  float hh=(.06+.09*amp)*(.45+.55*fbm3(vec2(xs*5.,t*.8)))*smoothstep(x0,x0+.04,xs)*smoothstep(x1,x1-.04,xs);',
-      '  vec2 q=vec2(xs*34.,d*22.-t*5.5);',
+      '  float xs=pp.x;',
+      '  float hh=(.07+.1*amp)*(.45+.55*fbm3(vec2(xs*5.,t*.8)))*smoothstep(x0,x0+.04,xs)*smoothstep(xs2,xs2-.03,xs);',
+      '  vec2 q=vec2(xs*34.,d*20.-t*5.5);',
       '  float n=fbm4(q+vec2(fbm3(q*.6+vec2(0.,t))*1.4,0.));',
       '  float tongue=pow(.5+.5*sin(xs*95.+n*4.),1.5);',   /* many thin tongues side by side */
       '  float f=clamp(n*1.35*(.55+.45*tongue)-d/hh,0.,1.)*step(0.,d);',
       '  vec3 fl=vec3(1.4,.55,.12)*smoothstep(.0,.35,f)+vec3(.6,.55,.3)*smoothstep(.45,.95,f);',
       '  fl=mix(fl,vec3(.12,.3,1.)*1.3*smoothstep(.0,.25,f),smoothstep(.02,.004,d));',   /* blue at the burner */
-      '  ic+=fl+vec3(1.,.42,.1)*exp(-max(d,0.)/hh*1.6)*.14*amp*smoothstep(x0,x0+.06,xs)*smoothstep(x1,x1-.06,xs);',   /* warm haze over the flames */
-      '  float top=smoothstep(.006,0.,y1-p.y)+smoothstep(.004,0.,p.y-y0);',   /* glass edges and a soft reflection */
+      '  ic+=fl+vec3(1.,.42,.1)*exp(-max(d,0.)/hh*1.6)*.14*amp*smoothstep(x0,x0+.06,xs)*smoothstep(xs2,xs2-.05,xs);',   /* warm haze over the flames */
+      '  float top=smoothstep(.006,0.,y1-pp.y)+smoothstep(.004,0.,pp.y-y0);',   /* glass edges and a soft reflection */
       '  ic+=vec3(.3,.3,.32)*top*.4;',
-      '  ic+=fl*.15*smoothstep(.06,.0,abs(p.y-(y1-.03)));',
+      '  ic+=fl*.15*smoothstep(.06,.0,abs(pp.y-(y1-.03)));',
+      '  if(inS>.5)ic=ic*.7+vec3(.09,.09,.1)*smoothstep(.0,1.,kk)*(1.-kk)*2.;',   /* seen at an angle: dimmer, a sheen on the glass */
       '  c=ic;',
       ' }',
-      ' float fr=max(smoothstep(.004,0.,abs(p.y-y0))*step(x0,p.x)*step(p.x,x1),smoothstep(.004,0.,abs(p.y-y1))*step(x0,p.x)*step(p.x,x1));',
-      ' fr=max(fr,max(smoothstep(.004,0.,abs(p.x-x0)),smoothstep(.004,0.,abs(p.x-x1)))*step(y0,p.y)*step(p.y,y1));',
+      ' float inX=step(x0,p.x)*step(p.x,x1);',   /* the frame: slim, and only a hair of a post at the corner */
+      ' float fr=max(smoothstep(.004,0.,abs(p.y-y0)),smoothstep(.004,0.,abs(p.y-y1)))*inX;',
+      ' fr=max(fr,smoothstep(.004,0.,abs(p.x-x0))*step(y0,p.y)*step(p.y,y1));',
+      ' float inK=step(x1,p.x)*step(p.x,xs2);',
+      ' fr=max(fr,max(smoothstep(.003,0.,abs(p.y-sb)),smoothstep(.003,0.,abs(p.y-st)))*inK);',
       ' c=mix(c,vec3(.02),fr*.8);',
+      ' c+=vec3(.5,.45,.4)*smoothstep(.0015,0.,abs(p.x-x1))*step(y0,p.y)*step(p.y,y1)*.35;',
       ' c+=vec3(1.,.55,.2)*exp(-pow(length((p-fc)*vec2(.9,2.4)),2.)*30.)*.05*amp;',
+      ' float lx=-.5*asp;',   /* a house plant in front on the left, only some of its leaves, out of focus */
+      ' vec2 pl=vec2(0.);',
+      ' for(int k=0;k<8;k++){',
+      '  float fk=float(k),sw=.012*sin(t*.3+fk*1.3);',
+      '  vec2 o=vec2(lx-.04+.02*fk,-.1);',
+      '  vec2 lf=leaf(p,o,.75+.15*fk+sw-.1*hash(vec2(fk,4.)),.5+.25*hash(vec2(fk,1.)),.15,-.3-.2*hash(vec2(fk,8.)));',
+      '  pl=lf.x>pl.x?lf:pl;',
+      ' }',
+      ' vec3 pc=vec3(.014,.03,.018)+vec3(.02,.04,.03)*noise(p*30.)+vec3(.5,.26,.08)*glow*(.05+.3*pl.y);',
+      ' c=mix(c,pc,pl.x*.96);',
       ' c*=1.-.35*smoothstep(.5,1.,length((uv-.5)*vec2(1.2,1.)));',
       ' gl_FragColor=vec4(finish(c,uv),1.);',
       '}'
