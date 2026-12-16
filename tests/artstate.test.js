@@ -8,7 +8,7 @@ function t(name, fn) { try { fn(); console.log('ok   ' + name); } catch (e) { fa
 t('clean: defaults, wrong values replaced, unknown keys dropped', function(){
   assert.deepStrictEqual(art.clean(null), art.DEFAULTS);
   var c = art.clean({on: 'yes', world: 'video', scene: 'city', dyn: 'x', mode: 'independent', title: false, cmd: 'rm -rf'});
-  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false, lyrics: false, lyrMove: 'line', autoSkip: [], autoPer: 'album'});
+  assert.deepStrictEqual(c, {on: false, world: 'fluid', scene: 'city', dyn: 'calm', mode: 'independent', title: false, lyrics: false, lyrMove: 'line', autoSkip: [], autoPer: 'album', fps: 24, width: 800});
 });
 t('apply: changes known keys, reports a change', function(){
   var r = art.apply(art.DEFAULTS, {on: true, world: 'landscape'});
@@ -74,6 +74,15 @@ t('mood mixes: kept in memory, found by track, newest first, bad input rejected'
   st.mixSet({tracks: [{ar: 'x', ti: '1'}]}); st.mixSet({tracks: [{ar: 'x', ti: '2'}]}); st.mixSet({tracks: [{ar: 'x', ti: '3'}]});
   assert.strictEqual(st.mixFind('Air', 'La Femme d\'Argent').mix, null);   /* only the last 3 mixes */
   assert.strictEqual(art.trackKey('A  B', 'C'), 'a b|c');
+});
+
+t('fps and width: light defaults, listed values only', function(){
+  assert.strictEqual(art.clean({}).fps, 24); assert.strictEqual(art.clean({}).width, 800);
+  assert.strictEqual(art.apply(art.clean({}), {fps: 20}).state.fps, 20);
+  assert.strictEqual(art.apply(art.clean({}), {width: 1280}).state.width, 1280);
+  assert.strictEqual(art.apply(art.clean({}), {fps: 60}).error, 'fps');
+  assert.strictEqual(art.apply(art.clean({}), {width: '800'}).error, 'width');
+  assert.strictEqual(art.clean({fps: 99, width: 7}).fps, 24);
 });
 
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

@@ -473,6 +473,9 @@ jedes Laufwerks (internes Laufwerk mit seiner Bezeichnung, z. B. „Intern · SC
 „nicht erreichbar“ da), Volumio-Version, Kernel, Laufzeit und die gerade gespielte Datei. Die Werte liest der Tag-Dienst aus
 `/proc`, `/sys` und `df`; er misst alle 10 Sekunden und nur bei offener Seite alle 2 Sekunden (eine kleine Datei, ohne spürbare Last) und sichert den Verlauf alle
 10 Minuten in `/data/xplorio/data/sysinfo.json`.
+Auf dem Mac liest ein kleines Hilfsprogramm (`tools/mac/smctemp.swift`, beim Bauen der App mit übersetzt) Prozessor- und
+Grafiktemperatur sowie die Lüfterdrehzahl aus dem SMC des Macs, nur lesend und ohne Administratorrechte. Gewarnt wird dort ab
+85 °C, ab 95 °C gilt der Mac als heiß (beim Raspberry Pi ab 70 bzw. 80 °C).
 
 #### Warnungen
 Ganz oben auf der Seite steht die Karte „Warnungen“, sobald es etwas zu melden gibt. Der Tag-Dienst prüft dafür jede Minute:
@@ -1331,8 +1334,8 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
 | `title=0` | beim Titelwechsel kein Cover, keinen Künstler und Titel unten links einblenden (Standard: alle drei für 7 Sekunden) |
 | `stats=1` | Messwerte gleich zeigen (Bildgröße, Bilder pro Sekunde, VU-Daten) |
-| `width=…` | größte Breite, in der gerechnet wird (Standard 960 Pixel, hochskaliert auf den Bildschirm) |
-| `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 30) |
+| `width=…` | größte Breite, in der gerechnet wird (Standard 800 Pixel, hochskaliert auf den Bildschirm; sonst gilt die Auflösung von der Art-Seite, Karte „Leistung“: 360p, 450p, 540p oder 720p) |
+| `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 24; sonst gilt die Einstellung von der Art-Seite, Karte „Leistung“: 20, 24 oder 30) |
 
 Damit die Wiedergabe nicht leidet, rechnet das Bild klein und wird hochskaliert; kommen die Bilder zu langsam, wird es
 von selbst kleiner. Das Spektrum fragt die Seite nur ab, solange Musik läuft; es kommt aus demselben VU-Ausgang wie

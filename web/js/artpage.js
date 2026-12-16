@@ -159,6 +159,14 @@ function artRender() {
   ly.appendChild(histEl('div', 'syNote', T('art.lyricsNote')));
   grid.appendChild(ly);
 
+  var pf = sysCard(T('art.perf'));   /* lighter = less work for old graphics (Mac mini HD 3000) */
+  pf.appendChild(histEl('div', 'syNote', T('art.perf.fps')));
+  pf.appendChild(artChips([20, 24, 30], s.fps || 24, function(v){ return v + ' fps'; }, function(v){ artSet({fps: v}); }));
+  pf.appendChild(histEl('div', 'syNote', T('art.perf.res')));
+  pf.appendChild(artChips([640, 800, 960, 1280], s.width || 800, function(v){ return Math.round(v * 9 / 16) + 'p'; }, function(v){ artSet({width: v}); }));
+  pf.appendChild(histEl('div', 'syNote', T('art.perf.note')));
+  grid.appendChild(pf);
+
   var here = sysCard(T('art.here'));
   var b = histEl('button', 'mxChip mxSmall', T('art.hereBtn'));
   b.addEventListener('click', artViewOpen);

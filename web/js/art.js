@@ -5,8 +5,8 @@
    Without music (paused, stopped, or ?mode=independent): the same picture slowly on its own, with calm palettes,
    no invented audio. The picture is drawn here on the device (WebGL, Canvas 2D as fallback), nothing is streamed.
 
-   Load: the Mac mini plays the music, so the picture is drawn small (at most ?width=960 pixels wide) and scaled up,
-   at most ?fps=30, and smaller still while the frames come late. The spectrum is only asked for while music plays;
+   Load: the Mac mini plays the music, so the picture is drawn small (at most ?width=800 pixels wide by default) and scaled up,
+   at most ?fps=24 (both also set on the page "Art"), and smaller still while the frames come late. The spectrum is only asked for while music plays;
    the tag service then switches the fifo output on, and off again 5 s after the last listener.
 
    Address options: style=auto|fluid|geometric|particles|landscape|album|ink|aurora|topo|glass|brush, scene=plain|mountains|city|beach|camp|auto (landscape only; auto:
@@ -32,13 +32,13 @@
     lyrMove: param('lyrics') === 'verse' ? 'verse' : 'line',
     layout: /^[0-2]$/.test(param('layout')) ? +param('layout') : -1,   /* Geometric: 0 grid, 1 spiral, 2 kaleidoscope (for trying) */
     stats: param('stats') === '1',
-    fps: artClamp(+param('fps') || 30, 10, 60),
-    width: artClamp(+param('width') || 960, 320, 3840),
+    fps: artClamp(+param('fps') || 24, 10, 60),
+    width: artClamp(+param('width') || 800, 320, 3840),
     /* target=mac (Xplorio.app's TV window): only visible while Art is switched on in Xplorio */
     target: /^[a-z0-9][a-z0-9-]{0,31}$/.test(param('target')) ? param('target') : ''
   };
   /* what the address sets stays; the rest follows the settings of the page "Art" in Xplorio (GET /art/events) */
-  var FROM_URL = {style: !!param('style'), scene: !!param('scene'), mode: !!param('mode'), dyn: !!param('dyn'), title: !!param('title'), lyrics: !!param('lyrics'), lyrMove: !!param('lyrics')};
+  var FROM_URL = {style: !!param('style'), scene: !!param('scene'), mode: !!param('mode'), dyn: !!param('dyn'), title: !!param('title'), lyrics: !!param('lyrics'), lyrMove: !!param('lyrics'), fps: !!param('fps'), width: !!param('width')};
 
   var canvas = document.getElementById('art'), statsEl = document.getElementById('stats'), titleEl = document.getElementById('title');
   statsEl.style.display = OPT.stats ? '' : 'none';
@@ -81,6 +81,9 @@
     if (!FROM_URL.lyrics && a.lyrics !== OPT.lyrics) { OPT.lyrics = a.lyrics; lyrLoad(); }
     if (!FROM_URL.dyn && a.dyn !== OPT.dyn) { OPT.dyn = a.dyn; S.chrTo = artCharacter(S.info, OPT.dyn); }
     if (!FROM_URL.mode && a.mode !== OPT.mode) { OPT.mode = a.mode; setPalette(); }
+    /* frame rate and drawn width (page "Art", card "Performance"): lighter settings spare old graphics (Mac mini HD 3000) */
+    if (!FROM_URL.fps && a.fps && a.fps !== OPT.fps) { OPT.fps = artClamp(a.fps, 10, 60); win = {at: 0, n: 0, js: 0}; resizedAt = performance.now(); }
+    if (!FROM_URL.width && a.width && a.width !== OPT.width) { OPT.width = artClamp(a.width, 320, 3840); adapt = adaptCeil = 1; resizedAt = performance.now(); size(); }
     S.artOn = a.on; S.artKnown = true;
     vuWanted();
   }

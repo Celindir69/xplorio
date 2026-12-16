@@ -1,5 +1,5 @@
 /* Xplorio Art (web/art.html, page "Art" in the menu): the wished state, kept in art.json, and who shows it.
-   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove, autoSkip, autoPer}); the pictures follow it live over
+   The interface only sets a state ({on, world, scene, dyn, mode, title, lyrics, lyrMove, autoSkip, autoPer, fps, width}); the pictures follow it live over
    GET /art/events (server-sent events "state"). A screen that draws for the TV (Xplorio.app on the Mac) reports itself
    with POST /art/seen {renderer, status, detail} every few seconds; seen within RENDERER_TTL_MS = connected.
    No commands are carried out: nothing here starts programs or touches files other than art.json.
@@ -11,9 +11,11 @@ var SCENES = ['auto', 'plain', 'mountains', 'city', 'beach', 'camp'];
 var DYNS = ['calm', 'balanced', 'intense'];
 var MODES = ['live', 'independent'];
 var LYRMOVES = ['line', 'verse'];
+var FPSS = [20, 24, 30];                                 /* frames per second of the picture */
+var WIDTHS = [640, 800, 960, 1280];                      /* drawn width in pixels (16:9: 360p, 450p, 540p, 720p); less = lighter for the graphics */
 var AUTOPERS = ['album', 'track'];                       /* auto: a new world per album or per track */                         /* lyrics: every line or every verse at another place */
 var STATUSES = ['running', 'idle', 'nodisplay', 'error'];
-var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line', autoSkip: [], autoPer: 'album'};
+var DEFAULTS = {on: false, world: 'fluid', scene: 'auto', dyn: 'calm', mode: 'live', title: true, lyrics: false, lyrMove: 'line', autoSkip: [], autoPer: 'album', fps: 24, width: 800};
 
 /* worlds left out of "auto": a list of known worlds (not auto), sorted, at least one world must remain -> list or null */
 function skipList(v) {
@@ -60,15 +62,17 @@ function clean(o) {
     lyrics: o.lyrics === true,
     lyrMove: LYRMOVES.indexOf(o.lyrMove) >= 0 ? o.lyrMove : DEFAULTS.lyrMove,
     autoSkip: skipList(o.autoSkip) || [],
-    autoPer: AUTOPERS.indexOf(o.autoPer) >= 0 ? o.autoPer : DEFAULTS.autoPer
+    autoPer: AUTOPERS.indexOf(o.autoPer) >= 0 ? o.autoPer : DEFAULTS.autoPer,
+    fps: FPSS.indexOf(o.fps) >= 0 ? o.fps : DEFAULTS.fps,
+    width: WIDTHS.indexOf(o.width) >= 0 ? o.width : DEFAULTS.width
   };
 }
 
 /* state + changes from a request -> {state, changed, error}. Only known keys, only allowed values; one wrong value
    rejects the whole request (nothing half applied) */
 function apply(state, body) {
-  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove', 'autoSkip', 'autoPer'];
-  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES, lyrMove: LYRMOVES, autoPer: AUTOPERS};
+  var next = clean(state), changed = false, keys = ['on', 'world', 'scene', 'dyn', 'mode', 'title', 'lyrics', 'lyrMove', 'autoSkip', 'autoPer', 'fps', 'width'];
+  var allowed = {world: WORLDS, scene: SCENES, dyn: DYNS, mode: MODES, lyrMove: LYRMOVES, autoPer: AUTOPERS, fps: FPSS, width: WIDTHS};
   for (var i = 0; i < keys.length; i++) {
     var k = keys[i];
     if (!body || body[k] === undefined) continue;
