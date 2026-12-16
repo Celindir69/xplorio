@@ -170,9 +170,10 @@ struct ArtScreen: View {
             .focusEffectDisabled()
             .onMoveCommand { d in
                 switch d {
-                case .left: engine.swipe(-1)
-                case .right: engine.swipe(1)
-                case .up: settings.stats.toggle(); model.apply()
+                case .left: engine.track(-1)
+                case .right: engine.track(1)
+                case .up: engine.swipe(-1)
+                case .down: engine.swipe(1)
                 default: break
                 }
             }
@@ -348,8 +349,8 @@ struct SettingsView: View {
                     Text(engine.connection.isEmpty ? "Verbunden" : engine.connection)
                         .font(.system(size: 28)).foregroundColor(engine.connection.isEmpty ? .green : .orange)
                     SettingsHeading("Bedienung")
-                    Hint("Links / rechts", "nächste oder vorige Kunstwelt (gilt auch für Xplorio)")
-                    Hint("Nach oben", "Messwerte ein / aus")
+                    Hint("Links / rechts", "voriger oder nächster Titel")
+                    Hint("Hoch / runter", "vorige oder nächste Kunstwelt (gilt auch für Xplorio)")
                     Hint("Play/Pause", "Wiedergabe in Xplorio")
                     Hint("Klick", "diese Einstellungen")
                     Hint("Menü", "Einstellungen schließen")

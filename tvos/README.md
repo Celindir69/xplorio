@@ -29,8 +29,8 @@ Damit das Apple TV sie schafft, rechnet die App das grobe Gelände nicht für je
 
 | Taste | Wirkung |
 | --- | --- |
-| Links / rechts (wischen oder drücken) | Nächste oder vorige Kunstwelt. Das gilt auch für Xplorio, wie das Wischen auf dem iPad. |
-| Nach oben | Messwerte ein oder aus (Auflösung, fps, GPU-Zeit, Pegel) |
+| Links / rechts (wischen oder drücken) | Voriger oder nächster Titel |
+| Hoch / runter (wischen oder drücken) | Vorige oder nächste Kunstwelt, zuerst „Auto“, dann die Welten wie auf der Seite „Art“, am Ende die Welten nur fürs Apple TV. Das gilt auch für Xplorio. |
 | Klick | Einstellungen |
 | Play/Pause | Wiedergabe in Xplorio anhalten oder fortsetzen |
 | Menü / Zurück | App verlassen |

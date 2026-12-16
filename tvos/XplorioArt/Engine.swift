@@ -755,11 +755,18 @@ final class Engine: ObservableObject {
     func swipe(_ dir: Int) {
         let w = wanted()
         let tv = kit.tvWorlds ?? []
-        let seq = kit.swipe.filter { !$0.isEmpty && kit.worlds.contains($0[0]) } + tv.map { [$0] }
-        guard !seq.isEmpty else { return }
+        /* "Auto" comes first, then the worlds in the order of the page, then those only on the Apple TV */
+        let seq = [["auto"]] + kit.swipe.filter { !$0.isEmpty && kit.worlds.contains($0[0]) } + tv.map { [$0] }
         var i = 0
-        for (k, it) in seq.enumerated() where it[0] == w.style && (it.count < 2 || it[1] == (w.scene.isEmpty ? "plain" : w.scene)) { i = k }
+        if !(tvStyle.isEmpty && style == "auto") { for (k, it) in seq.enumerated() where k > 0 && it[0] == w.style && (it.count < 2 || it[1] == (w.scene.isEmpty ? "plain" : w.scene)) { i = k } }
         let it = seq[(i + dir + seq.count) % seq.count]
+        if it[0] == "auto" {
+            tvStyle = ""
+            style = "auto"; sceneOpt = "auto"
+            Net.post(server?.url("/art"), ["world": "auto", "scene": "auto"])
+            flash(kit.names?["w.auto"] ?? "Auto")
+            return
+        }
         if tv.contains(it[0]) {
             tvStyle = it[0]
             flash(kit.names?["w." + it[0]] ?? it[0])
@@ -781,6 +788,11 @@ final class Engine: ObservableObject {
         let w = DispatchWorkItem { [weak self] in self?.toast = nil }
         toastWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: w)
+    }
+
+    /* remote left / right: the previous or next track (the player restarts the track first after 3 s, like a CD player) */
+    func track(_ dir: Int) {
+        Net.post(server?.url("/mpd/cmd"), ["action": dir < 0 ? "prev" : "next"])
     }
 
     func playPause() {
