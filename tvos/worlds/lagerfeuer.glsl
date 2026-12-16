@@ -17,11 +17,11 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 #define PASS 0
 #endif
 
-const float CH=1.0;                  /* Augenhöhe über dem Meer (m): man sitzt im Sand direkt vor dem Feuer */
+const float CH=.72;                  /* Augenhöhe über dem Meer (m): man sitzt im Sand direkt vor dem Feuer */
 const float FOC=.9;
 const float HZ=.53;
 const float WL=0.;
-const vec3 FIRE=vec3(0.,.4,1.5);     /* Mitte der Feuerstelle (Boden) */
+const vec3 FIRE=vec3(0.,.4,1.4);     /* Mitte der Feuerstelle (Boden) */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 
 float layD(float k){return k<.5?5000.:(k<1.5?400.:1.5);}
@@ -31,11 +31,12 @@ float layB(float k){return k<.5?30000.:(k<1.5?1500.:80.);}
 float duskK(){return smoothstep(0.,1.,clamp(uProg,0.,1.));}
 vec3 skyCol(vec3 rd){
  float y=max(rd.y,0.),d=duskK();
- vec3 top=mix(mix(vec3(.2,.22,.6),uC0+.08,.2),vec3(.05,.06,.2),d);
- vec3 mid=mix(mix(vec3(.6,.46,.82),uC1,.15),vec3(.3,.2,.45),d);
- vec3 hor=mix(mix(vec3(1.,.6,.66),uC3,.15),vec3(.75,.38,.45),d);
- vec3 c=mix(hor,mid,smoothstep(0.,.2,y));return mix(c,top,smoothstep(.12,.7,y))*.7;}   /* gedämpft: Liedtexte lesbar */
-vec3 ambCol(){return mix(vec3(.36,.3,.42),vec3(.14,.12,.22),duskK());}    /* Licht des Himmels in der Dämmerung */
+ /* blaue Stunde wie in der 2D-Szene: oben tiefes Blau, darunter Violett, am Horizont Rosa und Rot */
+ vec3 top=mix(mix(vec3(.08,.08,.36),uC0*.3,.1),vec3(.03,.03,.16),d);
+ vec3 mid=mix(mix(vec3(.36,.3,.78),uC1*.5,.1),vec3(.2,.13,.45),d);
+ vec3 hor=mix(mix(vec3(1.,.42,.5),uC3,.1),vec3(.8,.25,.32),d);
+ vec3 c=mix(hor,mid,smoothstep(0.,.3,y));return mix(c,top,smoothstep(.1,.6,y))*.75;}   /* gedämpft: Liedtexte lesbar */   /* gedämpft: Liedtexte lesbar */
+vec3 ambCol(){return mix(vec3(.3,.26,.5),vec3(.12,.1,.26),duskK());}    /* Licht des Himmels in der Dämmerung */
 vec3 fireCol(){return mix(vec3(1.,.5,.18),uC3*1.3+.1,.12);}
 
 vec3 nd(vec2 x){vec2 i=floor(x),f=fract(x);
@@ -100,7 +101,8 @@ vec3 shade(vec3 p,vec3 rd,float t){
  vec3 n=normalize(vec3(hgt(p.xz-vec2(e,0.),oc)-hgt(p.xz+vec2(e,0.),oc),2.*e,hgt(p.xz-vec2(0.,e),oc)-hgt(p.xz+vec2(0.,e),oc)));
  vec3 amb=ambCol()*(.45+.55*n.y);
  if(gL<1.5){
-  vec3 col=gL<.5?mix(vec3(.12,.1,.16),vec3(.2,.16,.22),noise(p.xz*.01)):mix(vec3(.16,.13,.14),vec3(.3,.24,.22),noise(p.xz*.3));
+  vec3 col=gL<.5?mix(vec3(.1,.1,.24),vec3(.16,.15,.3),noise(p.xz*.01)):   /* ferne Hügel: blau im Dunst */
+   mix(vec3(.16,.13,.14),vec3(.3,.24,.22),noise(p.xz*.3));
   col=mix(col,vec3(.08,.12,.08),smoothstep(.6,.9,n.y)*.5);
   return col*amb*1.1;}
  /* Strand und Feuerstelle: Licht des Himmels und des Feuers (ohne Flackern, das kommt im Bild dazu) */
@@ -108,7 +110,8 @@ vec3 shade(vec3 p,vec3 rd,float t){
  float fl=max(dot(n,lv/ld),0.)*1.6/(.12+ld*ld);
  vec3 col;
  if(m0<.5){
-  col=mix(vec3(.78,.64,.5),uC2+.3,.1)*(.88+.12*noise(p.xz*18.))*(.95+.05*noise(p.xz*60.));
+  col=mix(vec3(.85,.56,.44),uC2+.3,.1)*   /* warmer, rötlicher Sand */
+      (.88+.12*noise(p.xz*18.))*(.95+.05*noise(p.xz*60.));
   col=mix(col,vec3(.42,.36,.33),smoothstep(14.,22.,p.z));      /* nasser Sand zum Wasser hin */
   col=mix(col,col*.5+vec3(.02,.02,.04),smoothstep(.12,0.,p.y-WL));   /* die Wasserkante: dunkler, nasser Saum */
  }else if(m0<1.5){
@@ -172,7 +175,7 @@ void main(){
   vec2 q=rd.xz/(rd.y+.08)*vec2(.6,1.5)+vec2(uT*.012,0.)+uSeed;
   float f=fbm4(q)*.6+fbm4(q*3.+2.)*.4;
   float cov=smoothstep(.52,.74,f)*smoothstep(.03,.1,rd.y)*smoothstep(.55,.2,rd.y);
-  c=mix(c,tone(mix(vec3(1.,.55,.62),vec3(.45,.3,.5),d)),cov*.6);
+  c=mix(c,tone(mix(vec3(1.,.5,.6),vec3(.45,.3,.5),d)),cov*.25);   /* nur ein Hauch Wolken */
  }else{
   /* das Meer: Himmel gespiegelt, sanfte Wellen, ein Saum Brandung */
   float a=(HZ-uv.y)/FOC,dist=CH/max(a,1e-4);
