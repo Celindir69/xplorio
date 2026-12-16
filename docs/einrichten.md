@@ -473,6 +473,9 @@ jedes Laufwerks (internes Laufwerk mit seiner Bezeichnung, z. B. „Intern · SC
 „nicht erreichbar“ da), Volumio-Version, Kernel, Laufzeit und die gerade gespielte Datei. Die Werte liest der Tag-Dienst aus
 `/proc`, `/sys` und `df`; er misst alle 10 Sekunden und nur bei offener Seite alle 2 Sekunden (eine kleine Datei, ohne spürbare Last) und sichert den Verlauf alle
 10 Minuten in `/data/xplorio/data/sysinfo.json`.
+Auf dem Mac liest ein kleines Hilfsprogramm (`tools/mac/smctemp.swift`, beim Bauen der App mit übersetzt) Prozessor- und
+Grafiktemperatur sowie die Lüfterdrehzahl aus dem SMC des Macs, nur lesend und ohne Administratorrechte. Gewarnt wird dort ab
+85 °C, ab 95 °C gilt der Mac als heiß (beim Raspberry Pi ab 70 bzw. 80 °C).
 
 #### Warnungen
 Ganz oben auf der Seite steht die Karte „Warnungen“, sobald es etwas zu melden gibt. Der Tag-Dienst prüft dafür jede Minute:
@@ -1251,10 +1254,12 @@ Nadeln unten.
 
 Ein großes, langsam bewegtes Bild für den Fernseher in fünf Stilen: „Fluid“ (fließende Farbflächen), „Geometric“
 (abstrakte Formen), „Particles“ (drei Ebenen von Lichtpunkten, die nach oben schweben; Windböen mit den Mitten lenken sie zeitweise nach rechts ab), „Landscape“ (gemalte Landschaften mit Tiefe: eine weite
-Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, oder eine Stadt bei Nacht mit Spiegelung) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art oder Pop-Art, nach drei Stilen kehrt es zum Cover zurück, und der nächste Durchgang zeigt die anderen drei, so kommen alle sechs dran; bei lebhafter Musik kommen Pop-Art, Op-Art und Expressionismus eher zuerst; ein neues Album beginnt wieder mit dem Cover).
+Ebene am Wasser, Gebirge mit Tannenwipfeln im Vordergrund, die sich im Bass wiegen, eine Stadt bei Nacht mit Spiegelung ein Strand bei Sonnenuntergang mit Palmen, die sich im Bass wiegen, Wellen, die heranrollen, und dem Glitzerpfad der Sonne auf dem Wasser (für Lounge, Chillout, Bossa und Ähnliches; die Sonne geht mit dem Titel unter und ist kurz vor seinem Ende verschwunden, danach Dämmerung mit ersten Sternen) oder ein Lagerfeuer in einer Feuerschale am Strand in der Dämmerung, nah im Bild, mit Meer und Hügeln dahinter, die Funken steigen mit den Höhen (für Folk, Country und Akustisches); Weite, Gebirge und Stadt ziehen langsam vorbei, das Nahe schneller als das Ferne, im Tempo der Musik) und „Album“ (das Cover selbst, bildfüllend und ganz langsam wandernd; nach einer Weile verwandelt es sich schrittweise in ein Gemälde und wechselt dann den Stil: Impressionismus, Expressionismus, Kubismus, Pointillismus, Op-Art, Pop-Art, Aquarell, Warhol-Raster (vier Kopien in wechselnden Farben), Comic (Konturen und Rasterpunkte) oder Mosaik, nach drei Stilen kehrt es zum Cover zurück, und die nächsten Durchgänge zeigen die übrigen, so kommen nach vier Durchgängen alle zehn dran; bei lebhafter Musik kommen Pop-Art, Op-Art, Expressionismus, Warhol und Comic eher zuerst; springt die Lautheit innerhalb eines Titels deutlich nach oben, wechselt der Stil sofort statt nach Plan, höchstens alle 25 Sekunden; beim Titelwechsel zerfällt das alte Cover in Kacheln, aus denen sich das neue aufbaut; ein neues Album beginnt wieder mit dem Cover). Mit lesbarem Cover gibt es außerdem „Kamerafahrt“: Das Cover wird als Relief gelesen (Helles liegt vorn, Dunkles hinten), die Kamera gleitet langsam darüber und zoomt, Nahes verschiebt sich stärker als Fernes; die Mitten lassen sie leicht schwanken, die Höhen lassen Staub im Licht glitzern. Außerdem „Kaminfeuer“: ein Gaskamin in einer hellen Steinwand eines Wohnraums bei Nacht, ein großer Über-Eck-Kamin, dessen Glas rechts um die Ecke geht, mit einer Reihe Flammen über Glasperlen (blau am Brenner, oben orange), daneben ein Fenster auf die Lichter der Stadt und von links ragen die schmalen Blätter einer Zimmerpflanze ins Bild, vom Feuer gestreift; die Lautheit lässt die Flammen langsam wachsen (ohne im Takt aufzublitzen), die Höhen lassen die Glasperlen glitzern.
+
+Läuft eine Platte (in Xplorio auf der Seite der Platte gewählt) und spielt der Player selbst nicht, zeigt Art die Platte: das Discogs-Cover (über den Tag-Service, `/vinyl/cover`), Künstler und Album. Weil die Platte nicht über den Rechner läuft, gibt es kein Spektrum: Art läuft dann automatisch ohne Musik, mit den Farben des Plattencovers. Sobald der Player wieder etwas spielt, gilt wieder die normale Wiedergabe.
 
 Dazu fünf weitere Welten: „Tinte im Wasser“ (Farbwolken sinken durch dunkles Wasser, jeder Bassschlag bringt einen
-neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln; pro Album eine von vier natürlichen Farbstimmungen: grün, grün mit rot bei kraftvoller Musik, türkis und blau bei ruhiger, violett und rosa bei verträumter),
+neuen Tropfen), „Nordlicht“ (breite Lichtbänder über einem See mit Bucht rechts und steinigem Ufer links vorn, gespiegelt im Wasser, das sich im Bass kräuselt; die Höhen lassen die Sterne funkeln, die Lautheit die Helligkeit; pro Album eine von vier natürlichen Farbstimmungen: grün, grün mit rot bei kraftvoller Musik, türkis und blau bei ruhiger, violett und rosa bei verträumter),
 „Klangtopografie“ (das Spektrum der letzten Sekunden als Reihen von Linien, Bass in der Mitte, Höhen außen: die Musik
 zieht als Gebirge vorbei), „Licht durch Glas“ (farbige Scheiben, mit lesbarem Cover aus dem Cover, und wanderndes
 Licht wie auf dem Grund eines Pools; die Scheiben wandern langsam und wechseln nach und nach ihre Farbe) und „Pinselstriche“ (das Bild malt sich Strich für Strich; bei ruhiger, weicher
@@ -1274,7 +1279,7 @@ jedem Bassschlag läuft ein Ring von der Mitte nach außen und lässt die Formen
 regelmäßig, kantig oder elektronisch eher „Geometric“, viel Energie und Tanzbarkeit eher „Particles“, instrumental,
 melancholisch oder filmisch eher „Landscape“, Gesang mit eigenem Cover eher „Album“ (nur mit lesbarem Cover), elektronisch und energiereich auch „Klangtopografie“,
 Ambient und Drone „Nordlicht“, Klassik und Chor „Licht durch Glas“, Jazz, Blues und Folk „Pinselstriche“, Piano und
-Neoklassik „Tinte im Wasser“; Rock und Pop eher „Abstract“ und „Tinte im Wasser“. Die Welten
+Neoklassik „Tinte im Wasser“, ruhige akustische Musik, Singer-Songwriter, Folk und Country „Kaminfeuer“, ruhige, verträumte oder filmische Musik mit lesbarem Cover auch „Kamerafahrt“; Rock und Pop eher „Abstract“ und „Tinte im Wasser“. Die Welten
 der letzten drei Alben werden leicht gemieden, die letzte am stärksten. Ohne Analyse wird nach dem Album gestreut. Unter „Auto“ kannst du einzelne Welten abwählen; mindestens eine bleibt.
 
 **Wischen:** In „Hier ansehen“ schaltet ein Wischen nach links zur nächsten Kunstwelt, nach rechts zur vorigen (Landschaft einmal je Szene), am Mac die Pfeiltasten. Das wird wie eine Wahl auf der Art-Seite gespeichert, der Fernseher schaltet also mit um; aus „Auto“ wird dabei eine feste Welt.
@@ -1320,17 +1325,17 @@ Optionen in der Adresse (mit `?` anhängen, mehrere mit `&`; ohne Option folgt d
 
 | Option | Bedeutung |
 |---|---|
-| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=auto` | anderer Stil (Standard `fluid`) |
-| `paint=0` … `paint=5` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art), zum Ausprobieren |
+| `style=geometric`, `style=particles`, `style=landscape`, `style=album`, `style=ink`, `style=aurora`, `style=topo`, `style=glass`, `style=brush`, `style=depth` (Kamerafahrt), `style=fire` (Kaminfeuer), `style=auto` | anderer Stil (Standard `fluid`) |
+| `paint=0` … `paint=9` | nur bei `album`: einen Malstil fest zeigen (0 Impressionismus, 1 Expressionismus, 2 Kubismus, 3 Pointillismus, 4 Op-Art, 5 Pop-Art, 6 Aquarell, 7 Warhol-Raster, 8 Comic, 9 Mosaik), zum Ausprobieren |
 | `layout=0` … `layout=2` | nur bei `geometric`: Anordnung fest wählen (0 Raster, 1 Spirale, 2 Kaleidoskop), zum Ausprobieren |
 | `lyrics=1`, `lyrics=verse` | synchrone Lyrics einblenden, jede Zeile bzw. jede Strophe an neuer Stelle |
-| `scene=plain`, `scene=mountains`, `scene=city` | nur bei `landscape`: Weite, Gebirge oder Stadt. Standard `auto`: einmal pro Album nach Energy und Stimmung der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, sonst Weite) |
+| `scene=plain`, `scene=mountains`, `scene=city`, `scene=beach`, `scene=camp` | nur bei `landscape`: Weite, Gebirge, Stadt, Strand oder Lagerfeuer. Standard `auto`: einmal pro Album nach Energie, Stimmung und Stil der Analyse (viel Energie: Gebirge, melancholisch oder dunkel: Stadt, Lounge, Chillout, Bossa und Ähnliches oder entspannt und fröhlich: Strand, Folk, Country und Akustisches: Lagerfeuer, sonst Weite) |
 | `mode=independent` | nur das Bild ohne Musikbezug (Standard `live`) |
 | `dyn=balanced`, `dyn=intense` | wie stark die Musik das Bild bewegt (Standard `calm`, ruhig) |
 | `title=0` | beim Titelwechsel kein Cover, keinen Künstler und Titel unten links einblenden (Standard: alle drei für 7 Sekunden) |
 | `stats=1` | Messwerte gleich zeigen (Bildgröße, Bilder pro Sekunde, VU-Daten) |
-| `width=…` | größte Breite, in der gerechnet wird (Standard 960 Pixel, hochskaliert auf den Bildschirm) |
-| `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 30) |
+| `width=…` | größte Breite, in der gerechnet wird (Standard 800 Pixel, hochskaliert auf den Bildschirm; sonst gilt die Auflösung von der Art-Seite, Karte „Leistung“: 360p, 450p, 540p oder 720p) |
+| `fps=…` | höchstens so viele Bilder pro Sekunde (Standard 24; sonst gilt die Einstellung von der Art-Seite, Karte „Leistung“: 20, 24 oder 30) |
 
 Damit die Wiedergabe nicht leidet, rechnet das Bild klein und wird hochskaliert; kommen die Bilder zu langsam, wird es
 von selbst kleiner. Das Spektrum fragt die Seite nur ab, solange Musik läuft; es kommt aus demselben VU-Ausgang wie
