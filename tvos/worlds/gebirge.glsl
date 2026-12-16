@@ -14,7 +14,7 @@
    uFlip = 1 unter Metal (Texturen zählen Zeilen von oben), 0 in WebGL.
    Die App muss wissen, wie schnell jede Ebene gleitet (die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und
    layD() passen):
-   ring: speed=14 foc=0.9 depth=9000,2300,520
+   ring: speed=6 foc=0.9 depth=9000,2300,520
    Musik nur leise und langsam: die Sonne wandert mit dem Titel (uProg), der Pegel hebt das Licht, der Bass kräuselt
    den See, uT trägt das Tempo der Fahrt. */
 uniform float uProg;uniform float uQ;uniform float uWind;
@@ -26,7 +26,7 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 const float CH=24.;                  /* Augenhöhe über dem See (m) */
 const float FOC=.9;                  /* Brennweite in Bildhöhen */
 const float HZ=.36;                  /* Horizont im Bild (von unten) */
-const float SPEED=14.;               /* Fahrt (m je Einheit uT) */
+const float SPEED=6.;                /* Fahrt (m je Einheit uT): langsam, auch bei schneller Musik */
 const float WL=0.;                   /* Wasserspiegel */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 const mat2 RT=mat2(.83,.56,-.56,.83);   /* Raster der Bäume, gedreht */
@@ -203,7 +203,7 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
   vec2 q=rd.xz/(rd.y+.12)*1.1+vec2(uT*(.03+.02*uK.w),uT*.008)+uSeed;
   float f=fbm4(q)*.65+fbm4(q*3.1+3.)*.35;
   float cov=smoothstep(.48,.66,f)*smoothstep(.0,.15,rd.y);
-  float lit=clamp(.6+(f-(fbm4(q+L.xz*.18)*.65+fbm4((q+L.xz*.18)*3.1+3.)*.35))*7.,0.,1.);
+  float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */
   vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
   c=mix(c,cc,cov*.95);}
  for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);c=mix(c,l.rgb*(1.+.05*uA.w),l.a);}
@@ -223,7 +223,7 @@ void main(){
    float dist=CH/max(a,1e-4);                        /* Entfernung des Wasserpunkts */
    /* Wellen über die ganze Fläche: ein Wellenfeld in Metern auf dem See, seine Neigung verschiebt die Spiegelung
       und ändert, wie viel Himmel das Wasser zeigt. In der Ferne mitteln sich die Wellen weg (flacher). Bass: höher */
-   vec2 P=vec2(x*dist,dist);
+   vec2 P=vec2(x*dist+uT*SPEED,dist);               /* das Wasser zieht mit vorbei, wie das Ufer */
    float e=.12+.004*dist,amp=(.5+.5*uA.x)/(1.+dist*.008);
    float w0=wave(P),wx=wave(P+vec2(e,0.)),wz=wave(P+vec2(0.,e));
    vec2 n=vec2(w0-wx,w0-wz)/e*amp;
