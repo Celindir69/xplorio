@@ -280,7 +280,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         let budget0 = 1000 / Double(min(targetFps, hz0 > 0 ? hz0 : targetFps))
         if gpuN >= 3, now - resizedAt > 400 {
             let avg = gpuSum / Double(gpuN)
-            if avg > budget0 * 1.6 && scale > minScale(view) {
+            if avg > budget0 * 2.5 && scale > minScale(view) {
                 scale = max(minScale(view), scale * CGFloat(max(0.3, (budget0 * 0.75 / avg).squareRoot())))
                 goodWins = 0; resizedAt = now; applySize(view)
                 winAt = now; winFrames = 0; gpuSum = 0; gpuN = 0
@@ -296,11 +296,10 @@ final class Renderer: NSObject, MTKViewDelegate {
         let budget = 1000 / target
         if !adaptive { }
         else if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 { /* start, fades: not fair */ }
-        /* the frame rate decides, the GPU time only confirms: the Apple TV clocks its GPU down when there is little
-           to do, so a long GPU time alone does not mean the picture is too large. Down when frames are missed and
-           the GPU was busy; up in small steps while every frame comes in time. A size that failed is not tried again
-           for a minute. */
-        else if fpsShown < target * 0.9 && gpuShown > budget * 0.6 && scale > minScale(view) {
+        /* the frame rate decides: the GPU time of the Apple TV says little (Aurora in 1080p: 17 ms per frame
+           and still all 60 fps, the GPU clocks down and works on frames in parallel). Down when frames are missed,
+           up in small steps while every frame comes in time. A size that failed is not tried again for a minute. */
+        else if fpsShown < target * 0.9 && scale > minScale(view) {
             failedScale = scale; failedAt = now
             scale = max(minScale(view), scale * 0.88)
             goodWins = 0; resizedAt = now; applySize(view)
