@@ -301,13 +301,14 @@ final class Renderer: NSObject, MTKViewDelegate {
        Three layers (far, middle, near), each H rows high and W columns wide, stacked in one texture. Each column is the
        view straight ahead from its own place on the shore, so a layer can glide sideways: the picture shows the
        columns around the camera (uT * speed), the nearer the layer the faster they pass. New columns are drawn as they
-       come into view; besides, a few columns per frame are drawn again in turn, so the light follows the sun (a sweep
-       through a layer takes some 15 s). Until all three layers are full the picture stays black (about two seconds). */
+       come into view. The light of the layers is the sun's when they were drawn; a new track draws them anew (the
+       picture dims then anyway). Until all three layers are full the picture stays black (about a second). */
     private var ringTex: MTLTexture?
     private var ringKey = "", ringH = 0, ringW = 0
-    private var ringHi = [Int](repeating: 0, count: 3), ringLo = [Int](repeating: 0, count: 3), ringRef = [Int](repeating: 0, count: 3)
+    private var ringHi = [Int](repeating: 0, count: 3), ringLo = [Int](repeating: 0, count: 3)
     private var ringFixedSeed = SIMD2<Float>.zero
     private var ringBusyUntil = 0.0
+    private var ringProg: Float = 0, lastProg: Float = -1
 
     private func drawRing(_ cb: MTLCommandBuffer, _ key: String, _ passes: [String], _ ring: ArtKit.Ring, _ u: inout Uniforms) -> Bool {
         guard passes.count == 1, ring.depth.count == 3, let pLayer = pipelines[passes[0]], pipelines[key] != nil else { return false }
@@ -316,18 +317,27 @@ final class Renderer: NSObject, MTKViewDelegate {
         let scr = (view?.window?.screen ?? UIScreen.main).nativeBounds.size
         let asp = scr.height > 0 ? Double(max(scr.width, scr.height) / min(scr.width, scr.height)) : 16.0 / 9.0
         let vis = Int((asp * Double(h)).rounded(.up)), w = vis + 64
+        /* the layers keep the light of the sun as it was when they were drawn (drawing columns again while the sun
+           moves showed edges running through the picture); a jump of the track position (new track) draws them anew */
+        let prog = u.misc.w
+        let jumped = lastProg >= 0 && abs(prog - lastProg) > 0.02
+        lastProg = prog
         if ringKey != key || ringH != h || ringW != w || ringTex == nil {
             let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: 3 * h, mipmapped: false)
             td.usage = [.renderTarget, .shaderRead]; td.storageMode = .private
             ringTex = device.makeTexture(descriptor: td)
+            if ringKey != key { ringFixedSeed = SIMD2(u.resSeed.z, u.resSeed.w) }   /* the landscape stays the same for as long as the world is shown */
             ringKey = key; ringH = h; ringW = w
             ringHi = [Int.min, Int.min, Int.min]
-            ringFixedSeed = SIMD2(u.resSeed.z, u.resSeed.w)    /* the landscape stays the same for as long as the world is shown */
+            ringProg = prog
+        } else if jumped {
+            ringHi = [Int.min, Int.min, Int.min]; ringProg = prog
         }
         guard let tex = ringTex else { return false }
         u.resSeed.z = ringFixedSeed.x; u.resSeed.w = ringFixedSeed.y
         let camera = Double(u.c0t.w) * ring.speed
         var lu = u
+        lu.misc.w = ringProg
         lu.resSeed.x = Float(w); lu.resSeed.y = Float(3 * h)
         var jobs: [(layer: Int, start: Int, count: Int)] = []
         var ready = true
@@ -335,18 +345,14 @@ final class Renderer: NSObject, MTKViewDelegate {
             let centre = camera * ring.foc * Double(h) / ring.depth[k]
             let a = Int((centre - Double(vis) / 2).rounded(.down)) - 2, b = Int((centre + Double(vis) / 2).rounded(.up)) + 2
             /* start anew: first time, or the camera jumped (a new start of uT) */
-            if ringHi[k] == Int.min || a < ringLo[k] || a > ringHi[k] { ringLo[k] = a; ringHi[k] = a; ringRef[k] = a }
+            if ringHi[k] == Int.min || a < ringLo[k] || a > ringHi[k] { ringLo[k] = a; ringHi[k] = a }
             if ringHi[k] < b {
                 let n = min(b - ringHi[k], 48)
                 jobs.append((k, ringHi[k], n)); ringHi[k] += n
                 if n > 4 { ringBusyUntil = Engine.ms() + 2500 }   /* filling: slow frames that say nothing about the size */
             }
             ringLo[k] = max(ringLo[k], ringHi[k] - w)
-            if ringHi[k] < b { ready = false; continue }
-            /* the light follows the sun: two columns per frame drawn again, in turn */
-            if ringRef[k] < ringLo[k] || ringRef[k] >= ringHi[k] { ringRef[k] = ringLo[k] }
-            let n = min(2, ringHi[k] - ringRef[k])
-            if n > 0 { jobs.append((k, ringRef[k], n)); ringRef[k] += n }
+            if ringHi[k] < b { ready = false }
         }
         if !jobs.isEmpty {
             let rp = MTLRenderPassDescriptor()

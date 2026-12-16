@@ -7,7 +7,7 @@
    PASS 0 setzt Himmel, Wolken, Dunst und Wasser live darüber zusammen. uFlip = 1 unter Metal, 0 in WebGL.
    order: 1 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
    Die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und layD() passen:
-   ring: speed=7 foc=0.9 depth=6000,1000,230
+   ring: speed=3 foc=0.9 depth=6000,1000,230
    Musik nur leise und langsam: die Sonne wandert mit dem Titel (uProg), der Pegel hebt das Licht, der Bass kräuselt
    den Fluss, der Dunst atmet langsam mit. */
 uniform float uProg;uniform float uQ;uniform float uWind;
@@ -19,7 +19,7 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 const float CH=12.;                   /* Augenhöhe über dem Fluss (m) */
 const float FOC=.9;                  /* Brennweite in Bildhöhen */
 const float HZ=.40;                  /* Horizont im Bild (von unten) */
-const float SPEED=7.;                /* Fahrt (m je Einheit uT): langsam, auch bei schneller Musik */
+const float SPEED=3.;                /* Fahrt (m je Einheit uT): langsam, auch bei schneller Musik */
 const float WL=0.;                   /* Wasserspiegel */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 const mat2 RT=mat2(.83,.56,-.56,.83);   /* Raster der Bäume, gedreht */
@@ -92,7 +92,7 @@ float wood(vec2 x,float g,float sl){
  return ((4.+3.*hash(id+13.))*sc+rad*sqrt(k)*1.05+bump*k)*smoothstep(0.,.08,k);}
 float slope(vec2 x){float e=gL<.5?40.:(gL<1.5?12.:4.);float g=terr(x,3);
  return length(vec2(terr(x+vec2(e,0.),3)-g,terr(x+vec2(0.,e),3)-g))/e;}
-float hgt(vec2 x,int oc){float g=terr(x,oc);return gL>.5?g+wood(x,g,slope(x)):g;}
+float hgt(vec2 x,int oc){float g=terr(x,oc);return gL>.5?g+wood(x,g,0.):g;}   /* die Bäume hier brauchen keine Hangneigung */
 
 float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
  float t=t0,tp=0.,hp=-1.;
@@ -205,6 +205,7 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
 /* Dunstschleier über dem Wasser, live: zieht langsam, atmet mit dem Pegel */
 vec3 mistBand(vec3 c,float x,float v,vec3 L){
  float d=v-HZ;
+ if(d<-.1||d>.2)return c;                       /* weit weg vom Horizont: kein Dunst, spart Zeit */
  float m=exp(-pow((d-.012)/(d>.012?.045:.025),2.))*smoothstep(.3,.75,fbm4(vec2(x*1.3+uT*.03,v*6.)+uSeed));
  m*=(.55+.15*uA.w)*(1.-smoothstep(.2,.55,L.y)*.5);
  return mix(c,tone(fogCol(normalize(vec3(x,.02,FOC)),L)*1.05+.04),clamp(m,0.,.8));}

@@ -13,13 +13,17 @@ Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple T
 
 Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 3D im Look eines hochwertigen Spiels. Wie im Web ziehen die Ebenen verschieden schnell vorbei, die nahen schneller als die fernen, jede Ebene ist aber mit Gelände, Licht und Schatten gerechnet.
 
+- **Weite 3D:** eine langsame Vorbeifahrt an einem stillen Fluss, mit Feldern, Hecken, Baumgruppen am Ufer, flachen Hügeln und Morgendunst.
 - **Gebirge 3D:** eine langsame Vorbeifahrt an einem Bergsee, mit verschneiten Gipfeln, Felsbergen, Wald am Ufer, Haufenwolken und Wellen, in denen sich alles spiegelt.
+- **Nachtstadt 3D:** eine Vorbeifahrt auf dem Fluss an einer Stadt bei Nacht, mit Lagerhäusern an der Promenade, Wohnblocks und Hochhäusern, deren Fenster sich im Wasser spiegeln.
+- **Strand 3D:** ein tropischer Strand bei Sonnenuntergang, die Kamera steht still. Palmen wiegen sich mit dem Bass, die Brandung läuft auf, draußen liegen Inseln.
+- **Lagerfeuer 3D:** ein Feuer am Strand in der Dämmerung, ganz nah. Die Flammen wachsen mit dem Pegel, Funken steigen mit den Höhen.
 
 Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
 Du erreichst die 3D-Landschaften mit der Fernbedienung: Sie liegen in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
 
-Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jedes Bild neu. Jede Ebene liegt als Bildstreifen im Speicher, neue Spalten kommen dazu, wenn sie ins Bild ziehen, und ein paar Spalten je Bild werden neu gerechnet, damit das Licht der Sonne folgt. Live gerechnet werden nur Himmel, Wolken und Wasser. Beim Wechsel zur Welt dauert es deshalb etwa zwei Sekunden, bis das Bild erscheint.
+Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jedes Bild neu. Jede Ebene liegt als Bildstreifen im Speicher, und neue Spalten kommen dazu, wenn sie ins Bild ziehen. Das Licht auf den Ebenen bleibt so, wie es beim Zeichnen war, und wird bei jedem neuen Titel neu gerechnet. Live gerechnet werden nur Himmel, Wolken und Wasser. Beim Wechsel zur Welt dauert es deshalb etwa zwei Sekunden, bis das Bild erscheint.
 
 ## Voraussetzungen
 
