@@ -11,7 +11,7 @@ Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple T
 
 ## Landschaft 3D (nur Apple TV)
 
-Ein ruhiger Flug über ein Gebirge mit Seen, gerechnet in echtem 3D: Gelände mit Erosion, Schnee und Wiesen, Wolken als Volumen mit Sonnenlicht, Seen mit Spiegelung, Dunst in der Ferne. Die Sonne wandert mit dem laufenden Titel vom Morgen über den Mittag zum Abend. Bass und Pegel heben Licht und Wolkenränder, die Höhen glitzern auf dem Wasser, und bei energischer Musik fliegt die Kamera schneller. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
+Ein ruhiger Flug über Bergseen und Tannenwälder, gerechnet in echtem 3D, aber gemalt statt fotografiert: klare Farbflächen, warmes Licht und kühle Schatten, Pinselstruktur, Wolken als Volumen, Seen mit Spiegelung, blauer Dunst in der Ferne. Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt Licht und Wellen ein wenig, und bei energischer Musik fliegt die Kamera schneller. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
 Du erreichst sie mit der Fernbedienung: Sie liegt in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
 
