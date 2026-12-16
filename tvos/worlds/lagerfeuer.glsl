@@ -54,14 +54,14 @@ float mat=0.;
 float pit(vec2 x,float g){
  vec2 q=x-FIRE.xz;float r=length(q);
  float h=g;mat=0.;
- if(r>.75)return h;
+ if(r>.92)return h;
  /* die Schale: Wand außen rund, oben ein abgerundeter Rand, innen tiefer */
- float ro=.62,ri=.52,top=g+.3;
+ float ro=.82,ri=.72,top=g+.15;   /* flach, damit die Scheite über den Rand schauen */
  if(r<ro){
   float e=clamp((ro-r)/.05,0.,1.);
   h=mix(g,top,sqrt(e));mat=1.;
-  if(r<ri+.04){float k=clamp((r-ri)/.04,0.,1.);h=mix(g+.07,top,sqrt(k));}
-  if(r<ri){h=g+.07+.02*noise(x*14.);mat=3.;}
+  if(r<ri+.04){float k=clamp((r-ri)/.04,0.,1.);h=mix(g+.03,top,sqrt(k));}
+  if(r<ri){h=g+.03+.02*noise(x*14.);mat=3.;}
  }
  /* die Scheite zeichnet das Bild (als Höhenfeld wirkten sie wie ein Zelt) */
  return h;}
@@ -88,7 +88,7 @@ float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
    return a+(b-a)*ha/(ha-hb);}
   if(h<.001*t)return t;if(t>t1)return -1.;
   float st=max(.5*h,.002*t);
-  if(gL>1.5&&h<.8&&length(p.xz-FIRE.xz)<.8)st=min(st,.012);   /* nur wo der Strahl die Scheite treffen kann */   /* an der Feuerstelle fein: die Scheite sind schmal */
+  if(gL>1.5&&h<.8&&length(p.xz-FIRE.xz)<1.)st=min(st,.012);   /* nur wo der Strahl die Scheite treffen kann */   /* an der Feuerstelle fein: die Scheite sind schmal */
   tp=t;hp=h;t+=st;}
  return -1.;}
 
@@ -112,7 +112,7 @@ vec3 shade(vec3 p,vec3 rd,float t){
   col=mix(col,vec3(.42,.36,.33),smoothstep(14.,22.,p.z));      /* nasser Sand zum Wasser hin */
  }else if(m0<1.5){
   col=vec3(.5,.45,.44)*(.8+.2*noise(p.xz*40.)+.1*noise(vec2(p.y*60.,atan(p.z-FIRE.z,p.x-FIRE.x)*20.)));
-  col*=mix(1.,.5,smoothstep(.58,.52,length(p.xz-FIRE.xz)));     /* innen verrußt */
+  col*=mix(1.,.5,smoothstep(.78,.72,length(p.xz-FIRE.xz)));     /* innen verrußt */
  }else if(m0<2.5){
   float grain=noise(vec2(p.y*40.,atan(p.z-FIRE.z,p.x-FIRE.x)*30.));
   col=mix(vec3(.16,.1,.06),vec3(.32,.22,.14),grain);
@@ -120,10 +120,11 @@ vec3 shade(vec3 p,vec3 rd,float t){
   col=mix(col,vec3(.04,.03,.03),chr);
   col+=vec3(1.,.35,.08)*chr*smoothstep(.55,.8,noise(p.xz*25.+p.y*20.))*1.6;
  }else{
-  col=vec3(.08,.07,.07)*(.6+.4*noise(p.xz*20.));
-  col+=vec3(1.,.4,.1)*smoothstep(.45,.75,noise(p.xz*14.))*2.2*smoothstep(.5,.15,length(p.xz-FIRE.xz));
+  col=vec3(.05,.045,.045)*(.6+.4*noise(p.xz*30.));                /* Asche, nur unter den Scheiten Glut */
+  col+=vec3(1.,.4,.1)*smoothstep(.55,.8,noise(p.xz*32.))*1.4*smoothstep(.32,.08,length(p.xz-FIRE.xz));
  }
- if(m0>.5&&m0<1.5)fl*=.55;                          /* Beton: nicht so hell wie Sand */
+ if(m0>.5&&m0<1.5)fl*=.55;
+ if(m0>2.5)fl*=.3;                                  /* die Asche schluckt das Licht */                          /* Beton: nicht so hell wie Sand */
  return col*(amb*.7+fireCol()*fl)+(m0>2.5||m0>1.5?vec3(0.):vec3(0.));}
 
 void main(){
@@ -206,11 +207,16 @@ void main(){
   float f=clamp((n*1.65-y/hf*1.15+.02)*1.2,0.,1.)*xm*smoothstep(-.01,.03,fp.y);
   vec3 fc=fram(smoothstep(.05,.95,f))*1.25+vec3(1.,.4,.1)*exp(-y/hf*2.)*.12*amp*xm;
   fc=mix(fc,fc*(.6+.8*uC3),.12);
+  /* der vordere Rand der Schale verdeckt die Scheite unten: Höhe der Innenkante im Bild an dieser Stelle */
+  float zr=1.;
+  for(int it=0;it<2;it++){float wx=x*zr/FOC-FIRE.x;zr=FIRE.z-sqrt(max(.74*.74-wx*wx,0.));}
+  float rimY=HZ+(FIRE.y+.15-CH)*FOC/zr;
+  float vis=smoothstep(rimY-.002,rimY+.002,uv.y);
   /* Scheite: von beiden Seiten über der Mitte aneinander gelehnt, einer liegt vorn quer */
   for(int k=0;k<5;k++){
    float fk=float(k),sd=fk<1.5?-1.:1.,j=mod(fk,2.);
    vec2 base=vec2(sd*(.2+.12*j),-.02-.015*j),tip=vec2(-sd*(.025+.015*j),.26+.04*j);
-   if(k==4){base=vec2(-.32,-.05);tip=vec2(.32,-.03);}
+   if(k==4){base=vec2(-.3,.13);tip=vec2(.3,.15);}            /* quer über den anderen */
    vec2 ab=tip-base,ap=fp-base;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);
    float r=.03-.008*u;vec2 nrm=normalize(vec2(-ab.y,ab.x));float dd=dot(ap-ab*u,nrm);
    float lg=smoothstep(.004,0.,length(ap-ab*u)-r);
@@ -218,7 +224,7 @@ void main(){
    float lit=smoothstep(-r,r,dd*sign(ab.x+.001));
    float rnd=sqrt(max(0.,1.-dd*dd/(r*r)));                     /* rund: in der Mitte heller */
    vec3 lc=vec3(.14,.09,.06)*(.35+.65*lit)*(.6+.4*rnd)*(.75+.25*noise(vec2(u*40.,fk)))+vec3(1.,.32,.06)*(cr*.9+.12*(1.-u)*(1.-u))*amp;
-   c=mix(c,tone(lc),lg*(1.-.85*smoothstep(.15,.7,f)));
+   c=mix(c,tone(lc),lg*vis*(1.-.85*smoothstep(.15,.7,f)));
   }
   c=1.-(1.-c)*(1.-clamp(fc,0.,1.));                  /* wie Licht: aufhellen */
   c+=fireCol()*.1*exp(-length(q*vec2(1.8,1.3)-vec2(0.,.25))*2.)*amp*flick;
