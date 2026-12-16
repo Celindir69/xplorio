@@ -7,17 +7,19 @@ Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple T
 - Gegenüber der Browser-Version mit ihren Standardwerten: native Auflösung statt 800 Pixel Breite, 60 statt 24 fps, volle Rechengenauigkeit, Cover bis 1024 Pixel. Mit „Feine Details“ rechnet die App eine Rauschebene mehr.
 - Auch Tidal- und Radio-Cover werden genutzt, denn für die App gelten die Browser-Sperren nicht.
 - Auf der Seite „Art“ in Xplorio erscheint das Apple TV als verbundener Bildschirm („appletv“).
-- Zusätzlich eine Welt, die es nur auf dem Apple TV gibt: **Landschaft 3D** (siehe unten).
+- Zusätzlich Landschaften in echtem 3D, die es nur auf dem Apple TV gibt (siehe unten).
 
-## Landschaft 3D (nur Apple TV)
+## 3D-Landschaften (nur Apple TV)
 
-Ein ruhiger Flug über Bergseen und Wälder, gerechnet in echtem 3D im Look eines hochwertigen Spiels: kräftig blauer Himmel mit Haufenwolken, helle Kalkfelsen mit Rissen und Moos, Laubwald mit runden Kronen und Tannen dazwischen, Seen mit Spiegelung. Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt Licht und Wellen ein wenig, und bei energischer Musik fliegt die Kamera schneller. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
+Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 3D im Look eines hochwertigen Spiels. Wie im Web ziehen die Ebenen verschieden schnell vorbei, die nahen schneller als die fernen, jede Ebene ist aber mit Gelände, Licht und Schatten gerechnet.
 
-Du erreichst sie mit der Fernbedienung: Sie liegt in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
+- **Gebirge 3D:** eine langsame Vorbeifahrt an einem Bergsee, mit verschneiten Gipfeln, Felsbergen, Wald am Ufer, Haufenwolken und Wellen, in denen sich alles spiegelt.
 
-Die Welt ist deutlich aufwendiger als die anderen. Schafft das Apple TV keine 60 Bilder pro Sekunde, senkt die App die Auflösung von selbst. Mit „Feine Details“ rechnet sie mehr Schritte für Gelände, Schatten und Wolken.
+Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
-Damit das Apple TV sie schafft, rechnet die App das grobe Gelände nicht für jedes Pixel neu: Es liegt als Kachel von 8 × 8 km im Speicher (alle 4 m ein Wert), die mit der Kamera mitwandert, und jedes Bild ergänzt nur die neuen Reihen. Die Wolken entstehen in halber Auflösung. Beim Wechsel zur Welt dauert es deshalb einen Moment, bis das Bild erscheint.
+Du erreichst die 3D-Landschaften mit der Fernbedienung: Sie liegen in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
+
+Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jedes Bild neu. Jede Ebene liegt als Bildstreifen im Speicher, neue Spalten kommen dazu, wenn sie ins Bild ziehen, und ein paar Spalten je Bild werden neu gerechnet, damit das Licht der Sonne folgt. Live gerechnet werden nur Himmel, Wolken und Wasser. Beim Wechsel zur Welt dauert es deshalb etwa zwei Sekunden, bis das Bild erscheint.
 
 ## Voraussetzungen
 
@@ -92,4 +94,4 @@ Danach in Xcode neu bauen. Das Skript bricht mit einer klaren Meldung ab, wenn e
 | `XplorioArt/Net.swift` | Anfragen an den Tag-Service, Server-Sent Events |
 | `XplorioArt/ArtKit.json` | Erzeugt von `tools/artkit.js`, nicht von Hand ändern |
 | `tools/artkit.js` | Übersetzer WebGL → Metal |
-| `worlds/terra.glsl` | Landschaft 3D, die Welt nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit, mit drei Durchgängen: Gelände-Kachel, Wolken, Bild) |
+| `worlds/*.glsl` | Die 3D-Landschaften nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit: ein Durchgang für die Ebenen, einer für das Bild) |

@@ -57,9 +57,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var scale: CGFloat = 1, goodWins = 0, resizedAt = 0.0, failedScale: CGFloat = 9, failedAt = 0.0
     private var winAt = 0.0, winFrames = 0, gpuSum = 0.0, gpuN = 0
     private var fpsShown = 0.0, gpuShown = 0.0
-    /* worlds that cost far more than the others (Landschaft 3D): they start small and grow as far as the frame rate allows */
+    /* worlds that cost far more than the others (none at the moment): they start small and grow as far as the frame rate allows */
     private var lastKey = ""
-    private var heavy: Set<String> { Set((kit.tvWorlds ?? []).filter { kit.programs[$0]?.ring == nil }) }   /* ring worlds are cheap per frame */
+    private var heavy: Set<String> { [] }               /* none at the moment: the 3D worlds draw their layers once (drawRing) */
     private weak var view: MTKView?
     private var lastBounds = CGSize.zero
 
@@ -158,8 +158,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         compiling = true
         let opts = MTLCompileOptions()
         if #available(tvOS 18.0, iOS 18.0, *) { opts.mathMode = fastMath ? .fast : .safe } else { opts.fastMathEnabled = fastMath }
-        let format: MTLPixelFormat = p.target == "tile32" ? .rgba32Float : p.target == "half16" ? .rgba16Float :
-            p.target == "ring8" ? .rgba8Unorm : pixelFormat
+        let format: MTLPixelFormat = p.target == "ring8" ? .rgba8Unorm : pixelFormat
         let gen = generation
         device.makeLibrary(source: p.msl, options: opts) { [weak self] lib, err in
             guard let self = self else { return }
@@ -234,7 +233,6 @@ final class Renderer: NSObject, MTKViewDelegate {
             scale = min(scale, max(minScale(view), 1280 / max(1, full)))
             goodWins = 0; resizedAt = Engine.ms(); applySize(view)
         } else if heavy.contains(lastKey) || halfRate { resetAdapt() }
-        if kit.programs[key]?.passes == nil || kit.programs[key]?.ring != nil { tileTex = nil; cloudTex = nil; tileSeed = .zero }   /* 64 MB less */
         if kit.programs[key]?.ring == nil { ringTex = nil }
         ringKey = ""                                       /* a ring world starts anew each time it is chosen */
     }
@@ -272,9 +270,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         u.q.w = 1                                           /* uFlip: Metal textures count rows from the top */
         /* a world in several passes; if one of them did not compile, Fluid instead */
         var multi = kit.programs[frame.key]?.passes, broken = false
-        if let m = multi, ([frame.key] + m).contains(where: { failed[$0] != nil }) { multi = nil; broken = true }
         let ring = kit.programs[frame.key]?.ring
-        let ready = multi.map { ring != nil ? drawRing(cb, frame.key, $0, ring!, &u) : drawPasses(cb, frame.key, $0, &u) } ?? true
+        if let m = multi, ring == nil || ([frame.key] + m).contains(where: { failed[$0] != nil }) { multi = nil; broken = true }
+        let ready = multi.map { drawRing(cb, frame.key, $0, ring!, &u) } ?? true
         if let enc = cb.makeRenderCommandEncoder(descriptor: rpd) {
             if ready, let ps = broken ? pipelines["fluid"] : multi == nil ? pipeline(frame.key) : pipelines[frame.key] {
                 enc.setRenderPipelineState(ps)
@@ -285,12 +283,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                 enc.setFragmentSamplerState(sampler, index: 1)
                 enc.setFragmentSamplerState(sampler, index: 2)
                 enc.setFragmentSamplerState(sampler, index: 3)
-                if ring != nil && multi != nil {
-                    enc.setFragmentTexture(ringTex, index: 4); enc.setFragmentSamplerState(ringSampler, index: 4)
-                } else if multi != nil {
-                    enc.setFragmentTexture(tileTex, index: 4); enc.setFragmentSamplerState(nearest, index: 4)
-                    enc.setFragmentTexture(cloudTex, index: 5); enc.setFragmentSamplerState(sampler, index: 5)
-                }
+                if multi != nil { enc.setFragmentTexture(ringTex, index: 4); enc.setFragmentSamplerState(ringSampler, index: 4) }
                 enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
             enc.endEncoding()
@@ -302,77 +295,6 @@ final class Renderer: NSObject, MTKViewDelegate {
         cb.present(drawable)
         cb.commit()
         measure(now, view, engine)
-    }
-
-    /* ---------- worlds in several passes (Landschaft 3D, tvos/worlds/terra.glsl) ----------
-       pass 1: the coarse terrain as a tile of 2048 x 2048 texels of 4 m, a ring that moves on with the camera: each
-               frame draws only the rows that come into view (at most 256), the whole tile only after a new seed or a jump
-       pass 2: the clouds in half the picture's size
-       Until the tile is full the picture stays black (the world fades in anyway). */
-    private var tileTex: MTLTexture?, cloudTex: MTLTexture?
-    private var tileHi = 0, tileStart = 0, tileSeed = SIMD2<Float>.zero
-    private static let tileN = 2048
-
-    private func drawPasses(_ cb: MTLCommandBuffer, _ key: String, _ passes: [String], _ u: inout Uniforms) -> Bool {
-        guard passes.count == 2, let pTile = pipelines[passes[0]], let pCloud = pipelines[passes[1]],
-              pipelines[key] != nil else { return false }
-        let n = Renderer.tileN
-        if tileTex == nil {
-            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: n, height: n, mipmapped: false)
-            td.usage = [.renderTarget, .shaderRead]; td.storageMode = .private
-            tileTex = device.makeTexture(descriptor: td); tileSeed = .zero
-        }
-        guard let tile = tileTex else { return false }
-        /* the camera flies along z = uT * 16 m (terra.glsl, camera()); the tile reaches 6.8 km ahead and 1.4 km behind */
-        let want = Int((Double(u.c0t.w) * 16 / 4).rounded(.down)) + 1700
-        let seed = SIMD2(u.resSeed.z, u.resSeed.w)
-        if seed != tileSeed || want < tileHi - 300 || want - tileHi > n {
-            tileSeed = seed; tileHi = want - n; tileStart = tileHi
-        }
-        let todo = min(max(0, want - tileHi), 256)
-        if todo > 0 {
-            let rp = MTLRenderPassDescriptor()
-            rp.colorAttachments[0].texture = tile
-            rp.colorAttachments[0].loadAction = .load
-            rp.colorAttachments[0].storeAction = .store
-            if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
-                var tu = u
-                tu.resSeed.x = Float(n); tu.resSeed.y = Float(n); tu.q.z = Float(tileHi)
-                enc.setRenderPipelineState(pTile)
-                enc.setFragmentBytes(&tu, length: MemoryLayout<Uniforms>.stride, index: 0)
-                enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(n), height: Double(n), znear: 0, zfar: 1))
-                let r0 = ((tileHi % n) + n) % n
-                for (y, h) in r0 + todo <= n ? [(r0, todo)] : [(r0, n - r0), (0, todo - (n - r0))] {
-                    enc.setScissorRect(MTLScissorRect(x: 0, y: y, width: n, height: h))
-                    enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-                }
-                enc.endEncoding()
-            }
-            tileHi += todo
-        }
-        guard tileHi - tileStart >= n else { return false }
-        u.q.z = Float(tileHi - n)                           /* uTz: the oldest row still in the tile */
-        /* clouds in half the size */
-        let cw = max(1, Int(u.resSeed.x) / 2), ch = max(1, Int(u.resSeed.y) / 2)
-        if cloudTex?.width != cw || cloudTex?.height != ch {
-            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: cw, height: ch, mipmapped: false)
-            td.usage = [.renderTarget, .shaderRead]; td.storageMode = .private
-            cloudTex = device.makeTexture(descriptor: td)
-        }
-        guard let clouds = cloudTex else { return false }
-        let rp = MTLRenderPassDescriptor()
-        rp.colorAttachments[0].texture = clouds
-        rp.colorAttachments[0].loadAction = .dontCare
-        rp.colorAttachments[0].storeAction = .store
-        guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return false }
-        var cu = u
-        cu.resSeed.x = Float(cw); cu.resSeed.y = Float(ch)
-        enc.setRenderPipelineState(pCloud)
-        enc.setFragmentBytes(&cu, length: MemoryLayout<Uniforms>.stride, index: 0)
-        enc.setFragmentTexture(tile, index: 4); enc.setFragmentSamplerState(nearest, index: 4)
-        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        enc.endEncoding()
-        return true
     }
 
     /* ---------- ring worlds (Gebirge 3D, tvos/worlds/gebirge.glsl) ----------
