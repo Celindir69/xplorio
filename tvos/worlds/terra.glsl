@@ -102,7 +102,7 @@ vec3 nrm(vec3 p,float t,int oc){float e=.0012*t+.05;gT=t;
  return normalize(vec3(hgt(p.xz-vec2(e,0.),oc)-hgt(p.xz+vec2(e,0.),oc),2.*e,hgt(p.xz-vec2(0.,e),oc)-hgt(p.xz+vec2(0.,e),oc)));}
 
 vec3 shade(vec3 p,vec3 rd,float t,vec3 L,bool cheap){
- vec3 n=nrm(p,t,cheap?7:(uQ>.5?13:11));
+ vec3 n=nrm(p,t,cheap?7:(uQ>.5?11:9));
  float g=terr(p.xz,cheap?6:9);gT=t;
  float wd=wood(p.xz,g),tree=max(smoothstep(.6,2.,p.y-g),smoothstep(0.,.4,wd));
  float r=noise(p.xz*.08),v=noise(p.xz*.05);
@@ -126,7 +126,7 @@ vec3 shade(vec3 p,vec3 rd,float t,vec3 L,bool cheap){
  float sn=smoothstep(105.,135.,p.y+25.*noise(p.xz*.03))*smoothstep(.5,.75,n.y)*(1.-tree);
  col=mix(col,vec3(.93,.95,.98),sn);
  col=mix(col,vec3(.62,.57,.46),smoothstep(WL+2.,WL+.4,p.y)*(1.-tree));
- float dif=max(dot(n,L),0.),sh=dif>0.?shadow(p+n*.5,L,cheap?12:(uQ>.5?36:24)):0.;
+ float dif=max(dot(n,L),0.),sh=dif>0.?shadow(p+n*.5,L,cheap?8:(uQ>.5?20:14)):0.;
  float li=smoothstep(.02,.5,dif*sh);
  vec3 shadowC=mix(vec3(.32,.42,.62),uC1+.25,.12),lightC=sunCol(L)*(1.+.06*uA.w);
  float ao=mix(1.,.55+.45*smoothstep(0.,6.,p.y-g),tree);
@@ -146,7 +146,7 @@ vec4 clouds(vec3 ro,vec3 rd,vec3 L,float tmax){
  float t0=(CB-ro.y)/rd.y,t1=min((CT-ro.y)/rd.y,t0+2200.);
  if(t0>tmax)return vec4(0.,0.,0.,1.);
  t1=min(t1,tmax);
- int n=uQ>.5?44:30;float dt=(t1-t0)/float(n);
+ int n=uQ>.5?32:22;float dt=(t1-t0)/float(n);
  float t=t0+dt*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec3 acc=vec3(0.);float tr=1.;
  float mu=dot(rd,L),ph=.6*(1.-.64)/pow(1.+.64-1.6*mu,1.5)/12.566+.4/12.566;
@@ -167,7 +167,7 @@ vec4 clouds(vec3 ro,vec3 rd,vec3 L,float tmax){
 vec3 render(vec3 ro,vec3 rd,vec3 L){
  vec3 sky=skyCol(rd,L);
  float tW=rd.y<0.?(WL-ro.y)/rd.y:1e9;
- float tT=march(ro,rd,min(tW,4200.),uQ>.5?240:180,uQ>.5?8:7);
+ float tT=march(ro,rd,min(tW,4200.),uQ>.5?160:120,7);
  vec3 c;
  if(tT>0.){vec3 p=ro+tT*rd;c=aerial(shade(p,rd,tT,L,false),p,ro,rd,tT,L);}
  else if(tW<4200.){
@@ -177,7 +177,7 @@ vec3 render(vec3 ro,vec3 rd,vec3 L){
   n=normalize(mix(n,vec3(0.,1.,0.),smoothstep(300.,2500.,tW)));
   vec3 r=reflect(rd,n);
   float fr=.02+.98*pow(1.-max(dot(-rd,n),0.),5.);
-  float tR=march(p+vec3(0.,.3,0.),r,2400.,uQ>.5?100:70,6);
+  float tR=march(p+vec3(0.,.3,0.),r,2400.,uQ>.5?60:40,6);
   vec3 rc=tR>0.?aerial(shade(p+tR*r,r,tR,L,true),p+tR*r,p,r,tR,L):skyCol(r,L);
   if(tR<0.){vec4 cl=clouds(p,r,L,1e9);rc=rc*cl.w+cl.rgb;}
   vec3 deep=vec3(.03,.09,.07)+uC0*.05;
