@@ -88,7 +88,7 @@ float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
    return a+(b-a)*ha/(ha-hb);}
   if(h<.001*t)return t;if(t>t1)return -1.;
   float st=max(.5*h,(gL<1.5?.025:.002)*t);   /* weit draußen flach über dem Meer: Schritte wachsen, sonst kommt der Strahl nie an */
-  if(gL>1.5&&h<.8&&length(p.xz-FIRE.xz)<1.)st=min(st,.012);   /* nur wo der Strahl die Scheite treffen kann */   /* an der Feuerstelle fein: die Scheite sind schmal */
+  if(gL>1.5&&h<.4&&length(p.xz-FIRE.xz)<1.)st=min(st,.03);   /* an der Schale etwas feiner (der Rand ist schmal); zu fein, und die Schritte reichen nicht bis zum Wasser */
   tp=t;hp=h;t+=st;}
  return -1.;}
 
@@ -110,6 +110,7 @@ vec3 shade(vec3 p,vec3 rd,float t){
  if(m0<.5){
   col=mix(vec3(.78,.64,.5),uC2+.3,.1)*(.88+.12*noise(p.xz*18.))*(.95+.05*noise(p.xz*60.));
   col=mix(col,vec3(.42,.36,.33),smoothstep(14.,22.,p.z));      /* nasser Sand zum Wasser hin */
+  col=mix(col,col*.5+vec3(.02,.02,.04),smoothstep(.12,0.,p.y-WL));   /* die Wasserkante: dunkler, nasser Saum */
  }else if(m0<1.5){
   col=vec3(.5,.45,.44)*(.8+.2*noise(p.xz*40.)+.1*noise(vec2(p.y*60.,atan(p.z-FIRE.z,p.x-FIRE.x)*20.)));
   col*=mix(1.,.5,smoothstep(.78,.72,length(p.xz-FIRE.xz)));     /* innen verrußt */
@@ -179,9 +180,10 @@ void main(){
   float wv=noise(P*vec2(.3,1.)+vec2(0.,uT*.4))-.5;
   vec3 rdr=normalize(vec3(x,a+wv*.08/(1.+dist*.02),FOC));
   c=tone(skyCol(rdr))*.6;
-  c=mix(c,tone(vec3(.04,.04,.1)),smoothstep(0.,.04,a)*.6);
-  float br=fract(dist*.06-uT*.05);
-  c+=vec3(.5,.45,.55)*smoothstep(.04,0.,abs(br-.5))*smoothstep(80.,25.,dist)*.25;
+  c=mix(c,tone(vec3(.04,.04,.1)),smoothstep(0.,.04,a)*.3);
+  /* flache Dünung: Wellenkämme laufen sanft und leicht geschwungen auf den Strand zu */
+  float br=fract(dist*.06+uT*.05+.8*noise(vec2(x*dist*.02,1.)));
+  c+=vec3(.5,.45,.55)*smoothstep(.06,0.,abs(br-.5))*smoothstep(80.,30.,dist)*smoothstep(18.,28.,dist)*.12;
  }
  for(int k=0;k<3;k++){vec4 l=layer(float(k),x,uv.y);c=mix(c,l.rgb,l.a);}
  /* das Feuer: Lage im Bild aus der Lage in der Welt */
