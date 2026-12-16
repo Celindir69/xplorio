@@ -47,7 +47,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     var maxWidth: CGFloat = 3840 { didSet { resetAdapt() } }
 
     /* resolution: at most maxWidth, times the scale the frame rate allows */
-    private var scale: CGFloat = 1, scaleCeil: CGFloat = 1, goodWins = 0, resizedAt = 0.0
+    private var scale: CGFloat = 1, goodWins = 0, resizedAt = 0.0
     private var winAt = 0.0, winFrames = 0, gpuSum = 0.0, gpuN = 0
     private var fpsShown = 0.0, gpuShown = 0.0
     /* worlds that cost far more than the others (Landschaft 3D): they start small and grow as far as the frame rate allows */
@@ -185,7 +185,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     private func resetAdapt() {
-        scale = 1; scaleCeil = 1; goodWins = 0; resizedAt = Engine.ms()
+        scale = 1; goodWins = 0; resizedAt = Engine.ms()
         view?.preferredFramesPerSecond = targetFps
         if let v = view { applySize(v) }
     }
@@ -199,7 +199,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private func programChanged(_ key: String, _ view: MTKView) {
         let full = fullWidth(view)
         if heavy.contains(key) {
-            scale = min(scale, max(minScale(view), 1280 / max(1, full))); scaleCeil = 1
+            scale = min(scale, max(minScale(view), 1280 / max(1, full)))
             goodWins = 0; resizedAt = Engine.ms(); applySize(view)
         } else if heavy.contains(lastKey) { resetAdapt() }
     }
@@ -268,7 +268,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             let avg = gpuSum / Double(gpuN)
             if avg > budget0 * 1.6 && scale > minScale(view) {
                 scale = max(minScale(view), scale * CGFloat(max(0.3, (budget0 * 0.75 / avg).squareRoot())))
-                scaleCeil = scale; goodWins = 0; resizedAt = now; applySize(view)
+                goodWins = 0; resizedAt = now; applySize(view)
                 winAt = now; winFrames = 0; gpuSum = 0; gpuN = 0
                 return
             }
@@ -280,13 +280,21 @@ final class Renderer: NSObject, MTKViewDelegate {
         let hz = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
         let target = Double(min(targetFps, hz > 0 ? hz : targetFps))
         let budget = 1000 / target
-        if now - engine.startedAt < 6000 || now - resizedAt < 4000 || engine.fade < 0.9 { /* start, fades: not fair */ }
-        else if (gpuShown > budget * 0.85 || fpsShown < target * 0.8) && scale > minScale(view) {
-            scaleCeil = scale * 0.95; scale = max(minScale(view), scale * 0.85); goodWins = 0; resizedAt = now; applySize(view)
-        } else if gpuShown < budget * 0.6 && fpsShown >= target * 0.92 && scale < scaleCeil {
+        if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 { /* start, fades: not fair */ }
+        /* only the GPU time decides: a low frame rate with a short GPU time is the processor (loading a world,
+           a cover), and a smaller picture would not help. Down above 85 % of the budget, up below 55 %; the pixels
+           grow with the square of the scale, so one step up stays well under the mark for the next step down. */
+        else if gpuN == 0 { }
+        else if gpuShown > budget * 0.85 && scale > minScale(view) {
+            scale = max(minScale(view), scale * CGFloat(min(0.95, max(0.7, (budget * 0.7 / gpuShown).squareRoot()))))
+            goodWins = 0; resizedAt = now; applySize(view)
+        } else if gpuShown < budget * 0.55 && scale < 1 {
             goodWins += 1
-            if goodWins >= 5 { scale = min(scaleCeil, scale * 1.08); goodWins = 0; resizedAt = now; applySize(view) }
-        }
+            if goodWins >= 2 {
+                scale = min(1, scale * CGFloat(min(1.15, max(1.04, (budget * 0.65 / max(0.1, gpuShown)).squareRoot()))))
+                goodWins = 0; resizedAt = now; applySize(view)
+            }
+        } else { goodWins = 0 }
         let w = Int(view.drawableSize.width), h = Int(view.drawableSize.height)
         engine.rendererDetail = "Apple TV · \(w)×\(h) · \(Int(fpsShown.rounded())) fps"
         engine.statsLine((w: w, h: h, scale: Double(scale), fps: fpsShown, target: Int(target), gpu: gpuShown))
