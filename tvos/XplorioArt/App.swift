@@ -319,55 +319,144 @@ struct Overlays: View {
     }
 }
 
+/* the settings: an own view with fixed colors (tvOS' Form showed white on white and empty pickers here).
+   Left what to know (connection, remote, info), right what to set; every row is one click of the remote. */
 struct SettingsView: View {
     let model: AppModel
     @ObservedObject var settings: Settings
     @ObservedObject var engine: Engine
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var field: Field?
+    enum Field { case host, port }
+
+    private static let widths = [3840, 2560, 1920]
+    private func widthName(_ w: Int) -> String { w >= 3840 ? "4K (3840 × 2160)" : w >= 2560 ? "1440p (2560 × 1440)" : "1080p (1920 × 1080)" }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section(header: Text("Rechner mit Xplorio"),
-                        footer: Text("Name oder IP-Adresse des Rechners, auf dem Xplorio läuft, z. B. player.local oder 192.168.1.20. Port des Tag-Service: 8766.")) {
-                    TextField("Adresse", text: $settings.host)
-                        .textContentType(.URL)
-                        .autocorrectionDisabled(true)
-                        .textInputAutocapitalization(.never)
-                    TextField("Port", value: $settings.port, format: .number.grouping(.never))
-                    Text(engine.connection.isEmpty ? "Verbunden" : engine.connection).foregroundColor(.secondary)
-                }
-                Section(header: Text("Bild"),
-                        footer: Text("Bei Ruckeln senkt die App die Auflösung selbst. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K.")) {
-                    Picker("Bildrate", selection: $settings.fps) {
-                        Text("60 fps").tag(60)
-                        Text("30 fps").tag(30)
-                    }
-                    Picker("Höchste Auflösung", selection: $settings.maxWidth) {
-                        Text("4K (3840 × 2160)").tag(3840)
-                        Text("1440p (2560 × 1440)").tag(2560)
-                        Text("1080p (1920 × 1080)").tag(1920)
-                    }
-                    Toggle("Feine Details", isOn: $settings.fine)
-                    Toggle("Messwerte anzeigen", isOn: $settings.stats)
-                }
-                Section(header: Text("Bedienung")) {
-                    Text("Links / rechts: nächste oder vorige Kunstwelt (gilt auch für Xplorio)")
-                    Text("Nach oben: Messwerte ein / aus")
-                    Text("Play/Pause: Wiedergabe in Xplorio")
-                    Text("Klick: diese Einstellungen")
-                }
-                Section(header: Text("Info")) {
-                    Text("Kunstwelten aus Xplorio: \(model.kit?.from ?? "–")").foregroundColor(.secondary)
+        ZStack {
+            Color(white: 0.07).ignoresSafeArea()
+            HStack(alignment: .top, spacing: 90) {
+                /* left: nothing to focus, so all of it stays in view */
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("Xplorio Art").font(.system(size: 64, weight: .bold)).foregroundColor(.white)
+                    Text(engine.connection.isEmpty ? "Verbunden" : engine.connection)
+                        .font(.system(size: 28)).foregroundColor(engine.connection.isEmpty ? .green : .orange)
+                    SettingsHeading("Bedienung")
+                    Hint("Links / rechts", "nächste oder vorige Kunstwelt (gilt auch für Xplorio)")
+                    Hint("Nach oben", "Messwerte ein / aus")
+                    Hint("Play/Pause", "Wiedergabe in Xplorio")
+                    Hint("Klick", "diese Einstellungen")
+                    Hint("Menü", "Einstellungen schließen")
+                    SettingsHeading("Info")
+                    Text("Kunstwelten aus Xplorio: \(model.kit?.from ?? "–")").font(.system(size: 24)).foregroundColor(.gray)
                     if let r = model.renderer, !r.failed.isEmpty {
-                        Text("Nicht übersetzt: " + r.failed.keys.sorted().joined(separator: ", ")).foregroundColor(.orange)
+                        Text("Nicht übersetzt: " + r.failed.keys.sorted().joined(separator: ", ")).font(.system(size: 24)).foregroundColor(.orange)
                     }
                 }
-                Section {
-                    Button("Fertig") { dismiss() }
+                .frame(width: 620, alignment: .leading)
+
+                /* right: the rows */
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        SettingsHeading("Rechner mit Xplorio")
+                        TextField("Adresse, z. B. player.local oder 192.168.1.20", text: $settings.host)
+                            .textContentType(.URL)
+                            .autocorrectionDisabled(true)
+                            .textInputAutocapitalization(.never)
+                            .focused($field, equals: .host)
+                            .modifier(FieldLook(focused: field == .host, label: "Adresse"))
+                        TextField("8766", value: $settings.port, format: .number.grouping(.never))
+                            .keyboardType(.numberPad)
+                            .focused($field, equals: .port)
+                            .modifier(FieldLook(focused: field == .port, label: "Port"))
+
+                        SettingsHeading("Bild")
+                        Button { settings.fps = settings.fps == 60 ? 30 : 60 } label: {
+                            RowLabel("Bildrate", "\(settings.fps) fps")
+                        }
+                        Button {
+                            let w = SettingsView.widths
+                            settings.maxWidth = w[((w.firstIndex(of: settings.maxWidth) ?? 0) + 1) % w.count]
+                        } label: {
+                            RowLabel("Höchste Auflösung", widthName(settings.maxWidth))
+                        }
+                        Button { settings.fine.toggle() } label: { RowLabel("Feine Details", settings.fine ? "Ein" : "Aus") }
+                        Button { settings.stats.toggle() } label: { RowLabel("Messwerte anzeigen", settings.stats ? "Ein" : "Aus") }
+                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K.")
+                            .font(.system(size: 22)).foregroundColor(.gray).padding(.horizontal, 8)
+
+                        Button { dismiss() } label: { RowLabel("Fertig", "") }
+                            .padding(.top, 20)
+                    }
+                    .padding(.vertical, 30).padding(.horizontal, 24)
                 }
+                .buttonStyle(RowStyle())
             }
-            .navigationTitle("Xplorio Art")
+            .padding(.horizontal, 110).padding(.vertical, 70)
         }
+        .onExitCommand { dismiss() }
+    }
+}
+
+private struct SettingsHeading: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text.uppercased()).font(.system(size: 22, weight: .semibold)).foregroundColor(.gray).padding(.top, 22).padding(.horizontal, 8)
+    }
+}
+
+private struct Hint: View {
+    let key: String, what: String
+    init(_ key: String, _ what: String) { self.key = key; self.what = what }
+    var body: some View {
+        (Text(key + ": ").bold() + Text(what)).font(.system(size: 26)).foregroundColor(.white.opacity(0.85))
+    }
+}
+
+private struct RowLabel: View {
+    let title: String, value: String
+    init(_ title: String, _ value: String) { self.title = title; self.value = value }
+    var body: some View {
+        HStack { Text(title); Spacer(); Text(value).opacity(0.7) }
+    }
+}
+
+/* one row: light when the remote is on it, dark otherwise; the text always contrasts */
+private struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration) }
+    struct Body: View {
+        let configuration: ButtonStyle.Configuration
+        @Environment(\.isFocused) private var focused
+        var body: some View {
+            configuration.label
+                .modifier(RowLook(focused: focused))
+                .opacity(configuration.isPressed ? 0.8 : 1)
+        }
+    }
+}
+
+private struct RowLook: ViewModifier {
+    let focused: Bool
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 30, weight: .medium))
+            .foregroundColor(focused ? .black : .white)
+            .padding(.horizontal, 30).padding(.vertical, 18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(focused ? Color.white : Color.white.opacity(0.08)))
+            .scaleEffect(focused ? 1.02 : 1)
+            .animation(.easeOut(duration: 0.15), value: focused)
+    }
+}
+
+private struct FieldLook: ViewModifier {
+    let focused: Bool, label: String
+    func body(content: Content) -> some View {
+        HStack(spacing: 24) {
+            Text(label).frame(width: 160, alignment: .leading)
+            content.textFieldStyle(.plain)
+        }
+        .modifier(RowLook(focused: focused))
     }
 }
