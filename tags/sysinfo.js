@@ -190,7 +190,12 @@ function Sysinfo(opts) {
   this.df = opts.df || dfRun;
   this.mac = (opts.platform || process.platform) === 'darwin';
   this.win = (opts.platform || process.platform) === 'win32';
-  this.run = opts.run || runText;    /* Mac: vm_stat, mount, sw_vers */
+  this.run = opts.run || runText;    /* Mac: vm_stat, mount, sw_vers, smctemp */
+  this.smc = null;                   /* Mac: {cpu, gpu, fan} from tools/mac/smctemp.swift */
+  this.smcBin = opts.smcBin !== undefined ? opts.smcBin : (function(){
+    var f = path.join(__dirname, '..', 'mac', 'smctemp');
+    try { fs.accessSync(f, fs.constants ? fs.constants.X_OK : 1); return f; } catch (e) { return ''; }
+  })();
   this.vm = null;                    /* Mac: last memory reading */
   this.macOs = '';
   this.mpdBin = opts.mpdBin || process.env.MPD_BIN || 'mpd';
@@ -211,7 +216,17 @@ Sysinfo.prototype.read = function(p) {
   try { return fs.readFileSync(this.root + p, 'utf8'); } catch (e) { return ''; }
 };
 
+/* smctemp's line (tools/mac/smctemp.swift) -> {cpu, gpu, fan} (null where missing or implausible) or null */
+function parseSmc(t) {
+  var j; try { j = JSON.parse(String(t || '').trim()); } catch (e) { return null; }
+  if (!j || typeof j !== 'object') return null;
+  function v(x, lo, hi) { return typeof x === 'number' && isFinite(x) && x > lo && x < hi ? x : null; }
+  var r = {cpu: v(j.cpu, 5, 130), gpu: v(j.gpu, 5, 130), fan: v(j.fan, -1, 10000)};
+  return r.cpu === null && r.gpu === null && r.fan === null ? null : r;
+}
+
 Sysinfo.prototype.temp = function() {
+  if (this.mac) return this.smc && this.smc.cpu !== null ? Math.round(this.smc.cpu * 10) / 10 : null;
   var t = parseInt(this.read('/sys/class/thermal/thermal_zone0/temp'), 10);
   return isFinite(t) ? Math.round(t / 100) / 10 : null;
 };
@@ -230,6 +245,8 @@ Sysinfo.prototype.sample = function(now) {
   if (this.mac) {                                        /* memory for the next report, without waiting */
     var self = this, total = Math.round(os.totalmem() / 1024);
     this.run('vm_stat', [], function(t){ var v = parseVmStat(t, total); if (v) self.vm = v; });
+    /* temperatures and fan from the SMC (helper built with the app; without it: no temperature, as before) */
+    if (this.smcBin) this.run(this.smcBin, [], function(t){ self.smc = parseSmc(t); });
   }
   if (this.prev) {
     this.cpu = pct(this.prev.all, s.all);
@@ -353,7 +370,10 @@ Sysinfo.prototype.report = function(full, cb) {
   this.watch();
   var self = this, up = this.mac || this.win ? os.uptime() : parseFloat(this.read('/proc/uptime'));
   var r = {ok: true, now: Date.now(), cpu: this.cpu, cores: this.cores, live: this.live, load: os.loadavg().map(function(x){ return Math.round(x * 100) / 100; }),
-           mem: this.mem(), temp: this.temp(), uptime: isFinite(up) ? Math.round(up) : null};
+           mem: this.mem(), temp: this.temp(), uptime: isFinite(up) ? Math.round(up) : null,
+           /* Mac: graphics temperature and fan; an Intel Mac runs hotter than a Raspberry Pi before it throttles */
+           gpuTemp: this.mac && this.smc ? this.smc.gpu : null, fan: this.mac && this.smc ? this.smc.fan : null,
+           tempLimits: this.mac ? [85, 95] : [70, 80]};
   if (!full) return cb(r);
   var osr = parseOsRelease(this.read('/etc/os-release')), cpus = os.cpus() || [];
   r.hist = this.hist;
@@ -411,4 +431,4 @@ Sysinfo.prototype.mpd = function(cb) {
 
 module.exports = {Sysinfo: Sysinfo, parseStat: parseStat, pct: pct, parseMeminfo: parseMeminfo, parseMounts: parseMounts, driveLabel: driveLabel, macRootName: macRootName,
                   parseDf: parseDf, parseOsRelease: parseOsRelease, statFromCpus: statFromCpus, parseVmStat: parseVmStat, parseMacMounts: parseMacMounts, parseMpdVersion: parseMpdVersion,
-                  parseWinDisks: parseWinDisks};
+                  parseWinDisks: parseWinDisks, parseSmc: parseSmc};

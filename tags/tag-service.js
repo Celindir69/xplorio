@@ -2306,6 +2306,21 @@ function vinylNowOut() {
   if (!it) { vinylNow = null; return null; }
   return {item: vinylOut(it), tracks: vinylColl.data.tracks[it.id] || null, at: vinylNow.at};
 }
+/* GET /vinyl/cover?id=: the Discogs cover of one record through the tag service, so Xplorio Art may read it (the
+   Discogs image server does not allow that to other pages). Kept in memory, the last 20 */
+var vinylCovers = {}, vinylCoverOrder = [];
+function doVinylCover(query, res) {
+  var id = +query.id || 0, it = vinylColl.data.items.filter(function(x){ return x.id === id; })[0];
+  var u = it && (it.img || it.th);
+  if (!u || !/^https:\/\/[^/]*discogs\.com\//.test(u)) return sendImage(res, null);
+  if (vinylCovers[u]) return sendImage(res, vinylCovers[u]);
+  coversearch.fetchUrl(u, 8 * 1024 * 1024, function(e, r){
+    if (e || !r || !radio.mime(r.body)) return sendImage(res, null);
+    vinylCovers[u] = r.body; vinylCoverOrder.push(u);
+    if (vinylCoverOrder.length > 20) delete vinylCovers[vinylCoverOrder.shift()];
+    sendImage(res, r.body);
+  }, {headers: vinylColl.headers(), timeout: 15000});
+}
 function doVinylGet(query, cb) {
   albumsEnsure(function(){
     var items = vinylColl.data.items, st = vinylColl.status();
@@ -4780,6 +4795,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/togethermix') return doTogetherMix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/similar') return doSimilar(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/suggest') return doSuggest(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/vinyl/cover') return doVinylCover(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/vinyl') return doVinylGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/welcome') return doWelcome(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/discover') return doDiscover(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });

@@ -113,13 +113,19 @@ function artCharacter(info, dyn) {
 }
 
 /* landscape scene for ?scene=auto, from Essentia's values (not from the genre, which is often imprecise):
-   much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, else the wide plain */
+   much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, lounge, chillout, bossa and
+   the like or a relaxed and happy mood -> the beach at sunset, folk, country and acoustic songs -> the campfire,
+   else the wide plain */
 function artScene(info) {
   info = info || {};
   var mood = info.mood || [], e = typeof info.energy === 'number' ? info.energy : null;
   function has(list) { return list.some(function(m){ return mood.indexOf(m) >= 0; }); }
   if ((e !== null && e >= 4) || has(['aggressive', 'intense'])) return 'mountains';
   if (has(['dark', 'melancholic', 'sad'])) return 'city';
+  if (/folk|country|americana|acoustic|singer-songwriter/.test((info.style || []).join(' ').toLowerCase())) return 'camp';
+  var styles = (info.style || []).join(' ').toLowerCase();
+  if (/lounge|chill|downtempo|bossa|latin|reggae|tropical|balearic|smooth jazz|nu jazz|exotica/.test(styles) ||
+      (has(['relaxed', 'calm']) && has(['happy', 'uplifting']))) return 'beach';
   return 'plain';
 }
 
@@ -160,8 +166,10 @@ function artForm(info) {
    album before (not twice in a row if another fits nearly as well), seed = artHash of the album (small tie-break, so the
    choice stays the same for the same album). Without any analysis: by the seed, so albums still vary.
    Leanings: soft and calm -> abstract (fluid); strict rhythm or hard edges -> geometric; much energy and danceable ->
-   particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art */
-var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'ink', 'aurora', 'topo', 'glass', 'brush'];
+   particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art;
+   a readable cover with calm, cinematic or dreamy music -> camera flight (depth) */
+var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire'];
+var ART_COVER_WORLDS = ['album', 'depth'];   /* need a readable cover */
 function artWorld(info, hasCover, prev, seed, skip) {
   seed = seed >>> 0; skip = skip || [];
   var recent = Array.isArray(prev) ? prev : prev ? [prev] : [];   /* newest first: the last three worlds get a penalty */
@@ -170,8 +178,8 @@ function artWorld(info, hasCover, prev, seed, skip) {
   if (!worlds.length) worlds = ART_WORLDS_AUTO;
   var known = info && (info.energy != null || (info.mood || []).length || (info.style || []).length);
   if (!known) {
-    var pool = worlds.filter(function(w){ return (hasCover || w !== 'album') && recent.slice(0, 3).indexOf(w) < 0; });
-    if (!pool.length) pool = worlds.filter(function(w){ return (hasCover || w !== 'album') && w !== prev; });
+    var pool = worlds.filter(function(w){ return (hasCover || ART_COVER_WORLDS.indexOf(w) < 0) && recent.slice(0, 3).indexOf(w) < 0; });
+    if (!pool.length) pool = worlds.filter(function(w){ return (hasCover || ART_COVER_WORLDS.indexOf(w) < 0) && w !== prev; });
     if (!pool.length) pool = worlds;
     return pool[seed % pool.length];
   }
@@ -187,6 +195,8 @@ function artWorld(info, hasCover, prev, seed, skip) {
     landscape: 0.45 * (1 - voice) + 0.25 * f.fine + (has(['melancholic', 'sad', 'dark']) ? 0.2 : 0) +
                (/cinematic|post-rock|soundtrack|ambient|classical|orchestral/.test(styles) ? 0.15 : 0),
     album: hasCover ? 0.3 + 0.35 * voice + (/singer-songwriter|soul|r&b|pop|folk|indie/.test(styles) ? 0.1 : 0) : -1,
+    depth: hasCover ? 0.3 + 0.25 * (1 - e) + 0.15 * f.fine + (/ambient|cinematic|soundtrack|post-rock|dream pop|shoegaze|trip hop/.test(styles) ? 0.2 : 0) +
+           (has(['dreamy', 'relaxed']) ? 0.1 : 0) : -1,
     ink: 0.45 * f.soft + 0.25 * (1 - e) + (has(['sad', 'melancholic', 'dark']) ? 0.1 : 0) +
          (/piano|singer-songwriter|chamber|modern classical|neoclassical/.test(styles) ? 0.35 : 0) +
          (/rock|pop|indie|alternative|grunge/.test(styles) ? 0.15 : 0),
@@ -194,13 +204,15 @@ function artWorld(info, hasCover, prev, seed, skip) {
             (has(['dreamy', 'relaxed']) ? 0.1 : 0),
     topo: 0.3 * e + 0.3 * f.regular + (/electronic|techno|idm|post-punk|industrial|krautrock|synth/.test(styles) ? 0.35 : 0),
     glass: 0.35 * f.fine + 0.2 * (1 - e) + (/classical|choral|baroque|organ|sacred|gospel|chamber/.test(styles) ? 0.35 : 0),
-    brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0)
+    brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0),
+    fire: 0.35 * (1 - e) + 0.2 * f.soft + (/acoustic|singer-songwriter|folk|country|americana|blues|christmas|holiday/.test(styles) ? 0.4 : 0) +
+          (has(['calm', 'relaxed', 'romantic']) ? 0.1 : 0)
   };
   var best = null, bestV = -9;
   worlds.forEach(function(w){
     var i = ART_WORLDS_AUTO.indexOf(w);
     var r = recent.slice(0, 3).indexOf(w);
-    var v = sc[w] + ((seed >>> (i * 3)) & 7) / 7 * 0.08 - (r < 0 ? 0 : [0.14, 0.09, 0.05][r]);
+    var v = sc[w] + ((seed >>> ((i * 3) % 29)) & 7) / 7 * 0.08 - (r < 0 ? 0 : [0.14, 0.09, 0.05][r]);
     if (v > bestV) { bestV = v; best = w; }
   });
   return best;
@@ -329,12 +341,12 @@ function artLyricSpot(block, seed) {
 }
 
 /* Living Album Art: the cover turns step by step into paintings. Styles (index in the shader): 0 impressionism,
-   1 expressionism, 2 cubism, 3 pointillism, 4 op art, 5 pop art. One cycle: the cover as it is (ART_ALB.plain s),
+   1 expressionism, 2 cubism, 3 pointillism, 4 op art, 5 pop art, 6 watercolor, 7 Warhol grid, 8 comic, 9 mosaic. One cycle: the cover as it is (ART_ALB.plain s),
    slowly into a first style (ramp), held (hold), then over (cross) into the next ones, at the end slowly back.
    artAlbumPhase(sec, n) -> {i: style slot (0..n-1), j: next slot, mix: 0..1 from i to j, amt: 0 cover .. 1 painting},
    sec counted from the start of the cycle; artAlbumCycle(n) = its length. */
 var ART_ALB = {plain: 20, ramp: 18, hold: 30, cross: 12};
-var ART_ALB_CALM = [0, 3, 2], ART_ALB_LIVELY = [5, 4, 1];
+var ART_ALB_CALM = [0, 3, 2, 6, 9], ART_ALB_LIVELY = [5, 4, 1, 7, 8], ART_ALB_N = 10;
 function artAlbumCycle(n) { var A = ART_ALB; return A.plain + 2 * A.ramp + n * A.hold + (n - 1) * A.cross; }
 function artAlbumPhase(sec, n) {
   var A = ART_ALB, s = sec - A.plain;
@@ -352,20 +364,22 @@ function artAlbumPhase(sec, n) {
   }
   return {i: n - 1, j: n - 1, mix: 0, amt: 1 - ease(s / A.ramp)};
 }
-/* three styles for one cycle. Two cycles in a row show all six: the livelier the music (energy, danceability), the
-   sooner pop art, op art and expressionism come; with calm music impressionism, pointillism and cubism first. The
-   order is drawn per pair of cycles from the album (seed), so it differs between albums */
+/* three styles for one cycle. Four cycles in a row show all ten: the livelier the music (energy, danceability), the
+   sooner pop art, op art, expressionism, Warhol and comic come; with calm music impressionism, pointillism, cubism,
+   watercolor and mosaic first. The order is drawn per four cycles from the album (seed), so it differs between
+   albums; the fourth cycle shows the last one and the first two again */
 function artAlbumStyles(info, seed, cycle) {
   var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
   if (info && typeof info.dance === 'number') e = 0.7 * e + 0.3 * info.dance;
-  var left = ART_ALB_CALM.concat(ART_ALB_LIVELY), order = [], pair = Math.floor(cycle / 2);
+  var left = ART_ALB_CALM.concat(ART_ALB_LIVELY), order = [], pair = Math.floor(cycle / 4);
   for (var k = 0; left.length; k++) {
     var w = left.map(function(st){ return ART_ALB_LIVELY.indexOf(st) >= 0 ? e + 0.15 : 1.15 - e; });
     var sum = w.reduce(function(a, b){ return a + b; }, 0), r = (artHash(seed + ':' + pair + ':' + k) % 10000) / 10000 * sum, i = 0;
     while (i < left.length - 1 && r >= w[i]) { r -= w[i]; i++; }
     order.push(left.splice(i, 1)[0]);
   }
-  return cycle % 2 ? order.slice(3) : order.slice(0, 3);
+  var at = (cycle % 4) * 3;
+  return [order[at % ART_ALB_N], order[(at + 1) % ART_ALB_N], order[(at + 2) % ART_ALB_N]];
 }
 
 /* Aurora colors: one of four natural looks, per album (never the cover's own colors: a brown or orange aurora looks
