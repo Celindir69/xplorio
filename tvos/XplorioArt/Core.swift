@@ -11,6 +11,14 @@ struct ArtKit: Decodable {
         let textures: [String]
         let target: String?        /* an earlier pass of a world: "tile32" (2048 x 2048, 32-bit floats) or "half16" */
         let passes: [String]?      /* a world in several passes: these programs first (Renderer.drawPasses) */
+        let ring: Ring?            /* layers drawn column by column into a ring (Renderer.drawRing) */
+    }
+    /* how fast the layers of a ring world glide: camera speed (m per unit of uT), focal length (picture heights),
+       the typical distance of each layer (m), as in the world's GLSL */
+    struct Ring: Decodable {
+        let speed: Double
+        let foc: Double
+        let depth: [Double]
     }
     let from: String
     let worlds: [String]

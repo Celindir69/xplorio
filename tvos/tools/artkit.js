@@ -160,7 +160,15 @@ var TVW = path.join(ROOT, 'tvos/worlds'), tvWorlds = [], tvNames = {};
   programs[id] = compile(id, id, '', body);
   /* several passes: '#if PASS==1' (a 2048 x 2048 tile of 32-bit floats, drawn in rows as the camera moves on) and
      'PASS==2' (half the picture's size, 16-bit floats); the picture (PASS 0) reads them as uTerr and uCld */
-  if (/#(el)?if\s+PASS\s*==\s*1/.test(body)) {
+  /* layers drawn column by column into a ring (gebirge.glsl): 'ring: speed=.. foc=.. depth=a,b,c' in the header */
+  var rm = /ring:\s*speed=([\d.]+)\s+foc=([\d.]+)\s+depth=([\d.,]+)/.exec(body);
+  if (rm) {
+    var k1 = id + '#1';
+    programs[k1] = compile(k1, id, '', '#define PASS 1\n' + body);
+    programs[k1].target = 'ring8'; n++;
+    programs[id].passes = [k1];
+    programs[id].ring = {speed: +rm[1], foc: +rm[2], depth: rm[3].split(',').map(Number)};
+  } else if (/#(el)?if\s+PASS\s*==\s*1/.test(body)) {
     var passes = [];
     [[1, 'tile32'], [2, 'half16']].forEach(function(pt){
       if (pt[0] === 2 && !/#(el)?if\s+PASS\s*==\s*2/.test(body)) return;

@@ -41,6 +41,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var histAt = 0
     private let sampler: MTLSamplerState
     private let nearest: MTLSamplerState
+    private let ringSampler: MTLSamplerState
     private let loader: MTKTextureLoader
 
     /* settings (Settings.swift) */
@@ -58,7 +59,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var fpsShown = 0.0, gpuShown = 0.0
     /* worlds that cost far more than the others (Landschaft 3D): they start small and grow as far as the frame rate allows */
     private var lastKey = ""
-    private var heavy: Set<String> { Set(kit.tvWorlds ?? []) }
+    private var heavy: Set<String> { Set((kit.tvWorlds ?? []).filter { kit.programs[$0]?.ring == nil }) }   /* ring worlds are cheap per frame */
     private weak var view: MTKView?
     private var lastBounds = CGSize.zero
 
@@ -89,6 +90,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         sd.minFilter = .nearest; sd.magFilter = .nearest
         guard let sn = d.makeSamplerState(descriptor: sd) else { return nil }
         nearest = sn
+        sd.minFilter = .linear; sd.magFilter = .linear; sd.sAddressMode = .repeat     /* the ring repeats sideways */
+        guard let sr = d.makeSamplerState(descriptor: sd) else { return nil }
+        ringSampler = sr
         func tex(_ w: Int, _ h: Int, _ f: MTLPixelFormat, _ bytes: [UInt8]) -> MTLTexture? {
             let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: w, height: h, mipmapped: false)
             td.usage = .shaderRead
@@ -154,7 +158,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         compiling = true
         let opts = MTLCompileOptions()
         if #available(tvOS 18.0, iOS 18.0, *) { opts.mathMode = fastMath ? .fast : .safe } else { opts.fastMathEnabled = fastMath }
-        let format: MTLPixelFormat = p.target == "tile32" ? .rgba32Float : p.target == "half16" ? .rgba16Float : pixelFormat
+        let format: MTLPixelFormat = p.target == "tile32" ? .rgba32Float : p.target == "half16" ? .rgba16Float :
+            p.target == "ring8" ? .rgba8Unorm : pixelFormat
         let gen = generation
         device.makeLibrary(source: p.msl, options: opts) { [weak self] lib, err in
             guard let self = self else { return }
@@ -229,7 +234,9 @@ final class Renderer: NSObject, MTKViewDelegate {
             scale = min(scale, max(minScale(view), 1280 / max(1, full)))
             goodWins = 0; resizedAt = Engine.ms(); applySize(view)
         } else if heavy.contains(lastKey) || halfRate { resetAdapt() }
-        if kit.programs[key]?.passes == nil { tileTex = nil; cloudTex = nil; ringSeed = .zero }   /* 64 MB less */
+        if kit.programs[key]?.passes == nil || kit.programs[key]?.ring != nil { tileTex = nil; cloudTex = nil; ringSeed = .zero }   /* 64 MB less */
+        if kit.programs[key]?.ring == nil { ringTex = nil }
+        ringKey = ""                                       /* a ring world starts anew each time it is chosen */
     }
 
     private func applySize(_ view: MTKView) {
@@ -266,7 +273,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         /* a world in several passes; if one of them did not compile, Fluid instead */
         var multi = kit.programs[frame.key]?.passes, broken = false
         if let m = multi, ([frame.key] + m).contains(where: { failed[$0] != nil }) { multi = nil; broken = true }
-        let ready = multi.map { drawPasses(cb, frame.key, $0, &u) } ?? true
+        let ring = kit.programs[frame.key]?.ring
+        let ready = multi.map { ring != nil ? drawRing(cb, frame.key, $0, ring!, &u) : drawPasses(cb, frame.key, $0, &u) } ?? true
         if let enc = cb.makeRenderCommandEncoder(descriptor: rpd) {
             if ready, let ps = broken ? pipelines["fluid"] : multi == nil ? pipeline(frame.key) : pipelines[frame.key] {
                 enc.setRenderPipelineState(ps)
@@ -277,7 +285,9 @@ final class Renderer: NSObject, MTKViewDelegate {
                 enc.setFragmentSamplerState(sampler, index: 1)
                 enc.setFragmentSamplerState(sampler, index: 2)
                 enc.setFragmentSamplerState(sampler, index: 3)
-                if multi != nil {
+                if ring != nil && multi != nil {
+                    enc.setFragmentTexture(ringTex, index: 4); enc.setFragmentSamplerState(ringSampler, index: 4)
+                } else if multi != nil {
                     enc.setFragmentTexture(tileTex, index: 4); enc.setFragmentSamplerState(nearest, index: 4)
                     enc.setFragmentTexture(cloudTex, index: 5); enc.setFragmentSamplerState(sampler, index: 5)
                 }
@@ -363,6 +373,79 @@ final class Renderer: NSObject, MTKViewDelegate {
         enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         enc.endEncoding()
         return true
+    }
+
+    /* ---------- ring worlds (Gebirge 3D, tvos/worlds/gebirge.glsl) ----------
+       Three layers (far, middle, near), each H rows high and W columns wide, stacked in one texture. Each column is the
+       view straight ahead from its own place on the shore, so a layer can glide sideways: the picture shows the
+       columns around the camera (uT * speed), the nearer the layer the faster they pass. New columns are drawn as they
+       come into view; besides, a few columns per frame are drawn again in turn, so the light follows the sun (a sweep
+       through a layer takes some 15 s). Until all three layers are full the picture stays black (about two seconds). */
+    private var ringTex: MTLTexture?
+    private var ringKey = "", ringH = 0, ringW = 0
+    private var ringHi = [Int](repeating: 0, count: 3), ringLo = [Int](repeating: 0, count: 3), ringRef = [Int](repeating: 0, count: 3)
+    private var ringFixedSeed = SIMD2<Float>.zero
+
+    private func drawRing(_ cb: MTLCommandBuffer, _ key: String, _ passes: [String], _ ring: ArtKit.Ring, _ u: inout Uniforms) -> Bool {
+        guard passes.count == 1, ring.depth.count == 3, let pLayer = pipelines[passes[0]], pipelines[key] != nil else { return false }
+        /* rows per layer: 1440 for pictures above 1080p, 1080 below (independent of the adaptive size: no new drawing when it changes) */
+        let h = maxWidth > 1920 ? 1440 : 1080
+        let scr = (view?.window?.screen ?? UIScreen.main).nativeBounds.size
+        let asp = scr.height > 0 ? Double(max(scr.width, scr.height) / min(scr.width, scr.height)) : 16.0 / 9.0
+        let vis = Int((asp * Double(h)).rounded(.up)), w = vis + 64
+        if ringKey != key || ringH != h || ringW != w || ringTex == nil {
+            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: 3 * h, mipmapped: false)
+            td.usage = [.renderTarget, .shaderRead]; td.storageMode = .private
+            ringTex = device.makeTexture(descriptor: td)
+            ringKey = key; ringH = h; ringW = w
+            ringHi = [Int.min, Int.min, Int.min]
+            ringFixedSeed = SIMD2(u.resSeed.z, u.resSeed.w)    /* the landscape stays the same for as long as the world is shown */
+        }
+        guard let tex = ringTex else { return false }
+        u.resSeed.z = ringFixedSeed.x; u.resSeed.w = ringFixedSeed.y
+        let camera = Double(u.c0t.w) * ring.speed
+        var lu = u
+        lu.resSeed.x = Float(w); lu.resSeed.y = Float(3 * h)
+        var jobs: [(layer: Int, start: Int, count: Int)] = []
+        var ready = true
+        for k in 0..<3 {
+            let centre = camera * ring.foc * Double(h) / ring.depth[k]
+            let a = Int((centre - Double(vis) / 2).rounded(.down)) - 2, b = Int((centre + Double(vis) / 2).rounded(.up)) + 2
+            /* start anew: first time, or the camera jumped (a new start of uT) */
+            if ringHi[k] == Int.min || a < ringLo[k] || a > ringHi[k] { ringLo[k] = a; ringHi[k] = a; ringRef[k] = a }
+            if ringHi[k] < b {
+                let n = min(b - ringHi[k], 48)
+                jobs.append((k, ringHi[k], n)); ringHi[k] += n
+            }
+            ringLo[k] = max(ringLo[k], ringHi[k] - w)
+            if ringHi[k] < b { ready = false; continue }
+            /* the light follows the sun: two columns per frame drawn again, in turn */
+            if ringRef[k] < ringLo[k] || ringRef[k] >= ringHi[k] { ringRef[k] = ringLo[k] }
+            let n = min(2, ringHi[k] - ringRef[k])
+            if n > 0 { jobs.append((k, ringRef[k], n)); ringRef[k] += n }
+        }
+        if !jobs.isEmpty {
+            let rp = MTLRenderPassDescriptor()
+            rp.colorAttachments[0].texture = tex
+            rp.colorAttachments[0].loadAction = .load
+            rp.colorAttachments[0].storeAction = .store
+            if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
+                enc.setRenderPipelineState(pLayer)
+                enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(w), height: Double(3 * h), znear: 0, zfar: 1))
+                for job in jobs {
+                    lu.q.z = Float(job.start)                   /* uTz: the global column this batch starts with */
+                    enc.setFragmentBytes(&lu, length: MemoryLayout<Uniforms>.stride, index: 0)
+                    let c0 = ((job.start % w) + w) % w
+                    for (x, n) in c0 + job.count <= w ? [(c0, job.count)] : [(c0, w - c0), (0, job.count - (w - c0))] {
+                        enc.setScissorRect(MTLScissorRect(x: x, y: job.layer * h, width: n, height: h))
+                        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                    }
+                }
+                enc.endEncoding()
+            }
+        }
+        u.q.y = Float(w); u.q.z = Float(h)                  /* uTx, uTz for the picture: columns in the ring, rows per layer */
+        return ready
     }
 
     /* every 2 s: frame rate and GPU time; too slow -> a smaller picture, long enough fine -> a little larger again */
