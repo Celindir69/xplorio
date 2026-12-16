@@ -47,6 +47,7 @@ vec3 skyCol(vec3 rd,vec3 M){
 #if PASS==1
 /* ---------- die Häuser einer Ebene ---------- */
 float gL=0.;
+float gA=1.;   /* Alpha der Ausgabe: unter 1 markiert ein Fenster, das in PASS 0 an- und ausgeht (Wert = seine Gruppe) */
 float cellS(){return gL<.5?55.:(gL<1.5?40.:34.);}
 float rotA(){return gL<.5?.38:(gL<1.5?.52:.6);}
 /* ein Haus je Zelle: Grundfläche (Rand in der Zelle) und Höhe; 0 = keine Bebauung (Platz, Park) */
@@ -133,7 +134,12 @@ vec3 shadeCity(vec3 p,vec3 rd,vec4 hit,vec2 hid,vec3 M){
  vec2 g=vec2(u/wd,(p.y-QH)/fl);vec2 gi=floor(g),gf=fract(g);
  float win=step(.18,gf.x)*step(gf.x,.82)*step(.25,gf.y)*step(gf.y,.85);
  float wh=hash(gi+hid*7.31+3.);
- float lit=step(wh,(gL>1.5?.03:.05)+.08*hash(hid+9.))*win;
+ float pl=(gL>1.5?.03:.05)+.08*hash(hid+9.);
+ float lit=step(wh,pl)*win;
+ /* weitere Fenster gehen im Lauf der Zeit an und aus: hell gezeichnet, ihre Gruppe steht im Alpha */
+ /* die Gruppe gilt für die ganze Zelle samt Rahmen, so bleibt beim Ausgehen kein heller Rand stehen */
+ float flk=step(pl,wh)*step(wh,pl*2.2);
+ if(flk>.5){lit=win;gA=(254.-floor(hash(gi*2.3+hid*5.1)*40.))/255.;}
  float warm=hash(gi*1.7+hid+5.);
  vec3 lc=warm<.75?vec3(1.,.72,.4):(warm<.92?vec3(.75,.85,1.):vec3(1.,.9,.75));
  lc*=.9+.9*hash(gi+hid*3.+8.);
@@ -169,7 +175,7 @@ void main(){
  c=mix(c,hazeCol(rd)*.8,1.-exp(-hit.x*(gL<.5?.00022:.00012)));
  c*=.9;
  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
- gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.4545)),1.);
+ gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.4545)),gA);
 }
 
 #else
@@ -180,7 +186,14 @@ vec4 layer(float k,float x,float v){
  float j=uT*SPEED*FOC*H/layD(k)+x*H;
  float rr=v*H;
  if(rr<.5||rr>H-.5)return vec4(0.);
- return texture2D(uTerr,vec2(j/W,(k*H+rr)/(3.*H)));}
+ vec4 l=texture2D(uTerr,vec2(j/W,(k*H+rr)/(3.*H)));
+ /* Fenster, die an- und ausgehen: jede der 40 Gruppen hat ihren eigenen langsamen Takt */
+ if(l.a>.83&&l.a<.997&&max(l.r,max(l.g,l.b))>.3){
+  float g=floor(254.5-l.a*255.)+k*41.;
+  float on=step(fract(uT/(25.+50.*hash(vec2(g,3.)))+hash(vec2(g,7.))),.55);
+  l.rgb*=mix(.08,1.,on);l.a=1.;}
+ else if(l.a>.83)l.a=1.;
+ return l;}
 vec4 layerSoft(float k,float x,float v){float d=.7/uTz;vec4 s=vec4(0.);
  for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==1?-d:d,i==0||i==2?-d:d)*vec2(1.,.8);vec4 l=layer(k,x+o.x,v+o.y);s+=vec4(l.rgb*l.a,l.a);}
  return s.a>0.?vec4(s.rgb/s.a,s.a*.25):vec4(0.);}
