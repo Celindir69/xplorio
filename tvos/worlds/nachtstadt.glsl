@@ -26,19 +26,19 @@ const float WL=0.;                   /* Wasserspiegel */
 const float QH=2.5;                  /* Höhe der Straßen und der Promenade über dem Wasser */
 
 float layD(float k){return k<.5?4500.:(k<1.5?1100.:240.);}
-float layA(float k){return k<.5?1700.:(k<1.5?450.:110.);}
-float layB(float k){return k<.5?9000.:(k<1.5?1700.:450.);}
+float layA(float k){return k<.5?1500.:(k<1.5?400.:110.);}
+float layB(float k){return k<.5?6000.:(k<1.5?900.:175.);}   /* vorn und in der Mitte nur eine Reihe: Lücken bleiben offen */
 
 /* der Mond: zieht mit dem Titel über den Himmel, tief am Anfang und am Ende */
 vec3 moonDir(){float pr=clamp(uProg,0.,1.);
- float az=-.7+1.4*pr,el=.1+.32*sin(3.1416*pr);
+ float az=-.7+1.4*pr,el=.07+.2*sin(3.1416*pr);
  return normalize(vec3(sin(az)*cos(el),sin(el),.6*cos(az)*cos(el)));}
-vec3 glowCol(){return mix(vec3(1.,.55,.28),uC3*1.2+.1,.25);}     /* der Schein der Stadt am Himmel */
+vec3 glowCol(){return mix(vec3(.8,.4,.25),uC3*1.1+.05,.5);}     /* der Schein der Stadt am Himmel */
 vec3 hazeCol(vec3 rd){float y=max(rd.y,0.);
- return mix(mix(vec3(.16,.11,.16),uC1*.4+.03,.25)+glowCol()*.14,vec3(.03,.05,.11),smoothstep(0.,.25,y));}
+ return mix(mix(uC0,uC1,.35)*.5+.02+glowCol()*.08,uC0*.35+.01,smoothstep(0.,.35,y));}
 vec3 skyCol(vec3 rd,vec3 M){
  float y=max(rd.y,0.);
- vec3 zen=mix(vec3(.005,.01,.035),uC0*.3,.25);
+ vec3 zen=uC0*.18+.004;
  vec3 c=mix(hazeCol(rd),zen,pow(smoothstep(0.,.7,y),.6));
  float s=max(dot(rd,M),0.);
  c+=vec3(.55,.62,.8)*(.025*pow(s,8.)+.06*pow(s,120.));
@@ -47,7 +47,7 @@ vec3 skyCol(vec3 rd,vec3 M){
 #if PASS==1
 /* ---------- die Häuser einer Ebene ---------- */
 float gL=0.;
-float cellS(){return gL<.5?55.:(gL<1.5?30.:22.);}
+float cellS(){return gL<.5?55.:(gL<1.5?40.:34.);}
 float rotA(){return gL<.5?.38:(gL<1.5?.52:.6);}
 /* ein Haus je Zelle: Grundfläche (Rand in der Zelle) und Höhe; 0 = keine Bebauung (Platz, Park) */
 vec4 house(vec2 id,out float h){
@@ -57,14 +57,14 @@ vec4 house(vec2 id,out float h){
  float r=hash(id+5.);
  if(gL<.5){
   float dt=smoothstep(.55,.8,noise(wc*.00035+uSeed*.7));    /* Innenstadt: ein paar hohe Türme */
-  h=18.+22.*r+dt*step(.6,hash(id+7.))*(60.+180.*pow(hash(id+6.),1.6));
-  if(hash(id+8.)<.35)h=0.;}
+  h=40.+50.*r+dt*step(.6,hash(id+7.))*(50.+150.*pow(hash(id+6.),1.6));
+  if(hash(id+8.)<.5)h=0.;}
  else if(gL<1.5){
-  h=12.+16.*r+12.*step(.9,hash(id+6.));
-  if(hash(id+8.)<.3)h=0.;}
+  h=25.+35.*r;
+  if(hash(id+8.)<.65)h=0.;}
  else{
-  h=8.+8.*r+5.*step(.8,hash(id+6.));
-  if(hash(id+8.)<.35)h=0.;}
+  h=30.+45.*r+25.*step(.75,hash(id+6.));   /* vorn: hohe Häuser, die in den Himmel ragen, weit auseinander */
+  if(hash(id+8.)<.5)h=0.;}
  return vec4(m0,m1)*S+vec4(id*S,id*S);}
 
 /* Strahl durch das gedrehte Raster: Treffer (t, Art 0 Boden 1 Wand x 2 Wand z 3 Dach, Haus-Nummer) */
@@ -79,7 +79,7 @@ vec4 trace(vec3 ro,vec3 rd,float t0,float t1,out vec2 hid){
  float t=t0;
  vec2 q=o+t*d,c=floor(q/S);
  vec2 st=sign(d),tm=((c+max(st,0.))*S-o)*inv,td=abs(S*inv);
- float hmax=gL<.5?360.:(gL<1.5?60.:30.);
+ float hmax=gL<.5?260.:(gL<1.5?70.:110.);
  for(int i=0;i<200;i++){
   if(t>t1||t>tg)break;
   if(rd.y>0.&&ro.y+t*rd.y>hmax)return vec4(-1.);
@@ -117,7 +117,7 @@ vec3 shadeCity(vec3 p,vec3 rd,vec4 hit,vec2 hid,vec3 M){
   return c;}
  float bh=hash(hid+21.);
  vec3 wall=mix(vec3(.05,.05,.06),vec3(.11,.09,.08),bh);
- if(gL>1.5)wall=mix(vec3(.07,.035,.025),vec3(.08,.06,.05),bh);     /* vorn: Backstein der Lagerhäuser */
+ if(gL>1.5)wall=mix(vec3(.045,.035,.035),vec3(.06,.05,.05),bh);
  if(kind>2.5){                                       /* Dach: dunkel, etwas Mondlicht, rotes Licht auf hohen Türmen */
   vec3 c=wall*.6+vec3(.04,.05,.08)*M.y;
   if(h>120.){vec2 f=fract(q/cellS());float dd=length(f-.5);c+=vec3(1.,.1,.05)*3.*smoothstep(.06,.03,dd);}
@@ -127,9 +127,8 @@ vec3 shadeCity(vec3 p,vec3 rd,vec4 hit,vec2 hid,vec3 M){
  float fl=gL<.5?3.6:3.3,wd=gL<.5?3.2:(gL<1.5?3.:3.4);
  vec2 g=vec2(u/wd,(p.y-QH)/fl);vec2 gi=floor(g),gf=fract(g);
  float win=step(.18,gf.x)*step(gf.x,.82)*step(.25,gf.y)*step(gf.y,.85);
- if(gL>1.5)win*=step(.5,gi.y)*step(gf.y,.78);        /* Lagerhäuser: hohe, schmale Fenster ab dem ersten Stock */
  float wh=hash(gi+hid*7.31+3.);
- float lit=step(wh,.06+.12*hash(hid+9.))*win;
+ float lit=step(wh,(gL>1.5?.03:.05)+.08*hash(hid+9.))*win;
  float warm=hash(gi*1.7+hid+5.);
  vec3 lc=warm<.75?vec3(1.,.72,.4):(warm<.92?vec3(.75,.85,1.):vec3(1.,.9,.75));
  lc*=.9+.9*hash(gi+hid*3.+8.);
@@ -192,16 +191,17 @@ vec3 sky(vec3 rd,vec3 M,vec2 uv){
   /* der Mond */
   float s=dot(rd,M);
   float md=acos(clamp(s,-1.,1.));
-  float disc=smoothstep(.0105,.0095,md);
+  float disc=smoothstep(.033,.03,md);
   vec2 mq=vec2(dot(rd,normalize(cross(M,vec3(0.,1.,0.)))),rd.y-M.y)*400.;
   float crater=.82+.18*noise(mq*.6+3.);
-  c=mix(c,vec3(.95,.95,.88)*crater,disc);
+  c=mix(c,vec3(.85,.82,.8)*crater,disc);
+  c+=vec3(.5,.48,.5)*(.25*exp(-md*25.)+.1*exp(-md*6.));   /* diesiger Hof um den Mond */
   /* Wolkenbänder, von unten vom Schein der Stadt angeleuchtet, am Mond hell gerändert */
   vec2 q=rd.xz/(rd.y+.1)*.9+vec2(uT*.02,uT*.006)+uSeed;
   float f=fbm4(q)*.65+fbm4(q*2.7+3.)*.35;
   float cov=smoothstep(.5,.7,f)*smoothstep(.0,.12,rd.y);
   vec3 cc=tone(vec3(.03,.035,.06)+glowCol()*.2*smoothstep(.5,0.,rd.y)*(1.+.3*uA.w)+vec3(.5,.55,.7)*.12*pow(max(s,0.),30.));
-  c=mix(c,cc,cov*.7);}
+  c=mix(c,cc,cov*.85);}
  return c;}
 vec3 scene(float x,float v,vec3 rd,vec3 M,vec2 uv){
  vec3 c=sky(rd,M,uv);

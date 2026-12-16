@@ -30,13 +30,13 @@ float layB(float k){return k<.5?40000.:(k<1.5?3500.:380.);}
 
 /* Sonnenuntergang: die Sonne sinkt mit dem Titel, am Ende ist sie gerade weg */
 float setK(){return clamp(uProg/.9,0.,1.);}
-vec3 sunDir(){float s=setK();return normalize(vec3(.18+.06*sin(uSeed.x),.13-.17*pow(s,1.3),1.));}
+vec3 sunDir(){float s=setK();return normalize(vec3(.02+.06*sin(uSeed.x),.13-.17*pow(s,1.3),1.));}
 vec3 sunCol(vec3 L){vec3 c=mix(vec3(1.,.42,.16),vec3(1.,.8,.55),smoothstep(.0,.2,L.y));return mix(c,c*(.6+.8*uC3),.2);}
 vec3 skyCol(vec3 rd,vec3 L){
  float s=setK(),dusk=smoothstep(.86,1.,uProg),y=max(rd.y,0.);
- vec3 hor=mix(mix(vec3(1.,.55,.26),uC3,.12),vec3(1.,.36,.16),s);
- vec3 mid=mix(mix(vec3(.5,.4,.62),uC1,.12),vec3(.7,.3,.4),s);
- vec3 top=mix(mix(vec3(.04,.15,.52),uC0+.05,.15),vec3(.14,.1,.34),s);
+ vec3 hor=mix(mix(vec3(1.,.62,.36),uC3,.12),vec3(1.,.45,.25),s);
+ vec3 mid=mix(mix(vec3(.85,.35,.42),uC1,.1),vec3(.7,.22,.32),s);
+ vec3 top=mix(mix(vec3(.16,.07,.2),uC0+.03,.15),vec3(.08,.04,.12),s);
  vec3 c=mix(hor,mid,smoothstep(0.,.18,y));c=mix(c,top,smoothstep(.12,.6,y));
  c*=(1.-.55*dusk)*.62;                              /* dunkler, damit weiße Liedtexte lesbar bleiben */
  float sd=max(dot(rd,L),0.);
@@ -113,8 +113,9 @@ void main(){
  float rr=r-gL*H;
  float j=uTz+mod(i-mod(uTz,W),W);
  float D=layD(gL);
- vec3 ro=vec3((j+.5)*D/(FOC*H),CH,0.);
- vec3 rd=normalize(vec3(0.,((rr+.5)/H-HZ)/FOC,1.));
+ /* die Kamera steht: jede Ebene ist ein gewöhnliches Bild in Zentralperspektive (Spalte j = x im Bild mal H) */
+ vec3 ro=vec3(0.,CH,0.);
+ vec3 rd=normalize(vec3((j+.5)/H,(rr+.5)/H-HZ,FOC));
  vec3 L=sunDir();
  float t0=layA(gL)/rd.z,t1=layB(gL)/rd.z;
  if(ro.y+t0*rd.y<WL){gl_FragColor=vec4(0.);return;}
@@ -182,7 +183,8 @@ void main(){
   c=tone(skyCol(rd,L));
   /* Sonnenscheibe, unten vom Meer abgeschnitten */
   float sd=length(vec2(x-L.x/L.z*FOC,uv.y-HZ-L.y/L.z*FOC));
-  c=mix(c,tone(sunCol(L)*3.),smoothstep(.026,.022,sd));
+  c=mix(c,tone(sunCol(L)*3.),smoothstep(.062,.057,sd));
+  c+=tone(sunCol(L))*.15*exp(-sd*9.);
   /* erste Sterne nach Sonnenuntergang */
   vec2 sg=rd.xy/(rd.z+.6)*300.;float hs=hash(floor(sg)+uSeed*9.);
   c+=step(.994,hs)*smoothstep(.4,.1,length(fract(sg)-.5))*dusk*smoothstep(.1,.35,rd.y)*vec3(.85,.9,1.)*(.7+.3*sin(uT+hs*90.));
@@ -245,7 +247,8 @@ void main(){
     /* Schaum an der Kante, beim Zurückziehen Blasen und Fäden dahinter */
     float lace=smoothstep(.9,0.,dist-front)*smoothstep(.2,.55,noise(P*vec2(1.5,3.)+wi*7.));
     float trail=smoothstep(.55,.75,noise(P*vec2(2.2,4.5)+wi*3.))*smoothstep(3.,.5,dist-front)*step(.3,ph);
-    c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(lace*(1.-.6*smoothstep(.3,.9,ph))+trail*.5,0.,1.)*.9);
+    float bore=smoothstep(1.6,.2,dist-front)*(1.-smoothstep(.15,.35,ph))*smoothstep(.15,.45,noise(P*vec2(1.,2.2)+uT*.8));   /* beim Auflaufen: brodelnder Schaum an der Front */
+    c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(max(bore,lace*(1.-.6*smoothstep(.3,.9,ph))+trail*.5),0.,1.)*.9);
    }
   }
   c=mix(c,near.rgb,near.a);

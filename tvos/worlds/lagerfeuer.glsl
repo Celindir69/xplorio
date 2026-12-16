@@ -1,6 +1,6 @@
 /* name: Lagerfeuer 3D
    Xplorio Art, nur Apple TV: die Landschaft „Lagerfeuer“ im Look eines hochwertigen Spiels. Ein Feuer am Strand in
-   der Abenddämmerung, ganz nah: Scheite als Pyramide in einem Ring aus Steinen, Glut darunter, das Licht flackert auf
+   der Abenddämmerung, ganz nah: Scheite aneinander gelehnt in einer Schale aus Beton, Glut darunter, das Licht flackert auf
    Sand und Steinen. Dahinter das Meer, eine Landzunge mit Felsen und ferne Hügel unter einem Himmel von Violett bis Rosa.
 
    Aufbau wie gebirge.glsl (dort ausführlich): PASS 1 rechnet drei Ebenen (Hügel, Landzunge, Strand mit Feuerstelle)
@@ -8,7 +8,7 @@
    uFlip = 1 unter Metal, 0 in WebGL.
    order: 5 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
    Die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und layD() passen (speed=0: die Kamera steht):
-   ring: speed=0 foc=0.9 depth=5000,400,3.4
+   ring: speed=0 foc=0.9 depth=5000,400,1.5
    Musik: die Flammen wachsen langsam mit dem Pegel (kein Blitzen), die Höhen lassen Funken steigen, der Bass lässt
    die Glut atmen, mit dem Titel wird es dunkler (uProg). */
 uniform float uProg;uniform float uQ;uniform float uWind;
@@ -17,15 +17,15 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 #define PASS 0
 #endif
 
-const float CH=1.15;                 /* Augenhöhe über dem Meer (m): man sitzt am Feuer */
+const float CH=1.0;                  /* Augenhöhe über dem Meer (m): man sitzt im Sand direkt vor dem Feuer */
 const float FOC=.9;
 const float HZ=.53;
 const float WL=0.;
-const vec3 FIRE=vec3(0.,.5,3.4);     /* Mitte der Feuerstelle (Boden) */
+const vec3 FIRE=vec3(0.,.4,1.5);     /* Mitte der Feuerstelle (Boden) */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 
-float layD(float k){return k<.5?5000.:(k<1.5?400.:3.4);}
-float layA(float k){return k<.5?1500.:(k<1.5?80.:1.2);}
+float layD(float k){return k<.5?5000.:(k<1.5?400.:1.5);}
+float layA(float k){return k<.5?1500.:(k<1.5?80.:.6);}
 float layB(float k){return k<.5?30000.:(k<1.5?1500.:80.);}
 
 float duskK(){return smoothstep(0.,1.,clamp(uProg,0.,1.));}
@@ -35,7 +35,7 @@ vec3 skyCol(vec3 rd){
  vec3 mid=mix(mix(vec3(.6,.46,.82),uC1,.15),vec3(.3,.2,.45),d);
  vec3 hor=mix(mix(vec3(1.,.6,.66),uC3,.15),vec3(.75,.38,.45),d);
  vec3 c=mix(hor,mid,smoothstep(0.,.2,y));return mix(c,top,smoothstep(.12,.7,y))*.7;}   /* gedämpft: Liedtexte lesbar */
-vec3 ambCol(){return mix(vec3(.4,.36,.55),vec3(.15,.13,.27),duskK());}    /* Licht des Himmels in der Dämmerung */
+vec3 ambCol(){return mix(vec3(.36,.3,.42),vec3(.14,.12,.22),duskK());}    /* Licht des Himmels in der Dämmerung */
 vec3 fireCol(){return mix(vec3(1.,.5,.18),uC3*1.3+.1,.12);}
 
 vec3 nd(vec2 x){vec2 i=floor(x),f=fract(x);
@@ -49,30 +49,21 @@ float gL=0.;
 float ero(vec2 p,int oc){float a=0.,b=1.;vec2 d=vec2(0.);
  for(int i=0;i<8;i++){if(i>=oc)break;vec3 n=nd(p);d+=n.yz;a+=b*n.x/(1.+.4*dot(d,d));b*=.5;p=M2*p*2.;}
  return a;}
-/* die Feuerstelle: Steine im Ring, Scheite als Pyramide; mat: 0 Sand 1 Stein 2 Holz 3 Glut */
+/* die Feuerstelle: eine runde Schale aus Beton, Scheite als Pyramide; mat: 0 Sand 1 Beton 2 Holz 3 Glut */
 float mat=0.;
 float pit(vec2 x,float g){
- vec2 q=x-FIRE.xz;float r=length(q),an=atan(q.y,q.x);
+ vec2 q=x-FIRE.xz;float r=length(q);
  float h=g;mat=0.;
- if(r>1.25)return h;
- /* Steine: zwölf runde Brocken im Ring */
- float sa=6.2832/12.,si=floor(an/sa+.5),sc=si*sa;
- vec2 sp=vec2(cos(sc),sin(sc))*(.92+.05*(hash(vec2(si,1.))-.5));
- float sr=.12+.08*hash(vec2(si,2.));
- vec2 dq=(q-sp)*vec2(1.,1.15);float sd=length(dq)/sr;
- if(sd<1.){float sh=g+(.1+.1*hash(vec2(si,3.)))*pow(1.-sd*sd,.6)+.02*noise(x*25.+si);if(sh>h){h=sh;mat=1.;}}
- /* in der Mulde Asche und Glut */
- if(r<.8){float bh=g-.06+.04*noise(x*12.);if(r<.75&&bh>=h-.001){h=bh;mat=3.;}}
- /* Scheite: sechs, an die Mitte gelehnt */
- for(int i=0;i<6;i++){
-  float a=float(i)*1.047+.3+.2*hash(vec2(float(i),5.));
-  vec2 dir=vec2(cos(a),sin(a));
-  float along=dot(q,dir),across=abs(dot(q,vec2(-dir.y,dir.x)));
-  float len=.72+.08*hash(vec2(float(i),6.));
-  if(along>0.&&along<len&&across<.045){
-   float lh=g-.02+(1.-along/len)*(.95+.1*hash(vec2(float(i),7.)))+sqrt(max(0.,.045*.045-across*across))*1.2;
-   if(lh>h){h=lh;mat=2.;}}
+ if(r>.75)return h;
+ /* die Schale: Wand außen rund, oben ein abgerundeter Rand, innen tiefer */
+ float ro=.62,ri=.52,top=g+.3;
+ if(r<ro){
+  float e=clamp((ro-r)/.05,0.,1.);
+  h=mix(g,top,sqrt(e));mat=1.;
+  if(r<ri+.04){float k=clamp((r-ri)/.04,0.,1.);h=mix(g+.07,top,sqrt(k));}
+  if(r<ri){h=g+.07+.02*noise(x*14.);mat=3.;}
  }
+ /* die Scheite zeichnet das Bild (als Höhenfeld wirkten sie wie ein Zelt) */
  return h;}
 float terr(vec2 x,int oc){
  float z=x.y;
@@ -90,14 +81,14 @@ float hgt(vec2 x,int oc){return terr(x,oc);}
 
 float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
  float t=t0,tp=0.,hp=-1.;
- for(int i=0;i<180;i++){if(i>=n)break;
+ for(int i=0;i<200;i++){if(i>=n)break;
   vec3 p=ro+t*rd;float h=p.y-max(hgt(p.xz,oc),WL);
   if(h<0.&&hp>0.){float a=tp,b=t,ha=hp,hb=h;
    for(int k=0;k<5;k++){float m=a+(b-a)*ha/(ha-hb);vec3 q=ro+m*rd;float hm=q.y-max(hgt(q.xz,oc),WL);if(hm>0.){a=m;ha=hm;}else{b=m;hb=hm;}}
    return a+(b-a)*ha/(ha-hb);}
   if(h<.001*t)return t;if(t>t1)return -1.;
   float st=max(.5*h,.002*t);
-  if(gL>1.5&&length(p.xz-FIRE.xz)<1.4)st=min(st,.03);   /* an der Feuerstelle fein: die Scheite sind schmal */
+  if(gL>1.5&&h<.8&&length(p.xz-FIRE.xz)<.8)st=min(st,.012);   /* nur wo der Strahl die Scheite treffen kann */   /* an der Feuerstelle fein: die Scheite sind schmal */
   tp=t;hp=h;t+=st;}
  return -1.;}
 
@@ -113,15 +104,15 @@ vec3 shade(vec3 p,vec3 rd,float t){
   col=mix(col,vec3(.08,.12,.08),smoothstep(.6,.9,n.y)*.5);
   return col*amb*1.1;}
  /* Strand und Feuerstelle: Licht des Himmels und des Feuers (ohne Flackern, das kommt im Bild dazu) */
- vec3 fp=FIRE+vec3(0.,.45,0.);vec3 lv=fp-p;float ld=length(lv);
- float fl=max(dot(n,lv/ld),0.)*3.5/(.2+ld*ld);
+ vec3 fp=FIRE+vec3(0.,.3,0.);vec3 lv=fp-p;float ld=length(lv);
+ float fl=max(dot(n,lv/ld),0.)*1.6/(.12+ld*ld);
  vec3 col;
  if(m0<.5){
   col=mix(vec3(.78,.64,.5),uC2+.3,.1)*(.88+.12*noise(p.xz*18.))*(.95+.05*noise(p.xz*60.));
   col=mix(col,vec3(.42,.36,.33),smoothstep(14.,22.,p.z));      /* nasser Sand zum Wasser hin */
  }else if(m0<1.5){
-  col=mix(vec3(.3,.28,.27),vec3(.45,.42,.38),noise(p.xz*9.))*(.7+.3*noise(p.xz*40.));
-  col*=mix(1.,.45,smoothstep(.85,.75,length(p.xz-FIRE.xz)));     /* innen verrußt */
+  col=vec3(.5,.45,.44)*(.8+.2*noise(p.xz*40.)+.1*noise(vec2(p.y*60.,atan(p.z-FIRE.z,p.x-FIRE.x)*20.)));
+  col*=mix(1.,.5,smoothstep(.58,.52,length(p.xz-FIRE.xz)));     /* innen verrußt */
  }else if(m0<2.5){
   float grain=noise(vec2(p.y*40.,atan(p.z-FIRE.z,p.x-FIRE.x)*30.));
   col=mix(vec3(.16,.1,.06),vec3(.32,.22,.14),grain);
@@ -130,8 +121,9 @@ vec3 shade(vec3 p,vec3 rd,float t){
   col+=vec3(1.,.35,.08)*chr*smoothstep(.55,.8,noise(p.xz*25.+p.y*20.))*1.6;
  }else{
   col=vec3(.08,.07,.07)*(.6+.4*noise(p.xz*20.));
-  col+=vec3(1.,.4,.1)*smoothstep(.45,.75,noise(p.xz*14.))*2.2*smoothstep(.75,.3,length(p.xz-FIRE.xz));
+  col+=vec3(1.,.4,.1)*smoothstep(.45,.75,noise(p.xz*14.))*2.2*smoothstep(.5,.15,length(p.xz-FIRE.xz));
  }
+ if(m0>.5&&m0<1.5)fl*=.55;                          /* Beton: nicht so hell wie Sand */
  return col*(amb*.7+fireCol()*fl)+(m0>2.5||m0>1.5?vec3(0.):vec3(0.));}
 
 void main(){
@@ -141,11 +133,12 @@ void main(){
  float rr=r-gL*H;
  float j=uTz+mod(i-mod(uTz,W),W);
  float D=layD(gL);
- vec3 ro=vec3((j+.5)*D/(FOC*H),CH,0.);
- vec3 rd=normalize(vec3(0.,((rr+.5)/H-HZ)/FOC,1.));
+ /* die Kamera steht: jede Ebene ist ein gewöhnliches Bild in Zentralperspektive (Spalte j = x im Bild mal H) */
+ vec3 ro=vec3(0.,CH,0.);
+ vec3 rd=normalize(vec3((j+.5)/H,(rr+.5)/H-HZ,FOC));
  float t0=layA(gL)/rd.z,t1=layB(gL)/rd.z;
  if(ro.y+t0*rd.y<WL&&gL<1.5){gl_FragColor=vec4(0.);return;}
- float t=march(ro,rd,t0,t1,gL<.5?90:(gL<1.5?110:180),6);
+ float t=march(ro,rd,t0,t1,gL<.5?90:(gL<1.5?110:200),6);
  if(t<0.){gl_FragColor=vec4(0.);return;}
  vec3 p=ro+t*rd;
  vec3 c=shade(p,rd,t);
@@ -197,32 +190,44 @@ void main(){
  float amp=.65+.35*uA.w+.12*uA.x;                    /* langsam: uA ist schon geglättet */
  float flick=.85+.15*noise(vec2(uT*3.,1.))+.1*noise(vec2(uT*7.,2.));
  /* Flackern des Lichts auf Sand, Steinen und Holz rund um das Feuer */
- float near=exp(-dot(q*vec2(.5,1.2),q*vec2(.5,1.2))*.35);
+ float near=exp(-dot(q*vec2(.9,1.6),q*vec2(.9,1.6))*.5);
  vec4 nl=layer(2.,x,uv.y);
  c=mix(c,c*(.75+.4*flick*amp),near*nl.a);
- if(abs(q.x)<1.4&&q.y>-.4&&q.y<3.2){
+ if(abs(q.x)<.8&&q.y>-.2&&q.y<1.8){
+  /* Flammen wie in der 2D-Vorlage: viele Zungen über die Breite der Scheite, verwirbeltes Rauschen, das nach oben
+     ausdünnt; in Metern um den Fußpunkt */
   float ft=uT*1.6;
-  vec2 fq=q;
-  fq.x+=.08*sin(fq.y*3.-ft*1.3)*fq.y;               /* die Flammen wiegen sich */
-  float n1=fbm4(vec2(fq.x*3.,fq.y*2.2-ft*1.7)+uSeed);
-  float n2=fbm4(vec2(fq.x*6.,fq.y*4.5-ft*2.6)+uSeed.yx);
-  float hgtF=(1.05+.55*amp)*(.8+.2*flick);
-  float w=.42*pow(1.-smoothstep(0.,hgtF,fq.y),.8)*(.75+.25*smoothstep(-.3,.15,fq.y));
-  float body=1.-abs(fq.x)/max(w,.001);
-  float tongues=(fbm4(vec2(fq.x*9.,fq.y*2.-ft*2.2)+3.)-.5)*1.6*smoothstep(.1,.6,fq.y/hgtF);
-  float fl=clamp(body*1.4+(n1-.5)*1.6+(n2-.5)*.8+tongues-fq.y/hgtF*.5,0.,1.);
-  fl*=smoothstep(-.35,-.05,fq.y);
-  vec3 fc=fram(fl)*(1.3+.5*amp);
-  fc=mix(fc,fc*(.6+.8*uC3),.15);
+  vec2 fp=q-vec2(0.,.02);
+  float xm=1.-smoothstep(.08,.34,abs(fp.x));
+  float hf=(.55+.4*amp*(.7+.3*noise(vec2(fp.x*4.,ft*.7))))*(.3+.7*xm)*(.85+.15*flick);
+  float y=max(fp.y,0.);
+  vec2 fq=vec2(fp.x*8.,y*4.2-ft*3.2);
+  float n=fbm4(fq+vec2(fbm3(fq*.7+vec2(0.,ft*.5))*1.3,0.)+uSeed);
+  float f=clamp((n*1.65-y/hf*1.15+.02)*1.2,0.,1.)*xm*smoothstep(-.01,.03,fp.y);
+  vec3 fc=fram(smoothstep(.05,.95,f))*1.25+vec3(1.,.4,.1)*exp(-y/hf*2.)*.12*amp*xm;
+  fc=mix(fc,fc*(.6+.8*uC3),.12);
+  /* Scheite: von beiden Seiten über der Mitte aneinander gelehnt, einer liegt vorn quer */
+  for(int k=0;k<5;k++){
+   float fk=float(k),sd=fk<1.5?-1.:1.,j=mod(fk,2.);
+   vec2 base=vec2(sd*(.2+.12*j),-.02-.015*j),tip=vec2(-sd*(.025+.015*j),.26+.04*j);
+   if(k==4){base=vec2(-.32,-.05);tip=vec2(.32,-.03);}
+   vec2 ab=tip-base,ap=fp-base;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);
+   float r=.03-.008*u;vec2 nrm=normalize(vec2(-ab.y,ab.x));float dd=dot(ap-ab*u,nrm);
+   float lg=smoothstep(.004,0.,length(ap-ab*u)-r);
+   float cr=pow(noise(vec2(u*22.+fk*7.,dd*120.)),4.);           /* Risse der Glut */
+   float lit=smoothstep(-r,r,dd*sign(ab.x+.001));
+   float rnd=sqrt(max(0.,1.-dd*dd/(r*r)));                     /* rund: in der Mitte heller */
+   vec3 lc=vec3(.14,.09,.06)*(.35+.65*lit)*(.6+.4*rnd)*(.75+.25*noise(vec2(u*40.,fk)))+vec3(1.,.32,.06)*(cr*.9+.12*(1.-u)*(1.-u))*amp;
+   c=mix(c,tone(lc),lg*(1.-.85*smoothstep(.15,.7,f)));
+  }
   c=1.-(1.-c)*(1.-clamp(fc,0.,1.));                  /* wie Licht: aufhellen */
-  /* Hitzeschein um die Flammen */
-  c+=fireCol()*.12*exp(-length(q*vec2(.9,.6)-vec2(0.,.5))*2.)*amp*flick;
+  c+=fireCol()*.1*exp(-length(q*vec2(1.8,1.3)-vec2(0.,.25))*2.)*amp*flick;
  }
  /* Funken: steigen auf, mehr mit den Höhen */
  for(int i=0;i<14;i++){
   float fi=float(i),life=1.6+hash(vec2(fi,1.))*1.4,ph=fract(uT*.35/life+hash(vec2(fi,2.)));
   float on=step(fi,4.+10.*clamp(uA.z*1.2+.2,0.,1.));
-  vec2 sp=vec2((hash(vec2(fi,3.)+floor(uT*.35/life+hash(vec2(fi,2.))))-.5)*.5+.25*sin(ph*6.+fi)*ph,.2+ph*(2.2+hash(vec2(fi,4.))));
+  vec2 sp=vec2((hash(vec2(fi,3.)+floor(uT*.35/life+hash(vec2(fi,2.))))-.5)*.25+.15*sin(ph*6.+fi)*ph,.15+ph*(1.2+hash(vec2(fi,4.))));
   float dd=length(q-sp)*s*uRes.y;
   c+=vec3(1.,.6,.25)*on*smoothstep(2.5,.5,dd)*(1.-ph)*1.2;
  }
