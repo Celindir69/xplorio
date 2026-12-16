@@ -30,6 +30,7 @@ final class Settings: ObservableObject {
     @Published var maxWidth: Int { didSet { d.set(maxWidth, forKey: "maxWidth") } }
     @Published var fine: Bool { didSet { d.set(fine, forKey: "fine") } }
     @Published var stats: Bool { didSet { d.set(stats, forKey: "stats") } }
+    @Published var fastMath: Bool { didSet { d.set(fastMath, forKey: "fastMath") } }
 
     init() {
         host = d.string(forKey: "host") ?? ""
@@ -38,6 +39,7 @@ final class Settings: ObservableObject {
         maxWidth = (d.object(forKey: "maxWidth") as? Int) ?? 3840
         fine = (d.object(forKey: "fine") as? Bool) ?? true
         stats = (d.object(forKey: "stats") as? Bool) ?? false
+        fastMath = (d.object(forKey: "fastMath") as? Bool) ?? true
     }
 
     var server: Server? {
@@ -83,6 +85,7 @@ final class AppModel: ObservableObject {
         renderer?.maxWidth = CGFloat(settings.maxWidth)
         engine?.quality = settings.fine ? 1 : 0
         engine?.showStats = settings.stats
+        renderer?.fastMath = settings.fastMath
     }
 
     func connect(force: Bool = false) {
@@ -382,7 +385,8 @@ struct SettingsView: View {
                         }
                         Button { settings.fine.toggle() } label: { RowLabel("Feine Details", settings.fine ? "Ein" : "Aus") }
                         Button { settings.stats.toggle() } label: { RowLabel("Messwerte anzeigen", settings.stats ? "Ein" : "Aus") }
-                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K.")
+                        Button { settings.fastMath.toggle() } label: { RowLabel("Schnelle Mathematik", settings.fastMath ? "Ein" : "Aus") }
+                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K. „Schnelle Mathematik“ rechnet etwas ungenauer als der Browser, aber deutlich schneller.")
                             .font(.system(size: 22)).foregroundColor(.gray).padding(.horizontal, 8)
 
                         Button { dismiss() } label: { RowLabel("Fertig", "") }

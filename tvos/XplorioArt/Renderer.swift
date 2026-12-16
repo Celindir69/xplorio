@@ -105,6 +105,17 @@ final class Renderer: NSObject, MTKViewDelegate {
         catch { NSLog("art: vertex shader: %@", String(describing: error)); return nil }
     }
 
+    /* fast math: the GPU may round transcendental functions and reorder sums (much faster on the Apple TV);
+       off: exactly the arithmetic of WebGL. A change compiles every program again. */
+    var fastMath = true {
+        didSet {
+            guard fastMath != oldValue else { return }
+            generation += 1; pipelines.removeAll(); failed.removeAll(); compiling = false
+            prepareAll(first: lastKey.isEmpty ? "fluid" : lastKey)
+        }
+    }
+    private var generation = 0
+
     /* ---------- programs ---------- */
     func isReady(_ key: String) -> Bool { pipelines[key] != nil || failed[key] != nil && pipelines["fluid"] != nil }
     func pipeline(_ key: String) -> MTLRenderPipelineState? { pipelines[key] ?? (failed[key] != nil ? pipelines["fluid"] : nil) }
@@ -128,12 +139,12 @@ final class Renderer: NSObject, MTKViewDelegate {
         queued.removeFirst()
         compiling = true
         let opts = MTLCompileOptions()
-        if #available(tvOS 18.0, iOS 18.0, *) { opts.mathMode = .safe } else { opts.fastMathEnabled = false }   /* the same arithmetic as WebGL */
-        let format = pixelFormat
+        if #available(tvOS 18.0, iOS 18.0, *) { opts.mathMode = fastMath ? .fast : .safe } else { opts.fastMathEnabled = fastMath }
+        let format = pixelFormat, gen = generation
         device.makeLibrary(source: p.msl, options: opts) { [weak self] lib, err in
             guard let self = self else { return }
             guard let fn = lib?.makeFunction(name: "artFragment") else {
-                DispatchQueue.main.async { self.fail(key, err.map { String(describing: $0) } ?? "no function") }
+                DispatchQueue.main.async { if gen == self.generation { self.fail(key, err.map { String(describing: $0) } ?? "no function") } }
                 return
             }
             let pd = MTLRenderPipelineDescriptor()
@@ -143,6 +154,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             pd.colorAttachments[0].pixelFormat = format
             self.device.makeRenderPipelineState(descriptor: pd) { state, err2 in
                 DispatchQueue.main.async {
+                    guard gen == self.generation else { return }      /* compiled with the old setting */
                     if let s = state { self.pipelines[key] = s; self.compiling = false; self.next() }
                     else { self.fail(key, err2.map { String(describing: $0) } ?? "pipeline") }
                 }
