@@ -125,9 +125,9 @@ vec3 shade(vec3 p,vec3 rd,float t){
  }else if(m0<2.5){
   float grain=noise(vec2(p.y*40.,atan(p.z-FIRE.z,p.x-FIRE.x)*30.));
   col=mix(vec3(.16,.1,.06),vec3(.32,.22,.14),grain);
-  float char=smoothstep(.75,.3,p.y-FIRE.y);                      /* unten verkohlt und glühend */
-  col=mix(col,vec3(.04,.03,.03),char);
-  col+=vec3(1.,.35,.08)*char*smoothstep(.55,.8,noise(p.xz*25.+p.y*20.))*1.6;
+  float chr=smoothstep(.75,.3,p.y-FIRE.y);                      /* unten verkohlt und glühend */
+  col=mix(col,vec3(.04,.03,.03),chr);
+  col+=vec3(1.,.35,.08)*chr*smoothstep(.55,.8,noise(p.xz*25.+p.y*20.))*1.6;
  }else{
   col=vec3(.08,.07,.07)*(.6+.4*noise(p.xz*20.));
   col+=vec3(1.,.4,.1)*smoothstep(.45,.75,noise(p.xz*14.))*2.2*smoothstep(.75,.3,length(p.xz-FIRE.xz));
