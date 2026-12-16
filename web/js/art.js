@@ -1512,11 +1512,23 @@
     gl.uniform4f(U.uA, a[0] * c.react, a[1], a[2] * c.react, a[3]);
     gl.uniform4f(U.uK, c.warp + 0.4 * S.slow, c.contrast, c.sat, c.density);
     gl.uniform2f(U.uSeed, S.seed[0], S.seed[1]);
-    gl.uniform1f(U.uFade, S.fade);
-    if (U.uProg) {                                       /* a new track: the sun glides back up within a few seconds */
-      var pn = performance.now(), pd = Math.min(400, pn - (S.progAt || pn)); S.progAt = pn;
-      S.prog = artFollow(S.prog == null ? 0.3 : S.prog, trackProg(pn), pd, 1500, 1500); gl.uniform1f(U.uProg, S.prog);
+    var dip = 1;
+    if (U.uProg) {
+      /* the sun follows the track. A jump (a new track, a seek) is not shown as the sun racing up or down: the picture
+         dims for a moment, the sun is put in its place, and the picture comes back */
+      var pn = performance.now(), want = trackProg(pn);
+      if (S.prog == null) S.prog = want;
+      if (!S.progDip && Math.abs(want - S.prog) > 0.02) S.progDip = pn;
+      if (S.progDip) {
+        var k = (pn - S.progDip) / 700;
+        if (k >= 1 && !S.progSet) { S.prog = want; S.progSet = true; }
+        if (k >= 2) { S.progDip = 0; S.progSet = false; }
+        dip = k < 1 ? 1 - k : Math.min(1, k - 1);
+        dip = dip * dip * (3 - 2 * dip);
+      } else S.prog = want;
+      gl.uniform1f(U.uProg, S.prog);
     }
+    gl.uniform1f(U.uFade, S.fade * dip);
     if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
     if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
