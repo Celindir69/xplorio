@@ -49,6 +49,10 @@ final class Engine: ObservableObject {
 
     /* ---------- settings from Xplorio (page "Art", GET /art/events) ---------- */
     var style = "fluid", sceneOpt = "auto", mode = "live", dyn = "calm"
+    /* a world of the Apple TV only: the web page does not know it, so it stays here (until a world is chosen on the page) */
+    private var tvStyle = UserDefaults.standard.string(forKey: "tvWorld") ?? "" {
+        didSet { UserDefaults.standard.set(tvStyle, forKey: "tvWorld") }
+    }
     var showTitle = true, lyricsOn = false, lyrMove = "line"
     var autoSkip: [String] = [], autoPer = "album"
     var artKnown = false
@@ -135,6 +139,7 @@ final class Engine: ObservableObject {
 
     private func live() -> Bool { mode == "live" && !vinyl && status == "play" }
     private func wanted() -> (style: String, scene: String) {
+        if !tvStyle.isEmpty && (kit.tvWorlds ?? []).contains(tvStyle) { return (tvStyle, "") }
         var st = style == "auto" ? autoWorld : style
         if !kit.worlds.contains(st) { st = kit.worlds.contains("fluid") ? "fluid" : (kit.worlds.first ?? "fluid") }
         let sc = st != "landscape" ? "" : (sceneOpt == "auto" ? autoScene : sceneOpt)
@@ -211,8 +216,9 @@ final class Engine: ObservableObject {
     /* ---------- settings from Xplorio (page "Art") ---------- */
     private func onArt(_ j: [String: Any]) {
         guard let a = j["state"] as? [String: Any] else { return }
-        style = str(a["world"]).isEmpty ? style : str(a["world"])
-        sceneOpt = str(a["scene"]).isEmpty ? sceneOpt : str(a["scene"])
+        let ns = str(a["world"]).isEmpty ? style : str(a["world"]), nsc = str(a["scene"]).isEmpty ? sceneOpt : str(a["scene"])
+        if artKnown && (ns != style || nsc != sceneOpt) { tvStyle = "" }   /* chosen on the page: that wins */
+        style = ns; sceneOpt = nsc
         showTitle = (a["title"] as? Bool) ?? true
         lyrMove = str(a["lyrMove"]) == "verse" ? "verse" : "line"
         autoSkip = (a["autoSkip"] as? [String]) ?? []
@@ -717,7 +723,7 @@ final class Engine: ObservableObject {
     private func uniforms(_ now: Double, _ size: CGSize) -> Uniforms {
         var u = Uniforms()
         var dip = 1.0
-        if cur.style == "landscape" {
+        if cur.style == "landscape" || cur.style == "terra" {
             /* the sun follows the track; a jump (new track, seek) dims the picture for a moment instead of racing */
             let want = trackProg(now)
             if prog == nil { prog = want }
@@ -748,11 +754,18 @@ final class Engine: ObservableObject {
     /* ---------- remote: the next or previous world (saved like a choice on the page "Art") ---------- */
     func swipe(_ dir: Int) {
         let w = wanted()
-        let seq = kit.swipe.filter { !$0.isEmpty && kit.worlds.contains($0[0]) }
+        let tv = kit.tvWorlds ?? []
+        let seq = kit.swipe.filter { !$0.isEmpty && kit.worlds.contains($0[0]) } + tv.map { [$0] }
         guard !seq.isEmpty else { return }
         var i = 0
         for (k, it) in seq.enumerated() where it[0] == w.style && (it.count < 2 || it[1] == (w.scene.isEmpty ? "plain" : w.scene)) { i = k }
         let it = seq[(i + dir + seq.count) % seq.count]
+        if tv.contains(it[0]) {
+            tvStyle = it[0]
+            flash(kit.names?["w." + it[0]] ?? it[0])
+            return
+        }
+        tvStyle = ""
         var body: [String: Any] = ["world": it[0]]
         style = it[0]
         if it.count > 1 { sceneOpt = it[1]; body["scene"] = it[1] }
