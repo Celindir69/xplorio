@@ -56,15 +56,15 @@ vec4 house(vec2 id,out float h){
  vec2 wc=(id+.5)*S;                                  /* Mitte der Zelle in der gedrehten Ebene */
  float r=hash(id+5.);
  if(gL<.5){
-  float dt=smoothstep(.42,.78,noise(wc*.00035+uSeed*.7));   /* Innenstadt: hohe Türme */
-  h=25.+35.*r+dt*(80.+300.*pow(hash(id+6.),1.6));
-  if(hash(id+8.)<.12)h=0.;}
+  float dt=smoothstep(.55,.8,noise(wc*.00035+uSeed*.7));    /* Innenstadt: ein paar hohe Türme */
+  h=18.+22.*r+dt*step(.6,hash(id+7.))*(60.+180.*pow(hash(id+6.),1.6));
+  if(hash(id+8.)<.35)h=0.;}
  else if(gL<1.5){
-  h=14.+22.*r+18.*step(.85,hash(id+6.));
-  if(hash(id+8.)<.1)h=0.;}
+  h=12.+16.*r+12.*step(.9,hash(id+6.));
+  if(hash(id+8.)<.3)h=0.;}
  else{
-  h=9.+9.*r+7.*step(.75,hash(id+6.));
-  if(hash(id+8.)<.12)h=0.;}
+  h=8.+8.*r+5.*step(.8,hash(id+6.));
+  if(hash(id+8.)<.35)h=0.;}
  return vec4(m0,m1)*S+vec4(id*S,id*S);}
 
 /* Strahl durch das gedrehte Raster: Treffer (t, Art 0 Boden 1 Wand x 2 Wand z 3 Dach, Haus-Nummer) */
@@ -129,14 +129,14 @@ vec3 shadeCity(vec3 p,vec3 rd,vec4 hit,vec2 hid,vec3 M){
  float win=step(.18,gf.x)*step(gf.x,.82)*step(.25,gf.y)*step(gf.y,.85);
  if(gL>1.5)win*=step(.5,gi.y)*step(gf.y,.78);        /* Lagerhäuser: hohe, schmale Fenster ab dem ersten Stock */
  float wh=hash(gi+hid*7.31+3.);
- float lit=step(wh,.2+.35*hash(hid+9.))*win;
+ float lit=step(wh,.06+.12*hash(hid+9.))*win;
  float warm=hash(gi*1.7+hid+5.);
  vec3 lc=warm<.75?vec3(1.,.72,.4):(warm<.92?vec3(.75,.85,1.):vec3(1.,.9,.75));
- lc*=1.4+1.6*hash(gi+hid*3.+8.);
+ lc*=.9+.9*hash(gi+hid*3.+8.);
  /* die Seite zum Mond etwas heller, die andere im Schein der Stadt */
  vec3 n=kind<1.5?vec3(Rm[0].x,0.,Rm[1].x)*-sign(rd.x*Rm[0].x+rd.z*Rm[1].x+1e-9):vec3(Rm[0].y,0.,Rm[1].y)*-sign(rd.x*Rm[0].y+rd.z*Rm[1].y+1e-9);
  vec3 c=wall*(.3+.7*max(dot(n,M),0.))*vec3(.6,.7,1.)+wall*glow*.25*smoothstep(30.,0.,p.y);
- c=mix(c,vec3(.02,.03,.05)+vec3(.03,.04,.07)*hash(gi+hid),win*(1.-lit));
+ c=mix(c,c*.7+vec3(.004,.006,.01)*hash(gi+hid),win*(1.-lit));
  c=mix(c,lc,lit);
  return c;}
 
@@ -162,7 +162,7 @@ void main(){
  vec3 p=ro+hit.x*rd;
  vec3 c=shadeCity(p,rd,hit,hid,M);
  /* Dunst: die Ferne verschwindet im Schein der Stadt */
- c=mix(c,hazeCol(rd),1.-exp(-hit.x*(gL<.5?.00016:.0001)));
+ c=mix(c,hazeCol(rd)*.8,1.-exp(-hit.x*(gL<.5?.00022:.00012)));
  c*=.9;
  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
  gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.4545)),1.);
@@ -200,8 +200,8 @@ vec3 sky(vec3 rd,vec3 M,vec2 uv){
   vec2 q=rd.xz/(rd.y+.1)*.9+vec2(uT*.02,uT*.006)+uSeed;
   float f=fbm4(q)*.65+fbm4(q*2.7+3.)*.35;
   float cov=smoothstep(.5,.7,f)*smoothstep(.0,.12,rd.y);
-  vec3 cc=tone(vec3(.03,.035,.06)+glowCol()*.2*smoothstep(.5,0.,rd.y)*(1.+.3*uA.w)+vec3(.5,.55,.7)*.25*pow(max(s,0.),30.));
-  c=mix(c,cc,cov*.85);}
+  vec3 cc=tone(vec3(.03,.035,.06)+glowCol()*.2*smoothstep(.5,0.,rd.y)*(1.+.3*uA.w)+vec3(.5,.55,.7)*.12*pow(max(s,0.),30.));
+  c=mix(c,cc,cov*.7);}
  return c;}
 vec3 scene(float x,float v,vec3 rd,vec3 M,vec2 uv){
  vec3 c=sky(rd,M,uv);

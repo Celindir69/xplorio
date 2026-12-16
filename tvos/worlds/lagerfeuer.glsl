@@ -34,7 +34,7 @@ vec3 skyCol(vec3 rd){
  vec3 top=mix(mix(vec3(.2,.22,.6),uC0+.08,.2),vec3(.05,.06,.2),d);
  vec3 mid=mix(mix(vec3(.6,.46,.82),uC1,.15),vec3(.3,.2,.45),d);
  vec3 hor=mix(mix(vec3(1.,.6,.66),uC3,.15),vec3(.75,.38,.45),d);
- vec3 c=mix(hor,mid,smoothstep(0.,.2,y));return mix(c,top,smoothstep(.12,.7,y));}
+ vec3 c=mix(hor,mid,smoothstep(0.,.2,y));return mix(c,top,smoothstep(.12,.7,y))*.7;}   /* gedämpft: Liedtexte lesbar */
 vec3 ambCol(){return mix(vec3(.4,.36,.55),vec3(.15,.13,.27),duskK());}    /* Licht des Himmels in der Dämmerung */
 vec3 fireCol(){return mix(vec3(1.,.5,.18),uC3*1.3+.1,.12);}
 

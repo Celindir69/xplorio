@@ -245,6 +245,7 @@ void main(){
   }
  }
  c=mistBand(c,x,uv.y,L);
+ c*=.8;                                             /* etwas dunkler: weiße Liedtexte bleiben lesbar */
  gl_FragColor=vec4(finish(c,uv),1.);
 }
 #endif

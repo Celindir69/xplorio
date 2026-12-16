@@ -30,15 +30,15 @@ float layB(float k){return k<.5?40000.:(k<1.5?3500.:380.);}
 
 /* Sonnenuntergang: die Sonne sinkt mit dem Titel, am Ende ist sie gerade weg */
 float setK(){return clamp(uProg/.9,0.,1.);}
-vec3 sunDir(){float s=setK();return normalize(vec3(.18+.06*sin(uSeed.x),.22-.24*pow(s,2.2),1.));}
+vec3 sunDir(){float s=setK();return normalize(vec3(.18+.06*sin(uSeed.x),.13-.17*pow(s,1.3),1.));}
 vec3 sunCol(vec3 L){vec3 c=mix(vec3(1.,.42,.16),vec3(1.,.8,.55),smoothstep(.0,.2,L.y));return mix(c,c*(.6+.8*uC3),.2);}
 vec3 skyCol(vec3 rd,vec3 L){
  float s=setK(),dusk=smoothstep(.86,1.,uProg),y=max(rd.y,0.);
- vec3 hor=mix(mix(vec3(1.,.7,.38),uC3,.12),vec3(1.,.45,.22),s);
- vec3 mid=mix(mix(vec3(.32,.52,.86),uC1,.12),vec3(.85,.42,.45),s);
+ vec3 hor=mix(mix(vec3(1.,.55,.26),uC3,.12),vec3(1.,.36,.16),s);
+ vec3 mid=mix(mix(vec3(.5,.4,.62),uC1,.12),vec3(.7,.3,.4),s);
  vec3 top=mix(mix(vec3(.04,.15,.52),uC0+.05,.15),vec3(.14,.1,.34),s);
  vec3 c=mix(hor,mid,smoothstep(0.,.18,y));c=mix(c,top,smoothstep(.12,.6,y));
- c*=1.-.55*dusk;
+ c*=(1.-.55*dusk)*.62;                              /* dunkler, damit weiße Liedtexte lesbar bleiben */
  float sd=max(dot(rd,L),0.);
  c+=sunCol(L)*(.35*pow(sd,8.)+.5*pow(sd,60.))*(1.+.15*uA.w);
  return c;}
@@ -197,7 +197,12 @@ void main(){
  }else{
   float a=(HZ-uv.y)/FOC,dist=CH/max(a,1e-4);
   vec2 P=vec2(x*dist,dist);
-  float wash=.5+.5*sin(uT*.35),shore=10.+1.2*sin(P.x*.06+uSeed.x)+noise(vec2(P.x*.08,2.))*1.6-2.2*wash*(1.+.5*uA.x);
+  float shore=10.5+1.2*sin(P.x*.06+uSeed.x)+noise(vec2(P.x*.08,2.))*1.6;
+  /* auflaufende Welle: läuft schnell den Strand hinauf, zieht langsam zurück; die Kante unruhig, jede Welle anders */
+  float cyc=uT*.11+.12*noise(vec2(P.x*.015,5.)),ph=fract(cyc),wi=floor(cyc);
+  float run=smoothstep(0.,.22,ph)*(1.-smoothstep(.3,1.,ph));
+  float reach=(2.5+1.5*hash(vec2(wi,1.))+1.2*uA.x)*run;
+  float front=shore-reach+.7*(noise(vec2(P.x*.35,wi*3.7))-.5)+.25*(noise(vec2(P.x*1.3,wi))-.5);
   vec4 near=layer(2.,x,uv.y);
   if(dist>shore){
    /* Meer: Himmel gespiegelt, Wellen mit Fresnel, Glitzerbahn der Sonne */
@@ -210,8 +215,8 @@ void main(){
    vec3 refl=tone(skyCol(rdr,L));
    for(int k=0;k<2;k++){float sh=HZ-CH/layA(float(k))*FOC;vec4 l=layer(float(k),x+n.x*.05,2.*sh-uv.y+n.y*.04);refl=mix(refl,l.rgb*.85,l.a);}
    float ae=max(a+n.y*.5,.003),fr=.06+.94*pow(1.-ae/sqrt(ae*ae+1.),5.);
-   vec3 deep=mix(vec3(.02,.12,.14),uC0*.3+.02,.15)*(1.-.6*dusk);
-   vec3 shallow=vec3(.08,.3,.26)*(1.-.6*dusk)*smoothstep(shore+14.,shore,dist);
+   vec3 deep=mix(vec3(.015,.06,.08),uC0*.3+.02,.15)*(1.-.6*dusk);
+   vec3 shallow=vec3(.04,.16,.15)*(1.-.6*dusk)*smoothstep(shore+14.,shore,dist);
    c=mix(deep+shallow,refl,fr);
    float sx=x+n.x*.3-L.x/L.z*FOC;
    float sv=smoothstep(-.04,.02,L.y);
@@ -219,21 +224,29 @@ void main(){
    /* Schaum: auf den brechenden Wellen nah am Strand und an der Wasserkante */
    float br=smoothstep(shore+18.,shore+2.,dist);
    float fo=smoothstep(.35,.6,w0)*br*(.5+.5*noise(P*vec2(.6,1.5)+uT*.3));
-   fo+=smoothstep(2.5,0.,dist-shore)*(.6+.4*noise(P*vec2(1.,2.)+uT*.5));
+   fo+=smoothstep(1.5,0.,dist-shore)*smoothstep(.3,.7,noise(P*vec2(1.2,2.5)+uT*.4))*.8;
    c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(fo,0.,1.)*.85);
   }else{
-   /* Sand: nass und spiegelnd an der Wasserkante, trocken und warm weiter vorn, mit Rippeln */
-   float wet=smoothstep(shore-4.,shore,dist);
+   /* Sand: nass und dunkel, wo die Wellen hinkommen, trocken und warm weiter vorn, mit Rippeln */
+   float wet=smoothstep(shore-6.5,shore-4.,dist);
    vec3 sand=mix(vec3(.72,.55,.38),uC2+.3,.15);
    float rip=.5+.5*sin(P.y*7.+noise(P*.5)*6.);
    vec3 nn=normalize(vec3(0.,1.,-.12*(rip-.5)));
-   sand*=.8+.15*rip+.1*noise(P*8.);
+   sand*=(.8+.15*rip*(1.-wet)+.1*noise(P*8.))*(1.-.45*wet);
    vec3 li=mix(vec3(.4,.35,.5),uC1+.2,.15)*.7+sunCol(L)*max(dot(nn,L),0.)*1.2;
    vec3 sc=tone(sand*li*(1.-.6*dusk));
    vec3 rdr=normalize(vec3(x,a,FOC));
-   vec3 wr=tone(skyCol(rdr,L))*.7+tone(sunCol(L))*smoothstep(.1,0.,abs(x-L.x/L.z*FOC))*.3;
-   c=mix(sc,wr,wet*.65);
-   c+=tone(vec3(.9))*smoothstep(.4,0.,abs(dist-shore+.3))*.35;     /* Saum der auslaufenden Welle */
+   vec3 wr=tone(skyCol(rdr,L))*.6+tone(sunCol(L))*smoothstep(.1,0.,abs(x-L.x/L.z*FOC))*.25;
+   c=mix(sc,wr,wet*.25);
+   if(dist>front){
+    /* das dünne Wasser der auflaufenden Welle: durchsichtig über dem Sand, spiegelt den Himmel */
+    float dep=clamp((dist-front)/2.5,0.,1.);
+    c=mix(c*.8,wr,.35+.35*dep);
+    /* Schaum an der Kante, beim Zurückziehen Blasen und Fäden dahinter */
+    float lace=smoothstep(.9,0.,dist-front)*smoothstep(.2,.55,noise(P*vec2(1.5,3.)+wi*7.));
+    float trail=smoothstep(.55,.75,noise(P*vec2(2.2,4.5)+wi*3.))*smoothstep(3.,.5,dist-front)*step(.3,ph);
+    c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(lace*(1.-.6*smoothstep(.3,.9,ph))+trail*.5,0.,1.)*.9);
+   }
   }
   c=mix(c,near.rgb,near.a);
  }
