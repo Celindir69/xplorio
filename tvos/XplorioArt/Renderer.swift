@@ -1,0 +1,258 @@
+import Foundation
+import Metal
+import MetalKit
+import UIKit
+
+/* The uniform block of all worlds (ArtU in the generated Metal source, std140, 320 bytes). The order is fixed in
+   tvos/tools/artkit.js, which checks the offsets against the compiler; floats that follow a vec3 share its 16 bytes. */
+struct Uniforms {
+    var uA = SIMD4<Float>(repeating: 0)          /* bass, mids, highs, level */
+    var uK = SIMD4<Float>(repeating: 0)          /* warp, contrast, saturation, density */
+    var uG = SIMD4<Float>(repeating: 0)          /* form: edge, regular, fine, soft */
+    var uSt = SIMD4<Float>(repeating: 0)         /* Album Art: style A, style B, mix, amount */
+    var d0 = SIMD4<Float>(0, 0, -1, 0), d1 = SIMD4<Float>(0, 0, -1, 0), d2 = SIMD4<Float>(0, 0, -1, 0)
+    var d3 = SIMD4<Float>(0, 0, -1, 0), d4 = SIMD4<Float>(0, 0, -1, 0), d5 = SIMD4<Float>(0, 0, -1, 0)   /* ink drops */
+    var au0 = SIMD4<Float>(repeating: 0), au1 = SIMD4<Float>(repeating: 0), au2 = SIMD4<Float>(repeating: 0)   /* aurora */
+    var c0t = SIMD4<Float>(repeating: 0)         /* uC0, uT */
+    var c1f = SIMD4<Float>(repeating: 0)         /* uC1, uFade */
+    var c2c = SIMD4<Float>(repeating: 0)         /* uC2, uCov */
+    var c3m = SIMD4<Float>(repeating: 0)         /* uC3, uCovMix */
+    var resSeed = SIMD4<Float>(repeating: 0)     /* uRes, uSeed */
+    var misc = SIMD4<Float>(repeating: 0)        /* uLay, uPulse, uWind, uProg */
+    var q = SIMD4<Float>(repeating: 0)           /* uQ (quality), padding */
+}
+
+/* Metal: one pipeline per program of ArtKit.json, compiled on the device when the app starts (one after the other,
+   the one shown first). A full-screen triangle, the world's fragment shader does the rest. The picture is drawn at
+   most at the chosen width (4K by default) and smaller while the frames come late, like the web version. */
+final class Renderer: NSObject, MTKViewDelegate {
+    let device: MTLDevice
+    private let queue: MTLCommandQueue
+    private let kit: ArtKit
+    weak var engine: Engine?
+    private var vertexFn: MTLFunction?
+    private var pixelFormat: MTLPixelFormat
+    private var pipelines: [String: MTLRenderPipelineState] = [:]
+    private(set) var failed: [String: String] = [:]
+    private var queued: [String] = []
+    private var compiling = false
+    private var cover: [MTLTexture]
+    private var hist: [MTLTexture] = []
+    private var histAt = 0
+    private let sampler: MTLSamplerState
+    private let loader: MTKTextureLoader
+
+    /* settings (Settings.swift) */
+    var targetFps = 60 { didSet { resetAdapt() } }
+    var maxWidth: CGFloat = 3840 { didSet { resetAdapt() } }
+
+    /* resolution: at most maxWidth, times the scale the frame rate allows */
+    private var scale: CGFloat = 1, scaleCeil: CGFloat = 1, goodWins = 0, resizedAt = 0.0
+    private var winAt = 0.0, winFrames = 0, gpuSum = 0.0, gpuN = 0
+    private var fpsShown = 0.0, gpuShown = 0.0
+    private weak var view: MTKView?
+    private var lastBounds = CGSize.zero
+
+    private static let vertexSource = """
+    #include <metal_stdlib>
+    using namespace metal;
+    struct ArtVOut { float4 position [[position]]; };
+    vertex ArtVOut artVertex(uint vid [[vertex_id]]) {
+        float2 p[3] = { float2(-1.0, -1.0), float2(3.0, -1.0), float2(-1.0, 3.0) };
+        ArtVOut o;
+        o.position = float4(p[vid], 0.0, 1.0);
+        return o;
+    }
+    """
+
+    init?(view: MTKView, kit: ArtKit) {
+        guard let d = MTLCreateSystemDefaultDevice(), let q = d.makeCommandQueue() else { return nil }
+        device = d
+        queue = q
+        self.kit = kit
+        pixelFormat = .bgra8Unorm
+        loader = MTKTextureLoader(device: d)
+        let sd = MTLSamplerDescriptor()
+        sd.minFilter = .linear; sd.magFilter = .linear
+        sd.sAddressMode = .clampToEdge; sd.tAddressMode = .clampToEdge
+        guard let s = d.makeSamplerState(descriptor: sd) else { return nil }
+        sampler = s
+        func tex(_ w: Int, _ h: Int, _ f: MTLPixelFormat, _ bytes: [UInt8]) -> MTLTexture? {
+            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: w, height: h, mipmapped: false)
+            td.usage = .shaderRead
+            guard let t = d.makeTexture(descriptor: td) else { return nil }
+            t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: bytes.count / h)
+            return t
+        }
+        guard let c0 = tex(1, 1, .rgba8Unorm, [0, 0, 0, 255]), let c1 = tex(1, 1, .rgba8Unorm, [0, 0, 0, 255]) else { return nil }
+        cover = [c0, c1]
+        super.init()
+        for _ in 0..<3 { if let h = tex(32, 48, .r8Unorm, [UInt8](repeating: 0, count: 32 * 48)) { hist.append(h) } }
+        view.device = d
+        view.colorPixelFormat = pixelFormat
+        view.framebufferOnly = true
+        view.autoResizeDrawable = false
+        view.enableSetNeedsDisplay = false
+        view.isPaused = false
+        view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        view.preferredFramesPerSecond = targetFps
+        view.delegate = self
+        self.view = view
+        do { vertexFn = try d.makeLibrary(source: Renderer.vertexSource, options: nil).makeFunction(name: "artVertex") }
+        catch { NSLog("art: vertex shader: %@", String(describing: error)); return nil }
+    }
+
+    /* ---------- programs ---------- */
+    func isReady(_ key: String) -> Bool { pipelines[key] != nil || failed[key] != nil && pipelines["fluid"] != nil }
+    func pipeline(_ key: String) -> MTLRenderPipelineState? { pipelines[key] ?? (failed[key] != nil ? pipelines["fluid"] : nil) }
+
+    /* compile this program next (before the ones still waiting) */
+    func prepare(_ key: String) {
+        guard pipelines[key] == nil, failed[key] == nil, kit.programs[key] != nil else { return }
+        queued.removeAll { $0 == key }
+        queued.insert(key, at: 0)
+        next()
+    }
+    func prepareAll(first: String) {
+        let keys = kit.programs.keys.sorted()
+        queued = [first, "fluid"] + keys.filter { $0 != first && $0 != "fluid" }
+        next()
+    }
+    private func next() {
+        guard !compiling else { return }
+        while let k = queued.first, pipelines[k] != nil || failed[k] != nil || kit.programs[k] == nil { queued.removeFirst() }
+        guard let key = queued.first, let p = kit.programs[key], let vf = vertexFn else { return }
+        queued.removeFirst()
+        compiling = true
+        let opts = MTLCompileOptions()
+        if #available(tvOS 18.0, iOS 18.0, *) { opts.mathMode = .safe } else { opts.fastMathEnabled = false }   /* the same arithmetic as WebGL */
+        let format = pixelFormat
+        device.makeLibrary(source: p.msl, options: opts) { [weak self] lib, err in
+            guard let self = self else { return }
+            guard let fn = lib?.makeFunction(name: "artFragment") else {
+                DispatchQueue.main.async { self.fail(key, err.map { String(describing: $0) } ?? "no function") }
+                return
+            }
+            let pd = MTLRenderPipelineDescriptor()
+            pd.label = key
+            pd.vertexFunction = vf
+            pd.fragmentFunction = fn
+            pd.colorAttachments[0].pixelFormat = format
+            self.device.makeRenderPipelineState(descriptor: pd) { state, err2 in
+                DispatchQueue.main.async {
+                    if let s = state { self.pipelines[key] = s; self.compiling = false; self.next() }
+                    else { self.fail(key, err2.map { String(describing: $0) } ?? "pipeline") }
+                }
+            }
+        }
+    }
+    private func fail(_ key: String, _ why: String) {
+        NSLog("art: program %@ failed: %@", key, why)
+        failed[key] = why
+        compiling = false
+        next()
+    }
+
+    /* ---------- textures ---------- */
+    /* a cover into one of the two slots (at most 1024 x 1024, square like the web version's canvas) */
+    func loadCover(_ cg: CGImage, slot: Int, done: @escaping (Bool) -> Void) {
+        let ld = loader
+        DispatchQueue.global(qos: .userInitiated).async {
+            let n = min(1024, max(cg.width, cg.height, 64))
+            var tex: MTLTexture?
+            if let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
+                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                ctx.interpolationQuality = .high
+                ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
+                if let img = ctx.makeImage() {
+                    tex = try? ld.newTexture(cgImage: img, options: [.SRGB: false, .generateMipmaps: false,
+                                                                    .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
+                                                                    .textureStorageMode: NSNumber(value: MTLStorageMode.private.rawValue)])
+                }
+            }
+            DispatchQueue.main.async {
+                guard let t = tex, slot >= 0, slot < 2 else { done(false); return }
+                self.cover[slot] = t
+                done(true)
+            }
+        }
+    }
+
+    /* ---------- frame ---------- */
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+
+    private func resetAdapt() {
+        scale = 1; scaleCeil = 1; goodWins = 0; resizedAt = Engine.ms()
+        view?.preferredFramesPerSecond = targetFps
+        if let v = view { applySize(v) }
+    }
+
+    private func applySize(_ view: MTKView) {
+        let b = view.bounds.size, s = view.contentScaleFactor
+        guard b.width > 0, b.height > 0 else { return }
+        let full = min(maxWidth, b.width * s)
+        let w = max(320, (full * scale).rounded()), h = max(180, (w * b.height / b.width).rounded())
+        if view.drawableSize.width != w || view.drawableSize.height != h { view.drawableSize = CGSize(width: w, height: h) }
+    }
+
+    func draw(in view: MTKView) {
+        guard let engine = engine else { return }
+        if view.drawableSize.width < 2 || view.bounds.size != lastBounds { lastBounds = view.bounds.size; applySize(view) }
+        let now = Engine.ms()
+        let size = view.drawableSize
+        guard let frame = engine.step(now: now, size: size),
+              let rpd = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
+              let cb = queue.makeCommandBuffer() else { return }
+        rpd.colorAttachments[0].loadAction = .clear
+        rpd.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        if let h = frame.hist, !hist.isEmpty {
+            histAt = (histAt + 1) % hist.count             /* a texture the GPU may still read is not written */
+            h.withUnsafeBytes { p in
+                if let base = p.baseAddress { hist[histAt].replace(region: MTLRegionMake2D(0, 0, 32, 48), mipmapLevel: 0, withBytes: base, bytesPerRow: 32) }
+            }
+        }
+        if let enc = cb.makeRenderCommandEncoder(descriptor: rpd) {
+            if let ps = pipeline(frame.key) {
+                var u = frame.u
+                enc.setRenderPipelineState(ps)
+                enc.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
+                enc.setFragmentTexture(cover[frame.covFrom], index: 1)
+                enc.setFragmentTexture(cover[1 - frame.covFrom], index: 2)
+                if !hist.isEmpty { enc.setFragmentTexture(hist[histAt], index: 3) }
+                enc.setFragmentSamplerState(sampler, index: 1)
+                enc.setFragmentSamplerState(sampler, index: 2)
+                enc.setFragmentSamplerState(sampler, index: 3)
+                enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            }
+            enc.endEncoding()
+        }
+        cb.addCompletedHandler { [weak self] b in
+            let ms = (b.gpuEndTime - b.gpuStartTime) * 1000
+            DispatchQueue.main.async { if ms > 0 && ms < 1000 { self?.gpuSum += ms; self?.gpuN += 1 } }
+        }
+        cb.present(drawable)
+        cb.commit()
+        measure(now, view, engine)
+    }
+
+    /* every 2 s: frame rate and GPU time; too slow -> a smaller picture, long enough fine -> a little larger again */
+    private func measure(_ now: Double, _ view: MTKView, _ engine: Engine) {
+        winFrames += 1
+        if winAt == 0 { winAt = now; return }
+        guard now - winAt >= 2000 else { return }
+        fpsShown = Double(winFrames) * 1000 / (now - winAt)
+        gpuShown = gpuN > 0 ? gpuSum / Double(gpuN) : 0
+        let budget = 1000 / Double(targetFps)
+        if now - engine.startedAt < 6000 || now - resizedAt < 4000 || engine.fade < 0.9 { /* start, fades: not fair */ }
+        else if (gpuShown > budget * 0.85 || fpsShown < Double(targetFps) * 0.8) && scale > 0.35 {
+            scaleCeil = scale * 0.95; scale = max(0.35, scale * 0.85); goodWins = 0; resizedAt = now; applySize(view)
+        } else if gpuShown < budget * 0.6 && fpsShown >= Double(targetFps) * 0.95 && scale < scaleCeil {
+            goodWins += 1
+            if goodWins >= 5 { scale = min(scaleCeil, scale * 1.08); goodWins = 0; resizedAt = now; applySize(view) }
+        }
+        let w = Int(view.drawableSize.width), h = Int(view.drawableSize.height)
+        engine.rendererDetail = "Apple TV · \(w)×\(h) · \(Int(fpsShown.rounded())) fps"
+        engine.statsLine((w: w, h: h, scale: Double(scale), fps: fpsShown, target: targetFps, gpu: gpuShown))
+        winAt = now; winFrames = 0; gpuSum = 0; gpuN = 0
+    }
+}
