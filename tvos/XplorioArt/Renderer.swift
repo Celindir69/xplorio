@@ -50,6 +50,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var scale: CGFloat = 1, scaleCeil: CGFloat = 1, goodWins = 0, resizedAt = 0.0
     private var winAt = 0.0, winFrames = 0, gpuSum = 0.0, gpuN = 0
     private var fpsShown = 0.0, gpuShown = 0.0
+    /* worlds that cost far more than the others (Landschaft 3D): they start small and grow as far as the frame rate allows */
+    private var lastKey = ""
+    private var heavy: Set<String> { Set(kit.tvWorlds ?? []) }
     private weak var view: MTKView?
     private var lastBounds = CGSize.zero
 
@@ -187,6 +190,20 @@ final class Renderer: NSObject, MTKViewDelegate {
         if let v = view { applySize(v) }
     }
 
+    private func fullWidth(_ view: MTKView) -> CGFloat {
+        let scr = (view.window?.screen ?? UIScreen.main).nativeBounds.size
+        return min(maxWidth, max(view.bounds.size.width * view.contentScaleFactor, scr.width))
+    }
+    private func minScale(_ view: MTKView) -> CGFloat { min(1, 480 / max(1, fullWidth(view))) }
+
+    private func programChanged(_ key: String, _ view: MTKView) {
+        let full = fullWidth(view)
+        if heavy.contains(key) {
+            scale = min(scale, max(minScale(view), 1280 / max(1, full))); scaleCeil = 1
+            goodWins = 0; resizedAt = Engine.ms(); applySize(view)
+        } else if heavy.contains(lastKey) { resetAdapt() }
+    }
+
     private func applySize(_ view: MTKView) {
         /* the pixels of the screen itself (the view's own size can be small while SwiftUI lays it out) */
         let scr = (view.window?.screen ?? UIScreen.main).nativeBounds.size
@@ -205,6 +222,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         guard let frame = engine.step(now: now, size: size),
               let rpd = view.currentRenderPassDescriptor, let drawable = view.currentDrawable,
               let cb = queue.makeCommandBuffer() else { return }
+        if frame.key != lastKey {
+            programChanged(frame.key, view); lastKey = frame.key     /* the new size counts from the next frame */
+        }
         rpd.colorAttachments[0].loadAction = .clear
         rpd.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         if let h = frame.hist, !hist.isEmpty {
@@ -241,6 +261,18 @@ final class Renderer: NSObject, MTKViewDelegate {
     private func measure(_ now: Double, _ view: MTKView, _ engine: Engine) {
         winFrames += 1
         if winAt == 0 { winAt = now; return }
+        /* emergency: frames far over budget make the whole Apple TV sluggish, so shrink at once and in proportion */
+        let hz0 = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
+        let budget0 = 1000 / Double(min(targetFps, hz0 > 0 ? hz0 : targetFps))
+        if gpuN >= 3, now - resizedAt > 400 {
+            let avg = gpuSum / Double(gpuN)
+            if avg > budget0 * 1.6 && scale > minScale(view) {
+                scale = max(minScale(view), scale * CGFloat(max(0.3, (budget0 * 0.75 / avg).squareRoot())))
+                scaleCeil = scale; goodWins = 0; resizedAt = now; applySize(view)
+                winAt = now; winFrames = 0; gpuSum = 0; gpuN = 0
+                return
+            }
+        }
         guard now - winAt >= 2000 else { return }
         fpsShown = Double(winFrames) * 1000 / (now - winAt)
         gpuShown = gpuN > 0 ? gpuSum / Double(gpuN) : 0
@@ -249,8 +281,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         let target = Double(min(targetFps, hz > 0 ? hz : targetFps))
         let budget = 1000 / target
         if now - engine.startedAt < 6000 || now - resizedAt < 4000 || engine.fade < 0.9 { /* start, fades: not fair */ }
-        else if (gpuShown > budget * 0.85 || fpsShown < target * 0.8) && scale > 0.35 {
-            scaleCeil = scale * 0.95; scale = max(0.35, scale * 0.85); goodWins = 0; resizedAt = now; applySize(view)
+        else if (gpuShown > budget * 0.85 || fpsShown < target * 0.8) && scale > minScale(view) {
+            scaleCeil = scale * 0.95; scale = max(minScale(view), scale * 0.85); goodWins = 0; resizedAt = now; applySize(view)
         } else if gpuShown < budget * 0.6 && fpsShown >= target * 0.92 && scale < scaleCeil {
             goodWins += 1
             if goodWins >= 5 { scale = min(scaleCeil, scale * 1.08); goodWins = 0; resizedAt = now; applySize(view) }
