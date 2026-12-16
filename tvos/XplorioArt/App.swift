@@ -390,7 +390,7 @@ struct SettingsView: View {
                         Button { settings.fine.toggle() } label: { RowLabel("Feine Details", settings.fine ? "Ein" : "Aus") }
                         Button { settings.stats.toggle() } label: { RowLabel("Messwerte anzeigen", settings.stats ? "Ein" : "Aus") }
                         Button { settings.fastMath.toggle() } label: { RowLabel("Schnelle Mathematik", settings.fastMath ? "Ein" : "Aus") }
-                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K. „Schnelle Mathematik“ rechnet etwas ungenauer als der Browser, aber deutlich schneller.")
+                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst, unter 70 % schaltet sie stattdessen auf 30 fps in voller Auflösung. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K. „Schnelle Mathematik“ rechnet etwas ungenauer als der Browser, aber deutlich schneller.")
                             .font(.system(size: 22)).foregroundColor(.gray).padding(.horizontal, 8)
 
                         Button { dismiss() } label: { RowLabel("Fertig", "") }

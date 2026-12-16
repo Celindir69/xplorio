@@ -49,6 +49,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     var adaptive = true { didSet { if adaptive != oldValue { resetAdapt() } } }
 
     /* resolution: at most maxWidth, times the scale the frame rate allows */
+    /* a world the Apple TV cannot draw at 60 fps in a good size runs at 30 fps in full size instead (until the next world) */
+    private var halfRate = false
     private var shrunkFrom: CGFloat = 0, shrunkFps = 0.0, holdUntil = 0.0
     private var scale: CGFloat = 1, goodWins = 0, resizedAt = 0.0, failedScale: CGFloat = 9, failedAt = 0.0
     private var winAt = 0.0, winFrames = 0, gpuSum = 0.0, gpuN = 0
@@ -200,7 +202,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     private func resetAdapt() {
-        scale = 1; goodWins = 0; shrunkFrom = 0; holdUntil = 0; failedScale = 9; resizedAt = Engine.ms()
+        scale = 1; goodWins = 0; shrunkFrom = 0; holdUntil = 0; failedScale = 9; resizedAt = Engine.ms(); halfRate = false
         view?.preferredFramesPerSecond = targetFps
         if let v = view { applySize(v) }
     }
@@ -216,7 +218,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         if heavy.contains(key) {
             scale = min(scale, max(minScale(view), 1280 / max(1, full)))
             goodWins = 0; resizedAt = Engine.ms(); applySize(view)
-        } else if heavy.contains(lastKey) { resetAdapt() }
+        } else if heavy.contains(lastKey) || halfRate { resetAdapt() }
     }
 
     private func applySize(_ view: MTKView) {
@@ -278,7 +280,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         if winAt == 0 { winAt = now; return }
         /* emergency: frames far over budget make the whole Apple TV sluggish, so shrink at once and in proportion */
         let hz0 = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
-        let budget0 = 1000 / Double(min(targetFps, hz0 > 0 ? hz0 : targetFps))
+        let budget0 = 1000 / Double(min(halfRate ? 30 : targetFps, hz0 > 0 ? hz0 : targetFps))
         if gpuN >= 3, now - resizedAt > 400 {
             let avg = gpuSum / Double(gpuN)
             if avg > budget0 * 2.5 && scale > minScale(view) {
@@ -293,8 +295,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         gpuShown = gpuN > 0 ? gpuSum / Double(gpuN) : 0
         /* the TV may run at 50 Hz (PAL, "match frame rate"): then 50 fps is the most there is, and that is fine */
         let hz = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
-        let target = Double(min(targetFps, hz > 0 ? hz : targetFps))
-        let budget = 1000 / target
+        let target = Double(min(halfRate ? 30 : targetFps, hz > 0 ? hz : targetFps))
         if !adaptive { }
         else if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 { /* start, fades: not fair */ }
         /* the frame rate decides: the GPU time of the Apple TV says little (Aurora in 1080p: 17 ms per frame
@@ -307,9 +308,15 @@ final class Renderer: NSObject, MTKViewDelegate {
             goodWins = 0; resizedAt = now; applySize(view)
         }
         else if fpsShown < target * 0.9 && scale > minScale(view) && now >= holdUntil {
-            failedScale = scale; failedAt = now
-            shrunkFrom = scale; shrunkFps = fpsShown
-            scale = max(minScale(view), scale * 0.88)
+            if scale * 0.88 < 0.7 && !halfRate && target >= 50 && !heavy.contains(lastKey) {
+                /* below 70 % the picture gets soft: rather every other frame in full size (slow worlds look the same) */
+                halfRate = true; view.preferredFramesPerSecond = 30
+                scale = 1; shrunkFrom = 0; failedScale = 9
+            } else {
+                failedScale = scale; failedAt = now
+                shrunkFrom = scale; shrunkFps = fpsShown
+                scale = max(minScale(view), scale * 0.88)
+            }
             goodWins = 0; resizedAt = now; applySize(view)
         } else if fpsShown >= target * 0.95 && scale < 1 {
             shrunkFrom = 0
