@@ -1146,7 +1146,7 @@ langRegister('en', 'English', {
   'art.w.brush': 'Brushwork',
   'art.w.brushSub': 'The picture paints itself stroke by stroke',
   'art.w.fire': 'Fireplace',
-  'art.w.fireSub': 'Flames and embers that blaze up with the music',
+  'art.w.fireSub': 'A gas fireplace in a living room, its flames grow with the music',
   'art.scene': 'Scene',
   'art.sc.auto': 'Automatic',
   'art.sc.plain': 'Plain',

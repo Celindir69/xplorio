@@ -1144,7 +1144,7 @@ langRegister('de', 'Deutsch', {
   'art.w.brush': 'Pinselstriche',
   'art.w.brushSub': 'Das Bild malt sich Strich für Strich',
   'art.w.fire': 'Kaminfeuer',
-  'art.w.fireSub': 'Flammen und Glut, die mit der Musik auflodern',
+  'art.w.fireSub': 'Ein Gaskamin im Wohnraum, die Flammen wachsen mit der Musik',
   'art.scene': 'Szene',
   'art.sc.auto': 'Automatisch',
   'art.sc.plain': 'Weite',

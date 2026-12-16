@@ -1144,7 +1144,7 @@ langRegister('it', 'Italiano', {
   'art.w.brush': 'Pennellate',
   'art.w.brushSub': 'L\'immagine si dipinge tratto per tratto',
   'art.w.fire': 'Caminetto',
-  'art.w.fireSub': 'Fiamme e braci che divampano con la musica',
+  'art.w.fireSub': 'Un caminetto a gas in un soggiorno, le fiamme crescono con la musica',
   'art.scene': 'Scena',
   'art.sc.auto': 'Automatica',
   'art.sc.plain': 'Pianura',

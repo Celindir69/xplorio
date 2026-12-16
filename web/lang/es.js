@@ -1144,7 +1144,7 @@ langRegister('es', 'Español', {
   'art.w.brush': 'Pinceladas',
   'art.w.brushSub': 'La imagen se pinta trazo a trazo',
   'art.w.fire': 'Chimenea',
-  'art.w.fireSub': 'Llamas y brasas que se avivan con la música',
+  'art.w.fireSub': 'Una chimenea de gas en un salón, sus llamas crecen con la música',
   'art.scene': 'Escena',
   'art.sc.auto': 'Automática',
   'art.sc.plain': 'Llanura',

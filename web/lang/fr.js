@@ -1145,7 +1145,7 @@ langRegister('fr', 'Français', {
   'art.w.brush': 'Coups de pinceau',
   'art.w.brushSub': 'L\'image se peint trait par trait',
   'art.w.fire': 'Feu de cheminée',
-  'art.w.fireSub': 'Flammes et braises qui s\'embrasent avec la musique',
+  'art.w.fireSub': 'Une cheminée au gaz dans un salon, ses flammes grandissent avec la musique',
   'art.scene': 'Scène',
   'art.sc.auto': 'Automatique',
   'art.sc.plain': 'Plaine',
