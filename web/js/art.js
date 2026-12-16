@@ -1220,10 +1220,10 @@
       ' c+=vec3(1.,.55,.2)*exp(-pow(length((p-fc)*vec2(.9,2.4)),2.)*30.)*.05*amp;',
       ' float lx=-.5*asp;',   /* a house plant in front on the left, only some of its leaves, out of focus */
       ' vec2 pl=vec2(0.);',
-      ' for(int k=0;k<8;k++){',
+      ' for(int k=0;k<9;k++){',
       '  float fk=float(k),sw=.012*sin(t*.3+fk*1.3);',
-      '  vec2 o=vec2(lx-.04+.02*fk,-.1);',
-      '  vec2 lf=leaf(p,o,.75+.15*fk+sw-.1*hash(vec2(fk,4.)),.5+.25*hash(vec2(fk,1.)),.15,-.3-.2*hash(vec2(fk,8.)));',
+      '  vec2 o=vec2(lx-.06,.16+.022*fk+.03*hash(vec2(fk,2.)));',
+      '  vec2 lf=leaf(p,o,-.55+.15*fk+sw+.1*hash(vec2(fk,4.)),.24+.18*hash(vec2(fk,1.)),.07,-.6-.4*hash(vec2(fk,8.)));',
       '  pl=lf.x>pl.x?lf:pl;',
       ' }',
       ' vec3 pc=vec3(.014,.03,.018)+vec3(.02,.04,.03)*noise(p*30.)+vec3(.5,.26,.08)*glow*(.05+.3*pl.y);',
