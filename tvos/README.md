@@ -17,6 +17,8 @@ Du erreichst sie mit der Fernbedienung: Sie liegt in der Reihe der Kunstwelten h
 
 Die Welt ist deutlich aufwendiger als die anderen. Schafft das Apple TV keine 60 Bilder pro Sekunde, senkt die App die Auflösung von selbst. Mit „Feine Details“ rechnet sie mehr Schritte für Gelände, Schatten und Wolken.
 
+Damit das Apple TV sie schafft, rechnet die App das grobe Gelände nicht für jedes Pixel neu: Es liegt als Kachel von 8 × 8 km im Speicher (alle 4 m ein Wert), die mit der Kamera mitwandert, und jedes Bild ergänzt nur die neuen Reihen. Die Wolken entstehen in halber Auflösung. Beim Wechsel zur Welt dauert es deshalb einen Moment, bis das Bild erscheint.
+
 ## Voraussetzungen
 
 - Ein Apple TV 4K mit aktuellem tvOS (ab tvOS 17).
@@ -90,4 +92,4 @@ Danach in Xcode neu bauen. Das Skript bricht mit einer klaren Meldung ab, wenn e
 | `XplorioArt/Net.swift` | Anfragen an den Tag-Service, Server-Sent Events |
 | `XplorioArt/ArtKit.json` | Erzeugt von `tools/artkit.js`, nicht von Hand ändern |
 | `tools/artkit.js` | Übersetzer WebGL → Metal |
-| `worlds/terra.glsl` | Landschaft 3D, die Welt nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit) |
+| `worlds/terra.glsl` | Landschaft 3D, die Welt nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit, mit drei Durchgängen: Gelände-Kachel, Wolken, Bild) |

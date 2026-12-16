@@ -9,6 +9,8 @@ struct ArtKit: Decodable {
         let scene: String
         let msl: String
         let textures: [String]
+        let target: String?        /* an earlier pass of a world: "tile32" (2048 x 2048, 32-bit floats) or "half16" */
+        let passes: [String]?      /* a world in several passes: these programs first (Renderer.drawPasses) */
     }
     let from: String
     let worlds: [String]

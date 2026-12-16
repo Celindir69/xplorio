@@ -46,17 +46,21 @@ var BLOCK = [
   '  vec3 uC3; float uCovMix;',
   '  vec2 uRes; vec2 uSeed;',
   '  float uLay; float uPulse; float uWind; float uProg;',
-  '  float uQ; float uPad1; float uPad2; float uPad3;',
+  '  float uQ; float uTx; float uTz; float uFlip;',
   '};',
   'layout(set = 0, binding = 1) uniform sampler2D uCovA;',
   'layout(set = 0, binding = 2) uniform sampler2D uCovB;',
-  'layout(set = 0, binding = 3) uniform sampler2D uHist;'
+  'layout(set = 0, binding = 3) uniform sampler2D uHist;',
+  /* worlds in several passes (tvos/worlds): what an earlier pass of the same frame drew */
+  'layout(set = 0, binding = 4) uniform sampler2D uTerr;',
+  'layout(set = 0, binding = 5) uniform sampler2D uCld;'
 ].join('\n');
 /* expected byte offsets in the block (std140): checked against SPIRV-Cross' reflection below */
 var OFFSETS = {uA: 0, uK: 16, uG: 32, uSt: 48, uDrop: 64, uAu: 160, uC0: 208, uT: 220, uC1: 224, uFade: 236, uC2: 240, uCov: 252,
-  uC3: 256, uCovMix: 268, uRes: 272, uSeed: 280, uLay: 288, uPulse: 292, uWind: 296, uProg: 300, uQ: 304};
+  uC3: 256, uCovMix: 268, uRes: 272, uSeed: 280, uLay: 288, uPulse: 292, uWind: 296, uProg: 300, uQ: 304,
+  uTx: 308, uTz: 312, uFlip: 316};
 var BLOCK_SIZE = 320;
-var KNOWN = Object.keys(OFFSETS).concat(['uCovA', 'uCovB', 'uHist']);
+var KNOWN = Object.keys(OFFSETS).concat(['uCovA', 'uCovB', 'uHist', 'uTerr', 'uCld']);
 
 /* words that are reserved in GLSL 4.50 (or Metal) but were free in GLSL ES 1.0 */
 var RESERVED = ['patch', 'sample', 'subroutine', 'buffer', 'shared', 'coherent', 'volatile', 'restrict', 'readonly', 'writeonly',
@@ -101,7 +105,7 @@ function glsl(world, scene, own) {
     .replace(/precision\s+\w+\s+float;/g, '')
     .replace(/\bgl_FragCoord\b/g, 'xFC').replace(/\bgl_FragColor\b/g, 'xCol')
     .replace(/\btexture2D\s*\(/g, 'TEX2D(')
-    .replace(/\bvoid\s+main\s*\(\s*\)/, 'void artMain()');
+    .replace(/\bvoid\s+main\s*\(\s*\)/g, 'void artMain()');   /* g: one per pass, #if picks one */
   RESERVED.forEach(function(w){ code = code.replace(new RegExp('\\b' + w + '\\b', 'g'), w + '_'); });
   code = code.replace(/\bTEX2D\(/g, 'texture(');
   return ['#version 450', '#define SCENE ' + Math.max(0, box.SCENES.indexOf(scene || 'plain')), BLOCK,
@@ -154,6 +158,19 @@ var TVW = path.join(ROOT, 'tvos/worlds'), tvWorlds = [], tvNames = {};
   var id = f.replace(/\.glsl$/, ''), body = fs.readFileSync(path.join(TVW, f), 'utf8');
   if (box.FS[id]) throw new Error('tvos/worlds/' + f + ': the web version has a world with this name');
   programs[id] = compile(id, id, '', body);
+  /* several passes: '#if PASS==1' (a 2048 x 2048 tile of 32-bit floats, drawn in rows as the camera moves on) and
+     'PASS==2' (half the picture's size, 16-bit floats); the picture (PASS 0) reads them as uTerr and uCld */
+  if (/#(el)?if\s+PASS\s*==\s*1/.test(body)) {
+    var passes = [];
+    [[1, 'tile32'], [2, 'half16']].forEach(function(pt){
+      if (pt[0] === 2 && !/#(el)?if\s+PASS\s*==\s*2/.test(body)) return;
+      var k = id + '#' + pt[0];
+      programs[k] = compile(k, id, '', '#define PASS ' + pt[0] + '\n' + body);
+      programs[k].target = pt[1];
+      passes.push(k); n++;
+    });
+    programs[id].passes = passes;
+  }
   tvWorlds.push(id); n++;
   var m = /name:\s*([^\n*]+)/.exec(body);
   tvNames['w.' + id] = m ? m[1].trim() : id;
