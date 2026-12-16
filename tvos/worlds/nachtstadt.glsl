@@ -29,10 +29,10 @@ float layD(float k){return k<.5?4500.:(k<1.5?1100.:240.);}
 float layA(float k){return k<.5?1500.:(k<1.5?400.:110.);}
 float layB(float k){return k<.5?6000.:(k<1.5?900.:175.);}   /* vorn und in der Mitte nur eine Reihe: Lücken bleiben offen */
 
-/* der Mond: zieht mit dem Titel über den Himmel, tief am Anfang und am Ende */
+/* der Mond: wandert über den ganzen Titel nur ein kleines Stück, hoch über der Stadt wie in der 2D-Szene */
 vec3 moonDir(){float pr=clamp(uProg,0.,1.);
- float az=-.7+1.4*pr,el=.07+.2*sin(3.1416*pr);
- return normalize(vec3(sin(az)*cos(el),sin(el),.6*cos(az)*cos(el)));}
+ float az=-.3+.6*pr,el=.52+.04*sin(3.1416*pr);
+ return normalize(vec3(sin(az)*cos(el),sin(el),cos(az)*cos(el)));}
 vec3 glowCol(){return mix(vec3(.8,.4,.25),uC3*1.1+.05,.5);}     /* der Schein der Stadt am Himmel */
 vec3 hazeCol(vec3 rd){float y=max(rd.y,0.);
  return mix(mix(uC0,uC1,.35)*.5+.02+glowCol()*.08,uC0*.35+.01,smoothstep(0.,.35,y));}
@@ -52,7 +52,7 @@ float rotA(){return gL<.5?.38:(gL<1.5?.52:.6);}
 /* ein Haus je Zelle: Grundfläche (Rand in der Zelle) und Höhe; 0 = keine Bebauung (Platz, Park) */
 vec4 house(vec2 id,out float h){
  float S=cellS();
- vec2 m0=vec2(.12+.12*hash(id+1.),.12+.12*hash(id+2.)),m1=vec2(.88-.12*hash(id+3.),.88-.12*hash(id+4.));
+ vec2 m0=vec2(.1+.08*hash(id+1.),.1+.08*hash(id+2.)),m1=vec2(.9-.08*hash(id+3.),.9-.08*hash(id+4.));   /* breite Grundfläche */
  vec2 wc=(id+.5)*S;                                  /* Mitte der Zelle in der gedrehten Ebene */
  float r=hash(id+5.);
  if(gL<.5){
@@ -65,7 +65,12 @@ vec4 house(vec2 id,out float h){
  else{
   h=30.+45.*r+25.*step(.75,hash(id+6.));   /* vorn: hohe Häuser, die in den Himmel ragen, weit auseinander */
   if(hash(id+8.)<.5)h=0.;}
- return vec4(m0,m1)*S+vec4(id*S,id*S);}
+ vec4 b=vec4(m0,m1)*S+vec4(id*S,id*S);
+ /* Häuser, die über den Rand der Ebene ragen, würden dort abgeschnitten und nur als dünner Streifen erscheinen */
+ float a=rotA(),sa=sin(a),ca=cos(a);
+ float zmin=min(min(-sa*b.x+ca*b.y,-sa*b.z+ca*b.y),min(-sa*b.x+ca*b.w,-sa*b.z+ca*b.w));
+ if(zmin<layA(gL)+2.||zmin>layB(gL))h=0.;   /* jedes Haus gehört der Ebene, in der es beginnt, und wird dort ganz gezeichnet */
+ return b;}
 
 /* Strahl durch das gedrehte Raster: Treffer (t, Art 0 Boden 1 Wand x 2 Wand z 3 Dach, Haus-Nummer) */
 vec4 trace(vec3 ro,vec3 rd,float t0,float t1,out vec2 hid){
@@ -81,7 +86,7 @@ vec4 trace(vec3 ro,vec3 rd,float t0,float t1,out vec2 hid){
  vec2 st=sign(d),tm=((c+max(st,0.))*S-o)*inv,td=abs(S*inv);
  float hmax=gL<.5?260.:(gL<1.5?70.:110.);
  for(int i=0;i<200;i++){
-  if(t>t1||t>tg)break;
+  if(t>t1+2.*S||t>tg)break;
   if(rd.y>0.&&ro.y+t*rd.y>hmax)return vec4(-1.);
   float tn=min(tm.x,tm.y);
   float h;vec4 b=house(c,h);
@@ -191,8 +196,11 @@ vec3 sky(vec3 rd,vec3 M,vec2 uv){
   /* der Mond */
   float s=dot(rd,M);
   float md=acos(clamp(s,-1.,1.));
-  float disc=smoothstep(.033,.03,md);
-  vec2 mq=vec2(dot(rd,normalize(cross(M,vec3(0.,1.,0.)))),rd.y-M.y)*400.;
+  /* die Scheibe im Bild gemessen, damit sie überall rund bleibt */
+  vec2 dm=vec2((uv.x-.5)*uRes.x/uRes.y,uv.y-HZ)-vec2(M.x,M.y)/M.z*FOC;
+  float rm=length(dm),px=1.5/uRes.y;
+  float disc=smoothstep(.03+px,.03-px,rm);
+  vec2 mq=dm*360.;
   float crater=.82+.18*noise(mq*.6+3.);
   c=mix(c,vec3(.85,.82,.8)*crater,disc);
   c+=vec3(.5,.48,.5)*(.25*exp(-md*25.)+.1*exp(-md*6.));   /* diesiger Hof um den Mond */
