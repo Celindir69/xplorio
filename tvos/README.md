@@ -18,6 +18,7 @@ Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 
 - **Nachtstadt 3D:** eine Vorbeifahrt auf dem Fluss an einer Stadt bei Nacht, mit Lagerhäusern an der Promenade, Wohnblocks und Hochhäusern, deren Fenster sich im Wasser spiegeln.
 - **Strand 3D:** ein tropischer Strand bei Sonnenuntergang, die Kamera steht still. Palmen wiegen sich mit dem Bass, die Brandung läuft auf, draußen liegen Inseln.
 - **Lagerfeuer 3D:** ein Feuer am Strand in der Dämmerung, ganz nah. Die Flammen wachsen mit dem Pegel, Funken steigen mit den Höhen.
+- **Nordlicht 3D:** Polarlicht über einem stillen See in einer Winternacht, drüben Nadelwald, links vorn Steine. Die Vorhänge des Lichts werden echt in 100 bis 300 km Höhe gerechnet: unten eine scharfe grüne Kante, nach oben Strahlen, die ins Violett ausdünnen. Der Pegel macht das Licht heller, der Bass kräuselt den See.
 
 Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
