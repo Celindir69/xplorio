@@ -87,7 +87,7 @@ float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
    for(int k=0;k<5;k++){float m=a+(b-a)*ha/(ha-hb);vec3 q=ro+m*rd;float hm=q.y-max(hgt(q.xz,oc),WL);if(hm>0.){a=m;ha=hm;}else{b=m;hb=hm;}}
    return a+(b-a)*ha/(ha-hb);}
   if(h<.001*t)return t;if(t>t1)return -1.;
-  float st=max(.5*h,.002*t);
+  float st=max(.5*h,(gL<1.5?.025:.002)*t);   /* weit draußen flach über dem Meer: Schritte wachsen, sonst kommt der Strahl nie an */
   if(gL>1.5&&h<.8&&length(p.xz-FIRE.xz)<1.)st=min(st,.012);   /* nur wo der Strahl die Scheite treffen kann */   /* an der Feuerstelle fein: die Scheite sind schmal */
   tp=t;hp=h;t+=st;}
  return -1.;}

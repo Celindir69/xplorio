@@ -82,7 +82,7 @@ float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
    for(int k=0;k<4;k++){float m=a+(b-a)*ha/(ha-hb);vec3 q=ro+m*rd;float hm=q.y-max(hgt(q.xz,oc),WL);if(hm>0.){a=m;ha=hm;}else{b=m;hb=hm;}}
    return a+(b-a)*ha/(ha-hb);}
   if(h<.0015*t)return t;if(t>t1)return -1.;
-  tp=t;hp=h;t+=max(.5*h,.003*t);}
+  tp=t;hp=h;t+=max(.5*h,.025*t);}   /* flach über dem Meer: Schritte mit der Entfernung wachsen lassen, sonst erreicht der Strahl die Inseln nie */
  return -1.;}                         /* knapp über dem Meer verlaufen: das Meer zeichnet das Bild */
 
 vec3 shade(vec3 p,vec3 rd,float t,vec3 L){
@@ -204,7 +204,8 @@ void main(){
   float cyc=uT*.11+.12*noise(vec2(P.x*.015,5.)),ph=fract(cyc),wi=floor(cyc);
   float run=smoothstep(0.,.22,ph)*(1.-smoothstep(.3,1.,ph));
   float reach=(2.5+1.5*hash(vec2(wi,1.))+1.2*uA.x)*run;
-  float front=shore-reach+.7*(noise(vec2(P.x*.35,wi*3.7))-.5)+.25*(noise(vec2(P.x*1.3,wi))-.5);
+  /* die unruhige Kante wächst mit der Welle: beim Wechsel zur nächsten Welle springt sie so nicht */
+  float front=shore-reach+(.7*(noise(vec2(P.x*.35,wi*3.7))-.5)+.25*(noise(vec2(P.x*1.3,wi))-.5))*smoothstep(0.,.25,run);
   vec4 near=layer(2.,x,uv.y);
   if(dist>shore){
    /* Meer: Himmel gespiegelt, Wellen mit Fresnel, Glitzerbahn der Sonne */
@@ -215,7 +216,7 @@ void main(){
    n+=(vec2(noise(P*vec2(1.2,3.)+uT*.8),noise(P*vec2(1.2,3.)+7.-uT*.7))-.5)*.25/(1.+dist*.05);
    vec3 rdr=normalize(vec3(x+n.x*.4,a+n.y*.6,FOC));
    vec3 refl=tone(skyCol(rdr,L));
-   for(int k=0;k<2;k++){float sh=HZ-CH/layA(float(k))*FOC;vec4 l=layer(float(k),x+n.x*.05,2.*sh-uv.y+n.y*.04);refl=mix(refl,l.rgb*.85,l.a);}
+   for(int k=0;k<2;k++){float sh=HZ-CH/layD(float(k))*FOC;   /* Spiegelachse: Wasserlinie in der typischen Tiefe der Ebene */vec4 l=layer(float(k),x+n.x*.05,2.*sh-uv.y+n.y*.04);refl=mix(refl,l.rgb*.85,l.a);}
    float ae=max(a+n.y*.5,.003),fr=.06+.94*pow(1.-ae/sqrt(ae*ae+1.),5.);
    vec3 deep=mix(vec3(.015,.06,.08),uC0*.3+.02,.15)*(1.-.6*dusk);
    vec3 shallow=vec3(.04,.16,.15)*(1.-.6*dusk)*smoothstep(shore+14.,shore,dist);
@@ -228,6 +229,8 @@ void main(){
    float fo=smoothstep(.35,.6,w0)*br*(.5+.5*noise(P*vec2(.6,1.5)+uT*.3));
    fo+=smoothstep(1.5,0.,dist-shore)*smoothstep(.3,.7,noise(P*vec2(1.2,2.5)+uT*.4))*.8;
    c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(fo,0.,1.)*.85);
+   /* Inseln und Landzunge reichen bis ins Wasser hinunter, sonst schweben sie über einer Lücke */
+   for(int k=0;k<2;k++){vec4 l=layer(float(k),x,uv.y);c=mix(c,l.rgb,l.a);}
   }else{
    /* Sand: nass und dunkel, wo die Wellen hinkommen, trocken und warm weiter vorn, mit Rippeln */
    float wet=smoothstep(shore-6.5,shore-4.,dist);

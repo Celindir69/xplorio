@@ -87,7 +87,7 @@ final class Engine: ObservableObject {
     private(set) var covFrom = 0
     var cur: (style: String, scene: String) = ("fluid", "plain")
     private var autoScene = "plain", autoWorld = "fluid"
-    private var wind = 0.0, gust = 0.0
+    private var wind = 0.0, gust = 0.0, flowS = 0.0   /* flowS: the pace of uT, smoothed for the 3D worlds */
     private var recent: [String] = []
     private var geoLay = 0
     var fade = 0.0
@@ -700,7 +700,10 @@ final class Engine: ObservableObject {
         covMix = follow(covMix, 1, dt, 2500, 2500)
         cov = follow(cov, covTo, dt, 2000, 2000)
 
-        let flow = live() ? chr.speed * (1 + 0.6 * a[1] * chr.react) : 0.35
+        var flow = live() ? chr.speed * (1 + 0.6 * a[1] * chr.react) : 0.35
+        /* 3D worlds: the music may change the pace only gently, else the drive and the surf jerk with every beat */
+        flowS = follow(flowS == 0 ? flow : flowS, flow, dt, 4000, 4000)
+        if (kit.tvWorlds ?? []).contains(cur.style) { flow = flowS }
         t += dt / 1000 * flow
         /* Particles: a light wind, gusts that grow with the mids turn them for a while */
         let g = (0.5 + 0.5 * sin(t * 0.07 + 1.3)) * (0.25 + 0.75 * (live() ? a[1] : 0.3))
