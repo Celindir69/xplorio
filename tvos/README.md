@@ -44,6 +44,17 @@ Du brauchst einen Mac, auf dem ein aktuelles Xcode läuft. Ältere Macs, die nur
 
 **Nach 7 Tagen** läuft das Profil des kostenlosen Kontos ab und die App startet nicht mehr. Dann reicht es, in Xcode noch einmal ▶ zu drücken, solange das Apple TV gekoppelt ist. Mit dem Developer Program (99 € im Jahr) hält es ein Jahr.
 
+## Automatisch aufspielen und erneuern mit atvloadly
+
+Mit einem kostenlosen Apple-Konto läuft die App nur 7 Tage, danach muss sie neu signiert werden. [atvloadly](https://github.com/bitxeno/atvloadly) erledigt das selbst: Es signiert die App, spielt sie übers Netz aufs Apple TV und erneuert sie vor Ablauf. Xcode brauchst du dafür nicht mehr.
+
+- **Die App kommt von GitHub:** Bei jeder Änderung an `tvos/` auf main baut GitHub die App ohne Signatur und legt sie als Release `tvos-<Nummer>` mit der Datei `XplorioArt.ipa` ab (`.github/workflows/tvos.yml`).
+- **atvloadly einrichten:** auf einem Rechner, der immer läuft, zum Beispiel per Docker auf einem Linux-Rechner oder NAS, oder als Programm für macOS 15+ (`brew install --cask bitxeno/tap/atvloadly`) bzw. Windows. Die Weboberfläche läuft auf Port 5533.
+- **Apple TV koppeln:** am Apple TV Einstellungen › Fernbedienungen und Geräte › Remote-App und Geräte öffnen, dann in atvloadly das Apple TV wählen und den Code eingeben.
+- **Installieren:** in atvloadly die Releases dieses Repositorys verfolgen lassen (GitHub-Quelle `Celindir69/xplorio`) oder die `XplorioArt.ipa` aus dem neuesten Release `tvos-…` hochladen. Automatisches Erneuern und Aktualisieren einschalten.
+
+Hinweise aus der Anleitung von atvloadly: am besten ein eigenes Apple-Konto nur für das Aufspielen nehmen, beim ersten Anmelden kommt ein Code zur Zwei-Faktor-Bestätigung. Mit einem kostenlosen Konto sind höchstens 3 selbst aufgespielte Apps gleichzeitig aktiv. atvloadly ändert die Bundle ID, das stört diese App nicht. Die Weboberfläche hat kein Passwort, sie gehört nur ins Heimnetz.
+
 **Ohne Apple TV ausprobieren:** in Xcode als Ziel einen Simulator „Apple TV 4K“ wählen. Der Simulator erreicht Xplorio genauso übers Netz. Die Fernbedienung bedienst du dort mit den Pfeiltasten, die Eingabetaste öffnet die Einstellungen.
 
 ## Wie die Kunstwelten in die App kommen
