@@ -424,8 +424,8 @@ private struct RowLabel: View {
 
 /* one row: light when the remote is on it, dark otherwise; the text always contrasts */
 private struct RowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Body(configuration: configuration) }
-    struct Body: View {
+    func makeBody(configuration: Configuration) -> some View { RowBody(configuration: configuration) }
+    struct RowBody: View {
         let configuration: ButtonStyle.Configuration
         @Environment(\.isFocused) private var focused
         var body: some View {
