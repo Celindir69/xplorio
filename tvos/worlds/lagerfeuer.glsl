@@ -17,15 +17,15 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 #define PASS 0
 #endif
 
-const float CH=.72;                  /* Augenhöhe über dem Meer (m): man sitzt im Sand direkt vor dem Feuer */
+const float CH=.7;                   /* Augenhöhe über dem Meer (m): man sitzt im Sand direkt vor dem Feuer */
 const float FOC=.9;
 const float HZ=.53;
 const float WL=0.;
-const vec3 FIRE=vec3(0.,.4,1.4);     /* Mitte der Feuerstelle (Boden) */
+const vec3 FIRE=vec3(0.,.4,1.2);     /* Mitte der Feuerstelle (Boden) */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 
 float layD(float k){return k<.5?5000.:(k<1.5?400.:1.5);}
-float layA(float k){return k<.5?1500.:(k<1.5?80.:.6);}
+float layA(float k){return k<.5?1500.:(k<1.5?80.:.1);}
 float layB(float k){return k<.5?30000.:(k<1.5?1500.:80.);}
 
 float duskK(){return smoothstep(0.,1.,clamp(uProg,0.,1.));}
@@ -205,7 +205,7 @@ void main(){
   float ft=uT*1.6;
   vec2 fp=q-vec2(0.,.02);
   float xm=1.-smoothstep(.08,.34,abs(fp.x));
-  float hf=(.55+.4*amp*(.7+.3*noise(vec2(fp.x*4.,ft*.7))))*(.3+.7*xm)*(.85+.15*flick);
+  float hf=.8*(.55+.4*amp*(.7+.3*noise(vec2(fp.x*4.,ft*.7))))*(.3+.7*xm)*(.85+.15*flick);
   float y=max(fp.y,0.);
   vec2 fq=vec2(fp.x*8.,y*4.2-ft*3.2);
   float n=fbm4(fq+vec2(fbm3(fq*.7+vec2(0.,ft*.5))*1.3,0.)+uSeed);
@@ -218,6 +218,7 @@ void main(){
   float rimY=HZ+(FIRE.y+.15-CH)*FOC/zr;
   float vis=smoothstep(rimY-.002,rimY+.002,uv.y);
   /* Scheite: von beiden Seiten über der Mitte aneinander gelehnt, einer liegt vorn quer */
+  float lm=0.;
   for(int k=0;k<5;k++){
    float fk=float(k),sd=fk<1.5?-1.:1.,j=mod(fk,2.);
    vec2 base=vec2(sd*(.2+.12*j),-.02-.015*j),tip=vec2(-sd*(.025+.015*j),.26+.04*j);
@@ -225,13 +226,13 @@ void main(){
    vec2 ab=tip-base,ap=fp-base;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);
    float r=.03-.008*u;vec2 nrm=normalize(vec2(-ab.y,ab.x));float dd=dot(ap-ab*u,nrm);
    float lg=smoothstep(.004,0.,length(ap-ab*u)-r);
-   float cr=pow(noise(vec2(u*22.+fk*7.,dd*120.)),4.);           /* Risse der Glut */
+   float cr=pow(clamp(noise(vec2(u*22.+fk*7.,dd*120.)),0.,1.),10.);           /* Risse der Glut */
    float lit=smoothstep(-r,r,dd*sign(ab.x+.001));
    float rnd=sqrt(max(0.,1.-dd*dd/(r*r)));                     /* rund: in der Mitte heller */
-   vec3 lc=vec3(.14,.09,.06)*(.35+.65*lit)*(.6+.4*rnd)*(.75+.25*noise(vec2(u*40.,fk)))+vec3(1.,.32,.06)*(cr*.9+.12*(1.-u)*(1.-u))*amp;
-   c=mix(c,tone(lc),lg*vis*(1.-.85*smoothstep(.15,.7,f)));
+   vec3 lc=vec3(.07,.045,.03)*(.35+.65*lit)*(.6+.4*rnd)*(.75+.25*noise(vec2(u*40.,fk)))+vec3(1.,.32,.06)*(cr*.8+.04*(1.-u)*(1.-u))*amp;   /* dunkles Holz, nur einzelne glühende Risse */
+   float la=lg*vis*(1.-.85*smoothstep(.15,.7,f));c=mix(c,tone(lc),la);lm=max(lm,la);
   }
-  c=1.-(1.-c)*(1.-clamp(fc,0.,1.));                  /* wie Licht: aufhellen */
+  c=1.-(1.-c)*(1.-clamp(fc*(1.-.6*lm),0.,1.));       /* wie Licht: aufhellen (das Holz davor bleibt dunkel) */
   c+=fireCol()*.1*exp(-length(q*vec2(1.8,1.3)-vec2(0.,.25))*2.)*amp*flick;
  }
  /* Funken: steigen auf, mehr mit den Höhen */
