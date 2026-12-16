@@ -188,9 +188,11 @@ final class Renderer: NSObject, MTKViewDelegate {
     }
 
     private func applySize(_ view: MTKView) {
-        let b = view.bounds.size, s = view.contentScaleFactor
+        /* the pixels of the screen itself (the view's own size can be small while SwiftUI lays it out) */
+        let scr = (view.window?.screen ?? UIScreen.main).nativeBounds.size
+        let b = view.bounds.size.width > 0 && view.bounds.size.height > 0 ? view.bounds.size : scr
         guard b.width > 0, b.height > 0 else { return }
-        let full = min(maxWidth, b.width * s)
+        let full = min(maxWidth, max(b.width * view.contentScaleFactor, scr.width))
         let w = max(320, (full * scale).rounded()), h = max(180, (w * b.height / b.width).rounded())
         if view.drawableSize.width != w || view.drawableSize.height != h { view.drawableSize = CGSize(width: w, height: h) }
     }
@@ -242,17 +244,20 @@ final class Renderer: NSObject, MTKViewDelegate {
         guard now - winAt >= 2000 else { return }
         fpsShown = Double(winFrames) * 1000 / (now - winAt)
         gpuShown = gpuN > 0 ? gpuSum / Double(gpuN) : 0
-        let budget = 1000 / Double(targetFps)
+        /* the TV may run at 50 Hz (PAL, "match frame rate"): then 50 fps is the most there is, and that is fine */
+        let hz = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
+        let target = Double(min(targetFps, hz > 0 ? hz : targetFps))
+        let budget = 1000 / target
         if now - engine.startedAt < 6000 || now - resizedAt < 4000 || engine.fade < 0.9 { /* start, fades: not fair */ }
-        else if (gpuShown > budget * 0.85 || fpsShown < Double(targetFps) * 0.8) && scale > 0.35 {
+        else if (gpuShown > budget * 0.85 || fpsShown < target * 0.8) && scale > 0.35 {
             scaleCeil = scale * 0.95; scale = max(0.35, scale * 0.85); goodWins = 0; resizedAt = now; applySize(view)
-        } else if gpuShown < budget * 0.6 && fpsShown >= Double(targetFps) * 0.95 && scale < scaleCeil {
+        } else if gpuShown < budget * 0.6 && fpsShown >= target * 0.92 && scale < scaleCeil {
             goodWins += 1
             if goodWins >= 5 { scale = min(scaleCeil, scale * 1.08); goodWins = 0; resizedAt = now; applySize(view) }
         }
         let w = Int(view.drawableSize.width), h = Int(view.drawableSize.height)
         engine.rendererDetail = "Apple TV · \(w)×\(h) · \(Int(fpsShown.rounded())) fps"
-        engine.statsLine((w: w, h: h, scale: Double(scale), fps: fpsShown, target: targetFps, gpu: gpuShown))
+        engine.statsLine((w: w, h: h, scale: Double(scale), fps: fpsShown, target: Int(target), gpu: gpuShown))
         winAt = now; winFrames = 0; gpuSum = 0; gpuN = 0
     }
 }
