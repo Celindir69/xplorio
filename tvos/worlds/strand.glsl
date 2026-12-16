@@ -203,7 +203,7 @@ void main(){
   /* auflaufende Welle: läuft schnell den Strand hinauf, zieht langsam zurück; die Kante unruhig, jede Welle anders */
   float cyc=uT*.11+.12*noise(vec2(P.x*.015,5.)),ph=fract(cyc),wi=floor(cyc);
   float run=smoothstep(0.,.22,ph)*(1.-smoothstep(.3,1.,ph));
-  float reach=(2.5+1.5*hash(vec2(wi,1.))+1.2*uA.x)*run;
+  float reach=(1.4+1.1*hash(vec2(wi,1.)))*run;      /* ohne Bass: die Welle läuft gleichmäßig auf und zurück, nicht bis zum Bildrand */
   /* die unruhige Kante wächst mit der Welle: beim Wechsel zur nächsten Welle springt sie so nicht */
   float front=shore-reach+(.7*(noise(vec2(P.x*.35,wi*3.7))-.5)+.25*(noise(vec2(P.x*1.3,wi))-.5))*smoothstep(0.,.25,run);
   vec4 near=layer(2.,x,uv.y);
@@ -211,7 +211,7 @@ void main(){
    /* Meer: Himmel gespiegelt, Wellen mit Fresnel, Glitzerbahn der Sonne */
    float e=.15+.01*dist;
    float w0=swell(P),wx=swell(P+vec2(e,0.)),wz=swell(P+vec2(0.,e));
-   float amp=(.7+.4*uA.x)/(1.+dist*.015);
+   float amp=(.75+.15*uA.w)/(1.+dist*.015);
    vec2 n=vec2(w0-wx,w0-wz)/e*amp;
    n+=(vec2(noise(P*vec2(1.2,3.)+uT*.8),noise(P*vec2(1.2,3.)+7.-uT*.7))-.5)*.25/(1.+dist*.05);
    vec3 rdr=normalize(vec3(x+n.x*.4,a+n.y*.6,FOC));
@@ -249,7 +249,8 @@ void main(){
     c=mix(c*.8,wr,.35+.35*dep);
     /* Schaum an der Kante, beim Zurückziehen Blasen und Fäden dahinter */
     float lace=smoothstep(.9,0.,dist-front)*smoothstep(.2,.55,noise(P*vec2(1.5,3.)+wi*7.));
-    float trail=smoothstep(.55,.75,noise(P*vec2(2.2,4.5)+wi*3.))*smoothstep(3.,.5,dist-front)*step(.3,ph);
+    /* Schaumflecken: entstehen beim Auflaufen und versickern beim Zurückfließen */
+    float trail=smoothstep(.55,.75,noise(P*vec2(2.2,4.5)+wi*3.))*smoothstep(3.,.5,dist-front)*smoothstep(.02,.2,ph)*(1.-smoothstep(.3,.8,ph));
     float bore=smoothstep(1.6,.2,dist-front)*(1.-smoothstep(.15,.35,ph))*smoothstep(.15,.45,noise(P*vec2(1.,2.2)+uT*.8));   /* beim Auflaufen: brodelnder Schaum an der Front */
     c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(max(bore,lace*(1.-.6*smoothstep(.3,.9,ph))+trail*.5),0.,1.)*.9);
    }
@@ -258,7 +259,8 @@ void main(){
  }
  /* Palmen vorn, nach dem Album: eine oder zwei links, eine rechts */
  vec3 sil=mix(vec3(.04,.03,.05),uC0*.2,.3)*(1.+.3*(1.-dusk));
- float sw=.012*sin(uT*.4)+.03*uA.x*(.6+.4*sin(uT*1.7));
+ /* seitlicher Wind: langsames, fließendes Wiegen; die Lautstärke (geglättet) macht es nur etwas kräftiger, kein Takt */
+ float sw=(.012+.01*uA.w)*(.7*sin(uT*.35)+.3*sin(uT*.13+1.7));
  float px=uv.x*asp;
  float m=palm(vec2(px,uv.y+.02),asp*(.08+.06*fract(uSeed.y)),.82,.10,sw);
  m=max(m,palm(vec2(px,uv.y+.06),asp*(.2+.05*fract(uSeed.x)),.55,.06,sw*.8)*step(.4,fract(uSeed.x+uSeed.y)));
