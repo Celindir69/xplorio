@@ -1,0 +1,249 @@
+/* name: Weite 3D
+   Xplorio Art, nur Apple TV: die Landschaft „Weite“ im Look eines hochwertigen Spiels, als langsame Vorbeifahrt an
+   einem stillen Fluss in einer weiten Ebene: Felder und Hecken, einzelne große Bäume und Pappeln am Ufer, blaue
+   Hügel in der Ferne, Morgendunst über dem Wasser und in den Senken.
+
+   Aufbau wie gebirge.glsl (dort ausführlich): PASS 1 rechnet drei Ebenen Spalte für Spalte in eine Textur (uTerr),
+   PASS 0 setzt Himmel, Wolken, Dunst und Wasser live darüber zusammen. uFlip = 1 unter Metal, 0 in WebGL.
+   order: 1 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
+   Die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und layD() passen:
+   ring: speed=7 foc=0.9 depth=6000,1000,230
+   Musik nur leise und langsam: die Sonne wandert mit dem Titel (uProg), der Pegel hebt das Licht, der Bass kräuselt
+   den Fluss, der Dunst atmet langsam mit. */
+uniform float uProg;uniform float uQ;uniform float uWind;
+uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
+#ifndef PASS
+#define PASS 0
+#endif
+
+const float CH=12.;                   /* Augenhöhe über dem Fluss (m) */
+const float FOC=.9;                  /* Brennweite in Bildhöhen */
+const float HZ=.40;                  /* Horizont im Bild (von unten) */
+const float SPEED=7.;                /* Fahrt (m je Einheit uT): langsam, auch bei schneller Musik */
+const float WL=0.;                   /* Wasserspiegel */
+const mat2 M2=mat2(.8,-.6,.6,.8);
+const mat2 RT=mat2(.83,.56,-.56,.83);   /* Raster der Bäume, gedreht */
+
+/* die drei Ebenen: typische Entfernung (danach gleitet sie), Anfang und Ende */
+float layD(float k){return k<.5?6000.:(k<1.5?1000.:230.);}
+float layA(float k){return k<.5?2000.:(k<1.5?420.:90.);}
+float layB(float k){return k<.5?40000.:(k<1.5?2000.:420.);}
+
+vec3 sunDir(){float pr=clamp(uProg,0.,1.);
+ float az=-.85+1.7*pr,el=.035+.43*sin(3.1416*pr);
+ return normalize(vec3(sin(az)*cos(el),sin(el),.45*cos(az)*cos(el)));}
+vec3 sunCol(vec3 L){vec3 c=mix(vec3(1.,.56,.3),vec3(1.,.93,.82),smoothstep(.08,.4,L.y));return mix(c,c*(.55+.9*uC3),.25);}
+vec3 fogCol(vec3 rd,vec3 L){float s=max(dot(rd,L),0.);
+ vec3 f=mix(vec3(.68,.76,.86),mix(uC1,uC3,.5)*1.2+.1,.2);
+ f=mix(f,vec3(1.,.68,.46),(1.-smoothstep(.05,.35,L.y))*.5);
+ return f+sunCol(L)*.35*pow(s,8.);}
+vec3 skyCol(vec3 rd,vec3 L){
+ float y=max(rd.y,0.);
+ vec3 zen=mix(vec3(.16,.36,.74),uC1*1.2+.05,.22),hor=fogCol(rd,L);
+ zen*=1.-.35*(1.-smoothstep(.0,.35,L.y));
+ vec3 c=mix(hor,zen,pow(y,.42));
+ float s=max(dot(rd,L),0.);
+ c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s);
+ return c;}
+
+/* Rauschen mit Ableitung (Wert -1..1) */
+vec3 nd(vec2 x){vec2 i=floor(x),f=fract(x);
+ vec2 u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
+ float a=hash(i),b=hash(i+vec2(1.,0.)),c=hash(i+vec2(0.,1.)),d=hash(i+vec2(1.,1.));
+ float k1=b-a,k2=c-a,k4=a-b-c+d;
+ return vec3(-1.+2.*(a+k1*u.x+k2*u.y+k4*u.x*u.y),2.*du*vec2(k1+k4*u.y,k2+k4*u.x));}
+
+#if PASS==1
+/* ---------- Gelände einer Ebene ---------- */
+float gL=0.;                          /* Ebene, die gerade gerechnet wird */
+/* Erosion: steile Hänge bekommen weniger Detail (Ableitungen aufsummiert) */
+float ero(vec2 p,int oc){float a=0.,b=1.;vec2 d=vec2(0.);
+ for(int i=0;i<10;i++){if(i>=oc)break;vec3 n=nd(p);d+=n.yz;a+=b*n.x/(1.+.3*dot(d,d));b*=.5;p=M2*p*2.;}
+ return a;}
+float terr(vec2 x,int oc){
+ float z=x.y;
+ if(gL<.5){        /* fern: lange, flache Hügelketten */
+  float pr=smoothstep(2000.,4500.,z);
+  return -8.+pr*(230.+260.*ero(x*.0003+uSeed*.3,oc));}
+ if(gL<1.5){       /* mittel: sanft gewellte Felder */
+  float pr=smoothstep(420.,750.,z)*smoothstep(2000.,1700.,z);
+  return -4.+pr*(30.+45.*ero(x*.0012+uSeed.yx*.3+7.,oc));}
+ /* nah: eine flache Wiese am Ufer, leicht gewellt, vorn eine niedrige Böschung */
+ float pr=smoothstep(90.,200.,z)*smoothstep(420.,360.,z);
+ return -2.+pr*(7.+10.*ero(x*.006+uSeed*.2+3.,oc))+smoothstep(90.,110.,z)*1.6;}
+
+/* Bäume: in der Mitte Hecken und Baumgruppen zwischen den Feldern, vorn einzelne große Bäume und Pappeln */
+float fmask(vec2 x,float g,float sl){
+ if(gL<1.5){vec2 f=RT*x/90.;vec2 e=abs(fract(f+.13*noise(x*.01))-.5);   /* Hecken an den Feldrändern */
+  float hedge=smoothstep(.47,.495,max(e.x,e.y))*step(.35,hash(floor(f)+4.));
+  float grove=smoothstep(.62,.75,noise(x*.0025+uSeed.yx));
+  return max(hedge,grove)*smoothstep(WL+.8,WL+2.,g);}
+ return smoothstep(.5,.62,noise(x*.008+uSeed.yx)+.12*noise(x*.05))*smoothstep(WL+.6,WL+1.6,g);}
+float wood(vec2 x,float g,float sl){
+ if(gL<.5)return 0.;
+ float m=fmask(x,g,sl);if(m<=0.)return 0.;
+ float cs=gL<1.5?7.:10.;
+ vec2 c=RT*x/cs,id=floor(c);float hs=hash(id+11.);
+ if(hs>m*1.15)return 0.;
+ vec2 o=id+.5+.55*(vec2(hash(id+3.),hash(id+5.))-.5);
+ float r=length(c-o)*cs,sc=gL<1.5?1.:1.45;
+ float rad=(3.2+1.8*hash(id+7.))*sc,k=1.-r*r/(rad*rad);if(k<=0.)return 0.;   /* Laubbaum: breite, runde, unruhige Krone */
+ float bump=gL>1.5?.22*rad*(noise(x*.7+id)-.5):0.;
+ return ((4.+3.*hash(id+13.))*sc+rad*sqrt(k)*1.05+bump*k)*smoothstep(0.,.08,k);}
+float slope(vec2 x){float e=gL<.5?40.:(gL<1.5?12.:4.);float g=terr(x,3);
+ return length(vec2(terr(x+vec2(e,0.),3)-g,terr(x+vec2(0.,e),3)-g))/e;}
+float hgt(vec2 x,int oc){float g=terr(x,oc);return gL>.5?g+wood(x,g,slope(x)):g;}
+
+float march(vec3 ro,vec3 rd,float t0,float t1,int n,int oc){
+ float t=t0,tp=0.,hp=-1.;
+ for(int i=0;i<140;i++){if(i>=n)break;
+  vec3 p=ro+t*rd;float h=p.y-max(hgt(p.xz,oc),WL);
+  if(h<0.&&hp>0.){float a=tp,b=t,ha=hp,hb=h;
+   for(int k=0;k<4;k++){float m=a+(b-a)*ha/(ha-hb);vec3 q=ro+m*rd;float hm=q.y-max(hgt(q.xz,oc),WL);if(hm>0.){a=m;ha=hm;}else{b=m;hb=hm;}}
+   return a+(b-a)*ha/(ha-hb);}
+  if(h<.0015*t)return t;if(t>t1)return -1.;
+  tp=t;hp=h;t+=max(.5*h,.003*t);}
+ /* Schritte aufgebraucht: der Strahl streift dicht über Wald oder Hang, das gilt als Treffer (sonst Löcher) */
+ return hp<30.?t:-1.;}
+
+float shadow(vec3 ro,vec3 L){float r=1.,t=gL<.5?60.:(gL<1.5?15.:4.);
+ /* der Schattenstrahl sieht nur die groben Oktaven: wo der echte Boden tiefer liegt, beginnt er darunter.
+    Den Unterschied am Anfang abziehen und mit der Entfernung auslaufen lassen (sonst Streifen entlang der Höhenlinien) */
+ float rg=gL<.5?3000.:(gL<1.5?600.:150.),bias=max(0.,hgt(ro.xz,4)-ro.y);
+ for(int i=0;i<24;i++){vec3 p=ro+t*L;float h=p.y-hgt(p.xz,4)+bias*exp(-t/rg);
+  r=min(r,8.*h/t);t+=clamp(h,t*.05,gL<.5?600.:150.);if(r<.01||p.y>(gL<.5?2600.:800.))break;}
+ return clamp(r,0.,1.);}
+
+vec3 shade(vec3 p,vec3 rd,float t,vec3 L){
+ int oc=gL<.5?8:(uQ>.5?9:8);
+ if(p.y<=WL+.05){      /* Wasser in der Ferne: Himmel gespiegelt */
+  vec3 r=reflect(rd,vec3(0.,1.,0.));return mix(vec3(.05,.1,.12),skyCol(r,L),.65);}
+ float e=.0015*t+.03;
+ vec3 n=normalize(vec3(hgt(p.xz-vec2(e,0.),oc)-hgt(p.xz+vec2(e,0.),oc),2.*e,hgt(p.xz-vec2(0.,e),oc)-hgt(p.xz+vec2(0.,e),oc)));
+ float g=terr(p.xz,gL<.5?6:7);
+ float tree=gL>.5?smoothstep(.4,1.2,p.y-g):0.;
+ /* Felder: ein schräges Raster, jedes Feld mit eigener Frucht (Weizen, Grün, Raps, Acker) und Fahrspuren */
+ vec2 fi=floor(RT*p.xz/90.+.13*noise(p.xz*.01));float fh=hash(fi+1.);
+ vec3 field=fh<.3?vec3(.62,.5,.2):fh<.6?vec3(.25,.42,.1):fh<.72?vec3(.72,.66,.12):vec3(.38,.27,.16);
+ field*=.85+.25*noise(p.xz*.08)+.06*sin(dot(RT*p.xz,vec2(1.4,0.)));
+ vec3 grass=mix(vec3(.2,.38,.08),vec3(.42,.56,.16),noise(p.xz*.05));
+ grass*=.9+.2*noise(p.xz*.6);
+ grass=mix(grass,grass*(.6+.8*uC2),.15);
+ vec3 col=gL<.5?mix(vec3(.25,.36,.16),vec3(.36,.42,.2),noise(p.xz*.003)):(gL<1.5?mix(field,grass,step(.82,hash(fi+6.))):grass);
+ if(gL>1.5){vec2 fc=floor(p.xz*3.);float fl=step(.985,hash(fc))*(1.-tree);   /* Blumen in der nahen Wiese */
+  col=mix(col,mix(vec3(.95,.9,.6),vec3(.85,.4,.5),hash(fc+2.)),fl*.7);}
+ vec2 cell=floor(RT*p.xz/(gL<1.5?7.:10.));float hv=hash(cell+2.);
+ vec2 lq=mix(vec2(p.x+.6*p.z,p.y*1.3),p.xz,smoothstep(.3,.8,n.y));   /* an den Seiten der Kronen auch in der Höhe gemustert */
+ vec3 leaf=mix(vec3(.1,.22,.05),vec3(.26,.38,.09),hv)*(.6+.7*noise(lq*1.1)*noise(lq*.45+3.));
+  col=mix(col,leaf*(.6+.5*tree),tree);
+ col=mix(col,vec3(.5,.47,.33),smoothstep(WL+1.,WL+.2,p.y)*(1.-tree));   /* Ufer */
+ float dif=max(dot(n,L),0.),sh=dif>0.?shadow(p+n*(gL<.5?3.:.6),L):0.;
+ float li=smoothstep(.02,.5,dif*sh);
+ vec3 shc=mix(vec3(.36,.44,.6),uC1+.25,.12);
+ float ao=mix(1.,.5+.5*smoothstep(0.,7.,p.y-g),tree);
+ col*=(mix(shc*(.6+.4*n.y),sunCol(L)*1.8,li))*ao;
+ return col;}
+
+float hy=0.;                          /* Höhe des Treffers über dem Wasser, für den Bodendunst */
+vec3 aerial(vec3 c,float t,vec3 rd,vec3 L){
+ float fa=1.-exp(-t*.00007)+(gL>1.5?.04:0.);   /* Dunst über der ganzen Ebene */
+ float mist=exp(-max(hy,0.)/(gL<.5?40.:(gL<1.5?9.:4.)))*(1.-exp(-t*.0008))*.55;   /* Morgendunst in den Senken */
+ vec3 f=fogCol(rd,L);
+ return mix(mix(c,f,clamp(fa,0.,1.)),f*1.05+.03,mist*(1.-smoothstep(.15,.5,L.y)*.6));}
+
+void main(){
+ float W=uRes.x,H=uRes.y/3.;
+ float i=floor(gl_FragCoord.x),r=floor(uFlip>.5?uRes.y-gl_FragCoord.y:gl_FragCoord.y);
+ gL=floor(r/H);
+ float rr=r-gL*H;                                   /* Zeile in der Ebene, 0 unten */
+ float j=uTz+mod(i-mod(uTz,W),W);                   /* globale Spalte */
+ float D=layD(gL);
+ vec3 ro=vec3((j+.5)*D/(FOC*H),CH,0.);
+ vec3 rd=normalize(vec3(0.,((rr+.5)/H-HZ)/FOC,1.));
+ vec3 L=sunDir();
+ float t0=layA(gL)/rd.z,t1=layB(gL)/rd.z;
+ /* was in der nahen Ebene schon vor ihrem Anfang ins Wasser schaut, zeigt der See davor */
+ if(ro.y+t0*rd.y<WL&&gL>1.5){gl_FragColor=vec4(0.);return;}
+ float t=march(ro,rd,t0,t1,gL<.5?90:(uQ>.5?160:130),gL<.5?6:7);
+ if(t<0.){gl_FragColor=vec4(0.);return;}
+ vec3 p=ro+t*rd;hy=p.y-WL;
+ vec3 c=aerial(shade(p,rd,t,L),t,rd,L);
+ /* Filmkurve schon hier (8 Bit je Kanal): wie im Bild */
+ c*=.82;
+ c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+ gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(.4545)),1.);
+}
+
+#else
+/* ---------- das Bild ---------- */
+vec3 tone(vec3 c){c*=.82*(1.+.04*uA.w);c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(.4545));}
+/* Ebene k an der Bildstelle (x in Bildhöhen ab der Mitte, v = Höhe im Bild 0..1) */
+vec4 layer(float k,float x,float v){
+ float W=uTx,H=uTz;
+ float j=uT*SPEED*FOC*H/layD(k)+x*H;                /* globale Spalte (der Ring wiederholt sich alle W Spalten) */
+ float rr=v*H;
+ if(rr<.5||rr>H-.5)return vec4(0.);
+ return texture2D(uTerr,vec2(j/W,(k*H+rr)/(3.*H)));}
+/* die nahe Ebene etwas weich (wie mit Tiefenschärfe), sonst wirkt sie ausgeschnitten: vier Proben, vormultipliziert */
+vec4 layerSoft(float k,float x,float v){float d=.8/uTz;vec4 s=vec4(0.);
+ for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==1?-d:d,i==0||i==2?-d:d)*vec2(1.,.8);vec4 l=layer(k,x+o.x,v+o.y);s+=vec4(l.rgb*l.a,l.a);}
+ return s.a>0.?vec4(s.rgb/s.a,s.a*.25):vec4(0.);}
+float wave(vec2 p){return noise(p*vec2(.3,.8)+vec2(uT*.2,uT*.35))*.6+noise(p*vec2(.8,1.9)+vec2(-uT*.3,uT*.55))*.3+noise(p*2.3+uT*.7)*.1;}
+vec3 scene(float x,float v,vec3 rd,vec3 L){
+ vec3 c=tone(skyCol(rd,L));
+ /* Haufenwolken, live: Dichte aus Rauschen, Licht von der Sonnenseite */
+ if(rd.y>0.){
+  /* eine Wolkendecke in fester Höhe: nah groß, zum Horizont flach und klein */
+  vec2 q=rd.xz/(rd.y+.12)*1.1+vec2(uT*(.03+.02*uK.w),uT*.008)+uSeed;
+  float f=fbm4(q)*.65+fbm4(q*3.1+3.)*.35;
+  float cov=smoothstep(.55,.72,f)*smoothstep(.0,.15,rd.y)*.85;
+  float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */
+  vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
+  c=mix(c,cc,cov*.95);}
+ for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);c=mix(c,l.rgb*(1.+.05*uA.w),l.a);}
+ return c;}
+/* Dunstschleier über dem Wasser, live: zieht langsam, atmet mit dem Pegel */
+vec3 mistBand(vec3 c,float x,float v,vec3 L){
+ float d=v-HZ;
+ float m=exp(-pow((d-.012)/(d>.012?.045:.025),2.))*smoothstep(.3,.75,fbm4(vec2(x*1.3+uT*.03,v*6.)+uSeed));
+ m*=(.55+.15*uA.w)*(1.-smoothstep(.2,.55,L.y)*.5);
+ return mix(c,tone(fogCol(normalize(vec3(x,.02,FOC)),L)*1.05+.04),clamp(m,0.,.8));}
+
+void main(){
+ vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;
+ vec3 L=sunDir();
+ float x=(uv.x-.5)*asp;
+ vec3 rd=normalize(vec3(x,uv.y-HZ,FOC));
+ vec3 c=scene(x,uv.y,rd,L);
+ /* der See: was keine Ebene verdeckt und unter dem Horizont liegt */
+ if(uv.y<HZ){
+  vec4 near=layerSoft(2.,x,uv.y);
+  if(near.a<.99){
+   float a=(HZ-uv.y)/FOC;                            /* Winkel unter dem Horizont */
+   float dist=CH/max(a,1e-4);                        /* Entfernung des Wasserpunkts */
+   /* Wellen über die ganze Fläche: ein Wellenfeld in Metern auf dem See, seine Neigung verschiebt die Spiegelung
+      und ändert, wie viel Himmel das Wasser zeigt. In der Ferne mitteln sich die Wellen weg (flacher). Bass: höher */
+   vec2 P=vec2(x*dist+uT*SPEED,dist);               /* das Wasser zieht mit vorbei, wie das Ufer */
+   float e=.12+.004*dist,amp=(.3+.35*uA.x)/(1.+dist*.008);
+   float w0=wave(P),wx=wave(P+vec2(e,0.)),wz=wave(P+vec2(0.,e));
+   vec2 n=vec2(w0-wx,w0-wz)/e*amp;
+   /* Spiegelung: jede Ebene um ihre Uferlinie gespiegelt, der Himmel um den Horizont, verschoben durch die Wellen */
+   float dv=n.y*.09,du=n.x*.05;
+   vec3 rdr=normalize(vec3(x+du,a+n.y*.5,FOC));
+   vec3 refl=tone(skyCol(rdr,L));
+   for(int k=0;k<3;k++){float sh=HZ-CH/layA(float(k))*FOC;
+    vec4 l=layer(float(k),x+du,2.*sh-uv.y+dv);refl=mix(refl,l.rgb,l.a);}
+   float ae=max(a-n.y*.35,.002);
+   float fr=.15+.85*pow(1.-ae/sqrt(ae*ae+1.),5.);
+   vec3 deep=mix(vec3(.04,.09,.08),uC0*.25+.02,.2);
+   vec3 wc=mix(deep,refl,.45+.5*fr);
+   /* Glitzern zur Sonne */
+   float sx=x+du-L.x/max(L.z,.15)*FOC;
+   wc+=tone(sunCol(L))*smoothstep(.55,1.,-n.y*6.)*smoothstep(.4,0.,abs(sx))*(.6+.6*uA.z);
+   c=mix(wc,c,near.a);
+  }
+ }
+ c=mistBand(c,x,uv.y,L);
+ gl_FragColor=vec4(finish(c,uv),1.);
+}
+#endif

@@ -14,6 +14,7 @@
    uFlip = 1 unter Metal (Texturen zählen Zeilen von oben), 0 in WebGL.
    Die App muss wissen, wie schnell jede Ebene gleitet (die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und
    layD() passen):
+   order: 2 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
    ring: speed=6 foc=0.9 depth=9000,2300,520
    Musik nur leise und langsam: die Sonne wandert mit dem Titel (uProg), der Pegel hebt das Licht, der Bass kräuselt
    den See, uT trägt das Tempo der Fahrt. */

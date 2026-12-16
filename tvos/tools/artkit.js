@@ -153,7 +153,10 @@ Object.keys(box.FS).forEach(function(world){
 /* worlds of the Apple TV only: tvos/worlds/<id>.glsl, written like the worlds in art.js (same FS_HEAD, same uniforms);
    the first comment line names them: name: Gebirge 3D */
 var TVW = path.join(ROOT, 'tvos/worlds'), tvWorlds = [], tvNames = {};
-(fs.existsSync(TVW) ? fs.readdirSync(TVW) : []).filter(function(f){ return /\.glsl$/.test(f); }).sort().forEach(function(f){
+/* order in the row of worlds: 'order: n' in the header (like the scenes of the web version), else by name */
+function tvOrder(f){ var m = /order:\s*(\d+)/.exec(fs.readFileSync(path.join(TVW, f), 'utf8')); return m ? +m[1] : 99; }
+(fs.existsSync(TVW) ? fs.readdirSync(TVW) : []).filter(function(f){ return /\.glsl$/.test(f); })
+  .sort(function(a, b){ return tvOrder(a) - tvOrder(b) || (a < b ? -1 : 1); }).forEach(function(f){
   var id = f.replace(/\.glsl$/, ''), body = fs.readFileSync(path.join(TVW, f), 'utf8');
   if (box.FS[id]) throw new Error('tvos/worlds/' + f + ': the web version has a world with this name');
   programs[id] = compile(id, id, '', body);
