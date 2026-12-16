@@ -1,6 +1,6 @@
 import Foundation
 
-/* The tag service of Xplorio on the Mac mini (default port 8766). Requests and their answers run on the main thread,
+/* The tag service of Xplorio on the player (default port 8766). Requests and their answers run on the main thread,
    like everything else in the app (no locks needed). POST carries "X-Xplorio" and JSON: the tag service only takes
    writes with that marker (tags/guard.js), a request without an Origin header is fine there. */
 struct Server: Equatable {

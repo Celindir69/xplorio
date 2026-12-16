@@ -3,7 +3,7 @@ import MetalKit
 import UIKit
 
 /* Xplorio Art for the Apple TV: the picture of web/art.html, drawn natively with Metal in up to 4K at 60 fps.
-   The Mac mini (Xplorio's tag service) delivers the data: settings of the page "Art", the track, the analysis and
+   The player (Xplorio's tag service) delivers the data: settings of the page "Art", the track, the analysis and
    the spectrum. Remote: left/right the next or previous world, click the settings, up the measurements,
    play/pause the music. Menu leaves the app (as on every Apple TV app). */
 
@@ -328,8 +328,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text("Mac mini mit Xplorio"),
-                        footer: Text("Name oder IP-Adresse des Mac mini, z. B. Mac-mini.local oder 192.168.1.20. Port des Tag-Service: 8766.")) {
+                Section(header: Text("Rechner mit Xplorio"),
+                        footer: Text("Name oder IP-Adresse des Rechners, auf dem Xplorio läuft, z. B. player.local oder 192.168.1.20. Port des Tag-Service: 8766.")) {
                     TextField("Adresse", text: $settings.host)
                         .textContentType(.URL)
                         .autocorrectionDisabled(true)
@@ -354,7 +354,7 @@ struct SettingsView: View {
                 Section(header: Text("Bedienung")) {
                     Text("Links / rechts: nächste oder vorige Kunstwelt (gilt auch für Xplorio)")
                     Text("Nach oben: Messwerte ein / aus")
-                    Text("Play/Pause: Wiedergabe am Mac mini")
+                    Text("Play/Pause: Wiedergabe in Xplorio")
                     Text("Klick: diese Einstellungen")
                 }
                 Section(header: Text("Info")) {

@@ -10,7 +10,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Xplorio Art holt Titel, Analyse und Spektrum vom Mac mini mit Xplorio im Heimnetz.</string>
+	<string>Xplorio Art holt Titel, Analyse und Spektrum vom Rechner mit Xplorio im Heimnetz.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

@@ -1,12 +1,18 @@
 # Xplorio Art auf dem Apple TV
 
-Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple TV zeichnet, mit Metal in bis zu 4K und 60 Bildern pro Sekunde. Der Mac mini liefert nur noch die Daten (Titel, Analyse, Spektrum, Einstellungen der Seite „Art“) und hat keine Grafiklast mehr.
+Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple TV zeichnet, mit Metal in bis zu 4K und 60 Bildern pro Sekunde. Der Rechner, auf dem Xplorio läuft, liefert nur die Daten (Titel, Analyse, Spektrum, Einstellungen der Seite „Art“) und trägt keine Grafiklast.
 
 - Alle Kunstwelten der Web-Version, inklusive aller Landschafts-Szenen und der zehn Malstile von Album Art.
 - Die Einstellungen der Seite „Art“ in Xplorio gelten auch hier: Kunstwelt, Szene, Auto, Dynamik, Live/Independent, Titel, Lyrics.
-- Gegenüber dem Mac mini: native Auflösung statt 800 Pixel Breite, 60 statt 24 fps, volle Rechengenauigkeit, Cover bis 1024 Pixel. Mit „Feine Details“ rechnet die App eine Rauschebene mehr.
+- Gegenüber der Browser-Version mit ihren Standardwerten: native Auflösung statt 800 Pixel Breite, 60 statt 24 fps, volle Rechengenauigkeit, Cover bis 1024 Pixel. Mit „Feine Details“ rechnet die App eine Rauschebene mehr.
 - Auch Tidal- und Radio-Cover werden genutzt, denn für die App gelten die Browser-Sperren nicht.
 - Auf der Seite „Art“ in Xplorio erscheint das Apple TV als verbundener Bildschirm („appletv“).
+
+## Voraussetzungen
+
+- Ein Apple TV 4K mit aktuellem tvOS (ab tvOS 17).
+- Xplorio mit MPD als Player (`PLAYER: 'mpd'` in `web/config.js`, so wie im Mac-Programm `Xplorio.app`) und eingerichtetem VU-Ausgang für das Spektrum. Mit Volumio als Player bekommt die App noch keine Titel.
+- Apple TV und der Rechner mit Xplorio im selben Netz.
 
 ## Bedienung mit der Siri Remote
 
@@ -15,30 +21,30 @@ Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple T
 | Links / rechts (wischen oder drücken) | Nächste oder vorige Kunstwelt. Das gilt auch für Xplorio, wie das Wischen auf dem iPad. |
 | Nach oben | Messwerte ein oder aus (Auflösung, fps, GPU-Zeit, Pegel) |
 | Klick | Einstellungen |
-| Play/Pause | Wiedergabe am Mac mini anhalten oder fortsetzen |
+| Play/Pause | Wiedergabe in Xplorio anhalten oder fortsetzen |
 | Menü / Zurück | App verlassen |
 
 Solange die App läuft, springt der Bildschirmschoner des Apple TV nicht an.
 
 ## Aufspielen mit kostenlosem Apple-Konto
 
-Du brauchst einen Mac mit aktuellem Xcode, also das MacBook Pro M2. Der Mac mini 2011 kann kein aktuelles Xcode ausführen.
+Du brauchst einen Mac, auf dem ein aktuelles Xcode läuft. Ältere Macs, die nur alte macOS-Versionen bekommen, reichen dafür nicht. Der Mac zum Bauen muss nicht der Rechner sein, auf dem Xplorio läuft.
 
 1. **Xcode** aus dem Mac App Store installieren und einmal starten. Wenn Xcode nach Plattformen fragt, **tvOS** mit auswählen. Später geht das auch unter Xcode › Settings › Components.
 2. **Apple-Konto eintragen:** Xcode › Settings › Accounts › „+“ › Apple ID. Es entsteht ein „Personal Team“, das kostet nichts.
 3. **Projekt holen:** im Terminal `git clone https://github.com/Celindir69/xplorio.git` oder ein vorhandenes `git pull`. Dann `tvos/XplorioArt.xcodeproj` doppelklicken.
 4. **Signieren:** links das Projekt „XplorioArt“ wählen, dann Target „XplorioArt“ › Signing & Capabilities › Team: „(dein Name) (Personal Team)“.
-   Meldet Xcode, dass die Bundle ID vergeben ist, hängst du bei **Bundle Identifier** etwas Eigenes an, zum Beispiel `de.xplorio.art.wohnzimmer`.
+   Meldet Xcode, dass die Bundle ID vergeben ist, hängst du bei **Bundle Identifier** etwas Eigenes an, zum Beispiel `de.xplorio.art.meinname`.
 5. **Apple TV koppeln:** Mac und Apple TV müssen im selben Netz sein.
    - Auf dem Apple TV: Einstellungen › Fernbedienungen und Geräte › Remote-App und Geräte. Den Bildschirm offen lassen.
    - In Xcode: Window › Devices and Simulators. Das Apple TV erscheint links. Auf „Pair“ klicken und den Code vom Fernseher eingeben.
 6. **Starten:** oben in Xcode als Ziel das Apple TV wählen und ▶ drücken (⌘R). Der erste Durchlauf dauert ein paar Minuten, weil Xcode Daten vom Apple TV lädt.
    Startet die App nicht und das Apple TV verlangt, dem Entwickler zu vertrauen, findest du das unter Einstellungen › Allgemein › Geräteverwaltung.
-7. **In der App:** beim ersten Start öffnen sich die Einstellungen. Dort die Adresse des Mac mini eintragen, zum Beispiel `Mac-mini.local` oder seine IP-Adresse. Der Port bleibt 8766.
+7. **In der App:** beim ersten Start öffnen sich die Einstellungen. Dort die Adresse des Rechners eintragen, auf dem Xplorio läuft, zum Beispiel `player.local` oder seine IP-Adresse. Der Port bleibt 8766.
 
 **Nach 7 Tagen** läuft das Profil des kostenlosen Kontos ab und die App startet nicht mehr. Dann reicht es, in Xcode noch einmal ▶ zu drücken, solange das Apple TV gekoppelt ist. Mit dem Developer Program (99 € im Jahr) hält es ein Jahr.
 
-**Ohne Apple TV ausprobieren:** in Xcode als Ziel einen Simulator „Apple TV 4K“ wählen. Der Simulator erreicht den Mac mini genauso übers Netz. Die Fernbedienung bedienst du dort mit den Pfeiltasten, die Eingabetaste öffnet die Einstellungen.
+**Ohne Apple TV ausprobieren:** in Xcode als Ziel einen Simulator „Apple TV 4K“ wählen. Der Simulator erreicht Xplorio genauso übers Netz. Die Fernbedienung bedienst du dort mit den Pfeiltasten, die Eingabetaste öffnet die Einstellungen.
 
 ## Wie die Kunstwelten in die App kommen
 
