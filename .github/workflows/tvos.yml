@@ -24,6 +24,24 @@ jobs:
       - name: Xcode
         run: xcodebuild -version && xcodebuild -showsdks | grep -i appletv
 
+      - name: Kunstwelten mit dem Metal-Compiler prüfen
+        # die App übersetzt die Shader erst auf dem Apple TV; hier sieht man Fehler schon vorher
+        run: |
+          mkdir -p msl
+          python3 -c "
+          import json
+          k = json.load(open('tvos/XplorioArt/ArtKit.json'))
+          for n, p in k['programs'].items():
+              open('msl/' + n.replace('#', '_') + '.metal', 'w').write(p['msl'])
+          "
+          fail=0
+          for f in msl/*.metal; do
+            if ! xcrun -sdk appletvos metal -c "$f" -o /dev/null 2> err.txt; then
+              echo "::error::$f"; head -30 err.txt; fail=1
+            fi
+          done
+          exit $fail
+
       - name: Bauen (ohne Signatur)
         run: |
           set -o pipefail
