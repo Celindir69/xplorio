@@ -9,7 +9,7 @@
    der Strahl Zelle für Zelle durch das Raster (genau, und schnell genug, weil er jede Spalte nur einmal rechnet).
    order: 3 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
    Die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und layD() passen:
-   ring: speed=3 foc=0.9 depth=4500,1100,240
+   ring: speed=3 foc=0.9 depth=1600,330,150
    Musik nur leise und langsam: der Mond wandert mit dem Titel (uProg), der Pegel hebt den Schein der Stadt, der Bass
    kräuselt das Wasser, die Höhen lassen die Sterne funkeln. */
 uniform float uProg;uniform float uQ;uniform float uWind;
@@ -25,9 +25,9 @@ const float SPEED=3.;                /* Fahrt (m je Einheit uT) */
 const float WL=0.;                   /* Wasserspiegel */
 const float QH=2.5;                  /* Höhe der Straßen und der Promenade über dem Wasser */
 
-float layD(float k){return k<.5?4500.:(k<1.5?1100.:240.);}
-float layA(float k){return k<.5?1500.:(k<1.5?400.:110.);}
-float layB(float k){return k<.5?6000.:(k<1.5?900.:175.);}   /* vorn und in der Mitte nur eine Reihe: Lücken bleiben offen */
+float layD(float k){return k<.5?1600.:(k<1.5?330.:150.);}   /* etwa die mittlere Tiefe jeder Ebene, sonst wirken die Häuser schmal */
+float layA(float k){return k<.5?750.:(k<1.5?175.:110.);}
+float layB(float k){return k<.5?6000.:(k<1.5?750.:175.);}   /* die Ebenen schließen lückenlos aneinander: Straßen statt Wasser zwischen den Reihen */
 
 /* der Mond: wandert über den ganzen Titel nur ein kleines Stück, hoch über der Stadt wie in der 2D-Szene */
 vec3 moonDir(){float pr=clamp(uProg,0.,1.);
@@ -224,6 +224,7 @@ void main(){
  vec3 c=scene(x,uv.y,rd,M,uv);
  if(uv.y<HZ){
   vec4 near=layerSoft(2.,x,uv.y);
+  near.a=max(near.a,max(layer(0.,x,uv.y).a,layer(1.,x,uv.y).a));   /* Wasser nur, wo keine Ebene Stadt oder Straße zeigt */
   if(near.a<.99){
    float a=(HZ-uv.y)/FOC;
    float dist=CH/max(a,1e-4);
