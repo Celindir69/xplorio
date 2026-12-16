@@ -47,13 +47,13 @@ struct Chr {
     }
 }
 
-struct Form {
+struct ArtForm {
     var edge = 0.4, regular = 0.5, fine = 0.35, soft = 0.4
     init() {}
     init(_ d: [String: Any]) {
         edge = num(d["edge"], edge); regular = num(d["regular"], regular); fine = num(d["fine"], fine); soft = num(d["soft"], soft)
     }
-    mutating func approach(_ o: Form, _ k: Double) {
+    mutating func approach(_ o: ArtForm, _ k: Double) {
         edge += (o.edge - edge) * k; regular += (o.regular - regular) * k; fine += (o.fine - fine) * k; soft += (o.soft - soft) * k
     }
     var dict: [String: Any] { ["edge": edge, "regular": regular, "fine": fine, "soft": soft] }
@@ -107,12 +107,12 @@ final class Core {
     func hash(_ s: String) -> UInt32 { fn("artHash", [s])?.toUInt32() ?? 0 }
 
     func character(_ info: [String: Any]?, _ dyn: String) -> Chr { Chr(dict(fn("artCharacter", [js(info), dyn]))) }
-    func form(_ info: [String: Any]?) -> Form { Form(dict(fn("artForm", [js(info)]))) }
+    func form(_ info: [String: Any]?) -> ArtForm { ArtForm(dict(fn("artForm", [js(info)]))) }
     func scene(_ info: [String: Any]?) -> String { fn("artScene", [js(info)])?.toString() ?? "plain" }
     func world(_ info: [String: Any]?, cover: Bool, recent: [String], seed: UInt32, skip: [String]) -> String {
         fn("artWorld", [js(info), cover, recent, NSNumber(value: seed), skip])?.toString() ?? "fluid"
     }
-    func geoLayout(_ form: Form, seed: UInt32) -> Int { Int(fn("artGeoLayout", [form.dict, NSNumber(value: seed)])?.toInt32() ?? 0) }
+    func geoLayout(_ form: ArtForm, seed: UInt32) -> Int { Int(fn("artGeoLayout", [form.dict, NSNumber(value: seed)])?.toInt32() ?? 0) }
     func auroraTint(_ info: [String: Any]?, seed: UInt32) -> Int { Int(fn("artAuroraTint", [js(info), NSNumber(value: seed)])?.toInt32() ?? 0) }
     func mixInfo(_ m: [String: Any]) -> [String: Any]? {
         let v = fn("artMixInfo", [m])

@@ -81,7 +81,7 @@ final class Engine: ObservableObject {
     var a: [Double] = [0, 0, 0, 0]
     private var aTo: [Double] = [0, 0, 0, 0]
     private var slow = 0.0, t = 0.0
-    private var form = Form(), formTo = Form()
+    private var form = ArtForm(), formTo = ArtForm()
     private var coverUrl = ""
     private var cov = 0.0, covTo = 0.0, covMix = 1.0
     private(set) var covFrom = 0

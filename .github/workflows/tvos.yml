@@ -30,8 +30,9 @@ jobs:
           xcodebuild -project tvos/XplorioArt.xcodeproj -target XplorioArt -configuration Release \
             -sdk appletvos SYMROOT="$PWD/build" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} build | tee build.log | grep -E "error:|warning:|BUILD" || true
-          test -d build/Release-appletvos/XplorioArt.app
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build > build.log 2>&1 || true
+          grep -E "error:|warning:|BUILD" build.log | sort -u || true
+          grep -q "BUILD SUCCEEDED" build.log
 
       - name: IPA packen
         run: |

@@ -15,7 +15,7 @@ struct XplorioArtApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model, settings: model.settings)
-                .onChange(of: phase) { p in model.phase(p) }
+                .onChange(of: phase) { _, p in model.phase(p) }
         }
     }
 }
