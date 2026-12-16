@@ -31,6 +31,7 @@ final class Settings: ObservableObject {
     @Published var fine: Bool { didSet { d.set(fine, forKey: "fine") } }
     @Published var stats: Bool { didSet { d.set(stats, forKey: "stats") } }
     @Published var fastMath: Bool { didSet { d.set(fastMath, forKey: "fastMath") } }
+    @Published var adaptive: Bool { didSet { d.set(adaptive, forKey: "adaptive") } }
 
     init() {
         host = d.string(forKey: "host") ?? ""
@@ -40,6 +41,7 @@ final class Settings: ObservableObject {
         fine = (d.object(forKey: "fine") as? Bool) ?? true
         stats = (d.object(forKey: "stats") as? Bool) ?? false
         fastMath = (d.object(forKey: "fastMath") as? Bool) ?? true
+        adaptive = (d.object(forKey: "adaptive") as? Bool) ?? true
     }
 
     var server: Server? {
@@ -86,6 +88,7 @@ final class AppModel: ObservableObject {
         engine?.quality = settings.fine ? 1 : 0
         engine?.showStats = settings.stats
         renderer?.fastMath = settings.fastMath
+        renderer?.adaptive = settings.adaptive
     }
 
     func connect(force: Bool = false) {
@@ -383,6 +386,7 @@ struct SettingsView: View {
                         } label: {
                             RowLabel("Höchste Auflösung", widthName(settings.maxWidth))
                         }
+                        Button { settings.adaptive.toggle() } label: { RowLabel("Auflösung automatisch", settings.adaptive ? "Ein" : "Aus (fest)") }
                         Button { settings.fine.toggle() } label: { RowLabel("Feine Details", settings.fine ? "Ein" : "Aus") }
                         Button { settings.stats.toggle() } label: { RowLabel("Messwerte anzeigen", settings.stats ? "Ein" : "Aus") }
                         Button { settings.fastMath.toggle() } label: { RowLabel("Schnelle Mathematik", settings.fastMath ? "Ein" : "Aus") }

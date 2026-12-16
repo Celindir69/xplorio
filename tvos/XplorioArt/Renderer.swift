@@ -45,6 +45,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     /* settings (Settings.swift) */
     var targetFps = 60 { didSet { resetAdapt() } }
     var maxWidth: CGFloat = 3840 { didSet { resetAdapt() } }
+    /* off: always the chosen resolution (only the emergency brake stays), to see what the Apple TV really manages */
+    var adaptive = true { didSet { if adaptive != oldValue { resetAdapt() } } }
 
     /* resolution: at most maxWidth, times the scale the frame rate allows */
     private var scale: CGFloat = 1, goodWins = 0, resizedAt = 0.0, failedScale: CGFloat = 9, failedAt = 0.0
@@ -292,7 +294,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         let hz = (view.window?.screen ?? UIScreen.main).maximumFramesPerSecond
         let target = Double(min(targetFps, hz > 0 ? hz : targetFps))
         let budget = 1000 / target
-        if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 { /* start, fades: not fair */ }
+        if !adaptive { }
+        else if now - engine.startedAt < 6000 || now - resizedAt < 2500 || engine.fade < 0.9 { /* start, fades: not fair */ }
         /* the frame rate decides, the GPU time only confirms: the Apple TV clocks its GPU down when there is little
            to do, so a long GPU time alone does not mean the picture is too large. Down when frames are missed and
            the GPU was busy; up in small steps while every frame comes in time. A size that failed is not tried again
