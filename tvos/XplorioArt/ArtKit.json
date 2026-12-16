@@ -1,6 +1,6 @@
 {
  "made": "tvos/tools/artkit.js",
- "from": "b3bb17c 2026-12-16 (PR 504)",
+ "from": "b3bb17c 2026-12-16",
  "worlds": [
   "fluid",
   "geometric",
