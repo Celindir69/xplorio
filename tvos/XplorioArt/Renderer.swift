@@ -234,7 +234,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             scale = min(scale, max(minScale(view), 1280 / max(1, full)))
             goodWins = 0; resizedAt = Engine.ms(); applySize(view)
         } else if heavy.contains(lastKey) || halfRate { resetAdapt() }
-        if kit.programs[key]?.passes == nil || kit.programs[key]?.ring != nil { tileTex = nil; cloudTex = nil; ringSeed = .zero }   /* 64 MB less */
+        if kit.programs[key]?.passes == nil || kit.programs[key]?.ring != nil { tileTex = nil; cloudTex = nil; tileSeed = .zero }   /* 64 MB less */
         if kit.programs[key]?.ring == nil { ringTex = nil }
         ringKey = ""                                       /* a ring world starts anew each time it is chosen */
     }
@@ -310,7 +310,7 @@ final class Renderer: NSObject, MTKViewDelegate {
        pass 2: the clouds in half the picture's size
        Until the tile is full the picture stays black (the world fades in anyway). */
     private var tileTex: MTLTexture?, cloudTex: MTLTexture?
-    private var ringHi = 0, ringStart = 0, ringSeed = SIMD2<Float>.zero
+    private var tileHi = 0, tileStart = 0, tileSeed = SIMD2<Float>.zero
     private static let tileN = 2048
 
     private func drawPasses(_ cb: MTLCommandBuffer, _ key: String, _ passes: [String], _ u: inout Uniforms) -> Bool {
@@ -320,16 +320,16 @@ final class Renderer: NSObject, MTKViewDelegate {
         if tileTex == nil {
             let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba32Float, width: n, height: n, mipmapped: false)
             td.usage = [.renderTarget, .shaderRead]; td.storageMode = .private
-            tileTex = device.makeTexture(descriptor: td); ringSeed = .zero
+            tileTex = device.makeTexture(descriptor: td); tileSeed = .zero
         }
         guard let tile = tileTex else { return false }
         /* the camera flies along z = uT * 16 m (terra.glsl, camera()); the tile reaches 6.8 km ahead and 1.4 km behind */
         let want = Int((Double(u.c0t.w) * 16 / 4).rounded(.down)) + 1700
         let seed = SIMD2(u.resSeed.z, u.resSeed.w)
-        if seed != ringSeed || want < ringHi - 300 || want - ringHi > n {
-            ringSeed = seed; ringHi = want - n; ringStart = ringHi
+        if seed != tileSeed || want < tileHi - 300 || want - tileHi > n {
+            tileSeed = seed; tileHi = want - n; tileStart = tileHi
         }
-        let todo = min(max(0, want - ringHi), 256)
+        let todo = min(max(0, want - tileHi), 256)
         if todo > 0 {
             let rp = MTLRenderPassDescriptor()
             rp.colorAttachments[0].texture = tile
@@ -337,21 +337,21 @@ final class Renderer: NSObject, MTKViewDelegate {
             rp.colorAttachments[0].storeAction = .store
             if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
                 var tu = u
-                tu.resSeed.x = Float(n); tu.resSeed.y = Float(n); tu.q.z = Float(ringHi)
+                tu.resSeed.x = Float(n); tu.resSeed.y = Float(n); tu.q.z = Float(tileHi)
                 enc.setRenderPipelineState(pTile)
                 enc.setFragmentBytes(&tu, length: MemoryLayout<Uniforms>.stride, index: 0)
                 enc.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(n), height: Double(n), znear: 0, zfar: 1))
-                let r0 = ((ringHi % n) + n) % n
+                let r0 = ((tileHi % n) + n) % n
                 for (y, h) in r0 + todo <= n ? [(r0, todo)] : [(r0, n - r0), (0, todo - (n - r0))] {
                     enc.setScissorRect(MTLScissorRect(x: 0, y: y, width: n, height: h))
                     enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
                 }
                 enc.endEncoding()
             }
-            ringHi += todo
+            tileHi += todo
         }
-        guard ringHi - ringStart >= n else { return false }
-        u.q.z = Float(ringHi - n)                           /* uTz: the oldest row still in the tile */
+        guard tileHi - tileStart >= n else { return false }
+        u.q.z = Float(tileHi - n)                           /* uTz: the oldest row still in the tile */
         /* clouds in half the size */
         let cw = max(1, Int(u.resSeed.x) / 2), ch = max(1, Int(u.resSeed.y) / 2)
         if cloudTex?.width != cw || cloudTex?.height != ch {
