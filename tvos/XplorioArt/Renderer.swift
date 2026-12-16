@@ -49,6 +49,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     var adaptive = true { didSet { if adaptive != oldValue { resetAdapt() } } }
 
     /* resolution: at most maxWidth, times the scale the frame rate allows */
+    private var shrunkFrom: CGFloat = 0, shrunkFps = 0.0, holdUntil = 0.0
     private var scale: CGFloat = 1, goodWins = 0, resizedAt = 0.0, failedScale: CGFloat = 9, failedAt = 0.0
     private var winAt = 0.0, winFrames = 0, gpuSum = 0.0, gpuN = 0
     private var fpsShown = 0.0, gpuShown = 0.0
@@ -199,7 +200,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     private func resetAdapt() {
-        scale = 1; goodWins = 0; resizedAt = Engine.ms()
+        scale = 1; goodWins = 0; shrunkFrom = 0; holdUntil = 0; resizedAt = Engine.ms()
         view?.preferredFramesPerSecond = targetFps
         if let v = view { applySize(v) }
     }
@@ -299,17 +300,25 @@ final class Renderer: NSObject, MTKViewDelegate {
         /* the frame rate decides: the GPU time of the Apple TV says little (Aurora in 1080p: 17 ms per frame
            and still all 60 fps, the GPU clocks down and works on frames in parallel). Down when frames are missed,
            up in small steps while every frame comes in time. A size that failed is not tried again for a minute. */
-        else if fpsShown < target * 0.9 && scale > minScale(view) {
+        /* a step down that brought no more frames: the resolution is not what holds the frames back
+           (the CPU, a cover loading, the system). Go back up and leave the size alone for half a minute. */
+        else if shrunkFrom > 0 && fpsShown < shrunkFps * 1.05 {
+            scale = shrunkFrom; shrunkFrom = 0; holdUntil = now + 30000
+            goodWins = 0; resizedAt = now; applySize(view)
+        }
+        else if fpsShown < target * 0.9 && scale > minScale(view) && now >= holdUntil {
             failedScale = scale; failedAt = now
+            shrunkFrom = scale; shrunkFps = fpsShown
             scale = max(minScale(view), scale * 0.88)
             goodWins = 0; resizedAt = now; applySize(view)
         } else if fpsShown >= target * 0.95 && scale < 1 {
+            shrunkFrom = 0
             goodWins += 1
             let up = min(1, scale * 1.1)
             if goodWins >= 3 && !(up >= failedScale * 0.99 && now - failedAt < 60000) {
                 scale = up; goodWins = 0; resizedAt = now; applySize(view)
             }
-        } else { goodWins = 0 }
+        } else { goodWins = 0; shrunkFrom = 0 }
         let w = Int(view.drawableSize.width), h = Int(view.drawableSize.height)
         engine.rendererDetail = "Apple TV · \(w)×\(h) · \(Int(fpsShown.rounded())) fps"
         engine.statsLine((w: w, h: h, scale: Double(scale), fps: fpsShown, target: Int(target), gpu: gpuShown))
