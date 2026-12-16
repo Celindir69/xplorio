@@ -1,0 +1,56 @@
+# Xplorio Art für Apple TV: baut die App ohne Signatur und legt sie als IPA ab.
+# - bei jedem PR mit Änderungen unter tvos/: nur bauen (zeigt Compilerfehler, IPA als Artefakt)
+# - auf main: zusätzlich ein GitHub-Release "tvos-<Nummer>" mit XplorioArt.ipa.
+#   atvloadly kann diese Releases verfolgen, die App selbst signieren, aufs Apple TV spielen und jede Woche erneuern.
+name: Apple-TV-App
+
+on:
+  push:
+    branches: [main]
+    paths: ['tvos/**', '.github/workflows/tvos.yml']
+  pull_request:
+    paths: ['tvos/**', '.github/workflows/tvos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode
+        run: xcodebuild -version && xcodebuild -showsdks | grep -i appletv
+
+      - name: Bauen (ohne Signatur)
+        run: |
+          set -o pipefail
+          xcodebuild -project tvos/XplorioArt.xcodeproj -target XplorioArt -configuration Release \
+            -sdk appletvos SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} build > build.log 2>&1 || true
+          grep -E "error:|warning:|BUILD" build.log | sort -u || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: IPA packen
+        run: |
+          mkdir -p out/Payload
+          cp -R build/Release-appletvos/XplorioArt.app out/Payload/
+          (cd out && zip -qry XplorioArt.ipa Payload)
+          ls -l out/XplorioArt.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XplorioArt-ipa
+          path: out/XplorioArt.ipa
+
+      - name: Release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "tvos-${{ github.run_number }}" out/XplorioArt.ipa \
+            --title "Xplorio Art für Apple TV (Build ${{ github.run_number }})" \
+            --notes "Unsignierte IPA aus ${GITHUB_SHA::7}. Zum Aufspielen mit atvloadly, siehe tvos/README.md."

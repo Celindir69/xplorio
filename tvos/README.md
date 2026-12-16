@@ -1,0 +1,83 @@
+# Xplorio Art auf dem Apple TV
+
+Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple TV zeichnet, mit Metal in bis zu 4K und 60 Bildern pro Sekunde. Der Rechner, auf dem Xplorio läuft, liefert nur die Daten (Titel, Analyse, Spektrum, Einstellungen der Seite „Art“) und trägt keine Grafiklast.
+
+- Alle Kunstwelten der Web-Version, inklusive aller Landschafts-Szenen und der zehn Malstile von Album Art.
+- Die Einstellungen der Seite „Art“ in Xplorio gelten auch hier: Kunstwelt, Szene, Auto, Dynamik, Live/Independent, Titel, Lyrics.
+- Gegenüber der Browser-Version mit ihren Standardwerten: native Auflösung statt 800 Pixel Breite, 60 statt 24 fps, volle Rechengenauigkeit, Cover bis 1024 Pixel. Mit „Feine Details“ rechnet die App eine Rauschebene mehr.
+- Auch Tidal- und Radio-Cover werden genutzt, denn für die App gelten die Browser-Sperren nicht.
+- Auf der Seite „Art“ in Xplorio erscheint das Apple TV als verbundener Bildschirm („appletv“).
+
+## Voraussetzungen
+
+- Ein Apple TV 4K mit aktuellem tvOS (ab tvOS 17).
+- Xplorio mit MPD als Player (`PLAYER: 'mpd'` in `web/config.js`, so wie im Mac-Programm `Xplorio.app`) und eingerichtetem VU-Ausgang für das Spektrum. Mit Volumio als Player bekommt die App noch keine Titel.
+- Apple TV und der Rechner mit Xplorio im selben Netz.
+
+## Bedienung mit der Siri Remote
+
+| Taste | Wirkung |
+| --- | --- |
+| Links / rechts (wischen oder drücken) | Nächste oder vorige Kunstwelt. Das gilt auch für Xplorio, wie das Wischen auf dem iPad. |
+| Nach oben | Messwerte ein oder aus (Auflösung, fps, GPU-Zeit, Pegel) |
+| Klick | Einstellungen |
+| Play/Pause | Wiedergabe in Xplorio anhalten oder fortsetzen |
+| Menü / Zurück | App verlassen |
+
+Solange die App läuft, springt der Bildschirmschoner des Apple TV nicht an.
+
+## Aufspielen mit kostenlosem Apple-Konto
+
+Du brauchst einen Mac, auf dem ein aktuelles Xcode läuft. Ältere Macs, die nur alte macOS-Versionen bekommen, reichen dafür nicht. Der Mac zum Bauen muss nicht der Rechner sein, auf dem Xplorio läuft.
+
+1. **Xcode** aus dem Mac App Store installieren und einmal starten. Wenn Xcode nach Plattformen fragt, **tvOS** mit auswählen. Später geht das auch unter Xcode › Settings › Components.
+2. **Apple-Konto eintragen:** Xcode › Settings › Accounts › „+“ › Apple ID. Es entsteht ein „Personal Team“, das kostet nichts.
+3. **Projekt holen:** im Terminal `git clone https://github.com/Celindir69/xplorio.git` oder ein vorhandenes `git pull`. Dann `tvos/XplorioArt.xcodeproj` doppelklicken.
+4. **Signieren:** links das Projekt „XplorioArt“ wählen, dann Target „XplorioArt“ › Signing & Capabilities › Team: „(dein Name) (Personal Team)“.
+   Meldet Xcode, dass die Bundle ID vergeben ist, hängst du bei **Bundle Identifier** etwas Eigenes an, zum Beispiel `de.xplorio.art.meinname`.
+5. **Apple TV koppeln:** Mac und Apple TV müssen im selben Netz sein.
+   - Auf dem Apple TV: Einstellungen › Fernbedienungen und Geräte › Remote-App und Geräte. Den Bildschirm offen lassen.
+   - In Xcode: Window › Devices and Simulators. Das Apple TV erscheint links. Auf „Pair“ klicken und den Code vom Fernseher eingeben.
+6. **Starten:** oben in Xcode als Ziel das Apple TV wählen und ▶ drücken (⌘R). Der erste Durchlauf dauert ein paar Minuten, weil Xcode Daten vom Apple TV lädt.
+   Startet die App nicht und das Apple TV verlangt, dem Entwickler zu vertrauen, findest du das unter Einstellungen › Allgemein › Geräteverwaltung.
+7. **In der App:** beim ersten Start öffnen sich die Einstellungen. Dort die Adresse des Rechners eintragen, auf dem Xplorio läuft, zum Beispiel `player.local` oder seine IP-Adresse. Der Port bleibt 8766.
+
+**Nach 7 Tagen** läuft das Profil des kostenlosen Kontos ab und die App startet nicht mehr. Dann reicht es, in Xcode noch einmal ▶ zu drücken, solange das Apple TV gekoppelt ist. Mit dem Developer Program (99 € im Jahr) hält es ein Jahr.
+
+## Automatisch aufspielen und erneuern mit atvloadly
+
+Mit einem kostenlosen Apple-Konto läuft die App nur 7 Tage, danach muss sie neu signiert werden. [atvloadly](https://github.com/bitxeno/atvloadly) erledigt das selbst: Es signiert die App, spielt sie übers Netz aufs Apple TV und erneuert sie vor Ablauf. Xcode brauchst du dafür nicht mehr.
+
+- **Die App kommt von GitHub:** Bei jeder Änderung an `tvos/` auf main baut GitHub die App ohne Signatur und legt sie als Release `tvos-<Nummer>` mit der Datei `XplorioArt.ipa` ab (`.github/workflows/tvos.yml`).
+- **atvloadly einrichten:** auf einem Rechner, der immer läuft, zum Beispiel per Docker auf einem Linux-Rechner oder NAS, oder als Programm für macOS 15+ (`brew install --cask bitxeno/tap/atvloadly`) bzw. Windows. Die Weboberfläche läuft auf Port 5533.
+- **Apple TV koppeln:** am Apple TV Einstellungen › Fernbedienungen und Geräte › Remote-App und Geräte öffnen, dann in atvloadly das Apple TV wählen und den Code eingeben.
+- **Installieren:** in atvloadly die Releases dieses Repositorys verfolgen lassen (GitHub-Quelle `Celindir69/xplorio`) oder die `XplorioArt.ipa` aus dem neuesten Release `tvos-…` hochladen. Automatisches Erneuern und Aktualisieren einschalten.
+
+Hinweise aus der Anleitung von atvloadly: am besten ein eigenes Apple-Konto nur für das Aufspielen nehmen, beim ersten Anmelden kommt ein Code zur Zwei-Faktor-Bestätigung. Mit einem kostenlosen Konto sind höchstens 3 selbst aufgespielte Apps gleichzeitig aktiv. atvloadly ändert die Bundle ID, das stört diese App nicht. Die Weboberfläche hat kein Passwort, sie gehört nur ins Heimnetz.
+
+**Ohne Apple TV ausprobieren:** in Xcode als Ziel einen Simulator „Apple TV 4K“ wählen. Der Simulator erreicht Xplorio genauso übers Netz. Die Fernbedienung bedienst du dort mit den Pfeiltasten, die Eingabetaste öffnet die Einstellungen.
+
+## Wie die Kunstwelten in die App kommen
+
+Die App enthält keine eigenen Kopien der Kunstwelten. `tools/artkit.js` liest die Shader aus `web/js/art.js` und übersetzt sie über glslang und SPIRV-Cross nach Metal. Dazu packt es `web/js/artcore.js` unverändert mit ein, das die App in JavaScriptCore ausführt (Palette, Charakter, Wahl der Kunstwelt, Mixe, Lyrics). Das Ergebnis liegt in `XplorioArt/ArtKit.json`.
+
+Nach jeder Änderung an Xplorio Art:
+
+```sh
+brew install glslang spirv-cross   # einmal
+node tvos/tools/artkit.js
+```
+
+Danach in Xcode neu bauen. Das Skript bricht mit einer klaren Meldung ab, wenn eine Kunstwelt einen neuen Uniform-Wert braucht. Den muss man dann im Block in `artkit.js` und in `Uniforms` in `Renderer.swift` ergänzen. Was eine Welt jenseits des Shaders braucht, steckt in `Engine.swift`, zum Beispiel die Tropfen von „Tinte im Wasser“ oder der Spektrumsverlauf der Klangtopografie. Eine neue Welt mit eigenem Ablauf braucht dort ebenfalls eine Ergänzung.
+
+## Dateien
+
+| Datei | Inhalt |
+| --- | --- |
+| `XplorioArt/App.swift` | App, Einstellungen, Bedienung, Einblendungen (Titel, Lyrics, Kunstwelt, Messwerte) |
+| `XplorioArt/Engine.swift` | Ablauf wie in `art.js`: Zustand, Titelwechsel, Spektrum, Überblendungen, Schritte der einzelnen Welten |
+| `XplorioArt/Renderer.swift` | Metal: Programme übersetzen, Cover- und Spektrumstexturen, Auflösung an die Bildrate anpassen |
+| `XplorioArt/Core.swift` | `artcore.js` in JavaScriptCore, `ArtKit.json` laden |
+| `XplorioArt/Net.swift` | Anfragen an den Tag-Service, Server-Sent Events |
+| `XplorioArt/ArtKit.json` | Erzeugt von `tools/artkit.js`, nicht von Hand ändern |
+| `tools/artkit.js` | Übersetzer WebGL → Metal |
