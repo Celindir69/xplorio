@@ -21,7 +21,7 @@ const float CH=.7;                   /* Augenhöhe über dem Meer (m): man sitzt
 const float FOC=.9;
 const float HZ=.53;
 const float WL=0.;
-const vec3 FIRE=vec3(0.,.4,1.2);     /* Mitte der Feuerstelle (Boden) */
+const vec3 FIRE=vec3(0.,.4,1.0);     /* Mitte der Feuerstelle (Boden) */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 
 float layD(float k){return k<.5?5000.:(k<1.5?400.:1.5);}
@@ -217,12 +217,11 @@ void main(){
   for(int it=0;it<2;it++){float wx=x*zr/FOC-FIRE.x;zr=FIRE.z-sqrt(max(.74*.74-wx*wx,0.));}
   float rimY=HZ+(FIRE.y+.15-CH)*FOC/zr;
   float vis=smoothstep(rimY-.002,rimY+.002,uv.y);
-  /* Scheite: von beiden Seiten über der Mitte aneinander gelehnt, einer liegt vorn quer */
+  /* Scheite: von beiden Seiten über der Mitte aneinander gelehnt */
   float lm=0.;
-  for(int k=0;k<5;k++){
+  for(int k=0;k<4;k++){
    float fk=float(k),sd=fk<1.5?-1.:1.,j=mod(fk,2.);
    vec2 base=vec2(sd*(.2+.12*j),-.02-.015*j),tip=vec2(-sd*(.025+.015*j),.26+.04*j);
-   if(k==4){base=vec2(-.3,.13);tip=vec2(.3,.15);}            /* quer über den anderen */
    vec2 ab=tip-base,ap=fp-base;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);
    float r=.03-.008*u;vec2 nrm=normalize(vec2(-ab.y,ab.x));float dd=dot(ap-ab*u,nrm);
    float lg=smoothstep(.004,0.,length(ap-ab*u)-r);
