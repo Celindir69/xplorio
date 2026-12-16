@@ -7,8 +7,8 @@ var overlayArt = document.getElementById('overlayArt');
 var artBody = document.getElementById('artBody');
 var btnArt = document.getElementById('btnArt');
 var artData = null, artSeq = 0, artMsg = '', artEs = null;
-var ART_WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', 'ink', 'aurora', 'topo', 'glass', 'brush'];
-var ART_SCENES = ['auto', 'plain', 'mountains', 'city'];
+var ART_WORLDS = ['auto', 'fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire'];
+var ART_SCENES = ['auto', 'plain', 'mountains', 'city', 'beach', 'camp'];
 
 function openArt() {
   closeAllOverlays();
@@ -158,6 +158,14 @@ function artRender() {
   if (s.lyrics) ly.appendChild(artChips(['line', 'verse'], s.lyrMove || 'line', function(v){ return T('art.ly.' + v); }, function(v){ artSet({lyrMove: v}); }));
   ly.appendChild(histEl('div', 'syNote', T('art.lyricsNote')));
   grid.appendChild(ly);
+
+  var pf = sysCard(T('art.perf'));   /* lighter = less work for old graphics (Mac mini HD 3000) */
+  pf.appendChild(histEl('div', 'syNote', T('art.perf.fps')));
+  pf.appendChild(artChips([20, 24, 30], s.fps || 24, function(v){ return v + ' fps'; }, function(v){ artSet({fps: v}); }));
+  pf.appendChild(histEl('div', 'syNote', T('art.perf.res')));
+  pf.appendChild(artChips([640, 800, 960, 1280], s.width || 800, function(v){ return Math.round(v * 9 / 16) + 'p'; }, function(v){ artSet({width: v}); }));
+  pf.appendChild(histEl('div', 'syNote', T('art.perf.note')));
+  grid.appendChild(pf);
 
   var here = sysCard(T('art.here'));
   var b = histEl('button', 'mxChip mxSmall', T('art.hereBtn'));

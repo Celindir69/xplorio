@@ -52,7 +52,7 @@ function sysLive(seq) {
     if (document.hidden) return sysLive(seq);              /* in the background: do not poll, but stay on */
     tagGetJson('/sysinfo').then(function(r){
       if (seq !== sysSeq || !r || !r.ok) return;
-      ['cpu', 'cores', 'live', 'load', 'mem', 'temp', 'uptime'].forEach(function(k){ sysData[k] = r[k]; });
+      ['cpu', 'cores', 'live', 'load', 'mem', 'temp', 'uptime', 'gpuTemp', 'fan', 'tempLimits'].forEach(function(k){ sysData[k] = r[k]; });
       sysPaintLive();
     }).catch(function(){}).then(function(){ sysLive(seq); });
   }, 2000);
@@ -635,9 +635,14 @@ function sysPaintLive() {
   if (d.temp !== null && d.temp !== undefined) {
     e.tempVal.textContent = sysNum(d.temp, 1) + ' °C';
     if (!e.tempMeter.firstChild) e.tempMeter.appendChild(sysMeter(0));
-    sysMeterSet(e.tempMeter.firstChild, (d.temp - 30) / 55);           /* scale 30–85 °C: from 80 °C the Raspberry Pi throttles */
-    e.tempNote.textContent = d.temp >= 80 ? '⚠ ' + T('sys.tempHot') : d.temp >= 70 ? '⚠ ' + T('sys.tempWarm') : T('sys.tempOk');
-    e.tempNote.className = 'syNote' + (d.temp >= 70 ? ' syWarn' : '');
+    var lim = d.tempLimits || [70, 80];                                 /* [warm, throttles]: Raspberry Pi 70/80 °C, Intel Mac 85/95 °C */
+    sysMeterSet(e.tempMeter.firstChild, (d.temp - 30) / (lim[1] + 5 - 30));
+    var more = [];                                                       /* Mac: graphics and fan (tools/mac/smctemp.swift) */
+    if (d.gpuTemp !== null && d.gpuTemp !== undefined) more.push(T('sys.gpu') + ' ' + sysNum(d.gpuTemp, 1) + ' °C');
+    if (d.fan !== null && d.fan !== undefined) more.push(T('sys.fan') + ' ' + sysNum(d.fan) + ' ' + T('sys.rpm'));
+    e.tempNote.textContent = (d.temp >= lim[1] ? '⚠ ' + T('sys.tempHot') : d.temp >= lim[0] ? '⚠ ' + T('sys.tempWarm', {t: lim[1]}) : T('sys.tempOk')) +
+      (more.length ? ' ' + more.join(' · ') : '');
+    e.tempNote.className = 'syNote' + (d.temp >= lim[0] ? ' syWarn' : '');
   } else e.tempVal.textContent = T('sys.none');
   var m = d.mem || {};
   if (m.total) {
@@ -659,7 +664,7 @@ function sysPaintHist() {
   var vals = pts.map(function(p){ return p[1]; }).filter(function(v){ return v !== null && v !== undefined; });
   var now = d.now || Date.now();
   var o = sysHistKind === 'temp'
-    ? {lo: 30, hi: 85, grid: [40, 60, 80], fmt: function(v){ return sysNum(v, 1) + ' °C'; }}
+    ? {lo: 30, hi: (d.tempLimits || [70, 80])[1] + 5, grid: (d.tempLimits || [70, 80])[1] > 80 ? [40, 60, 80, 95] : [40, 60, 80], fmt: function(v){ return sysNum(v, 1) + ' °C'; }}
     : {lo: 0, hi: 100, grid: [25, 50, 75], fmt: function(v){ return sysNum(v) + ' %'; }};
   o.h = 150; o.labels = true; o.hover = true; o.bucket = true; o.gap = 600000; o.t0 = now - 24 * 3600000; o.t1 = now;
   sysArea(e.hist, pts, o);

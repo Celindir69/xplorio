@@ -172,3 +172,20 @@ s.report(true, function(r){
   assert.deepStrictEqual(si.parseWinDisks('', 'C:'), []);
   console.log('ok   Windows: drives from Win32_LogicalDisk', JSON.stringify(d.map(function(x){ return x.kind || x.type; })));
 })();
+
+(function(){
+  assert.deepStrictEqual(si.parseSmc('{"cpu":56.3,"gpu":51,"fan":1802}\n'), {cpu: 56.3, gpu: 51, fan: 1802});
+  assert.deepStrictEqual(si.parseSmc('{"cpu":null,"gpu":-127,"fan":1802}'), {cpu: null, gpu: null, fan: 1802});
+  assert.strictEqual(si.parseSmc('{"cpu":null,"gpu":null,"fan":null}'), null);
+  assert.strictEqual(si.parseSmc(''), null);
+  var s = new si.Sysinfo({platform: 'darwin', smcBin: '/x/smctemp', run: function(cmd, args, cb){ cb(cmd === '/x/smctemp' ? '{"cpu":71.25,"gpu":64.5,"fan":2400}' : ''); }});
+  s.sample(1000);
+  assert.strictEqual(s.temp(), 71.3);
+  s.report(false, function(r){
+    assert.strictEqual(r.gpuTemp, 64.5); assert.strictEqual(r.fan, 2400); assert.deepStrictEqual(r.tempLimits, [85, 95]);
+  });
+  var n = new si.Sysinfo({platform: 'darwin', smcBin: '', run: function(c, a, cb){ cb(''); }});
+  n.sample(1000);
+  assert.strictEqual(n.temp(), null);
+  console.log('ok   Mac: temperature and fan from smctemp');
+})();
