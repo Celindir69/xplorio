@@ -29,6 +29,7 @@ const float HZ=.36;                  /* Horizont im Bild (von unten) */
 const float SPEED=14.;               /* Fahrt (m je Einheit uT) */
 const float WL=0.;                   /* Wasserspiegel */
 const mat2 M2=mat2(.8,-.6,.6,.8);
+const mat2 RT=mat2(.83,.56,-.56,.83);   /* Raster der Bäume, gedreht */
 
 /* die drei Ebenen: typische Entfernung (danach gleitet sie), Anfang und Ende */
 float layD(float k){return k<.5?9000.:(k<1.5?2300.:520.);}
@@ -86,9 +87,9 @@ float wood(vec2 x,float g,float sl){
  if(gL<.5)return 0.;
  float m=fmask(x,g,sl);if(m<=0.)return 0.;
  float cs=gL<1.5?7.:6.;
- vec2 c=x/cs,id=floor(c);float hs=hash(id+11.);
+ vec2 c=RT*x/cs,id=floor(c);float hs=hash(id+11.);      /* das Raster schräg, sonst stehen die Bäume in Reihen zur Kamera */
  if(hs>m*1.15)return 0.;
- vec2 o=id+.5+.45*(vec2(hash(id+3.),hash(id+5.))-.5);
+ vec2 o=id+.5+.6*(vec2(hash(id+3.),hash(id+5.))-.5);
  float r=length(c-o)*cs,ty=hash(id+9.),sc=cs/5.;
  if(ty<.25){float th=(8.+7.*hash(id+7.))*sc,rad=.3*th,k=1.-r/rad;if(k<=0.)return 0.;
   return th*max(k-fract(k*3.+hs)*.15*k,0.);}
@@ -137,10 +138,10 @@ vec3 shade(vec3 p,vec3 rd,float t,vec3 L){
  vec3 col=mix(rock,grass,smoothstep(.72,.86,n.y)*smoothstep(gL<.5?900.:380.,gL<.5?500.:200.,p.y));
  float fm=gL>.5?fmask(p.xz,g,sl)*smoothstep(.2,.6,n.y+.2*noise(p.xz*.05)):0.;
  col=mix(col,vec3(.07,.15,.05),fm*.75);
- float hv=hash(floor(p.xz/6.)+2.);
+ vec2 cell=floor(RT*p.xz/(gL<1.5?7.:6.));float hv=hash(cell+2.);
  vec3 leaf=mix(vec3(.08,.2,.05),vec3(.2,.34,.07),hv)*(.6+.7*noise(p.xz*1.2)*noise(p.xz*.5+3.));
  vec3 needle=vec3(.05,.14,.08)*(.8+.4*hv);
- col=mix(col,mix(leaf,needle,step(hash(floor(p.xz/6.)+9.),.4))*(.6+.5*tree),max(tree,fm*.6));
+ col=mix(col,mix(leaf,needle,step(hash(cell+9.),.25))*(.6+.5*tree),max(tree,fm*.6));
  float snl=gL<.5?1900.:520.;
  float sn=smoothstep(snl,snl+150.,p.y+120.*noise(p.xz*.004))*smoothstep(.35,.7,n.y)*(1.-tree);
  col=mix(col,vec3(.93,.95,.98),sn);
@@ -153,7 +154,7 @@ vec3 shade(vec3 p,vec3 rd,float t,vec3 L){
  return col;}
 
 vec3 aerial(vec3 c,float t,vec3 rd,vec3 L){
- float fa=1.-exp(-t*.000065);
+ float fa=1.-exp(-t*.000065)+(gL>1.5?.08:0.);   /* auch die nahe Ebene liegt etwas im Dunst */
  return mix(c,fogCol(rd,L),fa);}
 
 void main(){
@@ -189,6 +190,11 @@ vec4 layer(float k,float x,float v){
  float rr=v*H;
  if(rr<.5||rr>H-.5)return vec4(0.);
  return texture2D(uTerr,vec2(j/W,(k*H+rr)/(3.*H)));}
+/* die nahe Ebene etwas weich (wie mit Tiefenschärfe), sonst wirkt sie ausgeschnitten: vier Proben, vormultipliziert */
+vec4 layerSoft(float k,float x,float v){float d=.8/uTz;vec4 s=vec4(0.);
+ for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==1?-d:d,i==0||i==2?-d:d)*vec2(1.,.8);vec4 l=layer(k,x+o.x,v+o.y);s+=vec4(l.rgb*l.a,l.a);}
+ return s.a>0.?vec4(s.rgb/s.a,s.a*.25):vec4(0.);}
+float wave(vec2 p){return noise(p*vec2(.3,.8)+vec2(uT*.2,uT*.35))*.6+noise(p*vec2(.8,1.9)+vec2(-uT*.3,uT*.55))*.3+noise(p*2.3+uT*.7)*.1;}
 vec3 scene(float x,float v,vec3 rd,vec3 L){
  vec3 c=tone(skyCol(rd,L));
  /* Haufenwolken, live: Dichte aus Rauschen, Licht von der Sonnenseite */
@@ -200,7 +206,7 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
   float lit=clamp(.6+(f-(fbm4(q+L.xz*.18)*.65+fbm4((q+L.xz*.18)*3.1+3.)*.35))*7.,0.,1.);
   vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
   c=mix(c,cc,cov*.95);}
- for(int k=0;k<3;k++){vec4 l=layer(float(k),x,v);c=mix(c,l.rgb*(1.+.05*uA.w),l.a);}
+ for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);c=mix(c,l.rgb*(1.+.05*uA.w),l.a);}
  return c;}
 
 void main(){
@@ -211,23 +217,29 @@ void main(){
  vec3 c=scene(x,uv.y,rd,L);
  /* der See: was keine Ebene verdeckt und unter dem Horizont liegt */
  if(uv.y<HZ){
-  vec4 near=layer(2.,x,uv.y);
+  vec4 near=layerSoft(2.,x,uv.y);
   if(near.a<.99){
    float a=(HZ-uv.y)/FOC;                            /* Winkel unter dem Horizont */
    float dist=CH/max(a,1e-4);                        /* Entfernung des Wasserpunkts */
-   vec2 w=vec2(x*dist*.08+uT*.3,dist*.08);
-   float rip=(noise(w)-.5)*(1.+.8*uA.x)+(noise(w*2.7+uT*.2)-.5)*.5;
-   /* Spiegelung: jede Ebene um ihre Uferlinie gespiegelt, der Himmel um den Horizont */
-   vec3 rdr=normalize(vec3(x,a,FOC));
+   /* Wellen über die ganze Fläche: ein Wellenfeld in Metern auf dem See, seine Neigung verschiebt die Spiegelung
+      und ändert, wie viel Himmel das Wasser zeigt. In der Ferne mitteln sich die Wellen weg (flacher). Bass: höher */
+   vec2 P=vec2(x*dist,dist);
+   float e=.12+.004*dist,amp=(.5+.5*uA.x)/(1.+dist*.008);
+   float w0=wave(P),wx=wave(P+vec2(e,0.)),wz=wave(P+vec2(0.,e));
+   vec2 n=vec2(w0-wx,w0-wz)/e*amp;
+   /* Spiegelung: jede Ebene um ihre Uferlinie gespiegelt, der Himmel um den Horizont, verschoben durch die Wellen */
+   float dv=n.y*.09,du=n.x*.05;
+   vec3 rdr=normalize(vec3(x+du,a+n.y*.5,FOC));
    vec3 refl=tone(skyCol(rdr,L));
    for(int k=0;k<3;k++){float sh=HZ-CH/layA(float(k))*FOC;
-    vec4 l=layer(float(k),x,2.*sh-uv.y+rip*.01*smoothstep(0.,.1,HZ-uv.y));refl=mix(refl,l.rgb,l.a);}
-   float fr=.15+.85*pow(1.-a/sqrt(a*a+1.),5.);
+    vec4 l=layer(float(k),x+du,2.*sh-uv.y+dv);refl=mix(refl,l.rgb,l.a);}
+   float ae=max(a-n.y*.35,.002);
+   float fr=.15+.85*pow(1.-ae/sqrt(ae*ae+1.),5.);
    vec3 deep=mix(vec3(.02,.09,.1),uC0*.25+.02,.2);
    vec3 wc=mix(deep,refl,.45+.5*fr);
    /* Glitzern zur Sonne */
-   float sx=x-L.x/max(L.z,.15)*FOC;
-   wc+=tone(sunCol(L))*pow(noise(w*6.),14.)*smoothstep(.35,0.,abs(sx))*(.6+.6*uA.z)*1.5;
+   float sx=x+du-L.x/max(L.z,.15)*FOC;
+   wc+=tone(sunCol(L))*smoothstep(.55,1.,-n.y*6.)*smoothstep(.4,0.,abs(sx))*(.6+.6*uA.z);
    c=mix(wc,c,near.a);
   }
  }
