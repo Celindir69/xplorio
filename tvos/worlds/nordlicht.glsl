@@ -196,12 +196,16 @@ vec3 aurora(vec3 rd,float t,int n){
  }
  s*=.75*(.55+.25*uA.w);                             /* auch laut nicht grell: Liedtexte bleiben lesbar */
  return s/(1.+.5*s);}                                /* weiche Grenze: hell, aber nie weiß ausgebrannt */
+/* Sterne, fest am Himmel (weniger als früher, nur die hellen) */
+vec3 stars(vec3 rd,float t){
+ vec2 sg=rd.xy/(rd.z+.6)*300.;vec2 si=floor(sg);float hs=hash(si+floor(uSeed*7.));
+ return step(.9955,hs)*smoothstep(.45,.08,length(fract(sg)-.5))*(.6+.4*sin(t*(.6+.8*uA.z)+hs*90.))*(.4+.6*hs)*vec3(.85,.9,1.)*smoothstep(.02,.1,rd.y);}
+/* der Himmel; n Vorhänge des Polarlichts, n < 0: ohne Sterne (die Spiegelung setzt sie selbst, ruhig) */
 vec3 sky(vec3 rd,float t,int n){
  float y=max(rd.y,0.);
  vec3 c=mix(vec3(.012,.025,.05)+uC0*.02,vec3(.003,.006,.018),smoothstep(0.,.5,y));
- /* Sterne und ein Hauch Milchstraße, fest am Himmel */
- vec2 sg=rd.xy/(rd.z+.6)*300.;vec2 si=floor(sg);float hs=hash(si+floor(uSeed*7.));
- c+=step(.992,hs)*smoothstep(.45,.08,length(fract(sg)-.5))*(.6+.4*sin(t*(.6+.8*uA.z)+hs*90.))*(.4+.6*hs)*vec3(.85,.9,1.)*smoothstep(.02,.1,rd.y);
+ if(n>0)c+=stars(rd,t);
+ n=n<0?-n:n;
  c+=auLo()*.04*exp(-y*8.)*(.6+.4*uA.w);         /* Schein des Lichts über dem Horizont: der Wald drüben hebt sich ab */
  c+=aurora(rd,t,n);
  return c;}
@@ -227,7 +231,10 @@ void main(){
   /* gespiegelt, aber etwas höher am Himmel abgegriffen: das Band steht hoch, seine Spiegelung läge sonst unter dem
      Bildrand (wie mit einem etwas weiteren Blick nach unten) */
   vec3 rdr=normalize(vec3(x+nn.x*.03,.07+a*1.15+nn.y*.05,FOC));
-  vec3 refl=tone(sky(rdr,t,2));
+  vec3 refl=tone(sky(rdr,t,-3));                    /* alle drei Bänder, ohne Sterne */
+  /* die Sterne im Wasser: an ihrem Platz, die Wellen lassen sie nur leise flackern statt sie zu ziehen */
+  vec3 rm=normalize(vec3(x,.07+a*1.15,FOC));
+  refl+=tone(stars(rm,t))*.55*(.5+.5*noise(vec2(x*40.+a*90.,t*1.5)));
   for(int k=0;k<2;k++){float sh=HZ-CH/layD(float(k))*FOC;vec4 l=layer(float(k),x+nn.x*.02,2.*sh-uv.y+nn.y*.03);refl=mix(refl,l.rgb*.8,l.a);}
   float fr=.55+.45*pow(1.-a/sqrt(a*a+1.),5.);       /* ein stiller See spiegelt stark */
   c=mix(tone(vec3(.004,.008,.014)),refl,fr);
