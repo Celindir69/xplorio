@@ -32,6 +32,7 @@ final class Settings: ObservableObject {
     @Published var stats: Bool { didSet { d.set(stats, forKey: "stats") } }
     @Published var fastMath: Bool { didSet { d.set(fastMath, forKey: "fastMath") } }
     @Published var adaptive: Bool { didSet { d.set(adaptive, forKey: "adaptive") } }
+    @Published var realSun: Bool { didSet { d.set(realSun, forKey: "realSun") } }
 
     init() {
         host = d.string(forKey: "host") ?? ""
@@ -42,6 +43,7 @@ final class Settings: ObservableObject {
         stats = (d.object(forKey: "stats") as? Bool) ?? false
         fastMath = (d.object(forKey: "fastMath") as? Bool) ?? true
         adaptive = (d.object(forKey: "adaptive") as? Bool) ?? true
+        realSun = (d.object(forKey: "realSun") as? Bool) ?? true
     }
 
     var server: Server? {
@@ -89,6 +91,7 @@ final class AppModel: ObservableObject {
         engine?.showStats = settings.stats
         renderer?.fastMath = settings.fastMath
         renderer?.adaptive = settings.adaptive
+        engine?.realSun = settings.realSun
     }
 
     func connect(force: Bool = false) {
@@ -391,7 +394,8 @@ struct SettingsView: View {
                         Button { settings.fine.toggle() } label: { RowLabel("Feine Details", settings.fine ? "Ein" : "Aus") }
                         Button { settings.stats.toggle() } label: { RowLabel("Messwerte anzeigen", settings.stats ? "Ein" : "Aus") }
                         Button { settings.fastMath.toggle() } label: { RowLabel("Schnelle Mathematik", settings.fastMath ? "Ein" : "Aus") }
-                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst, unter 70 % schaltet sie stattdessen auf 30 fps in voller Auflösung. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K. „Schnelle Mathematik“ rechnet etwas ungenauer als der Browser, aber deutlich schneller.")
+                        Button { settings.realSun.toggle() } label: { RowLabel("Echter Sonnenstand", settings.realSun ? "Ein" : "Aus (mit dem Song)") }
+                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst, unter 70 % schaltet sie stattdessen auf 30 fps in voller Auflösung. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K. „Schnelle Mathematik“ rechnet etwas ungenauer als der Browser, aber deutlich schneller. „Echter Sonnenstand“: Weite 3D und Gebirge 3D zeigen das Licht der Tageszeit (Ort aus der Zeitzone), nachts mit Mond und Sternen.")
                             .font(.system(size: 22)).foregroundColor(.gray).padding(.horizontal, 8)
 
                         Button { dismiss() } label: { RowLabel("Fertig", "") }

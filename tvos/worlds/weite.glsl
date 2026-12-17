@@ -10,7 +10,7 @@
    ring: speed=3 foc=0.9 depth=6000,1000,230
    Musik nur leise und langsam: die Sonne wandert mit dem Titel (uProg), der Pegel hebt das Licht, der Bass kräuselt
    den Fluss, der Dunst atmet langsam mit. */
-uniform float uProg;uniform float uQ;uniform float uWind;
+uniform float uProg;uniform float uQ;uniform float uWind;uniform vec4 uSt;
 uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 #ifndef PASS
 #define PASS 0
@@ -29,21 +29,39 @@ float layD(float k){return k<.5?6000.:(k<1.5?1000.:230.);}
 float layA(float k){return k<.5?2000.:(k<1.5?420.:90.);}
 float layB(float k){return k<.5?40000.:(k<1.5?2000.:420.);}
 
-vec3 sunDir(){float pr=clamp(uProg,0.,1.);
+/* der Sonnenstand: echt aus Uhrzeit, Datum und Ort (uSt.xyz: Richtung, die Kamera blickt nach Süden, x nach Westen;
+   uSt.w = 1, Engine.swift sunNow), sonst wandert die Sonne mit dem Titel. Nachts übernimmt der Mond das Licht:
+   schwach und bläulich, dazu Sterne. dayK: 1 am Tag, 0 in der Nacht, dazwischen die Dämmerung. */
+float sunY(){return uSt.w>.5?normalize(uSt.xyz).y:1.;}
+float dayK(){return smoothstep(-.1,.04,sunY());}
+vec3 sunDir(){
+ if(uSt.w>.5){vec3 S=normalize(uSt.xyz);
+  vec3 sd=normalize(vec3(S.x,max(S.y,.015),S.z));
+  vec3 md=normalize(vec3(-.35,.3,.9));               /* der Mond, nachts schräg vor uns */
+  return normalize(mix(md,sd,smoothstep(-.1,-.07,S.y)));}
+ float pr=clamp(uProg,0.,1.);
  float az=-.85+1.7*pr,el=.035+.43*sin(3.1416*pr);
  return normalize(vec3(sin(az)*cos(el),sin(el),.45*cos(az)*cos(el)));}
-vec3 sunCol(vec3 L){vec3 c=mix(vec3(1.,.56,.3),vec3(1.,.93,.82),smoothstep(.08,.4,L.y));return mix(c,c*(.55+.9*uC3),.25);}
+vec3 sunCol(vec3 L){vec3 c=mix(vec3(1.,.56,.3),vec3(1.,.93,.82),smoothstep(.08,.4,L.y));c=mix(c,c*(.55+.9*uC3),.25);
+ c*=mix(.2,1.,smoothstep(-.03,.03,sunY()));        /* Sonne unter dem Horizont: kein direktes Licht mehr */
+ return mix(vec3(.45,.55,.85)*.2,c,dayK());}   /* nachts: Mondlicht */
 vec3 fogCol(vec3 rd,vec3 L){float s=max(dot(rd,L),0.);
  vec3 f=mix(vec3(.68,.76,.86),mix(uC1,uC3,.5)*1.2+.1,.2);
  f=mix(f,vec3(1.,.68,.46),(1.-smoothstep(.05,.35,L.y))*.5);
+ f*=mix(.06,1.,dayK());
  return f+sunCol(L)*.35*pow(s,8.);}
 vec3 skyCol(vec3 rd,vec3 L){
  float y=max(rd.y,0.);
  vec3 zen=mix(vec3(.16,.36,.74),uC1*1.2+.05,.22),hor=fogCol(rd,L);
  zen*=1.-.35*(1.-smoothstep(.0,.35,L.y));
  vec3 c=mix(hor,zen,pow(y,.42));
+ /* Dämmerung und Nacht: der Himmel wird dunkelblau, am Horizont glüht es rot nach, solange die Sonne knapp darunter steht */
+ float dk=dayK(),sy=sunY();
+ vec3 nc=mix(vec3(.03,.045,.09),vec3(.005,.009,.025),pow(y,.5));
+ nc+=vec3(.55,.22,.14)*exp(-y*7.)*smoothstep(-.14,-.02,sy)*(1.-smoothstep(-.02,.06,sy));
+ c=mix(nc,c,dk);
  float s=max(dot(rd,L),0.);
- c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s);
+ c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*max(smoothstep(-.012,.01,sy),1.-smoothstep(-.1,-.07,sy));
  return c;}
 
 /* Rauschen mit Ableitung (Wert -1..1) */
@@ -140,6 +158,7 @@ vec3 shade(vec3 p,vec3 rd,float t,vec3 L){
  float dif=max(dot(n,L),0.),sh=dif>0.?shadow(p+n*(gL<.5?3.:.6),L):0.;
  float li=smoothstep(.02,.5,dif*sh);
  vec3 shc=mix(vec3(.36,.44,.6),uC1+.25,.12);
+ shc*=mix(.07,1.,dayK());                          /* nachts: nur der Himmel und der Mond */
  float ao=mix(1.,.5+.5*smoothstep(0.,7.,p.y-g),tree);
  col*=(mix(shc*(.6+.4*n.y),sunCol(L)*1.8,li))*ao;
  return col;}
@@ -191,6 +210,9 @@ vec4 layerSoft(float k,float x,float v){float d=.8/uTz;vec4 s=vec4(0.);
 float wave(vec2 p){return noise(p*vec2(.3,.8)+vec2(uT*.2,uT*.35))*.6+noise(p*vec2(.8,1.9)+vec2(-uT*.3,uT*.55))*.3+noise(p*2.3+uT*.7)*.1;}
 vec3 scene(float x,float v,vec3 rd,vec3 L){
  vec3 c=tone(skyCol(rd,L));
+ if(dayK()<.99&&rd.y>0.){                            /* Sterne, sobald es dunkel wird */
+  vec2 sg=rd.xy/(rd.z+.6)*300.;float hs=hash(floor(sg)+uSeed*9.);
+  c+=step(.993,hs)*smoothstep(.45,.1,length(fract(sg)-.5))*pow(1.-dayK(),2.)*smoothstep(.05,.3,rd.y)*vec3(.85,.9,1.)*(.7+.3*sin(uT+hs*90.));}
  /* Haufenwolken, live: Dichte aus Rauschen, Licht von der Sonnenseite */
  if(rd.y>0.){
   /* eine Wolkendecke in fester Höhe: nah groß, zum Horizont flach und klein */
@@ -198,7 +220,7 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
   float f=fbm4(q)*.65+fbm4(q*3.1+3.)*.35;
   float cov=smoothstep(.55,.72,f)*smoothstep(.0,.15,rd.y)*.85;
   float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */
-  vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
+  vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1)*mix(.06,1.,dayK()),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
   c=mix(c,cc,cov*.95);}
  for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);c=mix(c,l.rgb*(1.+.05*uA.w),l.a);}
  return c;}

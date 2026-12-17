@@ -210,6 +210,36 @@ final class Engine: ObservableObject {
     }
 
     var rendererDetail = ""
+    /* The real position of the sun for Weite 3D and Gebirge 3D: direction in the scene (the camera looks south, x to the
+       west), w = 1. Place from the time zone: longitude from its standard offset, latitude 51° in Europe (Germany),
+       else 40°; good enough for the light of the hour. Formulas: the low-precision solar position of the Astronomical
+       Almanac (about 0.01° here, far more than needed). Computed at most every 10 s. */
+    var realSun = true
+    private var sunAt = 0.0, sunVec = SIMD4<Float>(0, 1, 0, 1)
+    private func sunNow() -> SIMD4<Float> {
+        let nowS = Date().timeIntervalSince1970
+        if nowS - sunAt < 10 { return sunVec }
+        sunAt = nowS
+        let tz = TimeZone.current
+        let lon = Double(tz.secondsFromGMT() - Int(tz.daylightSavingTimeOffset())) / 240
+        let lat = tz.identifier.hasPrefix("Europe/") ? 51.0 : 40.0
+        let r = Double.pi / 180
+        let d = nowS / 86400 - 10957.5                                   /* days since J2000.0 */
+        let g = (357.529 + 0.98560028 * d) * r
+        let q = 280.459 + 0.98564736 * d
+        let l = (q + 1.915 * sin(g) + 0.020 * sin(2 * g)) * r
+        let e = (23.439 - 0.00000036 * d) * r
+        let ra = atan2(cos(e) * sin(l), cos(l))
+        let dec = asin(sin(e) * sin(l))
+        let gmst = (18.697374558 + 24.06570982441908 * d).truncatingRemainder(dividingBy: 24)
+        let h = (gmst * 15 + lon) * r - ra                              /* hour angle */
+        let la = lat * r
+        let alt = asin(sin(la) * sin(dec) + cos(la) * cos(dec) * cos(h))
+        let az = atan2(-sin(h), tan(dec) * cos(la) - sin(la) * cos(h))   /* from north, clockwise */
+        sunVec = SIMD4(Float(-sin(az) * cos(alt)), Float(sin(alt)), Float(-cos(az) * cos(alt)), 1)
+        return sunVec
+    }
+
     /* The Apple TV may only stay awake while music plays: with the idle timer off for good, it never goes to sleep
        again once something has woken it (the TV comes back on with it over HDMI-CEC). After 10 minutes without
        music (or a record) the Apple TV's own sleep timer counts again. */
@@ -756,6 +786,7 @@ final class Engine: ObservableObject {
         u.uK = SIMD4(Float(chr.warp + 0.4 * slow), Float(chr.contrast), Float(chr.sat), Float(chr.density))
         u.uG = SIMD4(Float(form.edge), Float(form.regular), Float(form.fine), Float(form.soft))
         u.uSt = SIMD4(Float(album.a), Float(album.b), Float(album.mix), Float(album.amt))
+        if realSun && (cur.style == "weite" || cur.style == "gebirge") { u.uSt = sunNow() }   /* these worlds read uSt as the sun */
         var d = [SIMD4<Float>](repeating: SIMD4(0, 0, -1, 0), count: 6)
         for (i, x) in drops.prefix(6).enumerated() { d[i] = SIMD4(Float(x.x), Float(x.y), Float((now - x.born) / 1000), Float(x.col)) }
         u.d0 = d[0]; u.d1 = d[1]; u.d2 = d[2]; u.d3 = d[3]; u.d4 = d[4]; u.d5 = d[5]
