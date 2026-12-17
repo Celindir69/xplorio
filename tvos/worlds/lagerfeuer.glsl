@@ -62,14 +62,15 @@ float mat=0.;
 float pit(vec2 x,float g){
  vec2 q=x-FIRE.xz;float r=length(q);
  float h=g;mat=0.;
- if(r>.92)return h;
- /* die Schale: Wand außen rund, oben ein abgerundeter Rand, innen tiefer */
- float ro=.82,ri=.72,top=g+.15;   /* flach, damit die Scheite über den Rand schauen */
- if(r<ro){
-  float e=clamp((ro-r)/.05,0.,1.);
-  h=mix(g,top,sqrt(e));mat=1.;
-  if(r<ri+.04){float k=clamp((r-ri)/.04,0.,1.);h=mix(g+.03,top,sqrt(k));}
-  if(r<ri){h=g+.03+.02*noise(x*14.);mat=3.;}
+ if(r>.72)return h;
+ /* die Schale: außen ein runder Bauch, der aus dem Sand steigt, oben ein gerundeter Rand, innen bis knapp unter den
+    Rand mit Asche und Glut gefüllt (eine Schale, keine Grube) */
+ float rb=.7,ro=.6,ri=.52,top=g+.2;
+ if(r<rb){
+  float k=clamp((rb-r)/(rb-ro),0.,1.);
+  h=g+.2*sin(k*1.5708);mat=1.;                       /* der Bauch */
+  if(r<ri+.03){float e=clamp((r-ri)/.03,0.,1.);h=mix(g+.12,top,sqrt(e));}
+  if(r<ri){h=g+.12+.015*noise(x*14.)+.02*smoothstep(.4,0.,r);mat=3.;}
  }
  /* die Scheite zeichnet das Bild (als Höhenfeld wirkten sie wie ein Zelt) */
  return h;}
@@ -125,14 +126,14 @@ vec3 shade(vec3 p,vec3 rd,float t){
   /* Beton: grau mit Kies, Poren, Flecken vom Wetter, Rußfahnen von oben, an der Kante abgestoßen */
   float ang=atan(p.z-FIRE.z,p.x-FIRE.x),rr=length(p.xz-FIRE.xz);
   vec2 cq=vec2(ang*.8,p.y)*60.;                                 /* auf der Wand abgewickelt */
-  if(rr<.79)cq=p.xz*60.;
+  if(rr<.59)cq=p.xz*60.;
   col=vec3(.18,.18,.19)*(.82+.18*noise(p.xz*9.)+.08*noise(cq*.35));
   vec2 ag=cells(cq*1.6);col*=mix(.94,1.03,smoothstep(.05,.25,ag.y-ag.x))*(.93+.12*cid);   /* Kies im Beton */
   col*=1.-.45*step(.93,hash(floor(cq*1.3)))*smoothstep(.5,.2,length(fract(cq*1.3)-.5));   /* Poren */
   col=mix(col,col*vec3(.75,.72,.66),smoothstep(.45,.75,noise(vec2(ang*6.,p.y*14.))));     /* Wetterflecken */
-  float soot=smoothstep(.79,.7,rr)+smoothstep(.07,.15,p.y-FIRE.y+.4)*smoothstep(.6,.9,noise(vec2(ang*9.,p.y*4.)))*.6;
+  float soot=smoothstep(.58,.52,rr)+smoothstep(.13,.2,p.y-FIRE.y+.4)*smoothstep(.6,.9,noise(vec2(ang*9.,p.y*4.)))*.6;
   col=mix(col,vec3(.05,.045,.04),clamp(soot,0.,1.)*.8);            /* innen und oben verrußt */
-  col*=1.+.25*smoothstep(.81,.8,rr)*smoothstep(.77,.79,rr);       /* die Kante fängt Licht */
+  col*=1.+.25*smoothstep(.61,.6,rr)*smoothstep(.53,.57,rr);       /* die Kante fängt Licht */
  }else if(m0<2.5){
   float grain=noise(vec2(p.y*40.,atan(p.z-FIRE.z,p.x-FIRE.x)*30.));
   col=mix(vec3(.16,.1,.06),vec3(.32,.22,.14),grain);
@@ -156,7 +157,7 @@ vec3 shade(vec3 p,vec3 rd,float t){
   float edge=big*(1.-smoothstep(.0,.06,c1.y-c1.x))+(1.-big)*(1.-smoothstep(.0,.04,c2.y-c2.x))*.4;
   em+=vec3(1.,.33,.06)*hot*hot*edge*.9;                          /* Glut in den Fugen der Kohle */
   em+=vec3(.9,.25,.04)*hot*hot*hot*big*lump*.15*noise(p.xz*40.);   /* durchglühte Stücke */
-  col*=1.-.35*smoothstep(.62,.72,rc);                             /* zum Rand hin im Schatten der Wand */
+  col*=1.-.35*smoothstep(.44,.52,rc);                             /* zum Rand hin im Schatten der Wand */
  }
  if(m0>.5&&m0<1.5)fl*=.25;
  if(m0>2.5)fl*=.12;                                 /* die Asche schluckt das Licht */                          /* Beton: nicht so hell wie Sand */
@@ -234,7 +235,7 @@ void main(){
   /* Flammen wie in der 2D-Vorlage: viele Zungen über die Breite der Scheite, verwirbeltes Rauschen, das nach oben
      ausdünnt; in Metern um den Fußpunkt */
   float ft=uT*1.6;
-  vec2 fp=q-vec2(0.,.02);
+  vec2 fp=q-vec2(0.,.06);                            /* der Fußpunkt: auf dem Glutbett, knapp unter dem Rand */
   float xm=1.-smoothstep(.08,.34,abs(fp.x));
   float hf=.8*(.55+.4*amp*(.7+.3*noise(vec2(fp.x*4.,ft*.7))))*(.3+.7*xm)*(.85+.15*flick);
   float y=max(fp.y,0.);
@@ -245,8 +246,8 @@ void main(){
   fc=mix(fc,fc*(.6+.8*uC3),.12);
   /* der vordere Rand der Schale verdeckt die Scheite unten: Höhe der Innenkante im Bild an dieser Stelle */
   float zr=1.;
-  for(int it=0;it<2;it++){float wx=x*zr/FOC-FIRE.x;zr=FIRE.z-sqrt(max(.74*.74-wx*wx,0.));}
-  float rimY=HZ+(FIRE.y+.15-CH)*FOC/zr;
+  for(int it=0;it<2;it++){float wx=x*zr/FOC-FIRE.x;zr=FIRE.z-sqrt(max(.54*.54-wx*wx,0.));}
+  float rimY=HZ+(FIRE.y+.2-CH)*FOC/zr;
   float vis=smoothstep(rimY-.002,rimY+.002,uv.y);
   /* Scheite: von beiden Seiten über der Mitte aneinander gelehnt */
   float lm=0.;
@@ -266,7 +267,7 @@ void main(){
    vec3 wood=mix(vec3(.045,.035,.028),vec3(.15,.105,.07),bark);
    wood=mix(wood,vec3(.24,.24,.2),smoothstep(.72,.85,noise(vec2(u*L*3.+fk,an*2.)))*.4);
    /* unten (nahe der Glut) verkohlt: schwarze Schuppen wie Krokodilhaut, in den Fugen glüht es */
-   float chr=smoothstep(.55,.05,u)*(.75+.25*noise(vec2(u*L*4.,an*3.+fk)));
+   float chr=smoothstep(.3,.85,u)*(.75+.25*noise(vec2(u*L*4.,an*3.+fk)));
    vec2 sc=cells(vec2(u*L*34.,an*4.2)+fk*7.);
    float fuge=1.-smoothstep(.0,.07,sc.y-sc.x);
    vec3 ch=vec3(.025,.022,.02)*(.7+.6*noise(vec2(u*L*90.,an*30.)));
@@ -277,13 +278,13 @@ void main(){
    float la=lg*vis*(1.-.85*smoothstep(.15,.7,f));c=mix(c,tone(lc),la);lm=max(lm,la);
   }
   c=1.-(1.-c)*(1.-clamp(fc*(1.-.9*lm),0.,1.));       /* wie Licht: aufhellen (das Holz davor bleibt dunkel) */
-  c+=fireCol()*.1*exp(-length(q*vec2(1.8,1.3)-vec2(0.,.25))*2.)*amp*flick;
+  c+=fireCol()*.1*exp(-length(q*vec2(1.8,1.3)-vec2(0.,.4))*2.)*amp*flick;
  }
  /* Funken: steigen auf, mehr mit den Höhen */
  for(int i=0;i<14;i++){
   float fi=float(i),life=1.6+hash(vec2(fi,1.))*1.4,ph=fract(uT*.35/life+hash(vec2(fi,2.)));
   float on=step(fi,4.+10.*clamp(uA.z*1.2+.2,0.,1.));
-  vec2 sp=vec2((hash(vec2(fi,3.)+floor(uT*.35/life+hash(vec2(fi,2.))))-.5)*.25+.15*sin(ph*6.+fi)*ph,.15+ph*(1.2+hash(vec2(fi,4.))));
+  vec2 sp=vec2((hash(vec2(fi,3.)+floor(uT*.35/life+hash(vec2(fi,2.))))-.5)*.25+.15*sin(ph*6.+fi)*ph,.19+ph*(1.2+hash(vec2(fi,4.))));
   float dd=length(q-sp)*s*uRes.y;
   c+=vec3(1.,.6,.25)*on*smoothstep(2.5,.5,dd)*(1.-ph)*1.2;
  }

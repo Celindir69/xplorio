@@ -6,8 +6,8 @@
    1 Hintergrund, 0 Motiv. Ohne Motiv bleibt alles Hintergrund, dann trägt nur die Helligkeit ein wenig Tiefe.
    Die Lücke, die hinter dem Motiv frei wird, füllt sich mit den Farben rundherum; der Hintergrund ist leicht
    unscharf und dunkler (Schärfentiefe), das Motiv wirft einen weichen Schatten nach hinten.
-   Die Kamera kreist langsam um das Motiv (uSt: seine Mitte im Cover, von Engine.swift aus der Freistellung), wie
-   bei einer Fahrt um eine Figur: Motiv, Staub und Hintergrund liegen als Ebenen in verschiedener Tiefe, jeder
+   Die Kamera fährt über das ganze Cover und neigt sich dabei zum Motiv hin (uSt: seine Mitte im Cover, von
+   Engine.swift aus der Freistellung): Motiv, Staub und Hintergrund liegen als Ebenen in verschiedener Tiefe, jeder
    Bildpunkt schneidet seinen Sehstrahl mit ihnen. Der Staub schwebt zwischen Hintergrund und Motiv.
    order: 7 (nach Nordlicht)
    Musik nur leise und langsam: die Mitten lassen die Kamera etwas weiter schwingen, der Pegel hellt auf, die Höhen
@@ -42,24 +42,22 @@ void main(){
  vec2 uv=gl_FragCoord.xy/uRes;
  vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;
  float t=uT;
- /* der Drehpunkt: die Mitte des Motivs (ohne Motiv die Covermitte), langsam etwas wandernd, so begrenzt, dass das
-    Bild im Cover bleibt */
- vec2 ctr=uSt.w>.5?uSt.xy:vec2(.5);
- ctr+=vec2(sin(t*.019+uSeed.x),sin(t*.016+uSeed.y))*.04;
- ctr=clamp(ctr,vec2(.4,.3),vec2(.6,.7));
- vec3 P=vec3(ctr,0.);
- /* der Orbit: Schwenk um bis zu 9 Grad zur Seite, 5 nach oben und unten, die Mitten schwingen etwas weiter */
- float a=(.15+.03*uA.y)*sin(t*.043+uSeed.x),b=.09*sin(t*.034+1.+uSeed.y);
- float R=1.6*(1.+.07*sin(t*.029+uSeed.y));
- float f=R/.4;                                        /* das Bild zeigt 40 % der Coverhöhe in der Ebene des Motivs */
+ /* die Fahrt: der Blickpunkt zieht langsam über das ganze Cover (etwa eine Minute für eine Bahn) und zoomt etwas;
+    die Kamera schwebt darüber und neigt sich zum Motiv hin (uSt: seine Mitte), je weiter es zur Seite liegt.
+    Weil Motiv, Staub und Hintergrund in verschiedener Tiefe liegen, verschieben sie sich beim Fahren gegeneinander. */
+ float R=1.6*(1.+.08*sin(t*.031+uSeed.x));
+ float f=R/.42;                                       /* das Bild zeigt gut 40 % der Coverhöhe */
+ vec2 hw=vec2(.42*uRes.x/uRes.y,.42)*.5;
+ vec2 pan=.5+(.5-hw-.02)*vec2(sin(t*.023+uSeed.y),sin(t*.017+1.3+uSeed.x));
+ pan+=vec2(sin(t*.05+uSeed.x),cos(t*.041))*(.01+.004*uA.y);
+ vec2 ctr=uSt.w>.5?uSt.xy:pan;
+ vec2 to=ctr-pan;
+ float a=.55*atan(to.x,R),b=-.55*atan(to.y,R);        /* zum Motiv geneigt: am Rand mehr, darüber gar nicht */
  vec3 d=normalize(vec3(p.x,-p.y,f));
  float ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);
- d=vec3(d.x,d.y*cb-d.z*sb,d.y*sb+d.z*cb);           /* nicken */
- d=vec3(d.x*ca+d.z*sa,d.y,-d.x*sa+d.z*ca);           /* schwenken */
- vec3 fw=vec3(0.,0.,1.);
- fw=vec3(fw.x,fw.y*cb-fw.z*sb,fw.y*sb+fw.z*cb);
- fw=vec3(fw.x*ca+fw.z*sa,fw.y,-fw.x*sa+fw.z*ca);
- vec3 C=P-fw*R;
+ d=vec3(d.x,d.y*cb-d.z*sb,d.y*sb+d.z*cb);
+ d=vec3(d.x*ca+d.z*sa,d.y,-d.x*sa+d.z*ca);
+ vec3 C=vec3(pan,-R);
  const float ZB=.4;                                   /* der Hintergrund liegt so weit hinter dem Motiv */
  vec2 sb2=(C+d*((ZB-C.z)/d.z)).xy;
  vec2 sf=(C+d*(-C.z/d.z)).xy;

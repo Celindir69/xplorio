@@ -62,7 +62,7 @@ float terr(vec2 x,int oc){
   return -6.+pr*(120.+260.*(.5+.5*ero(x*.0005+uSeed,oc)));}
  if(gL<1.5){       /* rechts eine Landzunge mit Urwald, zum Meer hin Felsen */
   float side=smoothstep(60.,700.,x.x+120.*noise(vec2(z*.003,1.)));
-  float pr=side*smoothstep(400.,900.,z)*smoothstep(3500.,2800.,z);
+  float pr=0.*side*smoothstep(400.,900.,z)*smoothstep(3500.,2800.,z);   /* die Landzunge ist weggelassen: freier Blick aufs Meer */
   return -5.+pr*(40.+70.*(.5+.5*ero(x*.002+uSeed.yx,oc)));}
  /* links vorn: Felsblöcke im flachen Wasser und am Strand */
  float side=smoothstep(-100.,-125.,x.x+12.*noise(vec2(z*.05,3.)));
@@ -204,7 +204,7 @@ void main(){
   /* auflaufende Welle: läuft schnell den Strand hinauf, zieht langsam zurück; die Kante unruhig, jede Welle anders */
   float cyc=uT*.11+.12*noise(vec2(P.x*.015,5.)),ph=fract(cyc),wi=floor(cyc);
   float run=smoothstep(0.,.22,ph)*(1.-smoothstep(.3,1.,ph));
-  float reach=(1.4+1.1*hash(vec2(wi,1.)))*run;      /* ohne Bass: die Welle läuft gleichmäßig auf und zurück, nicht bis zum Bildrand */
+  float reach=(1.8+1.3*hash(vec2(wi,1.)))*run;      /* ohne Bass: die Welle läuft gleichmäßig auf und zurück, nicht bis zum Bildrand */
   /* die unruhige Kante wächst mit der Welle: beim Wechsel zur nächsten Welle springt sie so nicht */
   float front=shore-reach+(.7*(noise(vec2(P.x*.35,wi*3.7))-.5)+.25*(noise(vec2(P.x*1.3,wi))-.5))*smoothstep(0.,.25,run);
   vec4 near=layer(2.,x,uv.y);
@@ -212,7 +212,7 @@ void main(){
    /* Meer: Himmel gespiegelt, Wellen mit Fresnel, Glitzerbahn der Sonne */
    float e=.15+.01*dist;
    float w0=swell(P),wx=swell(P+vec2(e,0.)),wz=swell(P+vec2(0.,e));
-   float amp=(.75+.15*uA.w)/(1.+dist*.015);
+   float amp=(1.15+.2*uA.w)/(1.+dist*.012);          /* kräftigere Dünung */
    vec2 n=vec2(w0-wx,w0-wz)/e*amp;
    n+=(vec2(noise(P*vec2(1.2,3.)+uT*.8),noise(P*vec2(1.2,3.)+7.-uT*.7))-.5)*.25/(1.+dist*.05);
    vec3 rdr=normalize(vec3(x+n.x*.4,a+n.y*.6,FOC));
@@ -226,8 +226,8 @@ void main(){
    float sv=smoothstep(-.04,.02,L.y);
    c+=tone(sunCol(L))*smoothstep(.5,1.,-n.y*5.)*smoothstep(.12+.05/a*.01,0.,abs(sx))*sv*(.7+.8*uA.z);
    /* Schaum: auf den brechenden Wellen nah am Strand und an der Wasserkante */
-   float br=smoothstep(shore+18.,shore+2.,dist);
-   float fo=smoothstep(.35,.6,w0)*br*(.5+.5*noise(P*vec2(.6,1.5)+uT*.3));
+   float br=smoothstep(shore+26.,shore+2.,dist);
+   float fo=smoothstep(.28,.55,w0)*br*(.5+.5*noise(P*vec2(.6,1.5)+uT*.3));
    fo+=smoothstep(1.5,0.,dist-shore)*smoothstep(.3,.7,noise(P*vec2(1.2,2.5)+uT*.4))*.8;
    c=mix(c,tone(mix(vec3(.85,.8,.78),sunCol(L),.3)*(.9-.5*dusk)),clamp(fo,0.,1.)*.85);
    /* Inseln und Landzunge reichen bis ins Wasser hinunter, sonst schweben sie über einer Lücke */

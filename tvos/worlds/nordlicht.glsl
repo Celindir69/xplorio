@@ -224,10 +224,12 @@ void main(){
   vec2 Q2=P*vec2(.9,2.2)+vec2(-t*.12,t*.35);
   float v0=noise(Q2),vx=noise(Q2+vec2(.2,0.)),vz=noise(Q2+vec2(0.,.2));
   vec2 nn=(vec2(w0-wx,w0-wz)+.5*vec2(v0-vx,v0-vz))*amp;
-  vec3 rdr=normalize(vec3(x+nn.x*.03,a+nn.y*.05,FOC));
-  vec3 refl=tone(sky(rdr,t,2))*.6;
+  /* gespiegelt, aber etwas höher am Himmel abgegriffen: das Band steht hoch, seine Spiegelung läge sonst unter dem
+     Bildrand (wie mit einem etwas weiteren Blick nach unten) */
+  vec3 rdr=normalize(vec3(x+nn.x*.03,.07+a*1.15+nn.y*.05,FOC));
+  vec3 refl=tone(sky(rdr,t,2));
   for(int k=0;k<2;k++){float sh=HZ-CH/layD(float(k))*FOC;vec4 l=layer(float(k),x+nn.x*.02,2.*sh-uv.y+nn.y*.03);refl=mix(refl,l.rgb*.8,l.a);}
-  float fr=.3+.7*pow(1.-a/sqrt(a*a+1.),5.);
+  float fr=.55+.45*pow(1.-a/sqrt(a*a+1.),5.);       /* ein stiller See spiegelt stark */
   c=mix(tone(vec3(.004,.008,.014)),refl,fr);
   c*=.85+.15*noise(vec2(x*30.,a*80.));
  }
