@@ -45,6 +45,13 @@ vec3 nd(vec2 x){vec2 i=floor(x),f=fract(x);
  float k1=b-a,k2=c-a,k4=a-b-c+d;
  return vec3(-1.+2.*(a+k1*u.x+k2*u.y+k4*u.x*u.y),2.*du*vec2(k1+k4*u.y,k2+k4*u.x));}
 
+/* Zellen (Kohlestücke, Risse): Abstand zum nächsten und zweitnächsten Punkt, cid: Zufallszahl der Zelle */
+float cid=0.;
+vec2 cells(vec2 p){vec2 i=floor(p),f=fract(p);float d1=9.,d2=9.;cid=0.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));
+  vec2 o=g+.15+.7*vec2(hash(i+g),hash(i+g+5.3))-f;float d=dot(o,o);
+  if(d<d1){d2=d1;d1=d;cid=hash(i+g+.5);}else if(d<d2)d2=d;}
+ return sqrt(vec2(d1,d2));}
 #if PASS==1
 float gL=0.;
 float ero(vec2 p,int oc){float a=0.,b=1.;vec2 d=vec2(0.);
@@ -108,15 +115,24 @@ vec3 shade(vec3 p,vec3 rd,float t){
  /* Strand und Feuerstelle: Licht des Himmels und des Feuers (ohne Flackern, das kommt im Bild dazu) */
  vec3 fp=FIRE+vec3(0.,.3,0.);vec3 lv=fp-p;float ld=length(lv);
  float fl=max(dot(n,lv/ld),0.)*1.6/(.12+ld*ld);
- vec3 col;
+ vec3 col,em=vec3(0.);
  if(m0<.5){
   col=mix(vec3(.85,.56,.44),uC2+.3,.1)*   /* warmer, rötlicher Sand */
       (.88+.12*noise(p.xz*18.))*(.95+.05*noise(p.xz*60.));
   col=mix(col,vec3(.42,.36,.33),smoothstep(14.,22.,p.z));      /* nasser Sand zum Wasser hin */
   col=mix(col,col*.5+vec3(.02,.02,.04),smoothstep(.12,0.,p.y-WL));   /* die Wasserkante: dunkler, nasser Saum */
  }else if(m0<1.5){
-  col=vec3(.5,.45,.44)*(.8+.2*noise(p.xz*40.)+.1*noise(vec2(p.y*60.,atan(p.z-FIRE.z,p.x-FIRE.x)*20.)));
-  col*=mix(1.,.5,smoothstep(.78,.72,length(p.xz-FIRE.xz)));     /* innen verrußt */
+  /* Beton: grau mit Kies, Poren, Flecken vom Wetter, Rußfahnen von oben, an der Kante abgestoßen */
+  float ang=atan(p.z-FIRE.z,p.x-FIRE.x),rr=length(p.xz-FIRE.xz);
+  vec2 cq=vec2(ang*.8,p.y)*60.;                                 /* auf der Wand abgewickelt */
+  if(rr<.79)cq=p.xz*60.;
+  col=vec3(.18,.18,.19)*(.82+.18*noise(p.xz*9.)+.08*noise(cq*.35));
+  vec2 ag=cells(cq*1.6);col*=mix(.94,1.03,smoothstep(.05,.25,ag.y-ag.x))*(.93+.12*cid);   /* Kies im Beton */
+  col*=1.-.45*step(.93,hash(floor(cq*1.3)))*smoothstep(.5,.2,length(fract(cq*1.3)-.5));   /* Poren */
+  col=mix(col,col*vec3(.75,.72,.66),smoothstep(.45,.75,noise(vec2(ang*6.,p.y*14.))));     /* Wetterflecken */
+  float soot=smoothstep(.79,.7,rr)+smoothstep(.07,.15,p.y-FIRE.y+.4)*smoothstep(.6,.9,noise(vec2(ang*9.,p.y*4.)))*.6;
+  col=mix(col,vec3(.05,.045,.04),clamp(soot,0.,1.)*.8);            /* innen und oben verrußt */
+  col*=1.+.25*smoothstep(.81,.8,rr)*smoothstep(.77,.79,rr);       /* die Kante fängt Licht */
  }else if(m0<2.5){
   float grain=noise(vec2(p.y*40.,atan(p.z-FIRE.z,p.x-FIRE.x)*30.));
   col=mix(vec3(.16,.1,.06),vec3(.32,.22,.14),grain);
@@ -124,12 +140,27 @@ vec3 shade(vec3 p,vec3 rd,float t){
   col=mix(col,vec3(.04,.03,.03),chr);
   col+=vec3(1.,.35,.08)*chr*smoothstep(.55,.8,noise(p.xz*25.+p.y*20.))*1.6;
  }else{
-  col=vec3(.05,.045,.045)*(.6+.4*noise(p.xz*30.));                /* Asche, nur unter den Scheiten Glut */
-  col+=vec3(1.,.4,.1)*smoothstep(.55,.8,noise(p.xz*32.))*1.4*smoothstep(.32,.08,length(p.xz-FIRE.xz));
+  /* Asche und Holzkohle: graue, feine Asche, darin schwarze Kohlestücke; zur Mitte glühen sie an den Rändern,
+     dazwischen dunkle Fugen */
+  float rc=length(p.xz-FIRE.xz);
+  vec2 c2=cells(p.xz*70.);
+  vec2 wq=p.xz*30.+3.;wq+=vec2(noise(wq*.4),noise(wq*.4+7.))*1.2;   /* unregelmäßige Stücke */
+  vec2 c1=cells(wq);float id1=cid;
+  float lump=smoothstep(.02,.12,c1.y-c1.x);                       /* 0 an den Fugen */
+  float big=smoothstep(.5,.3,rc+.15*noise(p.xz*6.))*mix(step(.25,id1),1.,smoothstep(.4,.2,rc));
+  vec3 ash=vec3(.085,.08,.075)*(.6+.5*noise(p.xz*90.)+.3*noise(p.xz*9.))*(.85+.15*smoothstep(.0,.2,c2.y-c2.x));
+  vec3 coal=vec3(.03,.028,.026)*(.7+.6*noise(p.xz*120.));
+  coal=mix(coal,vec3(.06,.058,.055),smoothstep(.6,1.,id1)*.8);   /* manche Stücke mit grauer Asche überzogen */
+  col=mix(ash,mix(vec3(.008,.007,.006),coal,lump),big);          /* dazwischen dunkle Spalten */
+  float hot=smoothstep(.36,.05,rc)*(.4+.6*noise(p.xz*8.+uSeed));
+  float edge=big*(1.-smoothstep(.0,.06,c1.y-c1.x))+(1.-big)*(1.-smoothstep(.0,.04,c2.y-c2.x))*.4;
+  em+=vec3(1.,.33,.06)*hot*hot*edge*.9;                          /* Glut in den Fugen der Kohle */
+  em+=vec3(.9,.25,.04)*hot*hot*hot*big*lump*.15*noise(p.xz*40.);   /* durchglühte Stücke */
+  col*=1.-.35*smoothstep(.62,.72,rc);                             /* zum Rand hin im Schatten der Wand */
  }
- if(m0>.5&&m0<1.5)fl*=.55;
- if(m0>2.5)fl*=.3;                                  /* die Asche schluckt das Licht */                          /* Beton: nicht so hell wie Sand */
- return col*(amb*.7+fireCol()*fl)+(m0>2.5||m0>1.5?vec3(0.):vec3(0.));}
+ if(m0>.5&&m0<1.5)fl*=.25;
+ if(m0>2.5)fl*=.12;                                 /* die Asche schluckt das Licht */                          /* Beton: nicht so hell wie Sand */
+ return col*(amb*.7+fireCol()*fl)+em;}
 
 void main(){
  float W=uRes.x,H=uRes.y/3.;
@@ -225,13 +256,27 @@ void main(){
    vec2 ab=tip-base,ap=fp-base;float u=clamp(dot(ap,ab)/dot(ab,ab),0.,1.);
    float r=.03-.008*u;vec2 nrm=normalize(vec2(-ab.y,ab.x));float dd=dot(ap-ab*u,nrm);
    float lg=smoothstep(.004,0.,length(ap-ab*u)-r);
-   float cr=pow(clamp(noise(vec2(u*22.+fk*7.,dd*120.)),0.,1.),10.);           /* Risse der Glut */
    float lit=smoothstep(-r,r,dd*sign(ab.x+.001));
-   float rnd=sqrt(max(0.,1.-dd*dd/(r*r)));                     /* rund: in der Mitte heller */
-   vec3 lc=vec3(.07,.045,.03)*(.35+.65*lit)*(.6+.4*rnd)*(.75+.25*noise(vec2(u*40.,fk)))+vec3(1.,.32,.06)*(cr*.8+.04*(1.-u)*(1.-u))*amp;   /* dunkles Holz, nur einzelne glühende Risse */
+   float cs=clamp(dd/r,-1.,1.),rnd=sqrt(max(0.,1.-cs*cs));      /* rund: in der Mitte heller */
+   float an=asin(cs);                                           /* um den Stamm herum */
+   float L=length(ab);
+   /* Rinde: Furchen längs des Stamms, dazwischen Borkenplatten, dazu Flechten und Astnarben */
+   float fur=noise(vec2(u*L*7.+fk*9.,an*5.5));
+   float bark=smoothstep(.25,.7,fur)*(.7+.3*noise(vec2(u*L*40.,an*20.)));
+   vec3 wood=mix(vec3(.045,.035,.028),vec3(.15,.105,.07),bark);
+   wood=mix(wood,vec3(.24,.24,.2),smoothstep(.72,.85,noise(vec2(u*L*3.+fk,an*2.)))*.4);
+   /* unten (nahe der Glut) verkohlt: schwarze Schuppen wie Krokodilhaut, in den Fugen glüht es */
+   float chr=smoothstep(.55,.05,u)*(.75+.25*noise(vec2(u*L*4.,an*3.+fk)));
+   vec2 sc=cells(vec2(u*L*34.,an*4.2)+fk*7.);
+   float fuge=1.-smoothstep(.0,.07,sc.y-sc.x);
+   vec3 ch=vec3(.025,.022,.02)*(.7+.6*noise(vec2(u*L*90.,an*30.)));
+   wood=mix(wood,ch,chr);
+   vec3 lc=wood*(.3+.7*lit)*(.55+.45*rnd)*(.8+.3*amp);
+   lc+=vec3(1.,.3,.05)*fuge*chr*chr*(.5+.5*noise(vec2(u*L*10.+uT*.3,an*3.)))*1.1*amp;   /* glühende Fugen, atmen langsam */
+   lc+=fireCol()*.05*lit*(1.-chr)*amp;                          /* der Schein des Feuers auf der Rinde */
    float la=lg*vis*(1.-.85*smoothstep(.15,.7,f));c=mix(c,tone(lc),la);lm=max(lm,la);
   }
-  c=1.-(1.-c)*(1.-clamp(fc*(1.-.6*lm),0.,1.));       /* wie Licht: aufhellen (das Holz davor bleibt dunkel) */
+  c=1.-(1.-c)*(1.-clamp(fc*(1.-.9*lm),0.,1.));       /* wie Licht: aufhellen (das Holz davor bleibt dunkel) */
   c+=fireCol()*.1*exp(-length(q*vec2(1.8,1.3)-vec2(0.,.25))*2.)*amp*flick;
  }
  /* Funken: steigen auf, mehr mit den Höhen */

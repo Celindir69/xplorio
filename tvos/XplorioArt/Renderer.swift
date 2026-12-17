@@ -38,6 +38,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var queued: [String] = []
     private var compiling = false
     private var cover: [MTLTexture]
+    /* per cover slot: centre of the cut-out subject (x, y from the top left, 0...1), its share of the picture, 1 if found */
+    private(set) var subject = [SIMD4<Float>](repeating: SIMD4(0.5, 0.5, 0, 0), count: 2)
     private var hist: [MTLTexture] = []
     private var histAt = 0
     private let sampler: MTLSamplerState
@@ -197,6 +199,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             let n = min(1024, max(cg.width, cg.height, 64))
             var tex: MTLTexture?
+            var sub = SIMD4<Float>(0.5, 0.5, 0, 0)
             if let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
                let data = ctx.data {
@@ -204,7 +207,14 @@ final class Renderer: NSObject, MTKViewDelegate {
                 ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
                 let px = data.bindMemory(to: UInt8.self, capacity: n * n * 4)
                 for k in 0..<(n * n) { px[k * 4 + 3] = 255 }
-                if let m = Renderer.subjectMask(cg, n) { for k in 0..<(n * n) { px[k * 4 + 3] = 255 - m[k] } }
+                if let m = Renderer.subjectMask(cg, n) {
+                    var sx = 0.0, sy = 0.0, sw = 0.0
+                    for k in 0..<(n * n) {
+                        px[k * 4 + 3] = 255 - m[k]
+                        let w = Double(m[k]); sx += w * Double(k % n); sy += w * Double(k / n); sw += w
+                    }
+                    if sw > 0 { sub = SIMD4(Float(sx / sw / Double(n)), Float(sy / sw / Double(n)), Float(sw / 255 / Double(n * n)), 1) }
+                }
                 let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: n, height: n, mipmapped: false)
                 d.usage = .shaderRead
                 d.storageMode = .shared
@@ -216,6 +226,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             DispatchQueue.main.async {
                 guard let t = tex, slot >= 0, slot < 2 else { done(false); return }
                 self.cover[slot] = t
+                self.subject[slot] = sub
                 done(true)
             }
         }

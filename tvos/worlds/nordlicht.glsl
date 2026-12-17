@@ -35,8 +35,12 @@ float layA(float k){return k<.5?1800.:(k<1.5?200.:2.);}
 float layB(float k){return k<.5?20000.:(k<1.5?1800.:200.);}
 
 /* die Farben des Lichts: unten Grün (Sauerstoff, 557 nm), oben Rot und Violett; halb zur Stimmung des Albums hin */
-vec3 auLo(){return mix(vec3(.15,1.,.42),uAu[0],.35);}
-vec3 auHi(){return mix(vec3(.75,.2,.55),uAu[1],.35);}
+/* die Farben des Lichts: natürlich, zu einem Drittel zur Stimmung der 2D-Welt hin (uAu) und deutlich zur Farbe des
+   Covers (uC2 unten, uC3 oben, auf volle Leuchtkraft gebracht; graue Cover ändern wenig) */
+vec3 vivid(vec3 c){float mx=max(max(c.r,c.g),max(c.b,.04)),mn=min(min(c.r,c.g),c.b);
+ return vec3(c/mx)*smoothstep(.04,.3,(mx-mn)/mx);}
+vec3 auLo(){vec3 n=mix(vec3(.15,1.,.42),uAu[0],.3),v=vivid(uC2);float k=.5*max(max(v.r,v.g),v.b);return mix(n,v,k);}
+vec3 auHi(){vec3 n=mix(vec3(.75,.2,.55),uAu[1],.3),v=vivid(uC3);float k=.5*max(max(v.r,v.g),v.b);return mix(n,v,k);}
 /* das Licht, das vom Polarlicht auf Wald, Steine und See fällt */
 vec3 auAmb(){return auLo()*.05*(.7+.5*uA.w);}
 
@@ -213,9 +217,13 @@ void main(){
   /* der See: still, der Bass kräuselt ihn; er spiegelt Himmel, Polarlicht und das Ufer drüben */
   float a=(HZ-uv.y)/FOC,dist=CH/max(a,1e-4);
   vec2 P=vec2(x*dist,dist);
-  float amp=(.3+.7*uA.x)/(1.+dist*.02);
-  float w0=noise(P*vec2(.25,.8)+vec2(0.,t*.15)),wx=noise(P*vec2(.25,.8)+vec2(.2,t*.15)),wz=noise(P*vec2(.25,.8)+vec2(0.,t*.15+.2));
-  vec2 nn=vec2(w0-wx,w0-wz)*amp;
+  /* leichte Wellen, die immer laufen (zwei Richtungen), der Bass verstärkt sie */
+  float amp=(.9+.6*uA.x)/(1.+dist*.012);
+  vec2 Q=P*vec2(.3,.9);
+  float w0=noise(Q+vec2(t*.05,t*.22)),wx=noise(Q+vec2(.2+t*.05,t*.22)),wz=noise(Q+vec2(t*.05,t*.22+.2));
+  vec2 Q2=P*vec2(.9,2.2)+vec2(-t*.12,t*.35);
+  float v0=noise(Q2),vx=noise(Q2+vec2(.2,0.)),vz=noise(Q2+vec2(0.,.2));
+  vec2 nn=(vec2(w0-wx,w0-wz)+.5*vec2(v0-vx,v0-vz))*amp;
   vec3 rdr=normalize(vec3(x+nn.x*.03,a+nn.y*.05,FOC));
   vec3 refl=tone(sky(rdr,t,2))*.6;
   for(int k=0;k<2;k++){float sh=HZ-CH/layD(float(k))*FOC;vec4 l=layer(float(k),x+nn.x*.02,2.*sh-uv.y+nn.y*.03);refl=mix(refl,l.rgb*.8,l.a);}

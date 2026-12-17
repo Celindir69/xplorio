@@ -38,7 +38,7 @@ vec3 skyCol(vec3 rd,vec3 L){
  vec3 mid=mix(mix(vec3(.85,.35,.42),uC1,.1),vec3(.7,.22,.32),s);
  vec3 top=mix(mix(vec3(.16,.07,.2),uC0+.03,.15),vec3(.08,.04,.12),s);
  vec3 c=mix(hor,mid,smoothstep(0.,.18,y));c=mix(c,top,smoothstep(.12,.6,y));
- c*=(1.-.55*dusk)*.62;                              /* dunkler, damit weiße Liedtexte lesbar bleiben */
+ c*=(1.-.55*dusk)*mix(.62,.38,smoothstep(.05,.4,y));                              /* dunkler, damit weiße Liedtexte lesbar bleiben */
  float sd=max(dot(rd,L),0.);
  c+=sunCol(L)*(.35*pow(sd,8.)+.5*pow(sd,60.))*(1.+.15*uA.w);
  return c;}
@@ -57,7 +57,7 @@ float ero(vec2 p,int oc){float a=0.,b=1.;vec2 d=vec2(0.);
 float terr(vec2 x,int oc){
  float z=x.y;
  if(gL<.5){        /* Inseln draußen: einzelne, bewaldete Kuppen */
-  float isl=smoothstep(.42,.62,noise(vec2(x.x*.00025,z*.00012)+uSeed));
+  float isl=smoothstep(.6,.74,noise(vec2(x.x*.00016,z*.00012)+uSeed));   /* nur wenige Inseln, viel freier Horizont */
   float pr=isl*smoothstep(4000.,6000.,z)*smoothstep(30000.,20000.,z);
   return -6.+pr*(120.+260.*(.5+.5*ero(x*.0005+uSeed,oc)));}
  if(gL<1.5){       /* rechts eine Landzunge mit Urwald, zum Meer hin Felsen */
@@ -102,6 +102,7 @@ vec3 shade(vec3 p,vec3 rd,float t,vec3 L){
  float rim=pow(1.-max(dot(n,-rd),0.),3.)*max(dot(rd,L),0.);
  col=col*(amb*.5+sunCol(L)*1.2*dif)+sunCol(L)*rim*.12;
  if(gL<.5)col*=.55;                                  /* Inseln im Gegenlicht: fast ein Schattenriss */
+ else if(gL<1.5)col*=.6;                            /* die Landzunge auch dunkel, im Abendlicht */
  float s=setK();
  col*=1.-.5*smoothstep(.85,1.,uProg);
  return col;}
@@ -266,6 +267,7 @@ void main(){
  m=max(m,palm(vec2(px,uv.y+.06),asp*(.2+.05*fract(uSeed.x)),.55,.06,sw*.8)*step(.4,fract(uSeed.x+uSeed.y)));
  m=max(m,palm(vec2(px,uv.y+.03),asp*(.9-.05*fract(uSeed.x)),.7,-.12,sw*1.1));
  c=mix(c,sil,m);
+ c*=.8;                                             /* insgesamt dunkler, eher Abend als Nachmittag */
  gl_FragColor=vec4(finish(c,uv),1.);
 }
 #endif

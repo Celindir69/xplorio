@@ -604,7 +604,11 @@ final class Engine: ObservableObject {
         if i == L.at { return }
         L.at = i
         guard i >= 0, i < L.lines.count else { if lyric != nil { lyric = nil }; return }
-        let line = L.lines[i], p = core.lyricSpot(lyrMove == "verse" ? line.b : i, L.key)
+        let line = L.lines[i]
+        var p = core.lyricSpot(lyrMove == "verse" ? line.b : i, L.key)
+        if cur.style == "lagerfeuer" {                     /* nie über dem Feuer: links oder rechts oben in den Himmel */
+            p = (p.x < 0.5 ? 0.25 : 0.75, 0.12 + 0.14 * p.y, "center")
+        }
         L.seq += 1
         lyric = Lyric(id: L.seq, text: line.text, x: p.x, y: p.y, align: p.align)
     }
@@ -789,6 +793,10 @@ final class Engine: ObservableObject {
         u.uG = SIMD4(Float(form.edge), Float(form.regular), Float(form.fine), Float(form.soft))
         u.uSt = SIMD4(Float(album.a), Float(album.b), Float(album.mix), Float(album.amt))
         if realSun && (cur.style == "weite" || cur.style == "gebirge") { u.uSt = sunNow() }   /* these worlds read uSt as the sun */
+        if cur.style == "kamera3d", let r = renderer {          /* Kamerafahrt 3D: the camera circles the cut-out subject */
+            let a = r.subject[covFrom], b = r.subject[1 - covFrom], m = Float(covMix)
+            u.uSt = a + (b - a) * m
+        }
         var d = [SIMD4<Float>](repeating: SIMD4(0, 0, -1, 0), count: 6)
         for (i, x) in drops.prefix(6).enumerated() { d[i] = SIMD4(Float(x.x), Float(x.y), Float((now - x.born) / 1000), Float(x.col)) }
         u.d0 = d[0]; u.d1 = d[1]; u.d2 = d[2]; u.d3 = d[3]; u.d4 = d[4]; u.d5 = d[5]
