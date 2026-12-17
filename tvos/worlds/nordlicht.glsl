@@ -185,6 +185,8 @@ vec3 aurora(vec3 rd,float t,int n){
   /* die Unterkante weich, nach oben sanft auslaufend */
   float v=smoothstep(hb-25.,hb+10.,h)*exp(-max(h-hb,0.)/(20.+8.*fk));   /* nach oben rasch ausklingend */
   float pch=.04+.96*smoothstep(.42,.72,noise(vec2(q.x*.003+t*.01,fk*7.)));
+  /* der vorderste Vorhang steht hoch am Himmel: ein dünneres Band, das immer wieder kommt und verblasst */
+  if(k==0){pch*=smoothstep(.35,.65,noise(vec2(t*.015,uSeed.x*3.)));hit=exp(-d*d/120.);}
   vec3 col=mix(auLo(),auHi(),smoothstep(hb+25.,hb+130.,h));
   s+=col*hit*ray*v*pch*(1.-.15*fk);
  }
