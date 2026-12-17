@@ -179,16 +179,16 @@ vec3 aurora(vec3 rd,float t,int n){
   if(h<60.||h>420.)continue;
   float d=curtain(q,fk,t,1.);
   float hb=100.+15.*noise(vec2(q.x*.008,fk+t*.02));
-  float hit=exp(-d*d/700.);                            /* dick und dunstig: ein Band, keine scharfe Fläche */
+  float hit=exp(-d*d/300.);                            /* dick und dunstig: ein Band, keine scharfe Fläche */
   /* leise Strahlen entlang des Vorhangs */
-  float ray=.6+.4*smoothstep(.25,.85,noise(vec2(q.x*.05+fk*13.,t*(.06+.2*uK.w))));
+  float ray=.45+.55*smoothstep(.25,.85,noise(vec2(q.x*.05+fk*13.,t*(.06+.2*uK.w))));
   /* die Unterkante weich, nach oben sanft auslaufend */
-  float v=smoothstep(hb-30.,hb+12.,h)*exp(-max(h-hb,0.)/(32.+18.*fk));
-  float pch=.25+.75*smoothstep(.3,.7,noise(vec2(q.x*.003+t*.01,fk*7.)));
+  float v=smoothstep(hb-25.,hb+10.,h)*exp(-max(h-hb,0.)/(20.+8.*fk));   /* nach oben rasch ausklingend */
+  float pch=.04+.96*smoothstep(.42,.72,noise(vec2(q.x*.003+t*.01,fk*7.)));
   vec3 col=mix(auLo(),auHi(),smoothstep(hb+25.,hb+130.,h));
   s+=col*hit*ray*v*pch*(1.-.15*fk);
  }
- s*=.9*(.45+.3*uA.w+.1*uA.y);                       /* auch laut nicht grell: Liedtexte bleiben lesbar */
+ s*=.75*(.55+.25*uA.w);                             /* auch laut nicht grell: Liedtexte bleiben lesbar */
  return s/(1.+.5*s);}                                /* weiche Grenze: hell, aber nie weiß ausgebrannt */
 vec3 sky(vec3 rd,float t,int n){
  float y=max(rd.y,0.);
@@ -196,7 +196,7 @@ vec3 sky(vec3 rd,float t,int n){
  /* Sterne und ein Hauch Milchstraße, fest am Himmel */
  vec2 sg=rd.xy/(rd.z+.6)*300.;vec2 si=floor(sg);float hs=hash(si+floor(uSeed*7.));
  c+=step(.992,hs)*smoothstep(.45,.08,length(fract(sg)-.5))*(.6+.4*sin(t*(.6+.8*uA.z)+hs*90.))*(.4+.6*hs)*vec3(.85,.9,1.)*smoothstep(.02,.1,rd.y);
- c+=auLo()*.06*exp(-y*7.)*(.5+.5*uA.w);         /* Schein des Lichts über dem Horizont: der Wald drüben hebt sich ab */
+ c+=auLo()*.04*exp(-y*8.)*(.6+.4*uA.w);         /* Schein des Lichts über dem Horizont: der Wald drüben hebt sich ab */
  c+=aurora(rd,t,n);
  return c;}
 
@@ -206,7 +206,7 @@ void main(){
  vec3 rd=normalize(vec3(x,uv.y-HZ,FOC));
  vec3 c;
  if(uv.y>=HZ){
-  c=tone(sky(rd,t,4));
+  c=tone(sky(rd,t,3));
  }else{
   /* der See: still, der Bass kräuselt ihn; er spiegelt Himmel, Polarlicht und das Ufer drüben */
   float a=(HZ-uv.y)/FOC,dist=CH/max(a,1e-4);
@@ -215,7 +215,7 @@ void main(){
   float w0=noise(P*vec2(.25,.8)+vec2(0.,t*.15)),wx=noise(P*vec2(.25,.8)+vec2(.2,t*.15)),wz=noise(P*vec2(.25,.8)+vec2(0.,t*.15+.2));
   vec2 nn=vec2(w0-wx,w0-wz)*amp;
   vec3 rdr=normalize(vec3(x+nn.x*.03,a+nn.y*.05,FOC));
-  vec3 refl=tone(sky(rdr,t,3))*.6;
+  vec3 refl=tone(sky(rdr,t,2))*.6;
   for(int k=0;k<2;k++){float sh=HZ-CH/layD(float(k))*FOC;vec4 l=layer(float(k),x+nn.x*.02,2.*sh-uv.y+nn.y*.03);refl=mix(refl,l.rgb*.8,l.a);}
   float fr=.3+.7*pow(1.-a/sqrt(a*a+1.),5.);
   c=mix(tone(vec3(.004,.008,.014)),refl,fr);
