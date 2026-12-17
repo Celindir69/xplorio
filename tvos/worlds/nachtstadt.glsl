@@ -122,62 +122,30 @@ vec3 shadeCity(vec3 p,vec3 rd,vec4 hit,vec2 hid,vec3 M){
    c+=vec3(1.,.7,.4)*.5*exp(-(lx*lx*18.*18.+lz*lz)/18.);}
   return c;}
  float bh=hash(hid+21.);
- /* jedes Haus hat seinen Typ: 0 Backstein, 1 Glas und Stahl, 2 Altbau mit Gesimsen, 3 Beton mit Fensterbändern */
- float ty=floor(hash(hid+33.)*4.);
- if(gL<.5&&h>90.)ty=hash(hid+34.)<.6?1.:3.;           /* die Hochhäuser der Innenstadt: Glas oder Beton */
- vec3 wall=ty<.5?mix(vec3(.09,.05,.04),vec3(.13,.07,.05),bh):
-           ty<1.5?mix(vec3(.03,.04,.06),vec3(.05,.06,.08),bh):
-           ty<2.5?mix(vec3(.11,.1,.09),vec3(.15,.13,.1),bh):
-                  mix(vec3(.07,.07,.075),vec3(.1,.1,.1),bh);
- if(gL>1.5)wall*=.6;
+ vec3 wall=mix(vec3(.05,.05,.06),vec3(.11,.09,.08),bh);
+ if(gL>1.5)wall=mix(vec3(.045,.035,.035),vec3(.06,.05,.05),bh);
  if(kind>2.5){                                       /* Dach: dunkel, etwas Mondlicht, rotes Licht auf hohen Türmen */
   vec3 c=wall*.6+vec3(.04,.05,.08)*M.y;
-  vec2 f=fract(q/cellS());
-  c*=.85+.3*step(.5,hash(floor(f*6.)+hid));          /* Aufbauten und Kiesflächen */
-  if(h>120.){float dd=length(f-.5);c+=vec3(1.,.1,.05)*3.*smoothstep(.06,.03,dd);}
+  if(h>120.){vec2 f=fract(q/cellS());float dd=length(f-.5);c+=vec3(1.,.1,.05)*3.*smoothstep(.06,.03,dd);}
   return c;}
  /* Wand mit Fenstern: u entlang der Wand, Stockwerke in der Höhe */
  float u=kind<1.5?q.y:q.x;
- float fl=ty<1.5?3.4:(ty<2.5?4.1:3.5),wd=ty<.5?3.:(ty<1.5?2.2:(ty<2.5?2.6:6.));
- if(gL<.5){fl=3.6;wd=ty<1.5?3.:3.2;}
+ float fl=gL<.5?3.6:3.3,wd=gL<.5?3.2:(gL<1.5?3.:3.4);
  vec2 g=vec2(u/wd,(p.y-QH)/fl);vec2 gi=floor(g),gf=fract(g);
- float win=ty<.5?step(.2,gf.x)*step(gf.x,.8)*step(.25,gf.y)*step(gf.y,.82):
-           ty<1.5?step(.06,gf.x)*step(gf.x,.94)*step(.12,gf.y)*step(gf.y,.9):
-           ty<2.5?step(.28,gf.x)*step(gf.x,.72)*step(.18,gf.y)*step(gf.y,.86):
-                  step(.02,gf.x)*step(.3,gf.y)*step(gf.y,.72);       /* Fensterband */
- float shop=step(gi.y,0.)*step(.4,hash(hid+gi.x+41.))*step(gL,1.5);   /* unten Läden mit großen Scheiben */
- if(gi.y<.5&&gL<1.5)win=step(.08,gf.x)*step(gf.x,.92)*step(.1,gf.y)*step(gf.y,.8);
+ float win=step(.18,gf.x)*step(gf.x,.82)*step(.25,gf.y)*step(gf.y,.85);
  float wh=hash(gi+hid*7.31+3.);
- float pl=(gL>1.5?.03:.05)+.08*hash(hid+9.)+(ty>.5&&ty<1.5?.05:0.);
+ float pl=(gL>1.5?.03:.05)+.08*hash(hid+9.);
  float lit=step(wh,pl)*win;
- if(shop>.5)lit=win;
  /* weitere Fenster gehen im Lauf der Zeit an und aus: hell gezeichnet, ihre Gruppe steht im Alpha */
  /* die Gruppe gilt für die ganze Zelle samt Rahmen, so bleibt beim Ausgehen kein heller Rand stehen */
- float flk=step(pl,wh)*step(wh,pl*2.2)*(1.-shop);
+ float flk=step(pl,wh)*step(wh,pl*2.2);
  if(flk>.5){lit=win;gA=(254.-floor(hash(gi*2.3+hid*5.1)*40.))/255.;}
  float warm=hash(gi*1.7+hid+5.);
  vec3 lc=warm<.75?vec3(1.,.72,.4):(warm<.92?vec3(.75,.85,1.):vec3(1.,.9,.75));
- if(ty>.5&&ty<1.5&&warm<.5)lc=vec3(.85,.9,1.);        /* Büros: kühles Licht */
- if(shop>.5)lc=mix(vec3(1.,.8,.55),vec3(.6,.9,1.),step(.7,hash(hid+gi.x+42.)))*1.2;
  lc*=.9+.9*hash(gi+hid*3.+8.);
- /* im Fenster: Sprossen, Vorhänge, ein Lichtverlauf zur Decke */
- vec2 wf=gf;
- float bars=ty<.5||ty>1.5&&ty<2.5?max(step(abs(wf.x-.5),.018),step(abs(wf.y-.6),.02)):step(abs(fract(wf.x*2.)-.5),.02);
- if(shop>.5)bars=step(abs(fract(wf.x*3.)-.5),.015);
- float cur=hash(gi+hid*1.3+77.);
- lc*=1.-.5*bars;
- lc*=mix(1.,.55+.45*smoothstep(.2,.8,abs(wf.x-.5)*2.),step(.6,cur));   /* zugezogene Vorhänge: in der Mitte dunkler */
- lc*=.8+.25*wf.y;
  /* die Seite zum Mond etwas heller, die andere im Schein der Stadt */
  vec3 n=kind<1.5?vec3(Rm[0].x,0.,Rm[1].x)*-sign(rd.x*Rm[0].x+rd.z*Rm[1].x+1e-9):vec3(Rm[0].y,0.,Rm[1].y)*-sign(rd.x*Rm[0].y+rd.z*Rm[1].y+1e-9);
- /* die Wand selbst: Fugen, Gesimse je Stockwerk, Pfeiler, oben ein Abschluss, Flecken vom Wetter */
- float tex=.85+.25*noise(vec2(u,p.y)*.6+hid)+.08*noise(vec2(u,p.y)*4.);
- if(ty<.5)tex*=.92+.08*step(.1,fract(p.y*3.))*step(.06,fract(u*1.5+.5*floor(p.y*3.)));   /* Backstein */
- if(ty>1.5&&ty<2.5)tex*=1.+.35*step(gf.y,.08)+.2*step(.93,gf.y);                         /* Gesimse */
- if(ty>2.5)tex*=1.+.15*step(.72,gf.y)*step(gf.y,.78);
- if(ty>.5&&ty<1.5)tex*=1.+.25*step(abs(fract(g.x)-.03),.03);                              /* Stahlprofile */
- tex*=1.+.4*smoothstep(1.2,.3,h-p.y);                 /* der obere Abschluss fängt Licht */
- vec3 c=wall*tex*(.3+.7*max(dot(n,M),0.))*vec3(.6,.7,1.)+wall*glow*.25*smoothstep(30.,0.,p.y);
+ vec3 c=wall*(.3+.7*max(dot(n,M),0.))*vec3(.6,.7,1.)+wall*glow*.25*smoothstep(30.,0.,p.y);
  c=mix(c,c*.7+vec3(.004,.006,.01)*hash(gi+hid),win*(1.-lit));
  c=mix(c,lc,lit);
  return c;}
