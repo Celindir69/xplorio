@@ -361,7 +361,10 @@ final class Renderer: NSObject, MTKViewDelegate {
         let h = maxWidth > 1920 ? 1440 : 1080
         let scr = (view?.window?.screen ?? UIScreen.main).nativeBounds.size
         let asp = scr.height > 0 ? Double(max(scr.width, scr.height) / min(scr.width, scr.height)) : 16.0 / 9.0
-        let vis = Int((asp * Double(h)).rounded(.up)), w = vis + 64
+        /* drawn: the visible columns and a margin on both sides, for the reflections in the water, which look a little
+           to the side (waves); without it they read columns never drawn (pink garbage at the right edge) */
+        let margin = 96
+        let vis = Int((asp * Double(h)).rounded(.up)), w = vis + 2 * margin + 64
         /* the layers keep the light of the sun as it was when they were drawn (drawing columns again while the sun
            moves showed edges running through the picture); a jump of the track position (new track) draws them anew */
         let prog = u.misc.w
@@ -388,7 +391,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         var ready = true
         for k in 0..<3 {
             let centre = camera * ring.foc * Double(h) / ring.depth[k]
-            let a = Int((centre - Double(vis) / 2).rounded(.down)) - 2, b = Int((centre + Double(vis) / 2).rounded(.up)) + 2
+            let a = Int((centre - Double(vis) / 2).rounded(.down)) - margin, b = Int((centre + Double(vis) / 2).rounded(.up)) + margin
             /* start anew: first time, or the camera jumped (a new start of uT) */
             if ringHi[k] == Int.min || a < ringLo[k] || a > ringHi[k] { ringLo[k] = a; ringHi[k] = a }
             if ringHi[k] < b {
