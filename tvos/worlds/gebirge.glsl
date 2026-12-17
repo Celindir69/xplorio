@@ -15,7 +15,7 @@
    Die App muss wissen, wie schnell jede Ebene gleitet (die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und
    layD() passen):
    order: 2 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
-   ring: speed=6 foc=0.9 depth=9000,2300,520
+   ring: speed=3.5 foc=0.9 depth=9000,2300,520
    Musik nur leise und langsam: die Sonne wandert mit dem Titel (uProg), der Pegel hebt das Licht, der Bass kräuselt
    den See, uT trägt das Tempo der Fahrt. */
 uniform float uProg;uniform float uQ;uniform float uWind;uniform vec4 uSt;
@@ -27,7 +27,7 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 const float CH=24.;                  /* Augenhöhe über dem See (m) */
 const float FOC=.9;                  /* Brennweite in Bildhöhen */
 const float HZ=.36;                  /* Horizont im Bild (von unten) */
-const float SPEED=6.;                /* Fahrt (m je Einheit uT): langsam, auch bei schneller Musik */
+const float SPEED=3.5;                /* Fahrt (m je Einheit uT): langsam, auch bei schneller Musik */
 const float WL=0.;                   /* Wasserspiegel */
 const mat2 M2=mat2(.8,-.6,.6,.8);
 const mat2 RT=mat2(.83,.56,-.56,.83);   /* Raster der Bäume, gedreht */
@@ -42,6 +42,13 @@ float layB(float k){return k<.5?40000.:(k<1.5?4000.:1200.);}
    schwach und bläulich, dazu Sterne. dayK: 1 am Tag, 0 in der Nacht, dazwischen die Dämmerung. */
 float sunY(){return uSt.w>.5?normalize(uSt.xyz).y:1.;}
 float dayK(){return smoothstep(-.1,.04,sunY());}
+/* Zellen (Mondkrater): Abstand zum nächsten und zweitnächsten Punkt, cid: Zufallszahl der Zelle */
+float cid=0.;
+vec2 cells(vec2 p){vec2 i=floor(p),f=fract(p);float d1=9.,d2=9.;cid=0.;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));
+  vec2 o=g+.15+.7*vec2(hash(i+g),hash(i+g+5.3))-f;float d=dot(o,o);
+  if(d<d1){d2=d1;d1=d;cid=hash(i+g+.5);}else if(d<d2)d2=d;}
+ return sqrt(vec2(d1,d2));}
 vec3 moonDir(){return normalize(vec3(-.42,.55,.9));}   /* der Mond, nachts schräg vor uns */
 vec3 sunDir(){
  if(uSt.w>.5){vec3 S=normalize(uSt.xyz);
@@ -221,17 +228,25 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
  if(uSt.w>.5&&dayK()<.99){   /* der Mond: rund im Bild, mit der echten Phase (uSt.w = 1 + Phase, 0 Neumond, .5 Vollmond) */
   vec3 md=moonDir();vec2 mp=vec2(md.x,md.y)/md.z*FOC+vec2(0.,HZ);
   vec2 q=(vec2(x,v)-mp)/.026;float r2=dot(q,q);
-  if(r2<1.4){float z=sqrt(max(1.-r2,0.)),ph=6.2832*(uSt.w-1.);
-   float lit=smoothstep(-.08,.08,dot(vec3(q,z),vec3(sin(ph),0.,-cos(ph))));
-   float mk=smoothstep(1.,.9,r2)*(1.-smoothstep(-.1,-.07,sunY()));
-   c=mix(c,tone(vec3(.9,.92,1.)*(.04+1.1*lit)*(.85+.15*noise(q*3.))),mk*(.4+.6*lit));}}
+  if(r2<1.2){float z=sqrt(max(1.-r2,0.)),ph=6.2832*(uSt.w-1.);
+   float lit=smoothstep(-.12,.12,dot(vec3(q,z),vec3(sin(ph),0.,-cos(ph))));
+   float mk=smoothstep(1.06,.86,r2)*(1.-smoothstep(-.1,-.07,sunY()));   /* weicher Rand, nicht aufgeklebt */
+   /* Mondoberfläche: dunkle Meere, helles Hochland, ein paar Krater */
+   vec2 mq=q+vec2(.3,.1);
+   float mar=smoothstep(.45,.65,noise(mq*1.7+3.)*.7+noise(mq*4.)*.3);
+   vec2 kc=cells(q*5.);float kr=smoothstep(.12,.05,kc.x)*.25*step(.6,cid);
+   vec3 ms=vec3(.92,.92,.88)*(1.-.4*mar)*(1.-kr)*(.92+.08*noise(q*14.));
+   ms*=.75+.25*z;                                     /* zum Rand hin etwas dunkler */
+   c=mix(c,tone(ms*1.1*lit+c*.0),mk*lit);
+   c=mix(c,c*.9+tone(vec3(.006,.008,.014)),mk*(1.-lit)*.5);}   /* die dunkle Seite: kaum heller als der Himmel */
+  c+=tone(vec3(.5,.55,.7))*.06*exp(-sqrt(r2)*1.4)*(1.-smoothstep(-.1,-.07,sunY()))*(.2+.8*(1.-abs(fract(uSt.w)-.5)*2.));}  /* ein schwacher Hof, am hellsten bei Vollmond */
  if(dayK()<.99&&rd.y>0.){                            /* Sterne, sobald es dunkel wird */
   vec2 sg=rd.xy/(rd.z+.6)*300.;float hs=hash(floor(sg)+uSeed*9.);
   c+=step(.993,hs)*smoothstep(.45,.1,length(fract(sg)-.5))*pow(1.-dayK(),2.)*smoothstep(.05,.3,rd.y)*vec3(.85,.9,1.)*(.7+.3*sin(uT+hs*90.));}
  /* Haufenwolken, live: Dichte aus Rauschen, Licht von der Sonnenseite */
  if(rd.y>0.){
   /* eine Wolkendecke in fester Höhe: nah groß, zum Horizont flach und klein */
-  vec2 q=rd.xz/(rd.y+.12)*1.1+vec2(uT*(.03+.02*uK.w),uT*.008)+uSeed;
+  vec2 q=rd.xz/(rd.y+.12)*1.1+vec2(uT*(.012+.008*uK.w),uT*.003)+uSeed;
   float f=fbm4(q)*.65+fbm4(q*3.1+3.)*.35;
   float cov=smoothstep(.48,.66,f)*smoothstep(.0,.15,rd.y);
   float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */

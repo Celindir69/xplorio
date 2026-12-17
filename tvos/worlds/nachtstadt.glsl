@@ -9,7 +9,7 @@
    der Strahl Zelle für Zelle durch das Raster (genau, und schnell genug, weil er jede Spalte nur einmal rechnet).
    order: 3 (Reihenfolge in der Reihe der Welten, wie die Szenen der Web-Version)
    Die Zeile darunter liest artkit.js, sie muss zu SPEED, FOC und layD() passen:
-   ring: speed=3 foc=0.9 depth=1600,330,150
+   ring: speed=1.4 foc=0.9 depth=1600,330,150
    Musik nur leise und langsam: der Mond wandert mit dem Titel (uProg), der Pegel hebt den Schein der Stadt, der Bass
    kräuselt das Wasser, die Höhen lassen die Sterne funkeln. */
 uniform float uProg;uniform float uQ;uniform float uWind;
@@ -21,7 +21,7 @@ uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 const float CH=9.;                   /* Augenhöhe über dem Wasser (m) */
 const float FOC=.9;                  /* Brennweite in Bildhöhen */
 const float HZ=.34;                  /* Horizont im Bild (von unten) */
-const float SPEED=3.;                /* Fahrt (m je Einheit uT) */
+const float SPEED=1.4;                /* Fahrt (m je Einheit uT) */
 const float WL=0.;                   /* Wasserspiegel */
 const float QH=2.5;                  /* Höhe der Straßen und der Promenade über dem Wasser */
 
@@ -218,7 +218,7 @@ vec3 sky(vec3 rd,vec3 M,vec2 uv){
   c=mix(c,vec3(.85,.82,.8)*crater,disc);
   c+=vec3(.5,.48,.5)*(.25*exp(-md*25.)+.1*exp(-md*6.));   /* diesiger Hof um den Mond */
   /* Wolkenbänder, von unten vom Schein der Stadt angeleuchtet, am Mond hell gerändert */
-  vec2 q=rd.xz/(rd.y+.1)*.9+vec2(uT*.02,uT*.006)+uSeed;
+  vec2 q=rd.xz/(rd.y+.1)*.9+vec2(uT*.009,uT*.003)+uSeed;
   float f=fbm4(q)*.65+fbm4(q*2.7+3.)*.35;
   float cov=smoothstep(.5,.7,f)*smoothstep(.0,.12,rd.y);
   vec3 cc=tone(vec3(.03,.035,.06)+glowCol()*.2*smoothstep(.5,0.,rd.y)*(1.+.3*uA.w)+vec3(.5,.55,.7)*.12*pow(max(s,0.),30.));
