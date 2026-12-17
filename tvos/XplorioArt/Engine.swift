@@ -143,7 +143,19 @@ final class Engine: ObservableObject {
         var st = style == "auto" ? autoWorld : style
         if !kit.worlds.contains(st) { st = kit.worlds.contains("fluid") ? "fluid" : (kit.worlds.first ?? "fluid") }
         let sc = st != "landscape" ? "" : (sceneOpt == "auto" ? autoScene : sceneOpt)
+        if auto3D && style == "auto", let w3 = auto3DWorld(st, sc), (kit.tvWorlds ?? []).contains(w3) { return (w3, "") }
         return (st, kit.scenes.contains(sc) || sc.isEmpty ? sc : "plain")
+    }
+    /* the 3D version of a world chosen by Auto (Kamerafahrt only once the cover's subject is cut out) */
+    private func auto3DWorld(_ st: String, _ sc: String) -> String? {
+        switch st {
+        case "landscape": return ["plain": "weite", "mountains": "gebirge", "city": "nachtstadt", "beach": "strand"][sc]
+        case "aurora": return "nordlicht"
+        case "depth":
+            guard let r = renderer else { return nil }
+            return r.subject[covMix > 0.5 ? 1 - covFrom : covFrom].w > 0.5 ? "kamera3d" : nil
+        default: return nil
+        }
     }
     func programKey(_ c: (style: String, scene: String)) -> String { c.style == "landscape" ? "landscape." + c.scene : c.style }
 
@@ -215,6 +227,7 @@ final class Engine: ObservableObject {
        else 40°; good enough for the light of the hour. Formulas: the low-precision solar position of the Astronomical
        Almanac (about 0.01° here, far more than needed). Computed at most every 10 s. */
     var realSun = true
+    var auto3D = true                                       /* Auto: on the TV the 3D version of a world where there is one */
     private var sunAt = 0.0, sunVec = SIMD4<Float>(0, 1, 0, 1)
     private func sunNow() -> SIMD4<Float> {
         let nowS = Date().timeIntervalSince1970
