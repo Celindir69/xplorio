@@ -263,6 +263,7 @@ void main(){
    c=mix(wc,c,near.a);
   }
  }
+ c*=.72;                                            /* insgesamt dunkler: Nacht, auch bei lauter Musik */
  gl_FragColor=vec4(finish(c,uv),1.);
 }
 #endif
