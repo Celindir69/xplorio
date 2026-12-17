@@ -605,10 +605,7 @@ final class Engine: ObservableObject {
         L.at = i
         guard i >= 0, i < L.lines.count else { if lyric != nil { lyric = nil }; return }
         let line = L.lines[i]
-        var p = core.lyricSpot(lyrMove == "verse" ? line.b : i, L.key)
-        if cur.style == "lagerfeuer" {                     /* nie über dem Feuer: links oder rechts oben in den Himmel */
-            p = (p.x < 0.5 ? 0.25 : 0.75, 0.12 + 0.14 * p.y, "center")
-        }
+        let p = core.lyricSpot(lyrMove == "verse" ? line.b : i, L.key)
         L.seq += 1
         lyric = Lyric(id: L.seq, text: line.text, x: p.x, y: p.y, align: p.align)
     }

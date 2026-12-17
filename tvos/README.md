@@ -17,7 +17,6 @@ Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 
 - **Gebirge 3D:** eine langsame Vorbeifahrt an einem Bergsee, mit verschneiten Gipfeln, Felsbergen, Wald am Ufer, Haufenwolken und Wellen, in denen sich alles spiegelt.
 - **Nachtstadt 3D:** eine Vorbeifahrt auf dem Fluss an einer Stadt bei Nacht, mit Lagerhäusern an der Promenade, Wohnblocks und Hochhäusern, deren Fenster sich im Wasser spiegeln.
 - **Strand 3D:** ein tropischer Strand bei Sonnenuntergang, die Kamera steht still. Palmen wiegen sich mit dem Bass, die Brandung läuft auf, draußen liegen Inseln.
-- **Lagerfeuer 3D:** ein Feuer am Strand in der Dämmerung, ganz nah. Die Flammen wachsen mit dem Pegel, Funken steigen mit den Höhen.
 - **Nordlicht 3D:** Polarlicht über einem stillen See in einer Winternacht, drüben Nadelwald, links vorn Steine. Die Vorhänge des Lichts werden echt in 100 bis 300 km Höhe gerechnet: unten eine scharfe grüne Kante, nach oben Strahlen, die ins Violett ausdünnen. Der Pegel macht das Licht heller, der Bass kräuselt den See.
 - **Kamerafahrt 3D:** die Kamera fährt langsam über das Cover, das Motiv (Person, Tier, Gegenstand) ist freigestellt und steht als eigene Ebene vor dem Hintergrund, so entsteht echte Parallaxe. Das Apple TV stellt das Motiv selbst frei (Vision, ab tvOS 17). Ohne erkennbares Motiv fährt die Kamera über das ganze Cover.
 
