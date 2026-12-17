@@ -236,7 +236,9 @@ final class Engine: ObservableObject {
         let la = lat * r
         let alt = asin(sin(la) * sin(dec) + cos(la) * cos(dec) * cos(h))
         let az = atan2(-sin(h), tan(dec) * cos(la) - sin(la) * cos(h))   /* from north, clockwise */
-        sunVec = SIMD4(Float(-sin(az) * cos(alt)), Float(sin(alt)), Float(-cos(az) * cos(alt)), 1)
+        // Mondphase: 0 Neumond, 0.5 Vollmond (mittlerer synodischer Monat ab dem Neumond am 6. 1. 2000, 18:14 UTC)
+        let phase = ((nowS - 947_182_440) / 86400 / 29.530588853).truncatingRemainder(dividingBy: 1)
+        sunVec = SIMD4(Float(-sin(az) * cos(alt)), Float(sin(alt)), Float(-cos(az) * cos(alt)), 1 + Float(min(phase, 0.999)))
         return sunVec
     }
 

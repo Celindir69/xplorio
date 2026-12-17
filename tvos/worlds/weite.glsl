@@ -34,10 +34,11 @@ float layB(float k){return k<.5?40000.:(k<1.5?2000.:420.);}
    schwach und bläulich, dazu Sterne. dayK: 1 am Tag, 0 in der Nacht, dazwischen die Dämmerung. */
 float sunY(){return uSt.w>.5?normalize(uSt.xyz).y:1.;}
 float dayK(){return smoothstep(-.1,.04,sunY());}
+vec3 moonDir(){return normalize(vec3(-.35,.3,.9));}   /* der Mond, nachts schräg vor uns */
 vec3 sunDir(){
  if(uSt.w>.5){vec3 S=normalize(uSt.xyz);
   vec3 sd=normalize(vec3(S.x,max(S.y,.015),S.z));
-  vec3 md=normalize(vec3(-.35,.3,.9));               /* der Mond, nachts schräg vor uns */
+  vec3 md=moonDir();
   return normalize(mix(md,sd,smoothstep(-.1,-.07,S.y)));}
  float pr=clamp(uProg,0.,1.);
  float az=-.85+1.7*pr,el=.035+.43*sin(3.1416*pr);
@@ -61,7 +62,7 @@ vec3 skyCol(vec3 rd,vec3 L){
  nc+=vec3(.55,.22,.14)*exp(-y*7.)*smoothstep(-.14,-.02,sy)*(1.-smoothstep(-.02,.06,sy));
  c=mix(nc,c,dk);
  float s=max(dot(rd,L),0.);
- c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*max(smoothstep(-.012,.01,sy),1.-smoothstep(-.1,-.07,sy));
+ c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*(uSt.w>.5?smoothstep(-.012,.01,sy):1.);   /* den Mond zeichnet scene() rund ins Bild */
  return c;}
 
 /* Rauschen mit Ableitung (Wert -1..1) */
@@ -210,6 +211,13 @@ vec4 layerSoft(float k,float x,float v){float d=.8/uTz;vec4 s=vec4(0.);
 float wave(vec2 p){return noise(p*vec2(.3,.8)+vec2(uT*.2,uT*.35))*.6+noise(p*vec2(.8,1.9)+vec2(-uT*.3,uT*.55))*.3+noise(p*2.3+uT*.7)*.1;}
 vec3 scene(float x,float v,vec3 rd,vec3 L){
  vec3 c=tone(skyCol(rd,L));
+ if(uSt.w>.5&&dayK()<.99){   /* der Mond: rund im Bild, mit der echten Phase (uSt.w = 1 + Phase, 0 Neumond, .5 Vollmond) */
+  vec3 md=moonDir();vec2 mp=vec2(md.x,md.y)/md.z*FOC+vec2(0.,HZ);
+  vec2 q=(vec2(x,v)-mp)/.026;float r2=dot(q,q);
+  if(r2<1.4){float z=sqrt(max(1.-r2,0.)),ph=6.2832*(uSt.w-1.);
+   float lit=smoothstep(-.08,.08,dot(vec3(q,z),vec3(sin(ph),0.,-cos(ph))));
+   float mk=smoothstep(1.,.9,r2)*(1.-smoothstep(-.1,-.07,sunY()));
+   c=mix(c,tone(vec3(.9,.92,1.)*(.04+1.1*lit)*(.85+.15*noise(q*3.))),mk*(.4+.6*lit));}}
  if(dayK()<.99&&rd.y>0.){                            /* Sterne, sobald es dunkel wird */
   vec2 sg=rd.xy/(rd.z+.6)*300.;float hs=hash(floor(sg)+uSeed*9.);
   c+=step(.993,hs)*smoothstep(.45,.1,length(fract(sg)-.5))*pow(1.-dayK(),2.)*smoothstep(.05,.3,rd.y)*vec3(.85,.9,1.)*(.7+.3*sin(uT+hs*90.));}
