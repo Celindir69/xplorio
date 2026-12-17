@@ -178,8 +178,10 @@ final class Engine: ObservableObject {
             },
             Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.lyrOffset() },
             Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.vinylCheck() },
-            Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.reportSeen() }
+            Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.reportSeen() },
+            Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.keepAwake() }
         ]
+        quietSince = Engine.wall()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.vinylCheck() }
     }
 
@@ -208,6 +210,17 @@ final class Engine: ObservableObject {
     }
 
     var rendererDetail = ""
+    /* The Apple TV may only stay awake while music plays: with the idle timer off for good, it never goes to sleep
+       again once something has woken it (the TV comes back on with it over HDMI-CEC). After 10 minutes without
+       music (or a record) the Apple TV's own sleep timer counts again. */
+    private var quietSince = 0.0
+    private func keepAwake() {
+        let now = Engine.wall()
+        if status == "play" || vinylNow != nil { quietSince = now }
+        let awake = now - quietSince < 600_000
+        if UIApplication.shared.isIdleTimerDisabled != awake { UIApplication.shared.isIdleTimerDisabled = awake }
+    }
+
     private func reportSeen() {
         guard server != nil, connection.isEmpty else { return }
         Net.post(server?.url("/art/seen"), ["renderer": "appletv", "status": "running", "detail": String(rendererDetail.prefix(80))])
