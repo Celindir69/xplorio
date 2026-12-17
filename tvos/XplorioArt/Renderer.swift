@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import MetalKit
+import Vision
 import UIKit
 
 /* The uniform block of all worlds (ArtU in the generated Metal source, std140, 320 bytes). The order is fixed in
@@ -188,20 +189,28 @@ final class Renderer: NSObject, MTKViewDelegate {
     }
 
     /* ---------- textures ---------- */
-    /* a cover into one of the two slots (at most 1024 x 1024, square like the web version's canvas) */
+    /* a cover into one of the two slots (at most 1024 x 1024, square like the web version's canvas). The alpha channel
+       carries the cut-out subject for Kamerafahrt 3D: 1 background, 0 subject (Vision finds it on the Apple TV, tvOS 17).
+       Without a subject the whole cover stays background (alpha 1), the other worlds read only rgb. */
     func loadCover(_ cg: CGImage, slot: Int, done: @escaping (Bool) -> Void) {
-        let ld = loader
+        let dev = device
         DispatchQueue.global(qos: .userInitiated).async {
             let n = min(1024, max(cg.width, cg.height, 64))
             var tex: MTLTexture?
             if let ctx = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4,
-                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+               let data = ctx.data {
                 ctx.interpolationQuality = .high
                 ctx.draw(cg, in: CGRect(x: 0, y: 0, width: n, height: n))
-                if let img = ctx.makeImage() {
-                    tex = try? ld.newTexture(cgImage: img, options: [.SRGB: false, .generateMipmaps: false,
-                                                                    .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
-                                                                    .textureStorageMode: NSNumber(value: MTLStorageMode.private.rawValue)])
+                let px = data.bindMemory(to: UInt8.self, capacity: n * n * 4)
+                for k in 0..<(n * n) { px[k * 4 + 3] = 255 }
+                if let m = Renderer.subjectMask(cg, n) { for k in 0..<(n * n) { px[k * 4 + 3] = 255 - m[k] } }
+                let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: n, height: n, mipmapped: false)
+                d.usage = .shaderRead
+                d.storageMode = .shared
+                if let t = dev.makeTexture(descriptor: d) {
+                    t.replace(region: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0, withBytes: data, bytesPerRow: n * 4)
+                    tex = t
                 }
             }
             DispatchQueue.main.async {
@@ -210,6 +219,31 @@ final class Renderer: NSObject, MTKViewDelegate {
                 done(true)
             }
         }
+    }
+
+    /* the subject of a cover (a person, an animal, an object in front) as n x n values 0...255, rows from the top like
+       the picture; nil when Vision finds nothing or covers more than 85 % (then there is no background to set it off) */
+    static func subjectMask(_ cg: CGImage, _ n: Int) -> [UInt8]? {
+        let req = VNGenerateForegroundInstanceMaskRequest()
+        let h = VNImageRequestHandler(cgImage: cg, options: [:])
+        guard (try? h.perform([req])) != nil, let obs = req.results?.first, !obs.allInstances.isEmpty,
+              let buf = try? obs.generateScaledMaskForImage(forInstances: obs.allInstances, from: h) else { return nil }
+        CVPixelBufferLockBaseAddress(buf, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buf, .readOnly) }
+        let w = CVPixelBufferGetWidth(buf), hh = CVPixelBufferGetHeight(buf), row = CVPixelBufferGetBytesPerRow(buf)
+        guard CVPixelBufferGetPixelFormatType(buf) == kCVPixelFormatType_OneComponent32Float,
+              let base = CVPixelBufferGetBaseAddress(buf), w > 0, hh > 0 else { return nil }
+        var out = [UInt8](repeating: 0, count: n * n)
+        var sum = 0
+        for y in 0..<n {
+            let p = base.advanced(by: min(hh - 1, y * hh / n) * row).assumingMemoryBound(to: Float.self)
+            for x in 0..<n {
+                let v = UInt8(max(0, min(255, p[min(w - 1, x * w / n)] * 255)))
+                out[y * n + x] = v; sum += Int(v)
+            }
+        }
+        let share = Double(sum) / Double(n * n * 255)
+        return share > 0.01 && share < 0.85 ? out : nil
     }
 
     /* ---------- frame ---------- */
