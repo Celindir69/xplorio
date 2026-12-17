@@ -966,7 +966,8 @@
       ' return c;',
       '}',
       '#if SCENE==3',
-      /* beach at sunset: a palm as silhouette (trunk bent, fronds drooping with notched edges), swaying with the bass */
+      /* beach at sunset: a palm as silhouette (trunk bent, fronds drooping with notched edges), swaying gently as in a
+         side wind (the level lets it swing a little further, never to the beat) */
       'float palm(vec2 p,float bx,float h,float ln,float sw){',
       ' float f=clamp(p.y/h,0.,1.),cx=bx+(ln+sw)*f*f;',
       ' float m=smoothstep(.004,0.,abs(p.x-cx)-.011*(1.-.45*f))*step(p.y,h)*step(0.,p.y);',
@@ -1009,7 +1010,7 @@
       '  float is=.022*ridge(x*3.+uSeed.y,4.)*step(.6,noise(vec2(x*.8+uSeed.x,1.)));',   /* low islands on the horizon */
       '  c=mix(c,top*.6,smoothstep(is+.002,is,y));',
       ' }else{',
-      '  float d=hz-uv.y,wash=.5+.5*sin(t*.35),shore=.16+.018*sin(x*1.7+uSeed.x)+.012*noise(vec2(x*4.,3.))+.03*wash*(1.+.6*uA.x);',
+      '  float d=hz-uv.y,wash=.5+.5*sin(t*.35),shore=.16+.018*sin(x*1.7+uSeed.x)+.012*noise(vec2(x*4.,3.))+.03*wash;',   /* the surf runs up and back evenly, without the bass */
       '  if(uv.y>shore){',   /* sea: the sky mirrored, darker towards the viewer, the sun's path of glitter */
       '   float wv=(noise(vec2(x*6.,d*50./(d*5.+.1)-t*.25))-.5)*.02*(d*5.+.2);',
       '   float ry=hz+d*.9+wv;c=mix(hor,mid,smoothstep(0.,.25,ry-hz))*.7;',
@@ -1020,7 +1021,7 @@
       '   c+=vec3(1.,.85,.6)*pow(noise(vec2(x*70.,d*260./(d*4.+.2)-t*.6)),14.)*path*(.6+1.2*uA.z*uK.w);',
       '   for(int k=0;k<3;k++){',   /* waves rolling in: foam lines that move towards the shore and fade */
       '    float ph=fract(t*.07+float(k)/3.),yl=shore+(1.-ph)*(hz-shore)*.6+.008*sin(x*3.+float(k)*2.+t*.05)+.006*noise(vec2(x*6.,float(k)));',
-      '    c+=vec3(.9,.85,.8)*smoothstep(.006,0.,abs(uv.y-yl))*ph*(1.-ph)*(1.2+.8*uA.x)*(.5+.5*noise(vec2(x*12.,float(k)*5.+floor(t*.07+float(k)/3.))));',
+      '    c+=vec3(.9,.85,.8)*smoothstep(.006,0.,abs(uv.y-yl))*ph*(1.-ph)*1.4*(.5+.5*noise(vec2(x*12.,float(k)*5.+floor(t*.07+float(k)/3.))));',
       '   }',
       '   c+=vec3(.95,.9,.85)*smoothstep(.012,0.,uv.y-shore)*(.5+.5*noise(vec2(x*20.,t*.3)));',
       '  }else{',   /* sand: wet and mirroring near the water, dry and warm further down */
@@ -1030,7 +1031,7 @@
       '  }',
       ' }',
       ' vec3 sil=top*.18;',   /* palms in front, by the album: one or two on the left, one on the right */
-      ' float sw=.012*sin(t*.4)+.03*uA.x*(.6+.4*sin(t*1.7));',
+      ' float sw=(.012+.01*uA.w)*(.7*sin(t*.35)+.3*sin(t*.13+1.7));',
       ' float m=palm(vec2(x,uv.y+.02),asp*(.08+.06*fract(uSeed.y)),.78,.10,sw);',
       ' m=max(m,palm(vec2(x,uv.y+.06),asp*(.2+.05*fract(uSeed.x)),.52,.06,sw*.8)*step(.4,fract(uSeed.x+uSeed.y)));',
       ' m=max(m,palm(vec2(x,uv.y+.03),asp*(.9-.05*fract(uSeed.x)),.66,-.12,sw*1.1));',
@@ -1652,6 +1653,9 @@
     S.cov = artFollow(S.cov, S.covTo, dt, 2000, 2000);
 
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
+    /* the beach: the music may change the pace only gently, else palms and surf rock with every beat */
+    S.flowS = artFollow(S.flowS || flow, flow, dt, 4000, 4000);
+    if (S.cur.style === 'landscape' && S.cur.scene === 'beach') flow = S.flowS;
     S.t += dt / 1000 * flow;
     /* Particles: a light wind. Mostly they drift up and to the left; gusts that grow with the mids turn them up and
        to the right for a while. g follows slowly (about 3 s), so the turn is a soft curve, never a jerk */

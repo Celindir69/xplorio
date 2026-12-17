@@ -30,6 +30,10 @@ final class Settings: ObservableObject {
     @Published var maxWidth: Int { didSet { d.set(maxWidth, forKey: "maxWidth") } }
     @Published var fine: Bool { didSet { d.set(fine, forKey: "fine") } }
     @Published var stats: Bool { didSet { d.set(stats, forKey: "stats") } }
+    @Published var fastMath: Bool { didSet { d.set(fastMath, forKey: "fastMath") } }
+    @Published var adaptive: Bool { didSet { d.set(adaptive, forKey: "adaptive") } }
+    @Published var realSun: Bool { didSet { d.set(realSun, forKey: "realSun") } }
+    @Published var auto3D: Bool { didSet { d.set(auto3D, forKey: "auto3D") } }
 
     init() {
         host = d.string(forKey: "host") ?? ""
@@ -38,6 +42,10 @@ final class Settings: ObservableObject {
         maxWidth = (d.object(forKey: "maxWidth") as? Int) ?? 3840
         fine = (d.object(forKey: "fine") as? Bool) ?? true
         stats = (d.object(forKey: "stats") as? Bool) ?? false
+        fastMath = (d.object(forKey: "fastMath") as? Bool) ?? true
+        adaptive = (d.object(forKey: "adaptive") as? Bool) ?? true
+        realSun = (d.object(forKey: "realSun") as? Bool) ?? true
+        auto3D = (d.object(forKey: "auto3D") as? Bool) ?? true
     }
 
     var server: Server? {
@@ -83,6 +91,10 @@ final class AppModel: ObservableObject {
         renderer?.maxWidth = CGFloat(settings.maxWidth)
         engine?.quality = settings.fine ? 1 : 0
         engine?.showStats = settings.stats
+        renderer?.fastMath = settings.fastMath
+        renderer?.adaptive = settings.adaptive
+        engine?.realSun = settings.realSun
+        engine?.auto3D = settings.auto3D
     }
 
     func connect(force: Bool = false) {
@@ -164,9 +176,10 @@ struct ArtScreen: View {
             .focusEffectDisabled()
             .onMoveCommand { d in
                 switch d {
-                case .left: engine.swipe(-1)
-                case .right: engine.swipe(1)
-                case .up: settings.stats.toggle(); model.apply()
+                case .left: engine.track(-1)
+                case .right: engine.track(1)
+                case .up: engine.swipe(-1)
+                case .down: engine.swipe(1)
                 default: break
                 }
             }
@@ -342,8 +355,8 @@ struct SettingsView: View {
                     Text(engine.connection.isEmpty ? "Verbunden" : engine.connection)
                         .font(.system(size: 28)).foregroundColor(engine.connection.isEmpty ? .green : .orange)
                     SettingsHeading("Bedienung")
-                    Hint("Links / rechts", "nächste oder vorige Kunstwelt (gilt auch für Xplorio)")
-                    Hint("Nach oben", "Messwerte ein / aus")
+                    Hint("Links / rechts", "voriger oder nächster Titel")
+                    Hint("Hoch / runter", "vorige oder nächste Kunstwelt (gilt auch für Xplorio)")
                     Hint("Play/Pause", "Wiedergabe in Xplorio")
                     Hint("Klick", "diese Einstellungen")
                     Hint("Menü", "Einstellungen schließen")
@@ -380,9 +393,13 @@ struct SettingsView: View {
                         } label: {
                             RowLabel("Höchste Auflösung", widthName(settings.maxWidth))
                         }
+                        Button { settings.adaptive.toggle() } label: { RowLabel("Auflösung automatisch", settings.adaptive ? "Ein" : "Aus (fest)") }
                         Button { settings.fine.toggle() } label: { RowLabel("Feine Details", settings.fine ? "Ein" : "Aus") }
                         Button { settings.stats.toggle() } label: { RowLabel("Messwerte anzeigen", settings.stats ? "Ein" : "Aus") }
-                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K.")
+                        Button { settings.fastMath.toggle() } label: { RowLabel("Schnelle Mathematik", settings.fastMath ? "Ein" : "Aus") }
+                        Button { settings.realSun.toggle() } label: { RowLabel("Echter Sonnenstand", settings.realSun ? "Ein" : "Aus (mit dem Song)") }
+                        Button { settings.auto3D.toggle() } label: { RowLabel("3D in Auto", settings.auto3D ? "Ein" : "Aus") }
+                        Text("Klick wechselt den Wert. Bei Ruckeln senkt die App die Auflösung selbst, unter 70 % schaltet sie stattdessen auf 30 fps in voller Auflösung. „Feine Details“ rechnet eine Ebene Rauschen mehr, das sieht man vor allem in 4K. „Schnelle Mathematik“ rechnet etwas ungenauer als der Browser, aber deutlich schneller. „Echter Sonnenstand“: Weite 3D und Gebirge 3D zeigen das Licht der Tageszeit (Ort aus der Zeitzone), nachts mit Mond und Sternen. „3D in Auto“: wählt Auto Weite, Gebirge, Nachtstadt, Strand oder Nordlicht, zeigt der Fernseher die 3D-Fassung, bei Kamerafahrt die 3D-Fassung, sobald das Motiv des Covers freigestellt ist.")
                             .font(.system(size: 22)).foregroundColor(.gray).padding(.horizontal, 8)
 
                         Button { dismiss() } label: { RowLabel("Fertig", "") }

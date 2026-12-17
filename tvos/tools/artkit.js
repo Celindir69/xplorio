@@ -46,17 +46,20 @@ var BLOCK = [
   '  vec3 uC3; float uCovMix;',
   '  vec2 uRes; vec2 uSeed;',
   '  float uLay; float uPulse; float uWind; float uProg;',
-  '  float uQ; float uPad1; float uPad2; float uPad3;',
+  '  float uQ; float uTx; float uTz; float uFlip;',
   '};',
   'layout(set = 0, binding = 1) uniform sampler2D uCovA;',
   'layout(set = 0, binding = 2) uniform sampler2D uCovB;',
-  'layout(set = 0, binding = 3) uniform sampler2D uHist;'
+  'layout(set = 0, binding = 3) uniform sampler2D uHist;',
+  /* worlds in several passes (tvos/worlds): what an earlier pass of the same frame drew */
+  'layout(set = 0, binding = 4) uniform sampler2D uTerr;'
 ].join('\n');
 /* expected byte offsets in the block (std140): checked against SPIRV-Cross' reflection below */
 var OFFSETS = {uA: 0, uK: 16, uG: 32, uSt: 48, uDrop: 64, uAu: 160, uC0: 208, uT: 220, uC1: 224, uFade: 236, uC2: 240, uCov: 252,
-  uC3: 256, uCovMix: 268, uRes: 272, uSeed: 280, uLay: 288, uPulse: 292, uWind: 296, uProg: 300, uQ: 304};
+  uC3: 256, uCovMix: 268, uRes: 272, uSeed: 280, uLay: 288, uPulse: 292, uWind: 296, uProg: 300, uQ: 304,
+  uTx: 308, uTz: 312, uFlip: 316};
 var BLOCK_SIZE = 320;
-var KNOWN = Object.keys(OFFSETS).concat(['uCovA', 'uCovB', 'uHist']);
+var KNOWN = Object.keys(OFFSETS).concat(['uCovA', 'uCovB', 'uHist', 'uTerr']);
 
 /* words that are reserved in GLSL 4.50 (or Metal) but were free in GLSL ES 1.0 */
 var RESERVED = ['patch', 'sample', 'subroutine', 'buffer', 'shared', 'coherent', 'volatile', 'restrict', 'readonly', 'writeonly',
@@ -101,7 +104,7 @@ function glsl(world, scene, own) {
     .replace(/precision\s+\w+\s+float;/g, '')
     .replace(/\bgl_FragCoord\b/g, 'xFC').replace(/\bgl_FragColor\b/g, 'xCol')
     .replace(/\btexture2D\s*\(/g, 'TEX2D(')
-    .replace(/\bvoid\s+main\s*\(\s*\)/, 'void artMain()');
+    .replace(/\bvoid\s+main\s*\(\s*\)/g, 'void artMain()');   /* g: one per pass, #if picks one */
   RESERVED.forEach(function(w){ code = code.replace(new RegExp('\\b' + w + '\\b', 'g'), w + '_'); });
   code = code.replace(/\bTEX2D\(/g, 'texture(');
   return ['#version 450', '#define SCENE ' + Math.max(0, box.SCENES.indexOf(scene || 'plain')), BLOCK,
@@ -148,12 +151,24 @@ Object.keys(box.FS).forEach(function(world){
 });
 
 /* worlds of the Apple TV only: tvos/worlds/<id>.glsl, written like the worlds in art.js (same FS_HEAD, same uniforms);
-   the first comment line names them: name: Landschaft 3D */
+   the first comment line names them: name: Gebirge 3D */
 var TVW = path.join(ROOT, 'tvos/worlds'), tvWorlds = [], tvNames = {};
-(fs.existsSync(TVW) ? fs.readdirSync(TVW) : []).filter(function(f){ return /\.glsl$/.test(f); }).sort().forEach(function(f){
+/* order in the row of worlds: 'order: n' in the header (like the scenes of the web version), else by name */
+function tvOrder(f){ var m = /order:\s*(\d+)/.exec(fs.readFileSync(path.join(TVW, f), 'utf8')); return m ? +m[1] : 99; }
+(fs.existsSync(TVW) ? fs.readdirSync(TVW) : []).filter(function(f){ return /\.glsl$/.test(f); })
+  .sort(function(a, b){ return tvOrder(a) - tvOrder(b) || (a < b ? -1 : 1); }).forEach(function(f){
   var id = f.replace(/\.glsl$/, ''), body = fs.readFileSync(path.join(TVW, f), 'utf8');
   if (box.FS[id]) throw new Error('tvos/worlds/' + f + ': the web version has a world with this name');
   programs[id] = compile(id, id, '', body);
+  /* layers drawn column by column into a ring (gebirge.glsl): 'ring: speed=.. foc=.. depth=a,b,c' in the header */
+  var rm = /ring:\s*speed=([\d.]+)\s+foc=([\d.]+)\s+depth=([\d.,]+)/.exec(body);
+  if (rm) {
+    var k1 = id + '#1';
+    programs[k1] = compile(k1, id, '', '#define PASS 1\n' + body);
+    programs[k1].target = 'ring8'; n++;
+    programs[id].passes = [k1];
+    programs[id].ring = {speed: +rm[1], foc: +rm[2], depth: rm[3].split(',').map(Number)};
+  }
   tvWorlds.push(id); n++;
   var m = /name:\s*([^\n*]+)/.exec(body);
   tvNames['w.' + id] = m ? m[1].trim() : id;

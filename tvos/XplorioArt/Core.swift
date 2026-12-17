@@ -9,6 +9,16 @@ struct ArtKit: Decodable {
         let scene: String
         let msl: String
         let textures: [String]
+        let target: String?        /* an earlier pass of a world: "ring8" (the layers of a 3D world, 8 bit per channel) */
+        let passes: [String]?      /* a world in several passes: these programs first (Renderer.drawRing) */
+        let ring: Ring?            /* layers drawn column by column into a ring (Renderer.drawRing) */
+    }
+    /* how fast the layers of a ring world glide: camera speed (m per unit of uT), focal length (picture heights),
+       the typical distance of each layer (m), as in the world's GLSL */
+    struct Ring: Decodable {
+        let speed: Double
+        let foc: Double
+        let depth: [Double]
     }
     let from: String
     let worlds: [String]

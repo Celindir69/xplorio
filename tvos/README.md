@@ -7,15 +7,24 @@ Eine eigene tvOS-App, die die Kunstwelten von Xplorio Art direkt auf dem Apple T
 - Gegenüber der Browser-Version mit ihren Standardwerten: native Auflösung statt 800 Pixel Breite, 60 statt 24 fps, volle Rechengenauigkeit, Cover bis 1024 Pixel. Mit „Feine Details“ rechnet die App eine Rauschebene mehr.
 - Auch Tidal- und Radio-Cover werden genutzt, denn für die App gelten die Browser-Sperren nicht.
 - Auf der Seite „Art“ in Xplorio erscheint das Apple TV als verbundener Bildschirm („appletv“).
-- Zusätzlich eine Welt, die es nur auf dem Apple TV gibt: **Landschaft 3D** (siehe unten).
+- Zusätzlich Landschaften in echtem 3D, die es nur auf dem Apple TV gibt (siehe unten).
 
-## Landschaft 3D (nur Apple TV)
+## 3D-Landschaften (nur Apple TV)
 
-Ein ruhiger Flug über Bergseen und Wälder, gerechnet in echtem 3D im Look eines hochwertigen Spiels: kräftig blauer Himmel mit Haufenwolken, helle Kalkfelsen mit Rissen und Moos, Laubwald mit runden Kronen und Tannen dazwischen, Seen mit Spiegelung. Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt Licht und Wellen ein wenig, und bei energischer Musik fliegt die Kamera schneller. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
+Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 3D im Look eines hochwertigen Spiels. Wie im Web ziehen die Ebenen verschieden schnell vorbei, die nahen schneller als die fernen, jede Ebene ist aber mit Gelände, Licht und Schatten gerechnet.
 
-Du erreichst sie mit der Fernbedienung: Sie liegt in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
+- **Weite 3D:** eine langsame Vorbeifahrt an einem stillen Fluss, mit Feldern, Hecken, Baumgruppen am Ufer, flachen Hügeln und Morgendunst.
+- **Gebirge 3D:** eine langsame Vorbeifahrt an einem Bergsee, mit verschneiten Gipfeln, Felsbergen, Wald am Ufer, Haufenwolken und Wellen, in denen sich alles spiegelt.
+- **Nachtstadt 3D:** eine Vorbeifahrt auf dem Fluss an einer Stadt bei Nacht, mit Lagerhäusern an der Promenade, Wohnblocks und Hochhäusern, deren Fenster sich im Wasser spiegeln.
+- **Strand 3D:** ein tropischer Strand bei Sonnenuntergang, die Kamera steht still. Palmen wiegen sich mit dem Bass, die Brandung läuft auf, draußen liegen Inseln.
+- **Nordlicht 3D:** Polarlicht über einem stillen See in einer Winternacht, drüben Nadelwald, links vorn Steine. Die Vorhänge des Lichts werden echt in 100 bis 300 km Höhe gerechnet: unten eine scharfe grüne Kante, nach oben Strahlen, die ins Violett ausdünnen. Der Pegel macht das Licht heller, der Bass kräuselt den See.
+- **Kamerafahrt 3D:** die Kamera fährt langsam über das Cover, das Motiv (Person, Tier, Gegenstand) ist freigestellt und steht als eigene Ebene vor dem Hintergrund, so entsteht echte Parallaxe. Das Apple TV stellt das Motiv selbst frei (Vision, ab tvOS 17). Ohne erkennbares Motiv fährt die Kamera über das ganze Cover.
 
-Die Welt ist deutlich aufwendiger als die anderen. Schafft das Apple TV keine 60 Bilder pro Sekunde, senkt die App die Auflösung von selbst. Mit „Feine Details“ rechnet sie mehr Schritte für Gelände, Schatten und Wolken.
+Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
+
+Du erreichst die 3D-Landschaften mit der Fernbedienung: Sie liegen in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
+
+Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jedes Bild neu. Jede Ebene liegt als Bildstreifen im Speicher, und neue Spalten kommen dazu, wenn sie ins Bild ziehen. Das Licht auf den Ebenen bleibt so, wie es beim Zeichnen war, und wird bei jedem neuen Titel neu gerechnet. Live gerechnet werden nur Himmel, Wolken und Wasser. Beim Wechsel zur Welt dauert es deshalb etwa zwei Sekunden, bis das Bild erscheint.
 
 ## Voraussetzungen
 
@@ -27,8 +36,8 @@ Die Welt ist deutlich aufwendiger als die anderen. Schafft das Apple TV keine 60
 
 | Taste | Wirkung |
 | --- | --- |
-| Links / rechts (wischen oder drücken) | Nächste oder vorige Kunstwelt. Das gilt auch für Xplorio, wie das Wischen auf dem iPad. |
-| Nach oben | Messwerte ein oder aus (Auflösung, fps, GPU-Zeit, Pegel) |
+| Links / rechts (wischen oder drücken) | Voriger oder nächster Titel |
+| Hoch / runter (wischen oder drücken) | Vorige oder nächste Kunstwelt, zuerst „Auto“, dann die Welten wie auf der Seite „Art“, am Ende die Welten nur fürs Apple TV. Das gilt auch für Xplorio. |
 | Klick | Einstellungen |
 | Play/Pause | Wiedergabe in Xplorio anhalten oder fortsetzen |
 | Menü / Zurück | App verlassen |
@@ -90,4 +99,4 @@ Danach in Xcode neu bauen. Das Skript bricht mit einer klaren Meldung ab, wenn e
 | `XplorioArt/Net.swift` | Anfragen an den Tag-Service, Server-Sent Events |
 | `XplorioArt/ArtKit.json` | Erzeugt von `tools/artkit.js`, nicht von Hand ändern |
 | `tools/artkit.js` | Übersetzer WebGL → Metal |
-| `worlds/terra.glsl` | Landschaft 3D, die Welt nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit) |
+| `worlds/*.glsl` | Die 3D-Landschaften nur für das Apple TV (GLSL wie in `art.js`, `artkit.js` übersetzt sie mit: ein Durchgang für die Ebenen, einer für das Bild) |
