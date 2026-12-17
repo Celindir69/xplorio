@@ -78,9 +78,10 @@ float terr(vec2 x,int oc){
  float sx=-.62*z-1.5+2.*noise(vec2(z*.15,3.));      /* Uferlinie, nach links aus dem Bild */
  float g=-.6+smoothstep(sx+2.,sx-3.,x.x)*(.9+.4*noise(x*.4));
  for(int g2=0;g2<2;g2++){
-  float S=g2==0?4.:2.6;
-  vec2 id=floor(x/S+float(g2)*.5),c=(id+.5+.35*(vec2(hash(id+1.),hash(id+2.))-.5))*S;
-  float r=(.5+.9*hash(id+4.))*S*.32;
+  float S=g2==0?6.:4.;
+  float of=float(g2)*.5;
+  vec2 id=floor(x/S+of),c=(id+.5-of+.15*(vec2(hash(id+1.),hash(id+2.))-.5))*S;
+  float r=(.5+.5*hash(id+4.))*S*.3;                  /* ganz in der Zelle: sonst schneidet die Zellgrenze den Stein ab */
   float on=step(hash(id+6.),.55)*smoothstep(sx+6.,sx-1.,c.x)*step(4.,c.y);
   float d=length((x-c)*vec2(1.,1.15))/r;
   float b=r*.75*sqrt(max(0.,1.-d*d))+.1*noise(x*3.)*step(d,1.);
@@ -151,48 +152,51 @@ vec4 layer(float k,float x,float v){
  if(rr<.5||rr>H-.5)return vec4(0.);
  return texture2D(uTerr,vec2(j/W,(k*H+rr)/(3.*H)));}
 
-/* die Vorhänge: Linien auf der Landkarte (x, z in km), gefaltet und langsam wehend */
-float curtain(vec2 q,float k,float t){
+/* die Vorhänge: Linien auf der Landkarte (x, z in km), gefaltet und langsam wehend; fine=0 ohne Rauschen (für die
+   Suche, billig), fine=1 mit der feinen Unruhe */
+float curtain(vec2 q,float k,float t,float fine){
  float z0=170.+130.*k+40.*sin(uSeed.y+k*2.1);
- float f=z0+60.*sin(q.x*.004+k*1.7+t*.05)+25.*sin(q.x*.011-t*.08+k)+12.*(noise(vec2(q.x*.02+t*.04,k*5.))-.5)*2.;
+ float f=z0+60.*sin(q.x*.004+k*1.7+t*.05)+25.*sin(q.x*.011-t*.08+k);
+ if(fine>.5)f+=24.*(noise(vec2(q.x*.02+t*.04,k*5.))-.5);
  return q.y-f;}
 /* das Leuchten des Polarlichts: jeder Vorhang ist eine senkrechte, gefaltete Fläche; der Strahl schneidet sie in
-   einer Höhe h (ein paar Schritte Fixpunkt), dort leuchtet sie: unten eine scharfe grüne Kante, nach oben in
-   Strahlen ausdünnend und rötlich. Dicke Lichtschichten wären zu teuer, so kostet ein Vorhang nur wenige Schritte. */
+   einer Höhe h (ein paar Schritte Fixpunkt), dort leuchtet sie. Wie in der 2D-Welt soll es ein weiches, leuchtendes
+   Band sein: der Vorhang ist dick und dunstig, die Unterkante weich, die Strahlen nach oben nur angedeutet. */
 vec3 aurora(vec3 rd,float t,int n){
  if(rd.y<.004)return vec3(0.);
  vec3 s=vec3(0.);
  float sl=rd.y/max(length(rd.xz),1e-4);              /* Steigung des Strahls */
  vec2 dir=normalize(rd.xz);
- for(int k=0;k<5;k++){
+ float iy=1./max(dir.y,.2);
+ for(int k=0;k<4;k++){
   if(k>=n)break;
   float fk=float(k);
   /* der Strahl über der Landkarte: q = dir * r, Höhe h = r * sl; gesucht r mit curtain(q) = 0 */
-  float r=(170.+130.*fk)/max(dir.y,.2);
-  for(int it=0;it<4;it++){vec2 q=dir*r;float d=curtain(q,fk,t);r=max(r-d/max(dir.y,.2),0.);}
+  float r=(170.+130.*fk)*iy;
+  for(int it=0;it<3;it++){float d=curtain(dir*r,fk,t,0.);r=max(r-d*iy,0.);}
+  if(r>2500.)continue;
   vec2 q=dir*r;float h=r*sl;
-  float d=curtain(q,fk,t);
+  if(h<60.||h>420.)continue;
+  float d=curtain(q,fk,t,1.);
   float hb=100.+15.*noise(vec2(q.x*.008,fk+t*.02));
-  if(h<hb-15.||h>480.||r>2500.)continue;
-  float hit=exp(-d*d/36.);                             /* ein Fehlschlag der Suche zählt nicht */
-  /* senkrechte Strahlen entlang des Vorhangs, sie flackern leise */
-  float ray=.15+.85*smoothstep(.2,.9,noise(vec2(q.x*.07+fk*13.,t*(.08+.25*uK.w))))*(.7+.3*noise(vec2(q.x*.5,t*.6)));
-  float v=smoothstep(hb-8.,hb+3.,h)*(.8*exp(-(h-hb)/(45.+25.*fk))+1.2*exp(-(h-hb)/9.));   /* die Unterkante leuchtet am hellsten */
-  float pch=.1+.9*smoothstep(.35,.65,noise(vec2(q.x*.003+t*.01,fk*7.)));
-  /* flach angeschnittene Vorhänge (nahe dem Horizont) sammeln mehr Licht: wie ein Band */
-  vec3 col=mix(auLo(),auHi(),smoothstep(hb+35.,hb+170.,h));
-  s+=col*hit*ray*v*pch*(1.-.12*fk);
+  float hit=exp(-d*d/700.);                            /* dick und dunstig: ein Band, keine scharfe Fläche */
+  /* leise Strahlen entlang des Vorhangs */
+  float ray=.6+.4*smoothstep(.25,.85,noise(vec2(q.x*.05+fk*13.,t*(.06+.2*uK.w))));
+  /* die Unterkante weich, nach oben sanft auslaufend */
+  float v=smoothstep(hb-30.,hb+12.,h)*exp(-max(h-hb,0.)/(32.+18.*fk));
+  float pch=.25+.75*smoothstep(.3,.7,noise(vec2(q.x*.003+t*.01,fk*7.)));
+  vec3 col=mix(auLo(),auHi(),smoothstep(hb+25.,hb+130.,h));
+  s+=col*hit*ray*v*pch*(1.-.15*fk);
  }
- s*=1.3*(.4+.45*uA.w+.15*uA.y);
- return s/(1.+.4*s);}                                /* weiche Grenze: hell, aber nie weiß ausgebrannt */
+ s*=.9*(.45+.3*uA.w+.1*uA.y);                       /* auch laut nicht grell: Liedtexte bleiben lesbar */
+ return s/(1.+.5*s);}                                /* weiche Grenze: hell, aber nie weiß ausgebrannt */
 vec3 sky(vec3 rd,float t,int n){
  float y=max(rd.y,0.);
  vec3 c=mix(vec3(.012,.025,.05)+uC0*.02,vec3(.003,.006,.018),smoothstep(0.,.5,y));
  /* Sterne und ein Hauch Milchstraße, fest am Himmel */
  vec2 sg=rd.xy/(rd.z+.6)*300.;vec2 si=floor(sg);float hs=hash(si+floor(uSeed*7.));
  c+=step(.992,hs)*smoothstep(.45,.08,length(fract(sg)-.5))*(.6+.4*sin(t*(.6+.8*uA.z)+hs*90.))*(.4+.6*hs)*vec3(.85,.9,1.)*smoothstep(.02,.1,rd.y);
- c+=vec3(.03,.035,.05)*smoothstep(.55,.85,fbm3(rd.xy/(rd.z+.6)*vec2(2.,6.)+vec2(rd.x*3.,0.)))*smoothstep(.1,.4,y);
- c+=auLo()*.035*exp(-y*9.)*(.5+.5*uA.w);         /* Schein des Lichts über dem Horizont: der Wald drüben hebt sich ab */
+ c+=auLo()*.06*exp(-y*7.)*(.5+.5*uA.w);         /* Schein des Lichts über dem Horizont: der Wald drüben hebt sich ab */
  c+=aurora(rd,t,n);
  return c;}
 
@@ -211,7 +215,7 @@ void main(){
   float w0=noise(P*vec2(.25,.8)+vec2(0.,t*.15)),wx=noise(P*vec2(.25,.8)+vec2(.2,t*.15)),wz=noise(P*vec2(.25,.8)+vec2(0.,t*.15+.2));
   vec2 nn=vec2(w0-wx,w0-wz)*amp;
   vec3 rdr=normalize(vec3(x+nn.x*.03,a+nn.y*.05,FOC));
-  vec3 refl=tone(sky(rdr,t,4))*.6;
+  vec3 refl=tone(sky(rdr,t,3))*.6;
   for(int k=0;k<2;k++){float sh=HZ-CH/layD(float(k))*FOC;vec4 l=layer(float(k),x+nn.x*.02,2.*sh-uv.y+nn.y*.03);refl=mix(refl,l.rgb*.8,l.a);}
   float fr=.3+.7*pow(1.-a/sqrt(a*a+1.),5.);
   c=mix(tone(vec3(.004,.008,.014)),refl,fr);
