@@ -384,14 +384,15 @@ function artAlbumStyles(info, seed, cycle) {
   return [order[at % ART_ALB_N], order[(at + 1) % ART_ALB_N], order[(at + 2) % ART_ALB_N]];
 }
 
-/* Pieces: the cover is taken apart and put together again, each round another way: whole (seconds), coming apart,
-   apart and floating, coming together. The ways: 0 puzzle, 1 sand, 2 split-flap board, 3 polaroids, 4 glass,
-   5 explosion; calm music leans to the first, lively music to the last. A clear jump in loudness while the cover is
-   whole, or a new cover, starts the next round at once. artPiecesStep is called every frame (also on the Apple TV)
-   and returns [way, apart 0..1, coming apart 1/0, seed] for uSt */
-var ART_PCS = {whole: 16, apart: 4, float: 10, back: 4};
+/* Pieces: the cover falls apart and the pieces leave the picture, each round another way, while the whole cover comes
+   forward behind them: whole (seconds), then going. The ways: 0 puzzle, 1 sand, 2 split-flap tiles, 3 polaroids,
+   4 glass, 5 explosion; calm music leans to the first, lively music to the last. A new cover starts a round at once
+   (the pieces show the old cover, the new one comes up behind), so does a clear jump in loudness while the cover is
+   whole. artPiecesStep is called every frame (also on the Apple TV) and returns [way, gone 0..1, old cover 1/0, seed]
+   for uSt */
+var ART_PCS = {whole: 16, go: 9};
 var ART_PCS_CALM = [0, 1, 3], ART_PCS_LIVELY = [4, 5, 2];
-var artPcs = {key: null, start: 0, round: 0, way: 0, slow: 0, quick: 0, t: 0, jumpAt: 0};
+var artPcs = {key: null, start: 0, round: 0, way: 0, slow: 0, quick: 0, t: 0, jumpAt: 0, cov: 1, old: 0};
 function artPiecesWay(info, seed, round) {
   var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
   if (info && typeof info.dance === 'number') e = 0.7 * e + 0.3 * info.dance;
@@ -400,22 +401,19 @@ function artPiecesWay(info, seed, round) {
   return list[artHash(seed + ':pcw:' + round) % list.length];
 }
 function artPiecesStep(now, lvl, covMix, live, info, key) {
-  var P = ART_PCS, st = artPcs, total = P.whole + P.apart + P.float + P.back;
-  function ease(x) { x = artClamp(x, 0, 1); return x * x * (3 - 2 * x); }
-  if (st.key !== key) { st.start = now - (st.key === null ? 0 : P.whole * 1000); st.key = key; st.round = 0; st.way = artPiecesWay(info, key, 0); }   /* a new album: straight into taking it apart */
+  var P = ART_PCS, st = artPcs, total = P.whole + P.go;
+  if (st.key !== key) { if (st.key === null) st.start = now; st.key = key; st.round = 0; st.way = artPiecesWay(info, key, 0); }
   var sec = (now - st.start) / 1000;
-  if (sec >= total) { st.start = now; st.round++; st.way = artPiecesWay(info, key, st.round); sec = 0; }
+  if (sec >= total) { st.start = now; st.round++; st.way = artPiecesWay(info, key, st.round); st.old = 0; sec = 0; }
   var fd = Math.min(250, now - (st.t || now)); st.t = now;
   st.slow = artFollow(st.slow, lvl, fd, 8000, 8000); st.quick = artFollow(st.quick, lvl, fd, 500, 500);
-  /* a new cover, or the music takes off, while it is whole: take it apart now */
-  if (sec < P.whole - 0.5 && sec > 4 && ((covMix < 0.3) || (live && now - st.jumpAt > 25000 && st.quick > 0.45 && st.quick > st.slow * 1.3 + 0.08))) {
-    st.jumpAt = now; st.start = now - P.whole * 1000; sec = P.whole;
+  var fresh = covMix < st.cov - 0.3; st.cov = covMix;   /* a new cover has just come */
+  if (sec < P.whole && (fresh || (sec > 4 && live && now - st.jumpAt > 25000 && st.quick > 0.45 && st.quick > st.slow * 1.3 + 0.08))) {
+    if (!fresh) st.jumpAt = now;
+    st.old = fresh ? 1 : 0; st.start = now - P.whole * 1000; sec = P.whole;
   }
-  var a = 0, dir = 1, s = sec - P.whole;
-  if (s >= 0 && s < P.apart) a = ease(s / P.apart);
-  else if (s >= P.apart && s < P.apart + P.float) a = 1;
-  else if (s >= P.apart + P.float) { a = 1 - ease((s - P.apart - P.float) / P.back); dir = 0; }
-  return [st.way, a, dir, (artHash(key + ':' + st.round) % 1000) / 100];
+  var a = sec < P.whole ? 0 : artClamp((sec - P.whole) / P.go, 0, 1);
+  return [st.way, a, st.old, (artHash(key + ':' + st.round) % 1000) / 100];
 }
 
 /* Aurora colors: one of four natural looks, per album (never the cover's own colors: a brown or orange aurora looks
