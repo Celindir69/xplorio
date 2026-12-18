@@ -1626,6 +1626,12 @@ dem nächsten Anmelden).
 (`/etc/sudoers.d/xplorio-power`) oder doas (`/etc/doas.d/xplorio-power.conf`), die genau `poweroff` und `reboot`
 erlaubt; nachholen mit `bash ~/.local/share/xplorio/app/tools/linux/install.sh --power`.
 
+**USB-Sticks ohne Desktop (Alpine u. a. ohne systemd):** Nichts hängt sie von selbst ein. Das Installationsskript
+bietet an, es wie Volumio zu tun: Jeder eingesteckte Stick erscheint unter USB mit seinem Namen (eigenes Laufwerk mit
+Papierkorb), MPD liest ihn ein, beim Abziehen verschwindet er wieder (Regel für mdev oder udev,
+`/usr/local/sbin/xplorio-usbmount`). Der Platz USB darf dafür kein Musikordner sein; nachholen mit
+`bash ~/.local/share/xplorio/app/tools/linux/install.sh --automount`.
+
 Optionen: `--music <Ordner>`, `--branch <Zweig>` (anderer Zweig auf GitHub), `--yes` (keine Fragen),
 `--uninstall` (entfernt Dienste und Programm; Einstellungen, Bibliothek und Verlauf bleiben).
 
