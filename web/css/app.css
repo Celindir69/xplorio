@@ -1385,6 +1385,7 @@ html.light.stage #cover { box-shadow:0 10px 30px rgba(0,0,0,.25); }
 .sySvcPw:focus { border-color:var(--accent, var(--fg)); }
 button.sySvcBtn { font-family:inherit; color:var(--fg); }
 .syPath { font-size:calc(3 * var(--vw)); overflow-wrap:anywhere; margin-top:calc(1 * var(--vw)); color:rgba(var(--fg-rgb),.8); -webkit-user-select:text; user-select:text; }
+a.syPath { display:block; color:var(--fg); text-decoration:underline; text-underline-offset:.2em; }   /* Art: address for the TV, opens in a new tab */
 @media (min-width:700px) {
   .syTitle, .syK, .syKv, .sySub, .syNote, .syCore, .syPath, .sySvcState { font-size:13px; } .syBig { font-size:30px; } .syDiskHead, .sySvcName { font-size:15px; } .syWarnSec { font-size:11px; }
 }
