@@ -1,7 +1,8 @@
 /* Services for the "System" page under Linux (Xplorio4Linux, tools/linux/install.sh): MPD, tag service and web server
    run as systemd services of the user (systemctl --user, units xplorio-mpd, xplorio-tags, xplorio-web), so neither sudo
    nor a password of the computer is needed. The same answers as macservices.js; each with "restart", the Rotel/Marantz
-   bridge (runs inside the tag service) too. No restart or power-off of the computer.
+   bridge (runs inside the tag service) too. No restart or power-off of the computer. Without systemd (Alpine with OpenRC …)
+   opts.systemctl is its stand-in tools/linux/xplorio-svc.sh, which knows the same commands.
    Node 8, ES5 only.
    opts: tagsStarted (ms), mpdPort, webPort, ping(port, cb(ok)) (when systemctl does not answer), rotel: {on(), since(), restart()}, mpdRestart(cb(err)), run(file, args, cb(err, stdout)) (tests),
          exit() (tests), now() */
@@ -19,12 +20,13 @@ function LinuxServices(o) {
   this.o = o || {};
   this.run = this.o.run || defaultRun;
   this.now = this.o.now || Date.now;
+  this.sc = this.o.systemctl || 'systemctl';
 }
 
 /* {ok, units: [{id, active, sub, since, actions}], sudo: true, mac: true, linux: true} */
 LinuxServices.prototype.status = function(cb) {
   var self = this, o = this.o;
-  this.run('systemctl', ['--user', 'show', '-p', PROPS].concat(UNITS.map(function(u){ return u.unit + '.service'; })), function(err, out){
+  this.run(this.sc, ['--user', 'show', '-p', PROPS].concat(UNITS.map(function(u){ return u.unit + '.service'; })), function(err, out){
     if (err && !out) return self.pinged(cb);
     var uptime = 0;
     try { uptime = parseFloat(require('fs').readFileSync('/proc/uptime', 'utf8')); } catch (e) { /* no start times */ }
@@ -71,10 +73,10 @@ LinuxServices.prototype.act = function(id, action, selfId, cb) {
   if (id === 'xplorio-tags') {
     /* answer first: systemd stops this process; --no-block, so systemctl does not wait for it */
     cb(200, {ok: true, self: true});
-    var run = this.run;
-    return setTimeout(function(){ run('systemctl', ['--user', '--no-block', 'restart', unit.unit + '.service'], function(){}); }, 300);
+    var run = this.run, sc = this.sc;
+    return setTimeout(function(){ run(sc, ['--user', '--no-block', 'restart', unit.unit + '.service'], function(){}); }, 300);
   }
-  this.run('systemctl', ['--user', 'restart', unit.unit + '.service'], function(err){
+  this.run(this.sc, ['--user', 'restart', unit.unit + '.service'], function(err){
     cb(200, err ? {ok: false, error: 'nosudo'} : {ok: true});
   });
 };

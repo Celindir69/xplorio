@@ -30,7 +30,9 @@ finish() {
     log "Aktualisierung abgebrochen (Schritt: $STEP)."
     state false "$OLD_SHA" "$STEP"
     # whatever happened: Xplorio should run afterwards
-    systemctl --user start xplorio.target xplorio-mpd.service xplorio-tags.service xplorio-web.service >/dev/null 2>&1
+    SC="${XPLORIO_SYSTEMCTL:-systemctl}"   # without systemd: xplorio-svc.sh (from the services' settings)
+    command -v "$SC" >/dev/null || SC="$BASE/app/tools/linux/xplorio-svc.sh"
+    "$SC" --user start xplorio.target xplorio-mpd.service xplorio-tags.service xplorio-web.service >/dev/null 2>&1
   fi
   [ -n "$TMP" ] && [ -d "$TMP" ] && rm -rf "$TMP"
 }

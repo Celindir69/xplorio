@@ -2982,6 +2982,8 @@ function onWin() { return process.platform === 'win32' && playerIsMpd(); }   /* 
 /* Xplorio4Linux (tools/linux/install.sh): only with XPLORIO_LINUX from its systemd services, so Volumio (also Linux) and
    setups made by hand stay as they are */
 function onLinux() { return process.platform === 'linux' && !!process.env.XPLORIO_LINUX && playerIsMpd(); }
+/* systemctl, or without systemd (Alpine with OpenRC …) its stand-in tools/linux/xplorio-svc.sh that install.sh names */
+var SYSTEMCTL = process.env.XPLORIO_SYSTEMCTL || 'systemctl';
 function onLocal() { return onMac() || onWin() || onLinux(); }   /* Xplorio as a program on this computer, without Volumio */
 var linuxservices = require('./linuxservices.js'), linuxSvc = null;
 var winservices = require('./winservices.js'), winSvc = null;
@@ -2999,7 +3001,7 @@ function services() {
   }
   if (onLinux()) {                                       /* Xplorio4Linux: systemd services of the user */
     if (!linuxSvc) linuxSvc = new linuxservices.LinuxServices({
-      tagsStarted: TAGS_STARTED, mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, mpdRestart: function(cb){ macAudio.o.restart(cb); },
+      tagsStarted: TAGS_STARTED, mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, systemctl: SYSTEMCTL, mpdRestart: function(cb){ macAudio.o.restart(cb); },
       rotel: {on: function(){ return rotelWanted() || marantzBridge.wanted(); }, since: function(){ return rotelBridge.since || marantzBridge.since; },
               restart: function(){ rotelBridge.restart(); marantzBridge.restart(); }}
     });
@@ -3033,7 +3035,7 @@ function doPower(body, cb) {
     cb(200, {ok: true});
     console.error('Xplorio: quit from the System page');
     return setTimeout(function(){
-      cp.execFile('systemctl', ['--user', '--no-block', 'stop', 'xplorio.target'], {timeout: 10000}, function(e){ if (e) console.error('quit failed: ' + e.message); });
+      cp.execFile(SYSTEMCTL, ['--user', '--no-block', 'stop', 'xplorio.target'], {timeout: 10000}, function(e){ if (e) console.error('quit failed: ' + e.message); });
     }, 500);
   }
   if (onLocal()) return cb(400, {ok: false, error: 'not allowed'});   /* the Mac is not switched off from here */
@@ -4177,7 +4179,7 @@ function mpdRestartWin(cb) {
 /* Linux (Xplorio4Linux): MPD is the systemd service xplorio-mpd of the user */
 function mpdRestartLinux(cb) {
   console.error('MPD: restarting for the changed mpd.conf');
-  cp.execFile('systemctl', ['--user', 'restart', 'xplorio-mpd.service'], {timeout: 30000}, function(e){
+  cp.execFile(SYSTEMCTL, ['--user', 'restart', 'xplorio-mpd.service'], {timeout: 30000}, function(e){
     if (e) { console.error('MPD restart failed: ' + e.message); return cb(new Error('restart')); }
     mpdPing(40, cb);
   });
@@ -4398,7 +4400,8 @@ setInterval(function(){
       try {
         macAwake = onWin()
           ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_AWAKE + process.pid], {stdio: 'ignore', windowsHide: true})
-          : onLinux()      /* Linux: systemd-inhibit holds off sleep while its command (sleep) runs; ends with the tag service's unit */
+          : onLinux()      /* Linux: systemd-inhibit holds off sleep while its command (sleep) runs; ends with the tag service's unit
+                              (without systemd there is none: the error below leaves macAwake empty) */
           ? cp.spawn('systemd-inhibit', ['--what=sleep:idle', '--who=Xplorio', '--why=Musik läuft', '--mode=block', 'sleep', 'infinity'], {stdio: 'ignore'})
           : cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
         macAwake.on('error', function(){ macAwake = null; });
@@ -4551,7 +4554,7 @@ function macUpdater() {
     var a = win ? [path.join(__dirname, '..', 'tools', 'win', 'xplorio-update.ps1')]
       : lin ? [path.join(__dirname, '..', 'tools', 'linux', 'xplorio-update.sh')]
       : [path.join(__dirname, '..', 'mac', 'xplorio-update.sh'), path.join(__dirname, '..', 'tools', 'mac', 'xplorio-update.sh')];
-    macUpd = new macupdate.Updater({repo: process.env.XPLORIO_REPO || 'Celindir69/xplorio', windows: win, linux: lin,
+    macUpd = new macupdate.Updater({repo: process.env.XPLORIO_REPO || 'Celindir69/xplorio', windows: win, linux: lin, noSystemd: lin && !!process.env.XPLORIO_SYSTEMCTL,
       branch: function(){ return process.env.XPLORIO_UPDATE_BRANCH || ''; }, defaultBranch: win || lin ? 'main' : 'claude/project-thread-6k5f1h',
       stateFile: path.join(macSupport(), 'update.json'), settingsFile: path.join(macSupport(), 'update-settings.json'), script: fs.existsSync(a[0]) ? a[0] : a[1] || a[0],
       logFile: win || lin ? path.join(process.env.XPLORIO_LOG || path.join(macSupport(), 'logs'), 'update.log') : path.join(os.homedir(), 'Library', 'Logs', 'Xplorio', 'update.log'),
