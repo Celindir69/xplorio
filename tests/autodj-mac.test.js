@@ -128,3 +128,28 @@ ta('"don\'t like" and NoMix (skipped): never picked, the next similar artist ins
     });
   });
 });
+
+ta('nothing suitable: no new search every tick for the same queue, again once it changes; artist searches kept', function(done){
+  var q = [LIB[1]], st = {state: 'pause', song: '0', repeat: '0', single: '0'}, searches = 0, logs = [];
+  var a = make(q, st, {log: function(x){ logs.push(x); }});
+  var mpd = a.o.mpd;
+  a.o.mpd = function(cmds, cb){ cmds.forEach(function(c){ if (/^search /.test(c)) searches++; }); mpd(cmds, cb); };
+  a.s.enabled = true; a.s.tracks = ['USB/DM/1.flac'];             /* New Order -> Depeche Mode (just added), Joy Division (none) */
+  a.tick(function(e, f){
+    assert.strictEqual(f, '');
+    var first = searches;
+    assert.ok(first > 0);
+    a.tick(function(e2, f2){
+      assert.strictEqual(f2, '');
+      assert.strictEqual(searches, first);                          /* same queue: skipped */
+      assert.strictEqual(logs.filter(function(x){ return /no suitable track/.test(x); }).length, 1);
+      a.s.tracks = [];
+      q.push(LIB[2]); st.song = '1';                                /* queue changed (New Order again at the end) */
+      a.tick(function(e3, f3){
+        assert.strictEqual(f3, 'USB/DM/1.flac');
+        assert.strictEqual(searches, first);                        /* Depeche Mode's tracks from the kept search */
+        done();
+      });
+    });
+  });
+});
