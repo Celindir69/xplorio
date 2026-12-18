@@ -67,16 +67,19 @@ Du brauchst einen Mac, auf dem ein aktuelles Xcode läuft. Ältere Macs, die nur
 
 **Nach 7 Tagen** läuft das Profil des kostenlosen Kontos ab und die App startet nicht mehr. Dann reicht es, in Xcode noch einmal ▶ zu drücken, solange das Apple TV gekoppelt ist. Mit dem Developer Program (99 € im Jahr) hält es ein Jahr.
 
-## Automatisch aufspielen und erneuern mit atvloadly
+## Automatisch erneuern mit dem Mac
 
-Mit einem kostenlosen Apple-Konto läuft die App nur 7 Tage, danach muss sie neu signiert werden. [atvloadly](https://github.com/bitxeno/atvloadly) erledigt das selbst: Es signiert die App, spielt sie übers Netz aufs Apple TV und erneuert sie vor Ablauf. Xcode brauchst du dafür nicht mehr.
+Mit einem kostenlosen Apple-Konto läuft die App nur 7 Tage. Das Skript `tvos/tools/aufspielen.sh` erledigt das Neu-Aufspielen ohne Zusatzprogramm und ohne zweites Apple-Konto: Es holt den neuesten Stand mit `git pull`, baut die App mit dem Konto, das in Xcode eingetragen ist, und spielt sie übers Netz aufs gekoppelte Apple TV. Xcode muss dafür nicht geöffnet sein.
 
-- **Die App kommt von GitHub:** Bei jeder Änderung an `tvos/` auf main baut GitHub die App ohne Signatur und legt sie als Release `tvos-<Nummer>` mit der Datei `XplorioArt.ipa` ab (`.github/workflows/tvos.yml`).
-- **atvloadly einrichten:** auf einem Rechner, der immer läuft, zum Beispiel per Docker auf einem Linux-Rechner oder NAS, oder als Programm für macOS 15+ (`brew install --cask bitxeno/tap/atvloadly`) bzw. Windows. Die Weboberfläche läuft auf Port 5533.
-- **Apple TV koppeln:** am Apple TV Einstellungen › Fernbedienungen und Geräte › Remote-App und Geräte öffnen, dann in atvloadly das Apple TV wählen und den Code eingeben.
-- **Installieren:** in atvloadly die Releases dieses Repositorys verfolgen lassen (GitHub-Quelle `Celindir69/xplorio`) oder die `XplorioArt.ipa` aus dem neuesten Release `tvos-…` hochladen. Automatisches Erneuern und Aktualisieren einschalten.
+Voraussetzung: Du hast die App einmal wie oben beschrieben mit Xcode aufgespielt, das Apple TV ist also gekoppelt und das Konto eingetragen.
 
-Hinweise aus der Anleitung von atvloadly: am besten ein eigenes Apple-Konto nur für das Aufspielen nehmen, beim ersten Anmelden kommt ein Code zur Zwei-Faktor-Bestätigung. Mit einem kostenlosen Konto sind höchstens 3 selbst aufgespielte Apps gleichzeitig aktiv. atvloadly ändert die Bundle ID, das stört diese App nicht. Die Weboberfläche hat kein Passwort, sie gehört nur ins Heimnetz.
+- **Einmal von Hand:** im Terminal `tvos/tools/aufspielen.sh`
+- **Jeden Tag automatisch:** `tvos/tools/aufspielen.sh --einrichten` (13:00 Uhr) oder mit eigener Uhrzeit, zum Beispiel `tvos/tools/aufspielen.sh --einrichten 18:30`. Schläft der Mac zu der Zeit, läuft es beim Aufwachen. Ist der Mac ausgeschaltet, fällt der Tag aus, das macht bei 7 Tagen Laufzeit nichts.
+- **Wieder abschalten:** `tvos/tools/aufspielen.sh --entfernen`
+
+Erfolg oder Fehler meldet der Mac in der Mitteilungszentrale, das Protokoll liegt in `~/Library/Logs/xplorio-aufspielen.log`. Team und Bundle ID nimmt das Skript aus dem Projekt oder aus deinem Entwicklerzertifikat; mit `XPLORIO_TEAM`, `XPLORIO_BUNDLE` und `XPLORIO_ATV` (Name des Apple TV) kannst du sie selbst vorgeben. Meldet es irgendwann, dass das Bauen nicht geht, ist meist die Anmeldung in Xcode abgelaufen: Xcode › Settings › Accounts öffnen und neu anmelden.
+
+Alternativ kann [atvloadly](https://github.com/bitxeno/atvloadly) auf einem Rechner, der immer läuft, das Erneuern übernehmen. Dafür legt GitHub bei jeder Änderung an `tvos/` die unsignierte `XplorioArt.ipa` als Release `tvos-<Nummer>` ab.
 
 **Ohne Apple TV ausprobieren:** in Xcode als Ziel einen Simulator „Apple TV 4K“ wählen. Der Simulator erreicht Xplorio genauso übers Netz. Die Fernbedienung bedienst du dort mit den Pfeiltasten, die Eingabetaste öffnet die Einstellungen.
 
