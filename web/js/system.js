@@ -780,7 +780,7 @@ function sysPaintWarn() {
     row.appendChild(histEl('div', 'syNote', sysWarnWhen(it) + (it.active ? ' · ' + T('warn.stillActive') : '')));   /* a state (drive full, memory) stays while it lasts */
     box.appendChild(row);
   });
-  if (sysWarnList && sysWarnList.source === 'none') box.appendChild(histEl('div', 'syNote', T('warn.noKernel')));
+  if (sysWarnList && sysWarnList.source === 'none') box.appendChild(histEl('div', 'syNote', T(sysSvc && sysSvc.linux ? 'warn.noKernelLinux' : 'warn.noKernel')));   /* Xplorio4Linux: no user volumio */
 }
 (function(){
   var el = document.getElementById('warnNote');

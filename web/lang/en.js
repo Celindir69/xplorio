@@ -1422,6 +1422,7 @@ langRegister('en', 'English', {
   'warn.hint.mem': 'Over 80 % for at least 5 minutes. Often helps: restart the service below or restart the player.',
   'warn.hint.space': 'From 90 % it gets tight.',
   'warn.noKernel': 'The kernel log cannot be read, so drive errors are not detected. Fix as for the logs: add the user volumio to the systemd-journal group.',
+  'warn.noKernelLinux': 'The kernel log cannot be read, so drive errors are not detected. Fix: once sudo sysctl -w kernel.dmesg_restrict=0, permanently with the line kernel.dmesg_restrict=0 in /etc/sysctl.d/xplorio.conf. With systemd, adding your user to the systemd-journal group works too.',
   'sys.volumio': 'Volumio',
   'sys.os': 'Operating system',
   'sys.kernel': 'Kernel',
