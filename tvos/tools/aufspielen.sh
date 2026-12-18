@@ -50,7 +50,12 @@ EOF
     ;;
 esac
 
-command -v xcodebuild >/dev/null || { note "Xcode fehlt"; exit 1; }
+# zeigt xcode-select nur auf die Command Line Tools, nimmt das Skript Xcode selbst
+if ! xcrun -f devicectl >/dev/null 2>&1; then
+  X="$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)"
+  [ -n "$X" ] && export DEVELOPER_DIR="$X/Contents/Developer"
+fi
+xcrun -f devicectl >/dev/null 2>&1 || { note "Xcode fehlt (oder ist älter als Version 15)"; exit 1; }
 mkdir -p "$WORK"
 
 # 1. den neuesten Stand holen (bleibt beim alten, wenn das nicht geht)
