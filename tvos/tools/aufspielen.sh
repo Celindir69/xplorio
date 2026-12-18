@@ -8,7 +8,8 @@
 #   tvos/tools/aufspielen.sh --entfernen   die tägliche Automatik wieder abschalten
 #
 # Einstellbar über Umgebungsvariablen: XPLORIO_TEAM (Team-ID), XPLORIO_BUNDLE (Bundle ID),
-# XPLORIO_ATV (Name oder Kennung des Apple TV), XPLORIO_PULL=0 (kein git pull vorher).
+# XPLORIO_ATV (Name oder Kennung des Apple TV), XPLORIO_PULL=0 (kein git pull vorher),
+# XPLORIO_SLEEP=0 (das Apple TV danach nicht wieder schlafen legen; braucht sonst pyatv, siehe README).
 
 set -o pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -50,6 +51,10 @@ EOF
     ;;
 esac
 
+# launchd startet mit kargem PATH: Homebrew und pip --user dazunehmen (für atvremote)
+for d in /opt/homebrew/bin /usr/local/bin "$HOME"/Library/Python/*/bin; do [ -d "$d" ] && PATH="$PATH:$d"; done
+export PATH
+
 # zeigt xcode-select nur auf die Command Line Tools, nimmt das Skript Xcode selbst
 if ! xcrun -f devicectl >/dev/null 2>&1; then
   X="$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)"
@@ -86,7 +91,7 @@ for d in devs:
     if "tv" not in kind: continue
     if str(hw.get("reality", "physical")).lower() != "physical": continue   # keine Simulatoren
     if want and want not in (dp.get("name", "").lower(), d.get("identifier", "").lower(), hw.get("udid", "").lower()): continue
-    print(d["identifier"]); break
+    print(d["identifier"] + "\t" + dp.get("name", "")); break
 EOF
 )"
 if [ -z "$ATV" ]; then
@@ -106,8 +111,20 @@ if ! grep -q "BUILD SUCCEEDED" "$WORK/build.log"; then
 fi
 
 # 5. aufspielen
+ATVNAME="${ATV#*$'\t'}"; ATV="${ATV%%$'\t'*}"
+
+# schlief das Apple TV vorher? Das geht nur mit pyatv (atvremote), siehe README
+ASLEEP=0
+if command -v atvremote >/dev/null && [ "${XPLORIO_SLEEP:-1}" = 1 ]; then
+  atvremote -n "$ATVNAME" power_state 2>/dev/null | grep -qi "off" && ASLEEP=1
+fi
+
 if xcrun devicectl device install app --device "$ATV" "$WORK/build/Release-appletvos/XplorioArt.app" > "$WORK/install.log" 2>&1; then
   note "App aufs Apple TV gespielt, gültig für 7 Tage"
+  if [ "$ASLEEP" = 1 ]; then          # wieder schlafen legen, aber nur, wenn es vorher schlief
+    sleep 10
+    atvremote -n "$ATVNAME" turn_off >/dev/null 2>&1 && echo "Apple TV wieder im Ruhezustand"
+  fi
 else
   tail -5 "$WORK/install.log"
   note "Aufspielen fehlgeschlagen (Apple TV aus oder nicht erreichbar?)"; exit 1

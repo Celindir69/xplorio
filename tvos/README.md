@@ -79,6 +79,13 @@ Voraussetzung: Du hast die App einmal wie oben beschrieben mit Xcode aufgespielt
 
 Erfolg oder Fehler meldet der Mac in der Mitteilungszentrale, das Protokoll liegt in `~/Library/Logs/xplorio-aufspielen.log`. Team und Bundle ID nimmt das Skript aus dem Projekt oder aus deinem Entwicklerzertifikat; mit `XPLORIO_TEAM`, `XPLORIO_BUNDLE` und `XPLORIO_ATV` (Name des Apple TV) kannst du sie selbst vorgeben. Meldet es irgendwann, dass das Bauen nicht geht, ist meist die Anmeldung in Xcode abgelaufen: Xcode › Settings › Accounts öffnen und neu anmelden.
 
+**Danach wieder schlafen legen:** Das Aufspielen weckt das Apple TV. Ist [pyatv](https://pyatv.dev) installiert, legt das Skript es danach wieder in den Ruhezustand, aber nur, wenn es vorher schlief. Einmalig einrichten:
+
+1. `pip3 install --user pyatv` (ggf. `~/Library/Python/3.*/bin` in den `PATH` aufnehmen, damit `atvremote` gefunden wird)
+2. `atvremote -n Wohnzimmer --protocol companion pair` und den Code vom Fernseher eingeben (Name des Apple TV anpassen)
+
+Ohne pyatv bleibt alles wie bisher, das Apple TV schläft dann nach seinem eigenen Ruhezustands-Timer wieder ein. Mit `XPLORIO_SLEEP=0` lässt das Skript es wach.
+
 Alternativ kann [atvloadly](https://github.com/bitxeno/atvloadly) auf einem Rechner, der immer läuft, das Erneuern übernehmen. Dafür legt GitHub bei jeder Änderung an `tvos/` die unsignierte `XplorioArt.ipa` als Release `tvos-<Nummer>` ab.
 
 **Ohne Apple TV ausprobieren:** in Xcode als Ziel einen Simulator „Apple TV 4K“ wählen. Der Simulator erreicht Xplorio genauso übers Netz. Die Fernbedienung bedienst du dort mit den Pfeiltasten, die Eingabetaste öffnet die Einstellungen.
