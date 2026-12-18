@@ -84,6 +84,7 @@ for d in devs:
     hw, dp = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
     kind = (str(hw.get("platform", "")) + " " + str(hw.get("deviceType", "")) + " " + str(hw.get("productType", ""))).lower()
     if "tv" not in kind: continue
+    if str(hw.get("reality", "physical")).lower() != "physical": continue   # keine Simulatoren
     if want and want not in (dp.get("name", "").lower(), d.get("identifier", "").lower(), hw.get("udid", "").lower()): continue
     print(d["identifier"]); break
 EOF
