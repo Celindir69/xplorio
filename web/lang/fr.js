@@ -1153,6 +1153,7 @@ langRegister('fr', 'Français', {
   'art.sc.city': 'Ville de nuit',
   'art.sc.beach': 'Plage',
   'art.sc.camp': 'Feu de camp',
+  'art.sc.road': 'Route de campagne',
   'art.sc.autoNote': 'Choisie une fois par album selon l\'énergie, l\'humeur et le style de l\'analyse : beaucoup d\'énergie les montagnes, mélancolique ou sombre la ville de nuit, lounge, chillout, bossa et semblables ou détendu et joyeux la plage, folk, country et acoustique le feu de camp, sinon la plaine.',
   'art.perf': 'Performances',
   'art.perf.fps': 'Images par seconde',

@@ -1152,6 +1152,7 @@ langRegister('it', 'Italiano', {
   'art.sc.city': 'Città di notte',
   'art.sc.beach': 'Spiaggia',
   'art.sc.camp': 'Falò',
+  'art.sc.road': 'Strada di campagna',
   'art.sc.autoNote': 'Scelta una volta per album in base a energia, umore e stile dell\'analisi: molta energia le montagne, malinconico o cupo la città di notte, lounge, chillout, bossa e simili o rilassato e allegro la spiaggia, folk, country e acustico il falò, altrimenti la pianura.',
   'art.perf': 'Prestazioni',
   'art.perf.fps': 'Fotogrammi al secondo',

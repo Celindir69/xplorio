@@ -1154,6 +1154,7 @@ langRegister('en', 'English', {
   'art.sc.city': 'Night city',
   'art.sc.beach': 'Beach',
   'art.sc.camp': 'Campfire',
+  'art.sc.road': 'Country road',
   'art.sc.autoNote': 'Chosen once per album from the energy, mood and style of the analysis: lots of energy the mountains, melancholic or dark the night city, lounge, chillout, bossa and the like or relaxed and happy the beach, folk, country and acoustic songs the campfire, otherwise the plain.',
   'art.perf': 'Performance',
   'art.perf.fps': 'Frames per second',
