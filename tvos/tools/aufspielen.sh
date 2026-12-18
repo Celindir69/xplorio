@@ -65,7 +65,7 @@ fi
 
 # 2. Team und Bundle ID: aus der Umgebung, sonst aus dem Projekt, sonst aus dem Entwicklerzertifikat im Schlüsselbund
 PBX="$PROJ/project.pbxproj"
-TEAM="${XPLORIO_TEAM:-$(grep -m1 -o 'DEVELOPMENT_TEAM = [A-Z0-9]\{10\};' "$PBX" | grep -o '[A-Z0-9]\{10\}')}"
+TEAM="${XPLORIO_TEAM:-$(sed -n 's/.*DEVELOPMENT_TEAM = \([A-Z0-9]\{10\}\);.*/\1/p' "$PBX" | head -1)}"
 if [ -z "$TEAM" ]; then
   TEAM="$(security find-certificate -a -c "Apple Development" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null \
           | grep -o 'OU *= *[A-Z0-9]\{10\}' | head -1 | grep -o '[A-Z0-9]\{10\}$')"
