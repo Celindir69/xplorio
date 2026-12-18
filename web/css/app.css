@@ -1586,6 +1586,8 @@ html.remoteVol #vSlider { pointer-events:none; }
 .syWarnRow.read .syWarnTitle { color:rgba(var(--fg-rgb),.6); font-weight:500; font-size:.85em; }
 .syWarnRow.read .syNote { margin-top:2px; font-size:.85em; color:rgba(var(--fg-rgb),.45); }
 .syWarnLine { margin-top:4px; font-family:ui-monospace, Menlo, monospace; font-size:11px; color:rgba(var(--fg-rgb),.5); overflow-wrap:anywhere; }
+/* System page: warnings (often with a command to fix it) and the values of the system details can be selected and copied */
+.syWarnCard .syNote, .syWarnTitle, .syWarnLine, .syV { -webkit-user-select:text; user-select:text; cursor:text; }
 #btnMenu.warn { opacity:1; }
 #btnMenu.warn::after { content:''; position:absolute; top:18%; right:18%; width:9px; height:9px; border-radius:50%;
   background:var(--err); box-shadow:0 0 0 2px var(--page); }
