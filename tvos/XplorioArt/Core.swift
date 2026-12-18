@@ -189,4 +189,9 @@ final class Core {
         return (Int(num(d["i"])), Int(num(d["j"])), num(d["mix"]), num(d["amt"]))
     }
     func albumCycle(_ n: Int) -> Double { fn("artAlbumCycle", [n])?.toDouble() ?? 200 }
+    /* Pieces: [way, apart, coming apart, seed] for uSt (artcore.js keeps the round) */
+    func piecesStep(_ now: Double, _ lvl: Double, _ covMix: Double, _ live: Bool, _ info: [String: Any]?, _ key: String) -> SIMD4<Float> {
+        let v = (fn("artPiecesStep", [now, lvl, covMix, live, js(info), key])?.toArray() ?? []).map { Float(num($0)) }
+        return v.count == 4 ? SIMD4(v[0], v[1], v[2], v[3]) : SIMD4(0, 0, 1, 0)
+    }
 }

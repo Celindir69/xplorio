@@ -804,6 +804,7 @@ final class Engine: ObservableObject {
         u.uSt = SIMD4(Float(album.a), Float(album.b), Float(album.mix), Float(album.amt))
         if realSun && (cur.style == "weite" || cur.style == "gebirge") { u.uSt = sunNow() }   /* these worlds read uSt as the sun */
         if cur.style == "landscape" && cur.scene == "road" { u.uSt = sunNow() }               /* the drive: always the real time of day */
+        if cur.style == "pieces" { u.uSt = core.piecesStep(now, a[3], covMix, live(), info, albumKey) }   /* Zerlegen: the round */
         if cur.style == "kamera3d", let r = renderer {          /* Kamerafahrt 3D: the camera circles the cut-out subject */
             let a = r.subject[covFrom], b = r.subject[1 - covFrom], m = Float(covMix)
             u.uSt = a + (b - a) * m
