@@ -13,7 +13,7 @@ dem Mac, unter Windows und unter Linux läuft:
 - **Xplorio4Win:** für Windows 10 und 11 ([Unter Windows](docs/einrichten.md#unter-windows)).
 - **Volumio-Plugin:** weiterhin erhältlich, erprobt auf Volumio 2 und 4 (Unterschiede siehe
   [Einrichtung](docs/einrichten.md#volumio-2)); auf Volumio 3 vermutlich auch, aber nicht getestet.
-- **Xplorio4Linux:** für Linux ohne Volumio (auch Raspberry Pi), ein Installationsskript per `wget`
+- **Xplorio4Linux:** für Linux ohne Volumio (auch Raspberry Pi und Alpine ohne systemd), ein Installationsskript per `wget`
   ([Unter Linux](docs/einrichten.md#unter-linux)).
 
 Zusätzlich zu den Dateien, die auf dem Player laufen, enthält dieses Repository nur Tests (`tests/`) und die Einrichtungs-Doku.

@@ -1595,7 +1595,7 @@ Verstärker-Bridge neu starten wie auf dem Mac. Wird ein USB-DAC aus- und wieder
 Ausgang von selbst wieder (Abfrage der Windows-Audiogeräte alle 5 s mit `reg query`).
 
 ### Unter Linux
-Xplorio4Linux läuft auf einem Linux-Rechner ohne Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE),
+Xplorio4Linux läuft auf einem Linux-Rechner ohne Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE, Alpine),
 auch auf einem Raspberry Pi ohne Bildschirm. Es bringt dieselbe Einstellungsseite und dieselbe Aktualisierung mit wie
 das Mac-Programm und Xplorio4Win. Getestet unter Ubuntu 24.04 (in einer virtuellen Maschine).
 
@@ -1646,6 +1646,24 @@ nicht für den Raspberry Pi):
 python3 -m venv ~/.local/share/xplorio/essentia
 ~/.local/share/xplorio/essentia/bin/pip install essentia-tensorflow mutagen
 ```
+
+**Ohne systemd (Alpine Linux mit OpenRC, Void, Devuan …):** dasselbe Skript. Statt systemd startet dann
+`tools/linux/xplorio-svc.sh` MPD, Tag-Dienst und Webserver (jeweils in einer eigenen Prozessgruppe, nach einem Absturz
+wieder), die Dienstdateien liegen in `~/.local/share/xplorio/dienste`. Mit dem Rechner starten sie über OpenRC
+(`/etc/local.d/xplorio.start`, Dienst `local`; das Skript fragt). Auf Alpine vorher als root:
+
+```
+apk add bash sudo                      # oder doas statt sudo
+# in /etc/apk/repositories die Zeile …/community freischalten (# entfernen), dann:
+apk update
+addgroup <benutzer> audio              # Zugriff auf die Soundkarte
+echo '<benutzer> ALL=(ALL) ALL' > /etc/sudoers.d/<benutzer>
+```
+
+Dann als Benutzer neu anmelden und wie oben installieren (`wget` von BusyBox kann https). Den Rest (MPD, mpc,
+Node.js, Python 3, ffmpeg) installiert das Skript mit `apk add`. Auch auf 32-Bit-Rechnern (Atom-Netbooks, `x86`):
+Alpine baut Node.js weiter dafür. Ohne Desktop im Browser eines anderen Geräts `http://<Rechner>:4040/` öffnen.
+Kein Ruhezustand-Sperren (`systemd-inhibit` fehlt), keine Audioanalyse (Essentia gibt es nur mit glibc).
 
 **Im Linux von Windows 11 (WSL):** geht zum Ausprobieren, auch mit Audioanalyse (Intel/AMD). systemd muss an sein
 (`/etc/wsl.conf`: `[boot]` und `systemd=true`, dann `wsl --shutdown`), Xplorio4Win vorher beenden (gleiche Ports).

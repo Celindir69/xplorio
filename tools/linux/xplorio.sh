@@ -11,6 +11,8 @@ SELF="$(readlink -f "$0")"
 HERE="$(dirname "$SELF")"
 APP="$(cd "$HERE/../.." && pwd)"
 SC="${XPLORIO_SYSTEMCTL:-systemctl}"
+# without systemd (Alpine with OpenRC …): the stand-in xplorio-svc.sh
+[ -z "${XPLORIO_SYSTEMCTL:-}" ] && { ! command -v systemctl >/dev/null || [ ! -d /run/systemd/system ]; } && SC="$HERE/xplorio-svc.sh"
 WEB_PORT=4040
 up() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 waitUp() { local i=0; while [ $i -lt $(($2 * 2)) ]; do up "$1" && return 0; sleep 0.5; i=$((i + 1)); done; return 1; }

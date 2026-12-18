@@ -1,11 +1,11 @@
 #!/bin/bash
-# Xplorio4Linux: installs Xplorio on a Linux computer (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE …)
+# Xplorio4Linux: installs Xplorio on a Linux computer (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE, Alpine …)
 # without Volumio. Once, as the normal user (not root):
 #   wget -O xplorio-linux.sh https://raw.githubusercontent.com/Celindir69/xplorio/main/tools/linux/install.sh
 #   bash xplorio-linux.sh
 # It loads Xplorio from GitHub (Zip), installs what is missing (MPD, mpc, Node.js, Python; asks first, uses sudo),
-# sets up MPD, the tag service and the web server as systemd services of the user (they start with the computer) and
-# opens nothing else: everything after that is done on the settings page (gear -> settings) in the browser.
+# sets up MPD, the tag service and the web server as systemd services of the user (they start with the computer); without
+# systemd (Alpine with OpenRC and others) xplorio-svc.sh starts them instead, at boot through /etc/local.d. It opens nothing else: everything after that is done on the settings page (gear -> settings) in the browser.
 # Options:
 #   --branch <name>   other branch on GitHub (default: main)
 #   --music <folder>  music folder (else asked; empty = later on the settings page)
@@ -32,13 +32,23 @@ done
 REPO="${XPLORIO_REPO:-Celindir69/xplorio}"
 BASE="${XPLORIO_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/xplorio}"
 APP="$BASE/app"
-UNITS="${XPLORIO_UNITS:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}"
+# systemd or, without it (Alpine with OpenRC, Void, Devuan …), tools/linux/xplorio-svc.sh with the same unit files
+INIT="${XPLORIO_INIT:-}"
+[ -z "$INIT" ] && { command -v systemctl >/dev/null && [ -d /run/systemd/system ] && INIT=systemd || INIT=plain; }
+if [ "$INIT" = systemd ]; then UNITS="${XPLORIO_UNITS:-${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user}"
+else UNITS="${XPLORIO_UNITS:-$BASE/dienste}"; fi
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 BIN_DIR="$HOME/.local/bin"
 desktopDir() { local d; d=$(xdg-user-dir DESKTOP 2>/dev/null); [ -n "$d" ] && [ "$d" != "$HOME" ] && [ -d "$d" ] && echo "$d"; }
 WEB_PORT=4040; TAGS_PORT=8766
 ME="${USER:-$(id -un)}"
 SC="${XPLORIO_SYSTEMCTL:-systemctl}"          # tests: a stand-in
+SVC="$APP/tools/linux/xplorio-svc.sh"
+# without systemd: the stand-in of the installed program (none yet: nothing runs)
+[ "$INIT" = plain ] && [ -z "${XPLORIO_SYSTEMCTL:-}" ] && SC=svc
+svc() { [ -f "$SVC" ] || return 0; XPLORIO_SUPPORT="$BASE" XPLORIO_UNITS="$UNITS" bash "$SVC" "$@"; }
+# sudo, or doas (Alpine)
+SUDO=sudo; command -v sudo >/dev/null || { command -v doas >/dev/null && SUDO=doas; }
 say() { printf '%s\n' "$*"; }
 fail() { say ""; say "Fehler: $*" >&2; exit 1; }
 up() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
@@ -61,29 +71,35 @@ if [ -n "$UNINSTALL" ]; then
   D=$(desktopDir); [ -n "$D" ] && rm -f "$D/xplorio.desktop"
   $SC --user daemon-reload >/dev/null 2>&1
   rm -rf "$APP" "$APP.alt" "$APP.neu"
+  [ -f /etc/local.d/xplorio.start ] && say "Start mit dem Rechner abschalten: $SUDO rm /etc/local.d/xplorio.start"
   say "Xplorio ist entfernt. Einstellungen, Bibliothek und Verlauf liegen weiter in $BASE (von Hand löschen, wenn sie weg sollen)."
   exit 0
 fi
 
-command -v systemctl >/dev/null || fail "systemd fehlt. Xplorio4Linux braucht systemd (alle gängigen Distributionen haben es)."
+[ "$INIT" = plain ] && { command -v setsid >/dev/null || fail "setsid fehlt (Paket util-linux oder busybox)."; }
+# the sound card (/dev/snd) only for the group "audio" (Alpine, Void …; distributions with systemd give it to the logged in user)
+[ "$INIT" = plain ] && [ -d /dev/snd ] && ! id -nG "$ME" 2>/dev/null | grep -qw audio &&
+  say "Hinweis: $ME ist nicht in der Gruppe audio, MPD hört man dann nicht. Einmal: $SUDO addgroup $ME audio (oder usermod -aG audio $ME), dann neu anmelden."
 
 # ---------- programs ----------
 PM=""
-for p in apt-get dnf pacman zypper; do command -v $p >/dev/null && { PM=$p; break; }; done
+for p in apt-get dnf pacman zypper apk; do command -v $p >/dev/null && { PM=$p; break; }; done
 pkgs() {   # the package names of this distribution for: mpd mpc node python ffmpeg unzip
   case "$PM" in
     apt-get) echo "mpd mpc nodejs python3 ffmpeg unzip" ;;
     dnf)     echo "mpd mpc nodejs python3 ffmpeg-free unzip" ;;
     pacman)  echo "mpd mpc nodejs python ffmpeg unzip" ;;
     zypper)  echo "mpd mpclient nodejs python3 ffmpeg unzip" ;;
+    apk)     echo "mpd mpc nodejs python3 ffmpeg unzip" ;;
   esac
 }
 install_cmd() {
   case "$PM" in
-    apt-get) echo "sudo apt-get update && sudo apt-get install -y $*" ;;
-    dnf)     echo "sudo dnf install -y $*" ;;
-    pacman)  echo "sudo pacman -S --needed --noconfirm $*" ;;
-    zypper)  echo "sudo zypper install -y $*" ;;
+    apt-get) echo "$SUDO apt-get update && $SUDO apt-get install -y $*" ;;
+    dnf)     echo "$SUDO dnf install -y $*" ;;
+    pacman)  echo "$SUDO pacman -S --needed --noconfirm $*" ;;
+    zypper)  echo "$SUDO zypper install -y $*" ;;
+    apk)     echo "$SUDO apk add $*" ;;   # mpd, mpc and ffmpeg are in "community" (/etc/apk/repositories)
   esac
 }
 nodeOk() { command -v node >/dev/null && [ "$(node -e 'process.stdout.write(String(process.versions.node.split(".")[0]))' 2>/dev/null || echo 0)" -ge 18 ]; }
@@ -103,8 +119,9 @@ if [ -n "$MISSING" ] && [ -z "$UPDATE" ]; then
   if [ -n "$PM" ]; then
     CMD=$(install_cmd $MISSING)
     say "Installieren mit: $CMD"
-    if ask "Jetzt installieren? (sudo fragt nach deinem Passwort) [J/n]" j; then
+    if ask "Jetzt installieren? ($SUDO fragt nach deinem Passwort) [J/n]" j; then
       bash -c "$CMD" || say "Die Installation hat nicht geklappt, bitte von Hand nachholen."
+      [ "$PM" = apk ] && ! command -v mpd >/dev/null && say "Alpine: mpd, mpc und ffmpeg liegen in \"community\". In /etc/apk/repositories die Zeile mit /community freischalten (# entfernen), dann: $SUDO apk update"
     fi
   else
     say "Bitte mit der Paketverwaltung deiner Distribution installieren."
@@ -149,10 +166,16 @@ MPD_PORT=6600
 MPD_PORT=${MPD_PORT:-6600}
 if [ ! -f "$MPD_CONF" ]; then
   # an MPD of the system (package mpd) holds port 6600 and the sound card: offer to switch it off
-  if $SC is-enabled mpd.service >/dev/null 2>&1 || $SC is-enabled mpd.socket >/dev/null 2>&1 || $SC is-active mpd.service >/dev/null 2>&1; then
+  if [ "$INIT" = systemd ] && { $SC is-enabled mpd.service >/dev/null 2>&1 || $SC is-enabled mpd.socket >/dev/null 2>&1 || $SC is-active mpd.service >/dev/null 2>&1; }; then
     say "Das MPD des Systems läuft (Paket mpd). Es belegt Port 6600 und die Soundkarte; Xplorio bringt sein eigenes mit."
     if ask "Das MPD des Systems abschalten? (sudo) [J/n]" j; then
       sudo systemctl disable --now mpd.service mpd.socket >/dev/null 2>&1 || say "Ging nicht; Xplorio nimmt dann einen anderen Port."
+      sleep 1
+    fi
+  elif [ "$INIT" = plain ] && command -v rc-service >/dev/null && rc-service -e mpd 2>/dev/null && { rc-service mpd status >/dev/null 2>&1 || rc-update show default 2>/dev/null | grep -qw mpd; }; then
+    say "Das MPD des Systems läuft (OpenRC-Dienst mpd). Es belegt Port 6600 und die Soundkarte; Xplorio bringt sein eigenes mit."
+    if ask "Das MPD des Systems abschalten? ($SUDO) [J/n]" j; then
+      $SUDO sh -c 'rc-service mpd stop; rc-update del mpd default' >/dev/null 2>&1 || say "Ging nicht; Xplorio nimmt dann einen anderen Port."
       sleep 1
     fi
   fi
@@ -201,7 +224,7 @@ audio_output {
 EOF
   # listening on the phone (headphones button): MPD's MP3 stream, only if this MPD has httpd and lame
   V=$(mpd --version 2>/dev/null)
-  if printf '%s' "$V" | grep -q '\bhttpd\b' && printf '%s' "$V" | grep -q '\blame\b'; then
+  if printf '%s' "$V" | grep -qw httpd && printf '%s' "$V" | grep -qw lame; then
     SP=8000; while up "$SP"; do SP=$((SP + 1)); done
     printf 'audio_output {\n  type            "httpd"\n  name            "Mobile"\n  encoder         "lame"\n  bitrate         "192"\n  format          "44100:16:2"\n  port            "%s"\n  bind_to_address "127.0.0.1"\n  always_on       "yes"\n  tags            "yes"\n  enabled         "no"\n}\n' "$SP" >>"$MPD_CONF"
   fi
@@ -245,6 +268,10 @@ Environment=XPLORIO_RUN=$BASE/run
 Environment=XPLORIO_LOG=$BASE/logs
 Environment=XPLORIO_WEB_PORT=$WEB_PORT
 Environment=XPLORIO_REPO=$REPO"
+# without systemd: the System page, "quit" and the update go through xplorio-svc.sh
+[ "$INIT" = plain ] && ENVS="$ENVS
+Environment=XPLORIO_SYSTEMCTL=$SVC
+Environment=XPLORIO_UNITS=$UNITS"
 # MPD gives its output thread real-time priority (SCHED_FIFO 40) when the limits allow it: then nothing else delays the
 # sound card. Only asked for when this user may (e.g. in the group "audio" with rtprio in /etc/security/limits.d),
 # else systemd would refuse to start MPD
@@ -377,14 +404,26 @@ if [ -n "$SHA" ]; then
   [ "$BRANCH" != main ] && printf '{"branch":"%s"}\n' "$BRANCH" >"$BASE/update-settings.json"
 fi
 # start with the computer, also without logging in (Raspberry Pi without screen); not allowed everywhere
-if [ -z "$UPDATE" ] && command -v loginctl >/dev/null && [ "$(loginctl show-user "$ME" -p Linger --value 2>/dev/null)" != yes ]; then
+# without systemd (OpenRC): a script in /etc/local.d that starts the three as this user (service "local", root needed)
+BOOT=/etc/local.d/xplorio.start
+if [ -z "$UPDATE" ] && [ "$INIT" = plain ] && [ -d /etc/local.d ] && command -v rc-update >/dev/null && [ ! -f "$BOOT" ]; then
+  if ask "Xplorio mit dem Rechner starten (Datei $BOOT, $SUDO)? [J/n]" j; then
+    printf '#!/bin/sh\n# Xplorio4Linux: starts MPD, tag service and web server as %s (written by install.sh)\nsu -s /bin/bash -l %s -c %s &\n' \
+      "$ME" "$ME" "'bash \"$SVC\" start xplorio.target'" >"$TMP/xplorio.start"
+    $SUDO sh -c "cp '$TMP/xplorio.start' '$BOOT' && chmod 755 '$BOOT' && rc-update add local default" >/dev/null 2>&1 ||
+      say "Hinweis: ging nicht. Xplorio dann nach dem Einschalten mit „xplorio start“ starten."
+  fi
+fi
+if [ -z "$UPDATE" ] && [ "$INIT" = systemd ] && command -v loginctl >/dev/null && [ "$(loginctl show-user "$ME" -p Linger --value 2>/dev/null)" != yes ]; then
   loginctl enable-linger "$ME" >/dev/null 2>&1 || say "Hinweis: Xplorio startet erst, wenn du angemeldet bist (sonst einmal: sudo loginctl enable-linger $ME)."
 fi
 
 [ -n "$UPDATE" ] && { say "Fertig."; exit 0; }
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+[ -z "$IP" ] && IP=$(ip -o -4 addr show scope global 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4; exit}')
 say ""
-say "Fertig. Xplorio läuft und startet ab jetzt mit dem Computer."
+if [ "$INIT" = systemd ] || [ -f "$BOOT" ]; then say "Fertig. Xplorio läuft und startet ab jetzt mit dem Computer."
+else say "Fertig. Xplorio läuft (nach dem Einschalten starten mit: xplorio start)."; fi
 say "  Auf diesem Rechner:   http://localhost:$WEB_PORT/"
 [ -n "$IP" ] && say "  Auf Handy und Tablet: http://$IP:$WEB_PORT/"
 say "Alles Weitere (Musikordner, Audio-Ausgabe, Aktualisieren) unter Zahnrad → Einstellungen."

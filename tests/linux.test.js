@@ -136,7 +136,7 @@ t('macupdate: on Linux the script runs through systemd-run --user with its setti
   assert.strictEqual(a[a.length - 1], 'main');
 });
 t('scripts: bash syntax', function(){
-  ['install.sh', 'xplorio-update.sh', 'xplorio.sh'].forEach(function(f){
+  ['install.sh', 'xplorio-update.sh', 'xplorio.sh', 'xplorio-svc.sh'].forEach(function(f){
     var r = cp.spawnSync('bash', ['-n', path.join(ROOT, 'tools', 'linux', f)], {encoding: 'utf8'});
     assert.strictEqual(r.status, 0, f + ': ' + r.stderr);
   });
@@ -156,7 +156,7 @@ later('install.sh: installs, starts MPD, tag service and web server as user serv
     fs.mkdirSync(path.join(dir, 'nobrowser'));                  /* "xplorio open" opens no real browser */
     fs.writeFileSync(path.join(dir, 'nobrowser', 'xdg-open'), '#!/bin/sh\nexit 0\n', {mode: 0o755});
     fs.mkdirSync(path.join(music, 'A', 'B'), {recursive: true});
-    var env = Object.assign({}, process.env, {HOME: path.join(dir, 'home'), XPLORIO_ALLOW_ROOT: '1', XPLORIO_UNITS: path.join(dir, 'units'),
+    var env = Object.assign({}, process.env, {HOME: path.join(dir, 'home'), XPLORIO_ALLOW_ROOT: '1', XPLORIO_UNITS: path.join(dir, 'units'), XPLORIO_INIT: 'systemd',
       XPLORIO_SYSTEMCTL: path.join(__dirname, 'fake-systemctl.sh'), FAKE_RUN: path.join(dir, 'run'), XDG_DATA_HOME: '', XDG_CONFIG_HOME: '', XDG_RUNTIME_DIR: dir, DISPLAY: '', WAYLAND_DISPLAY: ''});
     fs.mkdirSync(env.HOME); fs.mkdirSync(env.FAKE_RUN);
     var base = path.join(env.HOME, '.local', 'share', 'xplorio');
@@ -218,6 +218,108 @@ later('install.sh: installs, starts MPD, tag service and web server as user serv
             assert.ok(!fs.existsSync(path.join(env.HOME, '.local', 'bin', 'xplorio')));
             assert.ok(fs.existsSync(path.join(base, 'config.local.js')));
             done();
+          });
+        });
+      });
+    });
+  }); }); });
+});
+
+function post(port, route, body, cb) {
+  var data = JSON.stringify(body);
+  var rq = http.request({host: '127.0.0.1', port: port, path: route, method: 'POST', headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data)}}, function(res){
+    var d = ''; res.on('data', function(c){ d += c; }); res.on('end', function(){ cb(null, res.statusCode, d); });
+  });
+  rq.on('error', function(e){ cb(e); }); rq.end(data);
+}
+function waitFor(test, ms, cb) { var end = Date.now() + ms; (function again(){ if (test()) return cb(true); if (Date.now() > end) return cb(false); setTimeout(again, 300); })(); }
+function alive(file) { try { process.kill(parseInt(fs.readFileSync(file, 'utf8'), 10), 0); return true; } catch (e) { return false; } }
+
+t('xplorio-svc.sh: show of units that are not there and not running', function(){
+  var dir = tmp();
+  fs.mkdirSync(path.join(dir, 'dienste'));
+  fs.writeFileSync(path.join(dir, 'dienste', 'xplorio-web.service'), '[Service]\nExecStart=/bin/true\n');
+  var r = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'xplorio-svc.sh'), '--user', 'show', '-p', 'Id,LoadState', 'xplorio-web.service', 'xplorio-mpd.service'],
+    {env: Object.assign({}, process.env, {XPLORIO_SUPPORT: dir}), encoding: 'utf8'});
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.strictEqual(r.stdout, 'Id=xplorio-web.service\nLoadState=loaded\nActiveState=inactive\nSubState=dead\nActiveEnterTimestampMonotonic=0\n\n' +
+    'Id=xplorio-mpd.service\nLoadState=not-found\nActiveState=inactive\nSubState=dead\nActiveEnterTimestampMonotonic=0\n\n');
+});
+t('linuxservices: without systemd the stand-in named in opts.systemctl', function(){
+  var calls = [];
+  var s = new linuxservices.LinuxServices({systemctl: '/x/xplorio-svc.sh', run: function(f, a, cb){ calls.push(f); cb(null, ''); }});
+  s.act('xplorio-web', 'restart', 'xplorio-tags', function(){});
+  s.status(function(){});
+  assert.deepStrictEqual(calls, ['/x/xplorio-svc.sh', '/x/xplorio-svc.sh']);
+});
+t('macupdate: on Linux without systemd the script runs detached, not through systemd-run', function(){
+  var dir = tmp(), script = path.join(dir, 'xplorio-update.sh'), got = null;
+  fs.writeFileSync(script, '#!/bin/bash\n');
+  var u = new macupdate.Updater({repo: 'a/b', linux: true, noSystemd: true, defaultBranch: 'main', stateFile: path.join(dir, 'update.json'), settingsFile: path.join(dir, 's.json'),
+    script: script, logFile: path.join(dir, 'logs', 'update.log'), tmpDir: dir, env: {XPLORIO_SUPPORT: dir}, now: function(){ return 42; },
+    spawn: function(f, a, o){ got = [f, a, o]; return {on: function(){}, unref: function(){}}; }});
+  u.install(function(){});
+  assert.strictEqual(got[0], '/bin/bash');
+  assert.strictEqual(got[2].detached, true);
+  assert.strictEqual(got[1][got[1].length - 1], 'main');
+});
+
+/* Alpine with OpenRC and other systems without systemd: the same services through xplorio-svc.sh */
+later('install.sh without systemd: xplorio-svc.sh starts, restarts (also the tag service itself) and stops the three', function(done){
+  if (process.platform !== 'linux' || !has('mpd') || !has('node') || !has('setsid')) { console.log('skip install.sh without systemd (needs Linux with mpd)'); return done(); }
+  portFree(4040, function(a){ portFree(8766, function(b){ portFree(6600, function(c){
+    if (!a || !b || !c) { console.log('skip install.sh without systemd (ports in use)'); return done(); }
+    var dir = tmp(), music = path.join(dir, 'Musik');
+    fs.mkdirSync(path.join(music, 'A'), {recursive: true});
+    var env = Object.assign({}, process.env, {HOME: path.join(dir, 'home'), XPLORIO_ALLOW_ROOT: '1', XPLORIO_INIT: 'plain', XDG_DATA_HOME: '', XDG_CONFIG_HOME: '',
+      XDG_RUNTIME_DIR: dir, DISPLAY: '', WAYLAND_DISPLAY: ''});
+    delete env.XPLORIO_SYSTEMCTL; delete env.XPLORIO_UNITS; delete env.XPLORIO_SUPPORT;
+    fs.mkdirSync(env.HOME);
+    var base = path.join(env.HOME, '.local', 'share', 'xplorio'), svc = path.join(base, 'app', 'tools', 'linux', 'xplorio-svc.sh'), runDir = path.join(base, 'run');
+    function stop() { cp.spawnSync('bash', [svc, 'stop', 'xplorio.target'], {env: env}); }
+    function pid(u) { return path.join(runDir, 'xplorio-' + u + '.service.pid'); }
+    var r = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'install.sh'), '--yes', '--music', music], {env: env, encoding: 'utf8', timeout: 120000});
+    try {
+      assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+      assert.ok(/Fertig\. Xplorio läuft/.test(r.stdout), r.stdout);
+      var tagsUnit = fs.readFileSync(path.join(base, 'dienste', 'xplorio-tags.service'), 'utf8');
+      assert.ok(tagsUnit.indexOf('Environment=XPLORIO_SYSTEMCTL=' + svc) >= 0, tagsUnit);
+      ['mpd', 'tags', 'web'].forEach(function(u){ assert.ok(alive(pid(u)), u); });
+    } catch (e) { stop(); throw e; }
+    get('http://127.0.0.1:8766/services', function(e1, c1, b1){
+      var sv;
+      try {
+        sv = JSON.parse(b1);
+        assert.ok(sv.ok && sv.linux, b1);
+        assert.deepStrictEqual(sv.units.map(function(x){ return x.id + ':' + x.active; }), ['mpd:active', 'xplorio-tags:active', 'xplorio-web:active']);
+      } catch (x) { stop(); throw x; }
+      var oldTags = fs.readFileSync(pid('tags'), 'utf8');
+      /* the System page restarts the tag service: it ends itself, xplorio-svc.sh (detached) starts it again */
+      post(8766, '/service', {unit: 'xplorio-tags', action: 'restart'}, function(e2, c2, b2){
+        waitFor(function(){ return fs.existsSync(pid('tags')) && fs.readFileSync(pid('tags'), 'utf8') !== oldTags && alive(pid('tags')); }, 20000, function(ok){
+          try { assert.ok(!e2 && /"ok":true/.test(b2), b2); assert.ok(ok, 'tag service not restarted'); } catch (x) { stop(); throw x; }
+          /* "xplorio stop" and "xplorio start" without systemd */
+          var xs = path.join(env.HOME, '.local', 'bin', 'xplorio');
+          var st = cp.spawnSync(xs, ['stop'], {env: env, encoding: 'utf8'});
+          try {
+            assert.strictEqual(st.status, 0, st.stdout + st.stderr);
+            ['mpd', 'tags', 'web'].forEach(function(u){ assert.ok(!fs.existsSync(pid(u)), u); });
+            var sa = cp.spawnSync(xs, ['start'], {env: env, encoding: 'utf8', timeout: 60000});
+            assert.strictEqual(sa.status, 0, sa.stdout + sa.stderr);
+          } catch (x) { stop(); throw x; }
+          waitFor(function(){ return alive(pid('tags')); }, 20000, function(){
+            /* "Beenden" on the System page ends all three */
+            post(8766, '/power', {action: 'quit'}, function(e3, c3, b3){
+              waitFor(function(){ return !['mpd', 'tags', 'web'].some(function(u){ return fs.existsSync(pid(u)); }); }, 20000, function(ok3){
+                if (!ok3) stop();
+                assert.ok(/"ok":true/.test(b3 || ''), b3);
+                assert.ok(ok3, 'quit did not stop all three');
+                var rm = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'linux', 'install.sh'), '--uninstall'], {env: env, encoding: 'utf8'});
+                assert.strictEqual(rm.status, 0, rm.stdout + rm.stderr);
+                assert.ok(!fs.existsSync(path.join(base, 'app')) && !fs.existsSync(path.join(base, 'dienste', 'xplorio-tags.service')));
+                done();
+              });
+            });
           });
         });
       });

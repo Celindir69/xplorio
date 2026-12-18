@@ -134,7 +134,7 @@ Updater.prototype.install = function(cb) {
     this.started = this.now();
     return cb(null);
   }
-  if (this.o.linux) {
+  if (this.o.linux && !this.o.noSystemd) {   /* without systemd (xplorio-svc.sh): detached like on the Mac, below */
     /* Linux: the tag service is a systemd service of the user; whatever it starts belongs to it and ends when the update
        stops Xplorio. So the script runs as a service of its own (systemd-run --user), with the settings it needs passed on;
        it writes its log itself (XPLORIO_UPDATE_LOG) */

@@ -1141,7 +1141,7 @@ there is no Essentia for Windows, but the Linux one runs in WSL. Install it once
 the music must be on a drive with a letter; a mapped network drive such as `Z:` is mounted in WSL by Xplorio itself before the run, shares without a letter do not work). On the System page MPD, tag service, web server and the amplifier bridge can be restarted as on the Mac. When a USB DAC is switched off and on again, Xplorio opens its output again by itself (Windows audio devices checked every 5 s with `reg query`).
 
 ### On Linux
-Xplorio4Linux runs on a Linux computer without Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE), also
+Xplorio4Linux runs on a Linux computer without Volumio (Debian, Ubuntu, Raspberry Pi OS, Fedora, Arch, openSUSE, Alpine), also
 on a Raspberry Pi without a screen, with the same settings page and update as the Mac program and Xplorio4Win. Tested
 on Ubuntu 24.04 (in a virtual machine).
 
@@ -1175,6 +1175,24 @@ has the card to itself, so there is no “exclusive” switch; bit-perfect with 
 
 **Update:** gear → settings → “Update Xplorio” (branch `main`); if the new version does not start, the old one keeps
 running. Log: `logs/update.log`. By hand: `bash ~/.local/share/xplorio/app/tools/linux/xplorio-update.sh`.
+
+**Without systemd (Alpine Linux with OpenRC, Void, Devuan …):** the same script. Instead of systemd,
+`tools/linux/xplorio-svc.sh` starts MPD, tag service and web server (each in a process group of its own, again after a
+crash); the service files are in `~/.local/share/xplorio/dienste`. They start with the computer through OpenRC
+(`/etc/local.d/xplorio.start`, service `local`; the script asks). On Alpine, first as root:
+
+```
+apk add bash sudo                      # or doas instead of sudo
+# in /etc/apk/repositories enable the …/community line (remove the #), then:
+apk update
+addgroup <user> audio                  # access to the sound card
+echo '<user> ALL=(ALL) ALL' > /etc/sudoers.d/<user>
+```
+
+Then log in again as the user and install as above (BusyBox `wget` does https). The script installs the rest (MPD, mpc,
+Node.js, Python 3, ffmpeg) with `apk add`. Also on 32-bit computers (Atom netbooks, `x86`): Alpine still builds Node.js
+for them. Without a desktop, open `http://<computer>:4040/` in the browser of another device. No sleep inhibit
+(`systemd-inhibit` is missing), no audio analysis (Essentia needs glibc).
 
 **Audio analysis:** a Python environment with Essentia (64-bit Intel/AMD only):
 `python3 -m venv ~/.local/share/xplorio/essentia && ~/.local/share/xplorio/essentia/bin/pip install essentia-tensorflow mutagen`.
