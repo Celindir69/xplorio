@@ -153,6 +153,8 @@ else
     SHA=$(python3 -c 'import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).comment.decode("ascii","ignore").strip())' "$TMP/x.zip" 2>/dev/null | grep -Eo '^[0-9a-f]{40}$' | head -1 || true)
     python3 -m zipfile -e "$TMP/x.zip" "$TMP/x" || fail "Entpacken fehlgeschlagen"
   fi
+  # BusyBox unzip (Alpine) has no -z: the commit from the archive's comment through Python
+  [ -z "$SHA" ] && command -v python3 >/dev/null && SHA=$(python3 -c 'import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).comment.decode("ascii","ignore").strip())' "$TMP/x.zip" 2>/dev/null | grep -Eo '^[0-9a-f]{40}$' | head -1 || true)
   SRC=$(find "$TMP/x" -mindepth 1 -maxdepth 1 -type d | head -1)
 fi
 [ -f "$SRC/xplorio.html" ] && [ -f "$SRC/tags/tag-service.js" ] && [ -f "$SRC/tools/linux/install.sh" ] || fail "Das ist kein Xplorio-Ordner: $SRC"
