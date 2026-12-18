@@ -50,7 +50,12 @@ EOF
     ;;
 esac
 
-command -v xcodebuild >/dev/null || { note "Xcode fehlt"; exit 1; }
+# zeigt xcode-select nur auf die Command Line Tools, nimmt das Skript Xcode selbst
+if ! xcrun -f devicectl >/dev/null 2>&1; then
+  X="$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1)"
+  [ -n "$X" ] && export DEVELOPER_DIR="$X/Contents/Developer"
+fi
+xcrun -f devicectl >/dev/null 2>&1 || { note "Xcode fehlt (oder ist älter als Version 15)"; exit 1; }
 mkdir -p "$WORK"
 
 # 1. den neuesten Stand holen (bleibt beim alten, wenn das nicht geht)
@@ -60,7 +65,7 @@ fi
 
 # 2. Team und Bundle ID: aus der Umgebung, sonst aus dem Projekt, sonst aus dem Entwicklerzertifikat im Schlüsselbund
 PBX="$PROJ/project.pbxproj"
-TEAM="${XPLORIO_TEAM:-$(grep -m1 -o 'DEVELOPMENT_TEAM = [A-Z0-9]\{10\};' "$PBX" | grep -o '[A-Z0-9]\{10\}')}"
+TEAM="${XPLORIO_TEAM:-$(sed -n 's/.*DEVELOPMENT_TEAM = \([A-Z0-9]\{10\}\);.*/\1/p' "$PBX" | head -1)}"
 if [ -z "$TEAM" ]; then
   TEAM="$(security find-certificate -a -c "Apple Development" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null \
           | grep -o 'OU *= *[A-Z0-9]\{10\}' | head -1 | grep -o '[A-Z0-9]\{10\}$')"
@@ -77,13 +82,16 @@ try: devs = json.load(open(sys.argv[1]))["result"]["devices"]
 except Exception: devs = []
 for d in devs:
     hw, dp = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
-    if hw.get("platform") != "tvOS": continue
-    if d.get("connectionProperties", {}).get("pairingState") != "paired": continue
+    kind = (str(hw.get("platform", "")) + " " + str(hw.get("deviceType", "")) + " " + str(hw.get("productType", ""))).lower()
+    if "tv" not in kind: continue
     if want and want not in (dp.get("name", "").lower(), d.get("identifier", "").lower(), hw.get("udid", "").lower()): continue
     print(d["identifier"]); break
 EOF
 )"
-[ -n "$ATV" ] || { note "Kein gekoppeltes Apple TV gefunden"; exit 1; }
+if [ -z "$ATV" ]; then
+  echo "Geräte, die Xcode kennt:"; xcrun devicectl list devices 2>&1 | tail -20
+  note "Kein gekoppeltes Apple TV gefunden"; exit 1
+fi
 
 # 4. bauen und signieren; -allowProvisioningUpdates holt ein neues Profil mit dem Konto aus Xcode
 echo "Baue für Team $TEAM, Bundle $BUNDLE"
