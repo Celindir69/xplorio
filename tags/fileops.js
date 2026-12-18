@@ -94,12 +94,14 @@ function list(root, rel) {
   var whole = drives.wholeList(root);
   if (!rel) {
     var out = [];
-    if (isDir(path.join(root, 'INTERNAL'))) out.push({path: 'INTERNAL', name: 'INTERNAL'});
+    if (drives.internalSplit(root)) drives.all(root).filter(function(d){ return /^INTERNAL\//.test(d) && d.charAt(9) !== '.'; }).sort(cmpName)
+      .forEach(function(d){ out.push({path: d, name: d}); });
+    else if (isDir(path.join(root, 'INTERNAL'))) out.push({path: 'INTERNAL', name: 'INTERNAL'});
     var found = drives.list(root).filter(function(d){ return d.split('/').every(function(x){ return x.charAt(0) !== '.'; }); });
     ['USB', 'NAS'].forEach(function(r){
       found.filter(function(d){ return d.split('/')[0] === r; }).sort(cmpName).forEach(function(d){ out.push({path: d, name: d}); });
     });
-    return {ok: true, path: '', whole: whole, drives: out};
+    return {ok: true, path: '', whole: whole, split: drives.splitList(root), drives: out};
   }
   var p = check(root, rel, false, false);
   if (!p || !isDir(p.full)) return {ok: false, error: 'not found'};

@@ -172,4 +172,33 @@ t('hiding from the library: folders right on the whole drive are not the drive i
   assert.strictEqual(mpdignore.mark(v, fileops.list(v, 'USB/S')).hidden, undefined);   /* Volumio: USB/S is the drive */
 });
 
+/* several music folders under INTERNAL (Mac, Windows, Linux settings): INTERNAL is a folder of links, each one a drive */
+t('INTERNAL with links inside: each link is a drive (local), INTERNAL stays one drive on Volumio', function(){
+  var root = tmp('xdrv-'), home = tmp('xhome-');
+  mk(home, 'Music/Airbag/All Rights Removed/01.mp3', 'a');
+  mkdirs(path.join(root, 'INTERNAL'));
+  fs.symlinkSync(path.join(home, 'Music'), path.join(root, 'INTERNAL', 'Music'));
+  drives.setup(root, true);
+  assert.strictEqual(drives.internalSplit(root), true);
+  assert.deepStrictEqual(drives.splitList(root), ['INTERNAL']);
+  assert.strictEqual(drives.driveOf('INTERNAL/Music/Airbag/All Rights Removed/01.mp3', root), 'INTERNAL/Music');
+  assert.deepStrictEqual(drives.all(root), ['INTERNAL/Music']);
+  assert.deepStrictEqual(fileops.list(root, '').drives.map(function(d){ return d.path; }), ['INTERNAL/Music']);
+  assert.ok(fileops.check(root, 'INTERNAL/Music/Airbag/All Rights Removed/01.mp3', true, false), 'file behind the link allowed');
+  assert.strictEqual(duplicates.trashPath('INTERNAL/Music/Airbag', root), 'INTERNAL/Music/Xplorio Trash/Airbag');
+  /* Volumio: a real INTERNAL is the drive, whatever is inside */
+  var v = tmp('xdrv-');
+  mk(v, 'INTERNAL/A/1.flac');
+  fs.symlinkSync(path.join(home, 'Music'), path.join(v, 'INTERNAL', 'L'));
+  drives.setup(v, false);
+  assert.strictEqual(drives.internalSplit(v), false);
+  assert.strictEqual(drives.driveOf('INTERNAL/A/1.flac', v), 'INTERNAL');
+  assert.deepStrictEqual(drives.all(v).slice(0, 1), ['INTERNAL']);
+  /* local with music right in INTERNAL (no links): one drive */
+  var m = tmp('xdrv-');
+  mk(m, 'INTERNAL/A/1.flac');
+  drives.setup(m, true);
+  assert.strictEqual(drives.driveOf('INTERNAL/A/1.flac', m), 'INTERNAL');
+});
+
 console.log(n + ' tests passed');

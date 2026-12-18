@@ -16,7 +16,7 @@ function children(p) { try { return fs.readdirSync(p).sort(); } catch (e) { retu
 
 /* the drives: INTERNAL, USB/<name>, NAS/<name> (or USB, NAS as one drive, drives.js) */
 function driveList(root) {
-  return ['INTERNAL'].concat(drives.list(root));
+  return drives.all(root);
 }
 
 /* "USB/S/Xplorio Trash/Help/1.flac" -> {drive: 'USB/S', rest: 'Help/1.flac'}; null if not inside a trash folder or not safe.

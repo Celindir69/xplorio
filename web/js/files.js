@@ -167,7 +167,7 @@ function filesLoad(i) {
   filesCrumbs(i);
   filesPost({op: 'list', path: rel}).then(function(r){
     if (seq !== p.seq || !filesEls || filesEls.panes[i] !== p) return;
-    if (r && r.ok && r.whole) { libDrivesSet(r.whole); filesCrumbs(i); }   /* which places are one drive, before the head is drawn again */
+    if (r && r.ok && r.whole) { libDrivesSet(r.whole, r.split); filesCrumbs(i); }   /* which places are one drive, before the head is drawn again */
     if (r && !r.ok && rel && r.error === 'not found') return filesOpen(i, filesParent(rel));   /* gone meanwhile: one up */
     if (r && r.error === 'auth') { filesClear(filesBody); filesEls = null; return filesBody.appendChild(filesLogin()); }
     p.data = r && r.ok ? r : null;
