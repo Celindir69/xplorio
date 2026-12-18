@@ -50,6 +50,8 @@ else
   SHA=$(python3 -c 'import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).comment.decode("ascii","ignore").strip())' "$TMP/xplorio.zip" 2>/dev/null | grep -Eo '^[0-9a-f]{40}$' | head -1 || true)
   python3 -m zipfile -e "$TMP/xplorio.zip" "$TMP/x"
 fi
+# BusyBox unzip (Alpine) has no -z: the commit from the archive's comment through Python
+[ -z "$SHA" ] && command -v python3 >/dev/null && SHA=$(python3 -c 'import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).comment.decode("ascii","ignore").strip())' "$TMP/xplorio.zip" 2>/dev/null | grep -Eo '^[0-9a-f]{40}$' | head -1 || true)
 DIR=$(find "$TMP/x" -mindepth 1 -maxdepth 1 -type d | head -1)
 [ -f "$DIR/tools/linux/install.sh" ] || { log "install.sh nicht im Zip gefunden."; exit 1; }
 
