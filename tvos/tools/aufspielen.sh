@@ -77,13 +77,16 @@ try: devs = json.load(open(sys.argv[1]))["result"]["devices"]
 except Exception: devs = []
 for d in devs:
     hw, dp = d.get("hardwareProperties", {}), d.get("deviceProperties", {})
-    if hw.get("platform") != "tvOS": continue
-    if d.get("connectionProperties", {}).get("pairingState") != "paired": continue
+    kind = (str(hw.get("platform", "")) + " " + str(hw.get("deviceType", "")) + " " + str(hw.get("productType", ""))).lower()
+    if "tv" not in kind: continue
     if want and want not in (dp.get("name", "").lower(), d.get("identifier", "").lower(), hw.get("udid", "").lower()): continue
     print(d["identifier"]); break
 EOF
 )"
-[ -n "$ATV" ] || { note "Kein gekoppeltes Apple TV gefunden"; exit 1; }
+if [ -z "$ATV" ]; then
+  echo "Geräte, die Xcode kennt:"; xcrun devicectl list devices 2>&1 | tail -20
+  note "Kein gekoppeltes Apple TV gefunden"; exit 1
+fi
 
 # 4. bauen und signieren; -allowProvisioningUpdates holt ein neues Profil mit dem Konto aus Xcode
 echo "Baue für Team $TEAM, Bundle $BUNDLE"
