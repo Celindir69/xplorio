@@ -94,7 +94,9 @@ function artRender() {
   if (artData.tv === false) {                              /* Windows, Linux, Volumio: no TV window, a browser at the TV instead */
     var url = location.protocol + '//' + location.host + '/web/art.html';
     tv.appendChild(histEl('div', 'syNote', T('art.tvNone')));
-    tv.appendChild(histEl('div', 'syNote', url));
+    var link = histEl('a', 'syPath', url);        /* opens Art in a new tab; selectable for copying */
+    link.href = url; link.target = '_blank'; link.rel = 'noopener';
+    tv.appendChild(link);
     if (artMsg) tv.appendChild(histEl('div', 'syNote artWarn', artMsg));
     grid.appendChild(tv);
   } else {
