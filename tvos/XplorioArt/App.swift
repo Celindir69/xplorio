@@ -156,7 +156,7 @@ struct MetalView: UIViewRepresentable {
    a click in between (settings) cancels it */
 final class RemoteTap {
     var onTap: (() -> Void)?                             /* one short touch in the middle */
-    var onDoubleTap: (() -> Void)?                       /* two short touches in a row */
+    var onLongPress: (() -> Void)?                       /* the clickpad held down */
     var onTurn: ((Int) -> Void)?                         /* circling on the ring: +1 per step clockwise, -1 the other way */
     var enabled = true                                   /* off while the settings are open */
     private(set) var touching = false
@@ -164,7 +164,8 @@ final class RemoteTap {
     private var down = 0.0, start = SIMD2<Float>(0, 0), moved: Float = 0, clicked = false
     private var lastAng: Float? = nil, turn: Float = 0
     var held: (() -> Void)?                              /* a swipe or ring click during a touch: done once the finger is lifted, unless it was a circle */
-    private var pending: DispatchWorkItem?               /* a first tap waits briefly for a second one */
+    private var hold: DispatchWorkItem?
+    private var longFired = false
     private var obs: NSObjectProtocol?
     private let step: Float = .pi / 6                    /* one step per twelfth of a turn */
 
@@ -179,7 +180,7 @@ final class RemoteTap {
             guard let g = c.microGamepad else { continue }
             g.reportsAbsoluteDpadValues = true
             g.allowsRotation = false
-            g.buttonA.pressedChangedHandler = { [weak self] _, _, pressed in if pressed { self?.clicked = true } }
+            g.buttonA.pressedChangedHandler = { [weak self] _, _, pressed in self?.press(pressed) }
             g.dpad.valueChangedHandler = { [weak self] _, x, y in self?.touch(SIMD2(x, y)) }
         }
     }
@@ -212,15 +213,30 @@ final class RemoteTap {
         }
     }
 
-    private func tapped() {
-        if let p = pending {                               /* the second tap */
-            p.cancel(); pending = nil
-            onDoubleTap?()
-            return
+    private func tapped() { onTap?() }
+
+    /* held for 0.6 s: the long press fires while still held, and the click that follows on release is swallowed */
+    private func press(_ on: Bool) {
+        if on {
+            clicked = true; longFired = false
+            hold?.cancel()
+            let w = DispatchWorkItem { [weak self] in
+                guard let self, self.enabled else { return }
+                self.longFired = true
+                self.onLongPress?()
+            }
+            hold = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
+        } else {
+            hold?.cancel(); hold = nil
         }
-        let w = DispatchWorkItem { [weak self] in self?.pending = nil; self?.onTap?() }
-        pending = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
+    }
+
+    /* the click of the button: false if it ended a long press */
+    func takeClick() -> Bool {
+        if longFired { longFired = false; return false }
+        hold?.cancel(); hold = nil
+        return true
     }
 }
 
@@ -239,7 +255,7 @@ struct ArtScreen: View {
 
     var body: some View {
         GeometryReader { geo in
-            Button(action: { showSettings = true }) {
+            Button(action: { if tap.takeClick() { showSettings = true } }) {
                 ZStack {
                     MetalView(model: model)
                     LyricLayer(engine: engine, size: geo.size)
@@ -271,7 +287,7 @@ struct ArtScreen: View {
         .onAppear {
             focused = true
             tap.onTap = { [engine] in engine.toggleLyrics() }
-            tap.onDoubleTap = { [settings, model, engine] in
+            tap.onLongPress = { [settings, model, engine] in
                 settings.stats.toggle(); model.apply()
                 engine.flash(settings.stats ? "Messwerte an" : "Messwerte aus")
             }
@@ -395,7 +411,7 @@ struct Overlays: View {
                 if !engine.connection.isEmpty {
                     VStack(spacing: 8) {
                         Text(engine.connection).font(.system(size: 26, weight: .semibold))
-                        Text("Klick: Einstellungen · Antippen der Mitte: Liedtext · Doppeltippen: Messwerte · Kreisen: Helligkeit").font(.system(size: 20))
+                        Text("Klick: Einstellungen · Antippen der Mitte: Liedtext · Lang drücken: Messwerte · Kreisen: Helligkeit").font(.system(size: 20))
                     }
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 30).padding(.vertical, 16)
