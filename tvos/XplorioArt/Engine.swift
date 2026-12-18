@@ -762,7 +762,7 @@ final class Engine: ObservableObject {
         var flow = live() ? chr.speed * (1 + 0.6 * a[1] * chr.react) : 0.35
         /* 3D worlds: the music may change the pace only gently, else the drive and the surf jerk with every beat */
         flowS = follow(flowS == 0 ? flow : flowS, flow, dt, 4000, 4000)
-        if (kit.tvWorlds ?? []).contains(cur.style) || (cur.style == "landscape" && cur.scene == "beach") { flow = flowS }
+        if (kit.tvWorlds ?? []).contains(cur.style) || (cur.style == "landscape" && (cur.scene == "beach" || cur.scene == "road")) { flow = flowS }
         t += dt / 1000 * flow
         /* Particles: a light wind, gusts that grow with the mids turn them for a while */
         let g = (0.5 + 0.5 * sin(t * 0.07 + 1.3)) * (0.25 + 0.75 * (live() ? a[1] : 0.3))
@@ -803,6 +803,7 @@ final class Engine: ObservableObject {
         u.uG = SIMD4(Float(form.edge), Float(form.regular), Float(form.fine), Float(form.soft))
         u.uSt = SIMD4(Float(album.a), Float(album.b), Float(album.mix), Float(album.amt))
         if realSun && (cur.style == "weite" || cur.style == "gebirge") { u.uSt = sunNow() }   /* these worlds read uSt as the sun */
+        if cur.style == "landscape" && cur.scene == "road" { u.uSt = sunNow() }               /* the drive: always the real time of day */
         if cur.style == "kamera3d", let r = renderer {          /* Kamerafahrt 3D: the camera circles the cut-out subject */
             let a = r.subject[covFrom], b = r.subject[1 - covFrom], m = Float(covMix)
             u.uSt = a + (b - a) * m

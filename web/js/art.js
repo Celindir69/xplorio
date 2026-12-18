@@ -1113,12 +1113,154 @@
       ' return c;',
       '}',
       '#endif',
+      '#if SCENE==5',
+      '/* a drive on a country road, seen from the driver\'s seat: the road runs in gentle curves to the horizon, the',
+      '   centre dashes, the posts and trees at the roadside pass by, now and then a car comes the other way. The light',
+      '   follows the real time of day (uSt: sun direction, y = height of the sun): by day sun and blue sky, at dusk warm',
+      '   light, at night stars, the cone of the own headlights and the lights of oncoming cars. The pace follows the',
+      '   music only gently */',
+      'uniform vec4 uSt;',
+      'float rX(float d){return 60.*sin(d*.0042+uSeed.x*3.)+26.*sin(d*.0113+uSeed.y*5.);}',
+      'float rD(float d){return 60.*.0042*cos(d*.0042+uSeed.x*3.)+26.*.0113*cos(d*.0113+uSeed.y*5.);}',
+      'vec3 road(vec2 uv,float asp,float t){',
+      ' float hz=.47,F=1.,CAM=1.15,s=t*14.;',
+      ' float X0=rX(s),D0=rD(s);',
+      ' float sy=uSt.y,day=smoothstep(-.1,.1,sy),dusk=smoothstep(.35,.02,abs(sy+.02))*(1.-smoothstep(.25,.45,sy)),night=1.-day;',
+      ' /* the sky */',
+      ' vec3 zen=mix(vec3(.012,.018,.05),mix(vec3(.18,.36,.72),uC0*1.2+.08,.25),day);',
+      ' vec3 hor=mix(vec3(.04,.05,.1),mix(vec3(.62,.74,.88),uC3*.5+.4,.2),day);',
+      ' hor=mix(hor,vec3(1.,.55,.3),dusk*.75);zen=mix(zen,vec3(.25,.2,.45),dusk*.4);',
+      ' float az=atan(uSt.x,-uSt.z);',
+      ' vec2 sun=vec2(asp*(.5+.35*sin(az)),hz+.85*sy);',
+      ' vec2 p=vec2(uv.x*asp,uv.y);',
+      ' vec3 c;',
+      ' float x=p.x-.5*asp;',
+      ' if(uv.y>=hz){',
+      '  float y=uv.y-hz;',
+      '  c=mix(hor,zen,smoothstep(0.,.45,y));',
+      '  float sd=length(p-sun);',
+      '  c+=mix(vec3(1.,.6,.3),vec3(1.,.95,.85),day)*(exp(-sd*sd*14.)*(.25+.3*dusk)+smoothstep(.034,.03,sd)*1.2)*smoothstep(-.06,.02,sy);',
+      '  vec2 sg=(p+5.)*120.;float hs=hash(floor(sg)+floor(uSeed*7.)),sr=clamp(1.8*120./uRes.y,.12,.45);',
+      '  c+=step(.994,hs)*smoothstep(sr,0.,length(fract(sg)-.5))*night*smoothstep(.04,.2,y)*vec3(.85,.9,1.)*(.7+.3*sin(t*.5+hs*90.));',
+      '  float cl=fbm3(vec2(p.x*1.2+t*.004,y*6.)+uSeed);',
+      '  c=mix(c,mix(hor,vec3(1.),.35*day)*mix(.25,1.,day)+vec3(.3,.12,.05)*dusk,smoothstep(.55,.8,cl)*smoothstep(.03,.15,y)*.6);',
+      '  /* hills far away, then a band of forest; they turn with the road */',
+      '  float sx=x/F+D0*.6;',
+      '  float h1=.05+.07*ridge(sx*1.3+uSeed.y,1.),h2=.012+.03*ridge(sx*5.+uSeed.x,2.)+.012*noise(vec2(sx*40.,3.));',
+      '  vec3 fog=mix(hor,zen,.15);',
+      '  c=mix(c,mix(fog,uC1*.4*mix(.15,1.,day),.35),smoothstep(.002,0.,y-h1));',
+      '  c=mix(c,mix(fog,uC1*.25*mix(.1,.8,day)+vec3(.02,.05,.02)*day,.55),smoothstep(.002,0.,y-h2));',
+      ' }else{',
+      '  float dz=hz-uv.y,z=CAM*F/dz;',
+      '  float pw=z/(F*uRes.y);   /* one pixel in metres at this depth */',
+      '  float wx=x*z/F;   /* metres across from the camera */',
+      '  float rc=rX(s+z)-X0-D0*z-1.75;   /* the middle of the road; we drive on the right lane */',
+      '  float lx=wx-rc,ad=abs(lx),dd=s+z;',
+      '  float lit=mix(.06,1.,day);   /* light: ambient by day, at night mainly the own headlights */',
+      '  float beam=night*exp(-z/40.)*smoothstep(.3*z+2.,.12*z+.8,abs(wx+.3))*1.5;',
+      '  float fn=noise(vec2(wx*.05,dd*.02)+uSeed);   /* meadows and fields in patches */',
+      '  vec3 g=mix(mix(vec3(.17,.25,.1),vec3(.3,.28,.14),smoothstep(.45,.7,fn)),uC2*.45,.2)*(.85+.3*noise(vec2(wx*.6,dd*.3)))*(.92+.08*step(.5,fract(dd/24.)));',
+      '  float isg=step(4.6,ad);',
+      '  vec3 col=g;',
+      '  if(ad<4.6)col=mix(vec3(.3,.28,.25),vec3(.42,.4,.36),noise(vec2(wx*3.,dd*2.)));   /* gravel shoulder */',
+      '  if(ad<3.6){',
+      '   col=vec3(.17,.17,.18)*(.85+.15*noise(vec2(wx*6.,dd*3.)))+vec3(.03)*step(.5,fract(dd/60.))*.0;',
+      '   float edge=smoothstep(.07+pw,.07-pw,abs(ad-3.3));',
+      '   float dash=step(fract(dd/12.),.5);',
+      '   float dzp=z*z/(CAM*F*uRes.y);',
+      '   dash=mix(dash,.5,smoothstep(2.,10.,dzp));',
+      '   float mid=smoothstep(.065+pw,.065-pw,ad)*dash;',
+      '   col=mix(col,vec3(.85),clamp(edge+mid,0.,1.)*(1.-smoothstep(100.,300.,z)*.6));',
+      '  }',
+      '  col*=(lit+beam*mix(1.,.45,isg))*mix(vec3(1.),vec3(1.,.72,.55),dusk*.6);',
+      '  col+=vec3(1.,.95,.8)*beam*.02;',
+      '  vec3 hz2=mix(mix(hor,zen,.15),uC1*.25*mix(.1,.8,day)+vec3(.02,.05,.02)*day,.55);',
+      '  c=mix(col,mix(hor*mix(.6,1.,day),hz2,smoothstep(120.,500.,z)),1.-exp(-z/(day>.5?380.:220.)));   /* haze towards the horizon, into the colour of the forest band */',
+      ' }',
+      ' /* the roadside: posts every 50 m, trees at random, drawn far to near */',
+      ' for(int side=0;side<2;side++){',
+      '  float sg=side==0?-1.:1.;',
+      '  for(int i=13;i>=0;i--){',
+      '   float sp=19.,k=floor(s/sp)+1.+float(i),hh=hash(vec2(k,sg+3.));',
+      '   float zi=k*sp+sp*.6*hash(vec2(k,sg))-s;',
+      '   if(zi<2.||hh>.62)continue;',
+      '   float off=7.+14.*hash(vec2(k,sg+7.));',
+      '   float cx=.5*asp+F*(rX(s+zi)-X0-D0*zi-1.75+sg*off)/zi,gy=hz-CAM*F/zi,sc=F/zi;',
+      '   float th=(5.+6.*hash(vec2(k,sg+9.)))*sc,tw=(2.+2.*hash(vec2(k,sg+11.)))*sc;',
+      '   vec2 q=vec2(p.x-cx,uv.y-gy);',
+      '   float cone=hash(vec2(k,sg+13.))<.5?1.:0.;',
+      '   vec2 qn=q/sc;float lum=noise(qn*2.2+k*1.7)-.5;',
+      '   float cr=cone>.5?step(abs(q.x),tw*(.5+.25*lum)*(1.-(q.y-th*.22)/(th*.78))*(.8+.2*step(.5,fract(qn.y*1.4))))*step(th*.18,q.y)*step(q.y,th)',
+      '                   :step(length(vec2(q.x/tw,(q.y-th*.6)/(th*.42*1.4))),.47+.22*lum+.08*(noise(qn*7.+k)-.5));',
+      '   float tr=step(abs(q.x),.09*sc+.001)*step(0.,q.y)*step(q.y,th*.45);',
+      '   float m=max(cr,tr);',
+      '   if(m>0.){',
+      '    vec3 tc=mix(vec3(.04,.08,.03),uC2*.3+vec3(.02,.06,.02),.4)*mix(.1,1.,day)*(.55+.6*noise(qn*6.+k))*(cr>.5?1.+.35*day*smoothstep(-.3,.3,q.x/tw*sign(uSt.x+.001)):.7);',
+      '    tc=mix(tc,hor*mix(.5,1.,day),1.-exp(-zi/(day>.5?380.:220.)));',
+      '    c=mix(c,tc,m);',
+      '   }',
+      '  }',
+      '  for(int i=7;i>=0;i--){',
+      '   float k=floor(s/50.)+1.+float(i),zi=k*50.-s;',
+      '   if(zi<2.)continue;',
+      '   float cx=.5*asp+F*(rX(s+zi)-X0-D0*zi-1.75+sg*4.1)/zi,gy=hz-CAM*F/zi,sc=F/zi;',
+      '   vec2 q=vec2(p.x-cx,uv.y-gy);',
+      '   float m=step(abs(q.x),.07*sc+.0008)*step(0.,q.y)*step(q.y,1.*sc);',
+      '   if(m>0.){',
+      '    float rf=step(.75*sc,q.y)*step(q.y,.88*sc);',
+      '    vec3 pc=mix(vec3(.05),vec3(.85),day*.9)*mix(1.,.0,rf);',
+      '    pc+=mix(vec3(1.,.4,.1),vec3(.9),step(0.,sg))*rf*(.3*day+night*(2.5*exp(-zi/80.)+.1));',
+      '    c=mix(c,pc,m*(1.-smoothstep(150.,350.,zi)));',
+      '   }',
+      '  }',
+      ' }',
+      ' /* now and then a car comes the other way, on the left lane */',
+      ' float P=20.,cyc=floor(t/P),ph=fract(t/P);',
+      ' if(hash(vec2(cyc,5.)+uSeed)<.75){',
+      '  float zc=420.*(1.-ph)-12.;',
+      '  if(zc>2.){',
+      '   float lc=rX(s+zc)-X0-D0*zc-3.5;',
+      '   float cx=.5*asp+F*lc/zc,gy=hz-CAM*F/zc,sc=F/zc;',
+      '   vec2 q=vec2(p.x-cx,uv.y-gy);',
+      '   float hw=.9*sc,bh=.75*sc,ch=1.4*sc;',
+      '   float body=step(abs(q.x),hw)*step(.15*sc,q.y)*step(q.y,bh);',
+      '   float cab=step(abs(q.x),hw*(.78-.25*(q.y-bh)/(ch-bh)))*step(bh,q.y)*step(q.y,ch);',
+      '   float wh=step(abs(abs(q.x)-hw*.72),.18*sc)*step(0.,q.y)*step(q.y,.3*sc);',
+      '   vec3 cc=mix(vec3(.25,.05,.05),uC1*.8,hash(vec2(cyc,9.)))*mix(.08,1.,day);',
+      '   vec3 gl=mix(hor*.3,zen*.4,.5)*mix(.2,1.,day);',
+      '   float fz=1.-exp(-zc/(day>.5?380.:220.));',
+      '   c=mix(c,mix(vec3(.02),hor,fz),wh);',
+      '   c=mix(c,mix(cc,hor,fz),body);',
+      '   c=mix(c,mix(gl,hor,fz),cab);',
+      '   /* headlights: always a little, at night two bright glows with a glare, a glow on the road in front */',
+      '   vec2 l1=q-vec2(-hw*.68,.5*sc),l2=q-vec2(hw*.68,.5*sc);',
+      '   float rr=.11*sc+.0012;',
+      '   float hl=smoothstep(rr,0.,length(l1))+smoothstep(rr,0.,length(l2));',
+      '   float gw=exp(-dot(l1,l1)/(rr*rr*30.))+exp(-dot(l2,l2)/(rr*rr*30.));',
+      '   c+=vec3(1.,.95,.85)*(hl*(.3+1.7*night)+gw*night*.5*(.3+.7*exp(-zc/150.)));',
+      '   if(uv.y<gy)c+=vec3(1.,.9,.7)*night*.25*exp(-zc/120.)*exp(-pow(q.x/(1.5*hw+.01),2.))*smoothstep(.0,.04,gy-uv.y)*exp(-(gy-uv.y)/(.4*sc+.01));',
+      '  }',
+      ' }',
+      ' /* the own bonnet at the bottom: dark paint, the sky mirrored in it, a soft highlight */',
+      ' float bx=x/(.62*asp),hy=.085+.045*(1.-bx*bx);',
+      ' if(uv.y<hy){',
+      '  float k=uv.y/hy;',
+      '  vec3 paint=mix(uC0*.5+.02,vec3(.05,.06,.08),.4);',
+      '  vec3 refl=mix(hor,zen,k)*mix(.18,.45,day);',
+      '  c=paint+refl*(.3+.7*k*k)+vec3(1.)*smoothstep(.02,0.,abs(k-.82))*.05*(.4+.6*day);',
+      '  c=mix(c,c*.6,smoothstep(.75,1.,abs(bx)));',
+      ' }',
+      ' return c;',
+      '}',
+      '#endif',
       'void main(){',
       ' vec2 uv=gl_FragCoord.xy/uRes;float asp=uRes.x/uRes.y;float t=uT;',
       '#if SCENE==3',
       ' vec3 c=beach(uv,asp,t);',
       '#elif SCENE==4',
       ' vec3 c=camp(uv,asp,t);',
+      '#elif SCENE==5',
+      ' vec3 c=road(uv,asp,t);',
       '#elif SCENE==1',
       ' vec3 c=land(uv,asp,t);',
       '#else',
@@ -1285,8 +1427,29 @@
     ].join('\n')
   };
 
+  /* the sun for the drive on the country road: direction from the clock, the time zone and roughly the latitude
+     (as on the Apple TV): x east, y up, z south; w unused. Worked out every 10 s */
+  var sunAt = 0, sunVec = [0, 0.5, -0.8, 0];
+  function artSunNow() {
+    var now = Date.now();
+    if (now - sunAt < 10000) return sunVec;
+    sunAt = now;
+    var off = -new Date().getTimezoneOffset(), jan = -new Date(new Date().getFullYear(), 0, 1).getTimezoneOffset();
+    var lon = Math.min(off, jan) / 4, tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { /* none */ }
+    var lat = /^Europe\//.test(tz) ? 51 : 40, r = Math.PI / 180, d = now / 86400000 - 10957.5;
+    var g = (357.529 + 0.98560028 * d) * r, q = 280.459 + 0.98564736 * d;
+    var l = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * r, e = (23.439 - 0.00000036 * d) * r;
+    var ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), dec = Math.asin(Math.sin(e) * Math.sin(l));
+    var gmst = (18.697374558 + 24.06570982441908 * d) % 24, h = (gmst * 15 + lon) * r - ra, la = lat * r;
+    var alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(h));
+    var az = Math.atan2(-Math.sin(h), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(h));
+    sunVec = [-Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt), 0];
+    return sunVec;
+  }
+
   /* one program per scene (only landscapes have scenes), built when first needed */
-  var SCENES = ['plain', 'mountains', 'city', 'beach', 'camp'];
+  var SCENES = ['plain', 'mountains', 'city', 'beach', 'camp', 'road'];
   var SMALL = EMBED || /iPhone|iPad|iPod|Android/.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
   var gl = null, U = {}, progs = {}, progCur = '', progPrev = '', ctx2d = null, kind = '';
   /* Album Art: one program holds only the two styles it needs (a pair: the style held and the next one), not all
@@ -1560,7 +1723,8 @@
     gl.uniform1f(U.uFade, S.fade * dip);
     if (U.uG) gl.uniform4f(U.uG, S.form.edge, S.form.regular, S.form.fine, S.form.soft);
     if (U.uDrop) gl.uniform4fv(U.uDrop, inkUniform());
-    if (U.uSt) gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt);
+    if (U.uSt) { if (S.cur.style === 'landscape') { var sv = artSunNow(); gl.uniform4f(U.uSt, sv[0], sv[1], sv[2], sv[3]); }
+                 else gl.uniform4f(U.uSt, alb.a, alb.b, alb.mix, alb.amt); }
     if (U.uAu) gl.uniform3fv(U.uAu, [].concat(S.au[0], S.au[1], S.au[2]));
     if (U.uWind) gl.uniform1f(U.uWind, S.wind);
     if (U.uLay) gl.uniform1f(U.uLay, OPT.layout >= 0 ? OPT.layout : S.geoLay);
@@ -1655,7 +1819,7 @@
     var flow = live() ? S.chr.speed * (1 + 0.6 * S.a[1] * S.chr.react) : 0.35;
     /* the beach: the music may change the pace only gently, else palms and surf rock with every beat */
     S.flowS = artFollow(S.flowS || flow, flow, dt, 4000, 4000);
-    if (S.cur.style === 'landscape' && S.cur.scene === 'beach') flow = S.flowS;
+    if (S.cur.style === 'landscape' && (S.cur.scene === 'beach' || S.cur.scene === 'road')) flow = S.flowS;
     S.t += dt / 1000 * flow;
     /* Particles: a light wind. Mostly they drift up and to the left; gusts that grow with the mids turn them up and
        to the right for a while. g follows slowly (about 3 s), so the turn is a soft curve, never a jerk */
@@ -1714,7 +1878,7 @@
   });
   /* swipe left/right (or arrow keys): the next or previous art world, the landscapes once per scene. It is saved
      like a choice on the page "Art", so the TV follows when it shows Art; "auto" becomes that fixed world */
-  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'], ['landscape', 'beach'], ['landscape', 'camp'],
+  var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'], ['landscape', 'beach'], ['landscape', 'camp'], ['landscape', 'road'],
                    ['album'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush'], ['fire']];
   var swipeEl = document.getElementById('swipe'), swipeTimer = null, names = {};
   window.addEventListener('message', function(e){

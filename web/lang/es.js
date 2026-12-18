@@ -1152,6 +1152,7 @@ langRegister('es', 'Español', {
   'art.sc.city': 'Ciudad de noche',
   'art.sc.beach': 'Playa',
   'art.sc.camp': 'Hoguera',
+  'art.sc.road': 'Carretera',
   'art.sc.autoNote': 'Se elige una vez por álbum según la energía, el estado de ánimo y el estilo del análisis: mucha energía las montañas, melancólico u oscuro la ciudad de noche, lounge, chillout, bossa y similares o relajado y alegre la playa, folk, country y acústico la hoguera, si no la llanura.',
   'art.perf': 'Rendimiento',
   'art.perf.fps': 'Imágenes por segundo',

@@ -1152,6 +1152,7 @@ langRegister('de', 'Deutsch', {
   'art.sc.city': 'Nachtstadt',
   'art.sc.beach': 'Strand',
   'art.sc.camp': 'Lagerfeuer',
+  'art.sc.road': 'Landstraße',
   'art.sc.autoNote': 'Wählt einmal pro Album nach Energie, Stimmung und Stil der Analyse: viel Energie Gebirge, melancholisch oder dunkel die Nachtstadt, Lounge, Chillout, Bossa und Ähnliches oder entspannt und fröhlich der Strand, Folk, Country und Akustisches das Lagerfeuer, sonst die Weite.',
   'art.perf': 'Leistung',
   'art.perf.fps': 'Bilder pro Sekunde',
