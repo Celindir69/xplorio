@@ -4,6 +4,8 @@
    first folder the place itself, e.g. USB -> /Volumes/MX-Media). Then the place as a whole is one drive, not every folder
    inside it. The same on the Mac for a real folder USB or NAS without links inside (music lying in it directly).
    A place that holds links stays a folder of drives, one per entry, as on Volumio.
+   INTERNAL is one drive (Volumio: the internal card), except on the Mac, Windows and Linux when it is a real folder holding
+   links (several music folders under INTERNAL in the settings): then each link is a drive, INTERNAL/<x>, like USB/<x>.
    Paths in the library do not change ("USB/Musik/…"), only what counts as the drive.
    Node 8, ES5 only. */
 var fs = require('fs');
@@ -42,14 +44,26 @@ function whole(root) {
     var links = children(p).some(function(n){ var x = lstat(path.join(p, n)); return x && x.isSymbolicLink(); });
     if (!links) out[s] = true;
   });
-  cache[root] = {at: now, whole: out};
+  var ip = path.join(root, 'INTERNAL'), ist = lstat(ip), split = false;
+  if (mac && ist && !ist.isSymbolicLink() && ist.isDirectory())
+    split = children(ip).some(function(n){ var x = lstat(path.join(ip, n)); return x && x.isSymbolicLink(); });
+  cache[root] = {at: now, whole: out, split: split};
   return out;
 }
+/* INTERNAL as a folder of drives (links inside, see above) */
+function internalSplit(root) {
+  root = root || defRoot;
+  if (!root) return false;
+  whole(root);
+  return !!(cache[root] && cache[root].split);
+}
+/* the places that are folders of drives although Volumio has them as one: ['INTERNAL'] or [] (for the page) */
+function splitList(root) { return internalSplit(root) ? ['INTERNAL'] : []; }
 function wholeList(root) { return Object.keys(whole(root)).sort(); }
 
 /* number of path parts of the drive: INTERNAL 1, a whole place 1, USB/<x> and NAS/<x> 2 */
 function driveParts(parts, root) {
-  if (parts[0] === 'INTERNAL') return 1;
+  if (parts[0] === 'INTERNAL') return internalSplit(root) ? 2 : 1;
   return whole(root)[parts[0]] ? 1 : 2;
 }
 /* "USB/S/Beatles/Help" -> "USB/S" (or "USB" if USB is one drive) */
@@ -69,6 +83,14 @@ function list(root) {
   });
   return out;
 }
+/* every drive: INTERNAL (or its folders, see internalSplit) and those of list() */
+function all(root) {
+  root = root || defRoot;
+  var inside = internalSplit(root)
+    ? children(path.join(root, 'INTERNAL')).filter(function(d){ return isDir(path.join(root, 'INTERNAL', d)); }).map(function(d){ return 'INTERNAL/' + d; })
+    : ['INTERNAL'];
+  return inside.concat(list(root));
+}
 
 module.exports = {setup: setup, reset: reset, whole: whole, wholeList: wholeList, driveParts: driveParts, driveOf: driveOf,
-  list: list, TTL: TTL};
+  list: list, all: all, internalSplit: internalSplit, splitList: splitList, TTL: TTL};

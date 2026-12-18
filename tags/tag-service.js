@@ -68,8 +68,9 @@ function libPath(rel, minParts, noTrash) {
   }
   var full = path.join(MUSIC_ROOT, rel), real, root;
   try { real = fs.realpathSync(full); } catch (e) { return {full: full, missing: true}; }
-  try { root = fs.realpathSync(path.join(MUSIC_ROOT, parts[0])); } catch (e) { return null; }
-  if (real.indexOf(root + path.sep) !== 0) return null;   /* symlink leads out of INTERNAL/USB/NAS */
+  /* the drive (drives.js): INTERNAL, USB/<x> … or, with several music folders in a place, the folder its link leads to */
+  try { root = fs.realpathSync(path.join(MUSIC_ROOT, parts.slice(0, drives.driveParts(parts, MUSIC_ROOT)).join('/'))); } catch (e) { return null; }
+  if (real !== root && real.indexOf(root + path.sep) !== 0) return null;   /* symlink leads out of the drive */
   return {full: full};
 }
 
@@ -1082,7 +1083,7 @@ function dupMigrate() {
       console.log('trash folders gathered: ' + g.moves.map(function(m){ return m.from + ' -> ' + m.to; }).join(', '));
     }
   } catch (e) { console.error('trash not gathered: ' + e.message); }
-  ['INTERNAL'].concat(drives.list(MUSIC_ROOT)).forEach(function(d){
+  drives.all(MUSIC_ROOT).forEach(function(d){
     var neu = path.join(MUSIC_ROOT, d, duplicates.TRASH);
     duplicates.OLD_TRASHES.forEach(function(name){
       var old = path.join(MUSIC_ROOT, d, name);
@@ -4755,7 +4756,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/art/mix') { var mq = url.parse(req.url, true).query; return send(res, 200, artState.mixFind(mq.artist, mq.title)); }
   /* tracks the AutoDJ plugin must never pick ("don't like", NoMix in the comment): {ok, files: ["USB/…", …]} */
   if (req.method === 'GET' && route === '/autodj/excluded') return send(res, 200, {ok: true, files: Object.keys(mixExcludedBase())});
-  if (req.method === 'GET' && route === '/health')  return send(res, 200, {ok: true, lastfm: !!lfmKeys().key, similar: true, drives: drives.wholeList(MUSIC_ROOT), linux: onLinux()});
+  if (req.method === 'GET' && route === '/health')  return send(res, 200, {ok: true, lastfm: !!lfmKeys().key, similar: true, drives: drives.wholeList(MUSIC_ROOT), split: drives.splitList(MUSIC_ROOT), linux: onLinux()});
   if (req.method === 'GET' && route === '/lastfmapi') return doLastfmApi(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/history') return doHistory(function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/image')   return doImage(url.parse(req.url, true).query, res);

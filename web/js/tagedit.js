@@ -1258,10 +1258,16 @@ function tagGetJson(route) {
 var tagsHealth = null, tagsWaiters = [], tagsChecking = false, tagsRetry = null, tagsTries = 0;
 /* the drive of a library path: INTERNAL, USB/<x>, NAS/<x>, or USB / NAS itself when the tag service reports the place as
    one drive (health.drives, Dateimanager lists; tags/drives.js: on the Mac USB is often one music folder) */
-var libWholeDrives = [];
-function libDriveParts(parts) { return parts[0] === 'INTERNAL' || libWholeDrives.indexOf(parts[0]) >= 0 ? 1 : 2; }
+var libWholeDrives = [], libSplitDrives = [];          /* split: INTERNAL holding several music folders, each a drive */
+function libDriveParts(parts) {
+  if (parts[0] === 'INTERNAL') return libSplitDrives.indexOf('INTERNAL') >= 0 ? 2 : 1;
+  return libWholeDrives.indexOf(parts[0]) >= 0 ? 1 : 2;
+}
 function libDrive(rel) { var p = String(rel).split('/'); return p.slice(0, libDriveParts(p)).join('/'); }
-function libDrivesSet(list) { if (Array.isArray(list)) libWholeDrives = list.map(String); }
+function libDrivesSet(list, split) {
+  if (Array.isArray(list)) libWholeDrives = list.map(String);
+  if (Array.isArray(split)) libSplitDrives = split.map(String);
+}
 function whenTags(fn) {
   if (tagsHealth) return fn(tagsHealth);
   tagsWaiters.push(fn);
@@ -1274,7 +1280,7 @@ function tagsCheck() {
     tagsChecking = false;
     if (!r || !r.ok) throw new Error('kein Tag-Dienst');
     tagsHealth = r;
-    libDrivesSet(r.drives);
+    libDrivesSet(r.drives, r.split);
     var list = tagsWaiters; tagsWaiters = [];
     list.forEach(function(f){ try { f(r); } catch (e) { console.error(e); } });
   }).catch(function(){
