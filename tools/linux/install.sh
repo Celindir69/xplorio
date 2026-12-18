@@ -105,6 +105,7 @@ setup_automount() {
     "$ME" "$(id -u)" "$(id -g)" "$usb" "${port:-6600}" >"$TMP/usbmount.conf"
   rule='ACTION=="add|remove", SUBSYSTEM=="block", KERNEL=="sd[a-z]*[0-9]", ENV{ID_BUS}=="usb", RUN+="/usr/local/sbin/xplorio-usbmount %k"'
   $SUDO sh -c "
+    mkdir -p /usr/local/sbin &&                                     # not there on Alpine; BusyBox install does not make it
     install -m 755 '$src' /usr/local/sbin/xplorio-usbmount &&
     install -m 644 '$TMP/usbmount.conf' /etc/xplorio-usbmount.conf || exit 1
     if [ -f /etc/mdev.conf ] && ! grep -q xplorio-usbmount /etc/mdev.conf; then
