@@ -81,6 +81,29 @@ LinuxServices.prototype.act = function(id, action, selfId, cb) {
   });
 };
 
+/* switch the computer off or restart it (System page). Needs root: a rule for exactly these two commands that install.sh
+   sets up (sudo: /etc/sudoers.d/xplorio-power, doas on Alpine: /etc/doas.d/xplorio-power.conf); with systemd also
+   "systemctl poweroff" where polkit allows it to the user. The command returns at once, the computer goes down after it.
+   cb(code, obj) like act; error 'nosudo' when nothing is allowed */
+var POWER_BINS = {poweroff: ['/sbin/poweroff', '/usr/sbin/poweroff'], reboot: ['/sbin/reboot', '/usr/sbin/reboot']};
+LinuxServices.prototype.power = function(action, cb) {
+  if (!Object.prototype.hasOwnProperty.call(POWER_BINS, action)) return cb(400, {ok: false, error: 'not allowed'});
+  var exists = this.o.exists || require('fs').existsSync, run = this.run, sc = this.sc, o = this.o;
+  var bin = POWER_BINS[action].filter(function(b){ return exists(b); })[0] || POWER_BINS[action][0];
+  var tries = [];
+  if (exists('/usr/bin/sudo') || exists('/bin/sudo')) tries.push(['sudo', ['-n', bin]]);
+  if (exists('/usr/bin/doas') || exists('/bin/doas')) tries.push(['doas', ['-n', bin]]);
+  if (!o.noSystemd) tries.push([sc, [action]]);
+  (function next(i){
+    if (i >= tries.length) return cb(200, {ok: false, error: 'nosudo'});
+    run(tries[i][0], tries[i][1], function(err){
+      if (err) return next(i + 1);
+      console.log('Computer: ' + action + ' (System page, ' + tries[i][0] + ')');
+      cb(200, {ok: true});
+    });
+  })(0);
+};
+
 /* /proc/net/route -> the default gateway ("172.20.48.1"), '' without one. In WSL that is the Windows side
    (tag-service.js: the Windows browser counts as this computer) */
 function wslGateway(routeText) {

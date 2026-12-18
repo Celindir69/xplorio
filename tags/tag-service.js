@@ -3002,7 +3002,8 @@ function services() {
   }
   if (onLinux()) {                                       /* Xplorio4Linux: systemd services of the user */
     if (!linuxSvc) linuxSvc = new linuxservices.LinuxServices({
-      tagsStarted: TAGS_STARTED, mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, systemctl: SYSTEMCTL, mpdRestart: function(cb){ macAudio.o.restart(cb); },
+      tagsStarted: TAGS_STARTED, mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, systemctl: SYSTEMCTL,
+      noSystemd: !!process.env.XPLORIO_SYSTEMCTL, mpdRestart: function(cb){ macAudio.o.restart(cb); },
       rotel: {on: function(){ return rotelWanted() || marantzBridge.wanted(); }, since: function(){ return rotelBridge.since || marantzBridge.since; },
               restart: function(){ rotelBridge.restart(); marantzBridge.restart(); }}
     });
@@ -3029,8 +3030,12 @@ function doService(body, cb) {
 }
 /* POST /power {action: reboot|poweroff, token}: password only if one is set (Volumio itself never asks).
    Xplorio4Linux: {action: 'quit'} ends Xplorio (MPD, tag service, web server: systemctl --user stop xplorio.target);
-   the computer itself is not switched off from here */
+   reboot and poweroff switch the computer off through linuxservices.js (sudo/doas rule of install.sh --power) */
 function doPower(body, cb) {
+  if (onLinux() && (body.action === 'poweroff' || body.action === 'reboot')) {
+    if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
+    return services().power(String(body.action), cb);
+  }
   if (onLinux() && body.action === 'quit') {
     if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
     cb(200, {ok: true});

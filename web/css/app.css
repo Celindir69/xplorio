@@ -1826,7 +1826,7 @@ html.vinylNow.vinylScrob #vnScrobble { display:inline-flex; }
 .xpDlgBack.on .xpDlg { transform:none; }
 .xpDlgText { white-space:pre-line; overflow-wrap:anywhere; max-height:50vh; overflow:auto; }
 .xpDlgIn { display:block; width:100%; box-sizing:border-box; margin-top:.9em; font-size:16px; }
-.xpDlgBtns { display:flex; gap:.6em; justify-content:flex-end; margin-top:1.1em; }
+.xpDlgBtns { display:flex; flex-wrap:wrap; gap:.6em; justify-content:flex-end; margin-top:1.1em; }
 .xpDlgBtn { min-width:6.5em; font:inherit; padding:.55em 1.1em; border-radius:999px; cursor:pointer;
   border:1px solid rgba(var(--fg-rgb),.25); background:transparent; color:var(--fg); }
 .xpDlgBtn.ok { background:var(--fg); border-color:transparent; color:var(--ink); font-weight:600; }

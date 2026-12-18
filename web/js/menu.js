@@ -118,27 +118,32 @@ function menuAbout() {
   return box;
 }
 
-/* Xplorio4Linux: quit Xplorio (MPD, tag service, web server; POST /power {action: quit}), then a page that says the
-   browser may be closed. With a password set (or from another device without one) the System page asks for it */
+/* Xplorio4Linux: quit Xplorio (MPD, tag service, web server; POST /power {action: quit}) or switch the computer off or
+   restart it (reboot, poweroff: the sudo/doas rule of install.sh --power), then a page that says so. With a password set
+   (or from another device without one), or without the rule, the System page asks or tells why */
 function xplorioQuit() {
-  xpConfirm(T('sys.power.ask.quit')).then(function(yes){
-    if (!yes) return;
+  xpDialog(T('quit.ask'), {ok: T('sys.power.do.quit'),
+    more: [{label: T('sys.power.pc.reboot'), value: 'reboot'}, {label: T('sys.power.pc.poweroff'), value: 'poweroff'}]}).then(function(v){
+    if (!v) return;
+    var action = v === true ? 'quit' : v;
     var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem !== 'undefined' && sysSvcMem) || '';
-    tagPostJson('/power', {action: 'quit', token: token}).then(function(r){
-      if (r && r.ok) return xplorioQuitDone();
+    tagPostJson('/power', {action: action, token: token}).then(function(r){
+      if (r && r.ok) return xplorioQuitDone(action);
       closeAllOverlays();
-      openSystem();                                        /* login there, then "Beenden" in the row "Xplorio" */
-    }).catch(function(){ xplorioQuitDone(); });            /* already gone */
+      openSystem();                                        /* login there (or why not), then the buttons in the row "Xplorio" */
+    }).catch(function(){ xplorioQuitDone(action); });      /* already gone */
   });
 }
-function xplorioQuitDone() {
+/* the page after quitting: action quit (default), reboot or poweroff */
+function xplorioQuitDone(action) {
+  var pc = action === 'reboot' || action === 'poweroff';
   closeAllOverlays();
   var box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
     'gap:14px;padding:24px;text-align:center;background:var(--page);color:var(--fg)';
   var logo = document.createElement('img'); logo.src = 'web/icons/icon-180.png'; logo.alt = ''; logo.style.cssText = 'width:72px;height:72px;border-radius:16px';
-  var h = document.createElement('div'); h.textContent = T('quit.done'); h.style.cssText = 'font-size:22px;font-weight:600';
-  var p = document.createElement('div'); p.textContent = T('quit.close'); p.style.cssText = 'max-width:420px;opacity:.75;line-height:1.4';
+  var h = document.createElement('div'); h.textContent = T(pc ? 'quit.pc.' + action : 'quit.done'); h.style.cssText = 'font-size:22px;font-weight:600';
+  var p = document.createElement('div'); p.textContent = T(pc ? 'quit.pcClose.' + action : 'quit.close'); p.style.cssText = 'max-width:420px;opacity:.75;line-height:1.4';
   [logo, h, p].forEach(function(el){ box.appendChild(el); });
   document.body.appendChild(box);
   try { window.close(); } catch (e) { /* only windows a script opened */ }

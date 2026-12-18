@@ -397,12 +397,12 @@ function sysPaintSvc() {
   pt.appendChild(histEl('div', 'sySvcState', pb ? T('sys.power.busy.' + pb) : sysData && sysData.uptime ? T('sys.svc.since', {d: sysDuration(sysData.uptime)}) : T('sys.svc.running')));
   pr.appendChild(pt);
   var pbs = histEl('div', 'sySvcBtns');
-  if (sysSvc.linux) {                                      /* Xplorio4Linux: no power-off of the computer, but quitting Xplorio */
+  if (sysSvc.linux) {                                      /* Xplorio4Linux: quitting Xplorio, and the computer off or restarted */
     pt.firstChild.textContent = 'Xplorio';
     if (!pb) pt.lastChild.textContent = T('sys.svc.running');
   }
-  (sysSvc.linux ? ['quit'] : ['reboot', 'poweroff']).forEach(function(a){
-    var b = histEl('div', 'mxChip mxSmall sySvcBtn' + (pb ? ' off' : ''), T('sys.power.do.' + a));
+  (sysSvc.linux ? ['quit', 'reboot', 'poweroff'] : ['reboot', 'poweroff']).forEach(function(a){
+    var b = histEl('div', 'mxChip mxSmall sySvcBtn' + (pb ? ' off' : ''), T(sysSvc.linux && a !== 'quit' ? 'sys.power.pc.' + a : 'sys.power.do.' + a));
     b.addEventListener('click', function(){ sysSvcAct({id: 'player'}, a); });
     pbs.appendChild(b);
   });
@@ -468,7 +468,7 @@ function sysSvcAskLogin(u, action) {
 }
 function sysSvcAct(u, action) {
   if (sysSvcBusy[u.id]) return;
-  var ask = u.id === 'player' ? T('sys.power.ask.' + action) : T('sys.svc.ask.' + u.id);
+  var ask = u.id === 'player' ? T((sysSvc && sysSvc.linux && action !== 'quit' ? 'sys.power.pcAsk.' : 'sys.power.ask.') + action) : T('sys.svc.ask.' + u.id);
   if (!ask) return sysSvcRun(u, action);
   xpConfirm(ask).then(function(yes){ if (yes && !sysSvcBusy[u.id]) sysSvcRun(u, action); });
 }
@@ -487,7 +487,7 @@ function sysSvcRun(u, action) {
     }
     if (!r || !r.ok) {
       delete sysSvcBusy[u.id];
-      sysSvcMsg = r && r.error === 'nosudo' ? T('sys.svc.nosudo') : r && r.error === 'unset' ? T('sys.svc.nopw') : T('sys.svc.error');
+      sysSvcMsg = r && r.error === 'nosudo' ? T(player && sysSvc.linux ? 'sys.power.pcNosudo' : 'sys.svc.nosudo') : r && r.error === 'unset' ? T('sys.svc.nopw') : T('sys.svc.error');
       return sysPaintSvc();
     }
     if (player && action === 'quit') return xplorioQuitDone();   /* Xplorio4Linux: Xplorio has ended */

@@ -13,10 +13,11 @@
 #   --update <dir>    used by xplorio-update.sh: takes the files from <dir>, no questions; on an error the version
 #                     before stays and is started again (exit code 1)
 #   --uninstall       stops and removes the services and the program (music, settings and data stay)
+#   --power           only allows "Ausschalten" and "Neustart" of the computer on the System page (sudo/doas rule), then ends
 # Where: ~/.local/share/xplorio (XPLORIO_HOME): app/ (the program), mpd/ (mpd.conf, library), daten/ (history, ratings,
 # analysis), musik/ (links to the music folders), logs/, config.local.js, xplorio.conf, update.json.
 set -u
-BRANCH=main; MUSIC=""; YES=""; UPDATE=""; UNINSTALL=""; MUSIC_SET=""
+BRANCH=main; MUSIC=""; YES=""; UPDATE=""; UNINSTALL=""; MUSIC_SET=""; POWER_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --branch) BRANCH="${2:-main}"; shift ;;
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
     --yes|-y) YES=1 ;;
     --update) UPDATE="${2:-}"; YES=1; shift ;;
     --uninstall) UNINSTALL=1 ;;
+    --power) POWER_ONLY=1 ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
@@ -63,6 +65,30 @@ ask() {   # question, default (j/n) -> 0 for yes
 [ "$(uname -s)" = Linux ] || fail "Dieses Skript ist für Linux. Für den Mac: tools/mac/install.sh, für Windows: tools/win/xplorio-start.bat"
 [ "$(id -u)" -ne 0 ] || [ -n "${XPLORIO_ALLOW_ROOT:-}" ] || fail "Bitte als normaler Benutzer starten, nicht mit sudo oder als root (das Skript fragt selbst nach sudo, wenn es etwas installieren muss)."
 
+# ---------- switching the computer off from the System page: a rule for exactly poweroff and reboot ----------
+power_bin() { local b; for b in "/sbin/$1" "/usr/sbin/$1"; do [ -x "$b" ] && { echo "$b"; return; }; done; echo "/sbin/$1"; }
+setup_power() {
+  local off reb f
+  off=$(power_bin poweroff); reb=$(power_bin reboot)
+  if command -v sudo >/dev/null; then
+    f=/etc/sudoers.d/xplorio-power
+    printf '# Xplorio4Linux: System page may switch the computer off or restart it (install.sh --power)\n%s ALL=(root) NOPASSWD: %s, %s\n' "$ME" "$off" "$reb" >"$TMP/power"
+    command -v visudo >/dev/null && ! visudo -cf "$TMP/power" >/dev/null 2>&1 && { say "Hinweis: sudo-Regel ungültig, nicht eingerichtet."; return 1; }
+    sudo sh -c "cp '$TMP/power' '$f' && chmod 440 '$f'" && say "Ausschalten und Neustart auf der Seite System sind erlaubt ($f)." && return 0
+  elif command -v doas >/dev/null; then
+    f=/etc/doas.d/xplorio-power.conf
+    printf '# Xplorio4Linux: System page may switch the computer off or restart it (install.sh --power)\npermit nopass %s as root cmd %s\npermit nopass %s as root cmd %s\n' "$ME" "$off" "$ME" "$reb" >"$TMP/power"
+    doas sh -c "mkdir -p /etc/doas.d && cp '$TMP/power' '$f' && chmod 400 '$f'" && say "Ausschalten und Neustart auf der Seite System sind erlaubt ($f)." && return 0
+  fi
+  say "Hinweis: Ausschalten von der Seite System ließ sich nicht einrichten (weder sudo noch doas)."
+  return 1
+}
+if [ -n "$POWER_ONLY" ]; then
+  TMP=$(mktemp -d "${TMPDIR:-/tmp}/xplorio-power.XXXXXX") || fail "kein temporärer Ordner"
+  trap 'rm -rf "$TMP"' EXIT
+  setup_power; exit $?
+fi
+
 # ---------- remove ----------
 if [ -n "$UNINSTALL" ]; then
   $SC --user disable --now xplorio.target xplorio-web.service xplorio-tags.service xplorio-mpd.service >/dev/null 2>&1
@@ -72,6 +98,8 @@ if [ -n "$UNINSTALL" ]; then
   $SC --user daemon-reload >/dev/null 2>&1
   rm -rf "$APP" "$APP.alt" "$APP.neu"
   [ -f /etc/local.d/xplorio.start ] && say "Start mit dem Rechner abschalten: $SUDO rm /etc/local.d/xplorio.start"
+  [ -f /etc/sudoers.d/xplorio-power ] && say "Erlaubnis zum Ausschalten entfernen: sudo rm /etc/sudoers.d/xplorio-power"
+  [ -f /etc/doas.d/xplorio-power.conf ] && say "Erlaubnis zum Ausschalten entfernen: doas rm /etc/doas.d/xplorio-power.conf"
   say "Xplorio ist entfernt. Einstellungen, Bibliothek und Verlauf liegen weiter in $BASE (von Hand löschen, wenn sie weg sollen)."
   exit 0
 fi
@@ -421,6 +449,10 @@ if [ -z "$UPDATE" ] && [ "$INIT" = systemd ] && command -v loginctl >/dev/null &
 fi
 
 [ -n "$UPDATE" ] && { say "Fertig."; exit 0; }
+# the computer without a screen (Raspberry Pi, netbook): "Ausschalten" on the System page instead of the power button
+if [ ! -f /etc/sudoers.d/xplorio-power ] && [ ! -f /etc/doas.d/xplorio-power.conf ] && [ -z "$YES" ]; then
+  ask "Den Rechner von der Seite System aus ausschalten und neu starten können? ($SUDO) [J/n]" j && setup_power
+fi
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -z "$IP" ] && IP=$(ip -o -4 addr show scope global 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4; exit}')
 say ""
