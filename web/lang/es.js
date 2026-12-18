@@ -1131,6 +1131,8 @@ langRegister('es', 'Español', {
   'art.w.landscapeSub': 'Paisajes imaginarios',
   'art.w.album': 'Album Art',
   'art.w.albumSub': 'La portada se convierte en cuadro',
+  'art.w.pieces': 'Fragmentos',
+  'art.w.piecesSub': 'La portada se deshace y se recompone',
   'art.w.depth': 'Travelling',
   'art.w.depthSub': 'La cámara se desliza por la portada en relieve',
   'art.w.ink': 'Tinta en el agua',

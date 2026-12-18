@@ -167,9 +167,10 @@ function artForm(info) {
    choice stays the same for the same album). Without any analysis: by the seed, so albums still vary.
    Leanings: soft and calm -> abstract (fluid); strict rhythm or hard edges -> geometric; much energy and danceable ->
    particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art;
-   a readable cover with calm, cinematic or dreamy music -> camera flight (depth) */
-var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire'];
-var ART_COVER_WORLDS = ['album', 'depth'];   /* need a readable cover */
+   a readable cover with calm, cinematic or dreamy music -> camera flight (depth); a readable cover with lively music
+   -> pieces */
+var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire', 'pieces'];
+var ART_COVER_WORLDS = ['album', 'depth', 'pieces'];   /* need a readable cover */
 function artWorld(info, hasCover, prev, seed, skip) {
   seed = seed >>> 0; skip = skip || [];
   var recent = Array.isArray(prev) ? prev : prev ? [prev] : [];   /* newest first: the last three worlds get a penalty */
@@ -206,7 +207,8 @@ function artWorld(info, hasCover, prev, seed, skip) {
     glass: 0.35 * f.fine + 0.2 * (1 - e) + (/classical|choral|baroque|organ|sacred|gospel|chamber/.test(styles) ? 0.35 : 0),
     brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0),
     fire: 0.35 * (1 - e) + 0.2 * f.soft + (/acoustic|singer-songwriter|folk|country|americana|blues|christmas|holiday/.test(styles) ? 0.4 : 0) +
-          (has(['calm', 'relaxed', 'romantic']) ? 0.1 : 0)
+          (has(['calm', 'relaxed', 'romantic']) ? 0.1 : 0),
+    pieces: hasCover ? 0.25 + 0.25 * e + 0.15 * dance + (/rock|punk|hip hop|rap|electronic|pop/.test(styles) ? 0.1 : 0) : -1
   };
   var best = null, bestV = -9;
   worlds.forEach(function(w){
@@ -380,6 +382,40 @@ function artAlbumStyles(info, seed, cycle) {
   }
   var at = (cycle % 4) * 3;
   return [order[at % ART_ALB_N], order[(at + 1) % ART_ALB_N], order[(at + 2) % ART_ALB_N]];
+}
+
+/* Pieces: the cover is taken apart and put together again, each round another way: whole (seconds), coming apart,
+   apart and floating, coming together. The ways: 0 puzzle, 1 sand, 2 split-flap board, 3 polaroids, 4 glass,
+   5 explosion; calm music leans to the first, lively music to the last. A clear jump in loudness while the cover is
+   whole, or a new cover, starts the next round at once. artPiecesStep is called every frame (also on the Apple TV)
+   and returns [way, apart 0..1, coming apart 1/0, seed] for uSt */
+var ART_PCS = {whole: 16, apart: 4, float: 10, back: 4};
+var ART_PCS_CALM = [0, 1, 3], ART_PCS_LIVELY = [4, 5, 2];
+var artPcs = {key: null, start: 0, round: 0, way: 0, slow: 0, quick: 0, t: 0, jumpAt: 0};
+function artPiecesWay(info, seed, round) {
+  var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
+  if (info && typeof info.dance === 'number') e = 0.7 * e + 0.3 * info.dance;
+  var r = (artHash(seed + ':pcs:' + round) % 10000) / 10000, lively = r < 0.2 + 0.6 * e;
+  var list = lively ? ART_PCS_LIVELY : ART_PCS_CALM;
+  return list[artHash(seed + ':pcw:' + round) % list.length];
+}
+function artPiecesStep(now, lvl, covMix, live, info, key) {
+  var P = ART_PCS, st = artPcs, total = P.whole + P.apart + P.float + P.back;
+  function ease(x) { x = artClamp(x, 0, 1); return x * x * (3 - 2 * x); }
+  if (st.key !== key) { st.start = now - (st.key === null ? 0 : P.whole * 1000); st.key = key; st.round = 0; st.way = artPiecesWay(info, key, 0); }   /* a new album: straight into taking it apart */
+  var sec = (now - st.start) / 1000;
+  if (sec >= total) { st.start = now; st.round++; st.way = artPiecesWay(info, key, st.round); sec = 0; }
+  var fd = Math.min(250, now - (st.t || now)); st.t = now;
+  st.slow = artFollow(st.slow, lvl, fd, 8000, 8000); st.quick = artFollow(st.quick, lvl, fd, 500, 500);
+  /* a new cover, or the music takes off, while it is whole: take it apart now */
+  if (sec < P.whole - 0.5 && sec > 4 && ((covMix < 0.3) || (live && now - st.jumpAt > 25000 && st.quick > 0.45 && st.quick > st.slow * 1.3 + 0.08))) {
+    st.jumpAt = now; st.start = now - P.whole * 1000; sec = P.whole;
+  }
+  var a = 0, dir = 1, s = sec - P.whole;
+  if (s >= 0 && s < P.apart) a = ease(s / P.apart);
+  else if (s >= P.apart && s < P.apart + P.float) a = 1;
+  else if (s >= P.apart + P.float) { a = 1 - ease((s - P.apart - P.float) / P.back); dir = 0; }
+  return [st.way, a, dir, (artHash(key + ':' + st.round) % 1000) / 100];
 }
 
 /* Aurora colors: one of four natural looks, per album (never the cover's own colors: a brown or orange aurora looks

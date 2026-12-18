@@ -1131,6 +1131,8 @@ langRegister('de', 'Deutsch', {
   'art.w.landscapeSub': 'Imaginäre Landschaften',
   'art.w.album': 'Album Art',
   'art.w.albumSub': 'Das Cover wird zum Gemälde',
+  'art.w.pieces': 'Zerlegen',
+  'art.w.piecesSub': 'Das Cover zerfällt und setzt sich neu zusammen',
   'art.w.depth': 'Kamerafahrt',
   'art.w.depthSub': 'Die Kamera gleitet durch das Cover als Relief',
   'art.w.ink': 'Tinte im Wasser',

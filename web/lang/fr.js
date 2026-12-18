@@ -1132,6 +1132,8 @@ langRegister('fr', 'Français', {
   'art.w.landscapeSub': 'Paysages imaginaires',
   'art.w.album': 'Album Art',
   'art.w.albumSub': 'La pochette devient un tableau',
+  'art.w.pieces': 'Fragments',
+  'art.w.piecesSub': 'La pochette se défait et se recompose',
   'art.w.depth': 'Travelling',
   'art.w.depthSub': 'La caméra glisse à travers la pochette en relief',
   'art.w.ink': 'Encre dans l\'eau',
