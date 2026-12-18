@@ -136,7 +136,7 @@ t('macupdate: on Linux the script runs through systemd-run --user with its setti
   assert.strictEqual(a[a.length - 1], 'main');
 });
 t('scripts: bash syntax', function(){
-  ['install.sh', 'xplorio-update.sh', 'xplorio.sh', 'xplorio-svc.sh'].forEach(function(f){
+  ['install.sh', 'xplorio-update.sh', 'xplorio.sh', 'xplorio-svc.sh', 'xplorio-usbmount.sh'].forEach(function(f){
     var r = cp.spawnSync('bash', ['-n', path.join(ROOT, 'tools', 'linux', f)], {encoding: 'utf8'});
     assert.strictEqual(r.status, 0, f + ': ' + r.stderr);
   });
@@ -268,6 +268,49 @@ t('linuxservices: switch the computer off through sudo, else doas, else systemct
   var c = make(['/usr/bin/sudo'], [], true);
   assert.deepStrictEqual(c.go('poweroff'), [200, {ok: false, error: 'nosudo'}]);
   assert.deepStrictEqual(make([], [], true).go('halt'), [400, {ok: false, error: 'not allowed'}]);
+});
+t('xplorio-usbmount.sh: a USB stick is mounted under USB/<label> with the user as owner, unmounted when pulled; others left alone', function(){
+  var dir = tmp(), bin = path.join(dir, 'bin'), sys = path.join(dir, 'sys'), base = path.join(dir, 'musik', 'USB'), log = path.join(dir, 'calls');
+  [bin, sys, base].forEach(function(d){ fs.mkdirSync(d, {recursive: true}); });
+  function tool(name, body) { fs.writeFileSync(path.join(bin, name), '#!/bin/sh\necho "' + name + ' $*" >>"' + log + '"\n' + (body || ''), {mode: 0o755}); }
+  tool('blkid', 'case "$1" in */sdb1) echo "$1: LABEL=\\"MX Stick\\" UUID=\\"AB-12\\" TYPE=\\"vfat\\"" ;; */sdc1) echo "$1: UUID=\\"u2\\" TYPE=\\"ext4\\"" ;; esac\n');
+  tool('mount'); tool('umount'); tool('logger'); tool('mpc');
+  fs.mkdirSync(path.join(dir, 'devices', 'pci0000:00', 'usb1', '1-1', 'sdb1'), {recursive: true});
+  fs.mkdirSync(path.join(dir, 'devices', 'pci0000:00', 'ata1', 'sda1'), {recursive: true});
+  fs.mkdirSync(path.join(dir, 'devices', 'pci0000:00', 'usb2', '2-1', 'sdc1'), {recursive: true});
+  fs.symlinkSync(path.join(dir, 'devices', 'pci0000:00', 'usb1', '1-1', 'sdb1'), path.join(sys, 'sdb1'));
+  fs.symlinkSync(path.join(dir, 'devices', 'pci0000:00', 'ata1', 'sda1'), path.join(sys, 'sda1'));
+  fs.symlinkSync(path.join(dir, 'devices', 'pci0000:00', 'usb2', '2-1', 'sdc1'), path.join(sys, 'sdc1'));
+  var conf = path.join(dir, 'usbmount.conf'), mounts = path.join(dir, 'mounts'), fstab = path.join(dir, 'fstab');
+  fs.writeFileSync(conf, 'XUSER="x"\nXUID="1000"\nXGID="1000"\nMOUNT_BASE="' + base + '"\nMPD_PORT=""\n');
+  fs.writeFileSync(mounts, '/dev/sda3 / ext4 rw 0 0\n');
+  fs.writeFileSync(fstab, 'UUID=u2 /media/platte ext4 defaults 0 2\n');
+  function run(action, dev) {
+    return cp.spawnSync('sh', [path.join(ROOT, 'tools', 'linux', 'xplorio-usbmount.sh')], {encoding: 'utf8',
+      env: Object.assign({}, process.env, {PATH: bin + ':' + process.env.PATH, ACTION: action, MDEV: dev, XPLORIO_USBMOUNT_CONF: conf,
+        XPLORIO_SYS: sys, XPLORIO_MOUNTS: mounts, XPLORIO_FSTAB: fstab})});
+  }
+  assert.strictEqual(run('add', 'sdb1').status, 0);
+  var calls = fs.readFileSync(log, 'utf8');
+  assert.ok(calls.indexOf('mount -t vfat -o rw,noatime,uid=1000,gid=1000,umask=022,utf8,shortname=mixed /dev/sdb1 ' + base + '/MX Stick') >= 0, calls);
+  assert.ok(fs.statSync(path.join(base, 'MX Stick')).isDirectory());
+  fs.writeFileSync(log, '');
+  run('add', 'sda1'); run('add', 'sdc1'); run('add', 'sdb');                 /* internal disk, in fstab, whole disk */
+  assert.ok(!/^mount /m.test(fs.readFileSync(log, 'utf8')), fs.readFileSync(log, 'utf8'));
+  fs.appendFileSync(mounts, '/dev/sdb1 ' + base.replace(/ /g, '\\040') + '/MX\\040Stick vfat rw 0 0\n');
+  assert.strictEqual(run('remove', 'sdb1').status, 0);
+  assert.ok(fs.readFileSync(log, 'utf8').indexOf('umount -l ' + base + '/MX Stick') >= 0);
+  assert.ok(!fs.existsSync(path.join(base, 'MX Stick')));
+});
+t('drives: USB sticks mounted right into USB/<name> are drives each (mount points count like links)', function(){
+  var root = tmp(); fs.mkdirSync(path.join(root, 'USB', 'Stick'), {recursive: true});
+  var drives = require('../tags/drives.js'), realLstat = fs.lstatSync;
+  fs.lstatSync = function(p){ var st = realLstat.apply(fs, arguments); if (p === path.join(root, 'USB', 'Stick')) { st = Object.assign(Object.create(Object.getPrototypeOf(st)), st); st.dev = st.dev + 1; } return st; };
+  try {
+    drives.setup(root, true);
+    assert.deepStrictEqual(drives.wholeList(root), []);
+    assert.strictEqual(drives.driveOf('USB/Stick/A/1.flac', root), 'USB/Stick');
+  } finally { fs.lstatSync = realLstat; drives.setup(root, false); }
 });
 t('macupdate: on Linux without systemd the script runs detached, not through systemd-run', function(){
   var dir = tmp(), script = path.join(dir, 'xplorio-update.sh'), got = null;

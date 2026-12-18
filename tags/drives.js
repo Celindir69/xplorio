@@ -3,7 +3,8 @@
    Mac (macsettings.js): the place USB or NAS is often one music folder itself, a link straight to it (musicAdd makes the
    first folder the place itself, e.g. USB -> /Volumes/MX-Media). Then the place as a whole is one drive, not every folder
    inside it. The same on the Mac for a real folder USB or NAS without links inside (music lying in it directly).
-   A place that holds links stays a folder of drives, one per entry, as on Volumio.
+   A place that holds links (or mount points: USB sticks mounted by Xplorio4Linux) stays a folder of drives, one per
+   entry, as on Volumio.
    INTERNAL is one drive (Volumio: the internal card), except on the Mac, Windows and Linux when it is a real folder holding
    links (several music folders under INTERNAL in the settings): then each link is a drive, INTERNAL/<x>, like USB/<x>.
    Paths in the library do not change ("USB/Musik/…"), only what counts as the drive.
@@ -41,7 +42,8 @@ function whole(root) {
     if (!st) return;
     if (st.isSymbolicLink()) { if (isDir(p)) out[s] = true; return; }
     if (!mac || !st.isDirectory()) return;
-    var links = children(p).some(function(n){ var x = lstat(path.join(p, n)); return x && x.isSymbolicLink(); });
+    /* links, or mount points (Xplorio4Linux mounts USB sticks right into USB/<name>, xplorio-usbmount.sh) */
+    var links = children(p).some(function(n){ var x = lstat(path.join(p, n)); return x && (x.isSymbolicLink() || (x.isDirectory() && x.dev !== st.dev)); });
     if (!links) out[s] = true;
   });
   var ip = path.join(root, 'INTERNAL'), ist = lstat(ip), split = false;

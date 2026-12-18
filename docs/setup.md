@@ -1168,6 +1168,11 @@ computer”, handy without a screen. For this the install script asks once for a
 or doas rule (`/etc/doas.d/xplorio-power.conf`) that allows exactly `poweroff` and `reboot`; add it later with
 `bash ~/.local/share/xplorio/app/tools/linux/install.sh --power`.
 
+**USB sticks without a desktop (Alpine and others without systemd):** nothing mounts them. The install script offers to
+do it like Volumio: every stick plugged in shows up under USB with its name (a drive of its own, with a trash), MPD reads
+it, and it disappears when pulled (a rule for mdev or udev, `/usr/local/sbin/xplorio-usbmount`). The place USB must not
+be a music folder for this; add it later with `bash ~/.local/share/xplorio/app/tools/linux/install.sh --automount`.
+
 Options: `--music <folder>`, `--branch <branch>`, `--yes` (no questions), `--uninstall` (removes services and program;
 settings, library and history stay).
 

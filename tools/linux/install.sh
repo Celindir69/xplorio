@@ -13,11 +13,13 @@
 #   --update <dir>    used by xplorio-update.sh: takes the files from <dir>, no questions; on an error the version
 #                     before stays and is started again (exit code 1)
 #   --uninstall       stops and removes the services and the program (music, settings and data stay)
+#   --automount       only sets up mounting USB sticks by themselves under the place USB (Alpine and others without
+#                     systemd and without a desktop: mdev or udev rule, xplorio-usbmount.sh), then ends
 #   --power           only allows "Ausschalten" and "Neustart" of the computer on the System page (sudo/doas rule), then ends
 # Where: ~/.local/share/xplorio (XPLORIO_HOME): app/ (the program), mpd/ (mpd.conf, library), daten/ (history, ratings,
 # analysis), musik/ (links to the music folders), logs/, config.local.js, xplorio.conf, update.json.
 set -u
-BRANCH=main; MUSIC=""; YES=""; UPDATE=""; UNINSTALL=""; MUSIC_SET=""; POWER_ONLY=""
+BRANCH=main; MUSIC=""; YES=""; UPDATE=""; UNINSTALL=""; MUSIC_SET=""; POWER_ONLY=""; AUTOMOUNT_ONLY=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --branch) BRANCH="${2:-main}"; shift ;;
@@ -26,6 +28,7 @@ while [ $# -gt 0 ]; do
     --update) UPDATE="${2:-}"; YES=1; shift ;;
     --uninstall) UNINSTALL=1 ;;
     --power) POWER_ONLY=1 ;;
+    --automount) AUTOMOUNT_ONLY=1 ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
   esac
@@ -83,6 +86,44 @@ setup_power() {
   say "Hinweis: Ausschalten von der Seite System ließ sich nicht einrichten (weder sudo noch doas)."
   return 1
 }
+# ---------- USB sticks mounted by themselves (no desktop, no systemd): under musik/USB/<label>, each a drive ----------
+setup_automount() {
+  local src="$1" usb="$BASE/musik/USB" port rule
+  [ -f "$src" ] || { say "xplorio-usbmount.sh fehlt."; return 1; }
+  if [ "$INIT" = systemd ]; then
+    say "Hinweis: Mit systemd hängen Desktops USB-Sticks selbst ein (udisks); diese Regel ist für Systeme ohne systemd."
+    return 1
+  fi
+  if [ -L "$usb" ]; then
+    say "Der Platz USB ist schon ein Musikordner ($(readlink "$usb")). Erst in den Einstellungen unter Musikordner entfernen, dann:"
+    say "  bash $APP/tools/linux/install.sh --automount"
+    return 1
+  fi
+  mkdir -p "$usb" || return 1
+  port=$(sed -n 's/^MPD_PORT="\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' "$BASE/xplorio.conf" 2>/dev/null | head -1)
+  printf '# Xplorio4Linux: USB sticks mounted by themselves (install.sh --automount)\nXUSER="%s"\nXUID="%s"\nXGID="%s"\nMOUNT_BASE="%s"\nMPD_PORT="%s"\n' \
+    "$ME" "$(id -u)" "$(id -g)" "$usb" "${port:-6600}" >"$TMP/usbmount.conf"
+  rule='ACTION=="add|remove", SUBSYSTEM=="block", KERNEL=="sd[a-z]*[0-9]", ENV{ID_BUS}=="usb", RUN+="/usr/local/sbin/xplorio-usbmount %k"'
+  $SUDO sh -c "
+    install -m 755 '$src' /usr/local/sbin/xplorio-usbmount &&
+    install -m 644 '$TMP/usbmount.conf' /etc/xplorio-usbmount.conf || exit 1
+    if [ -f /etc/mdev.conf ] && ! grep -q xplorio-usbmount /etc/mdev.conf; then
+      { echo '# Xplorio4Linux: USB sticks (- = the rules below still apply)'; echo '-sd[a-z][0-9]* root:disk 0660 */usr/local/sbin/xplorio-usbmount'; cat /etc/mdev.conf; } >/etc/mdev.conf.xplorio &&
+        mv /etc/mdev.conf.xplorio /etc/mdev.conf
+    fi
+    if [ -d /etc/udev ]; then mkdir -p /etc/udev/rules.d && echo '$rule' >/etc/udev/rules.d/99-xplorio-usb.rules
+      command -v udevadm >/dev/null && udevadm control --reload >/dev/null 2>&1; fi
+    exit 0" || { say "Hinweis: Automatisches Einhängen ließ sich nicht einrichten."; return 1; }
+  say "USB-Sticks werden ab jetzt automatisch eingehängt: $usb/<Name des Sticks>. Schon steckende Sticks einmal abziehen und neu einstecken."
+}
+if [ -n "$AUTOMOUNT_ONLY" ]; then
+  TMP=$(mktemp -d "${TMPDIR:-/tmp}/xplorio-usb.XXXXXX") || fail "kein temporärer Ordner"
+  trap 'rm -rf "$TMP"' EXIT
+  [ -f "$BASE/xplorio.conf" ] || fail "Xplorio ist noch nicht installiert."
+  H="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+  S="$H/xplorio-usbmount.sh"; [ -f "$S" ] || S="$APP/tools/linux/xplorio-usbmount.sh"
+  setup_automount "$S"; exit $?
+fi
 if [ -n "$POWER_ONLY" ]; then
   TMP=$(mktemp -d "${TMPDIR:-/tmp}/xplorio-power.XXXXXX") || fail "kein temporärer Ordner"
   trap 'rm -rf "$TMP"' EXIT
@@ -99,6 +140,7 @@ if [ -n "$UNINSTALL" ]; then
   rm -rf "$APP" "$APP.alt" "$APP.neu"
   [ -f /etc/local.d/xplorio.start ] && say "Start mit dem Rechner abschalten: $SUDO rm /etc/local.d/xplorio.start"
   [ -f /etc/sudoers.d/xplorio-power ] && say "Erlaubnis zum Ausschalten entfernen: sudo rm /etc/sudoers.d/xplorio-power"
+  [ -f /etc/xplorio-usbmount.conf ] && say "Automatisches Einhängen abschalten: $SUDO rm /etc/xplorio-usbmount.conf /usr/local/sbin/xplorio-usbmount /etc/udev/rules.d/99-xplorio-usb.rules (und die Zeile xplorio-usbmount in /etc/mdev.conf)"
   [ -f /etc/doas.d/xplorio-power.conf ] && say "Erlaubnis zum Ausschalten entfernen: doas rm /etc/doas.d/xplorio-power.conf"
   say "Xplorio ist entfernt. Einstellungen, Bibliothek und Verlauf liegen weiter in $BASE (von Hand löschen, wenn sie weg sollen)."
   exit 0
@@ -452,6 +494,10 @@ fi
 # the computer without a screen (Raspberry Pi, netbook): "Ausschalten" on the System page instead of the power button
 if [ ! -f /etc/sudoers.d/xplorio-power ] && [ ! -f /etc/doas.d/xplorio-power.conf ] && [ -z "$YES" ]; then
   ask "Den Rechner von der Seite System aus ausschalten und neu starten können? ($SUDO) [J/n]" j && setup_power
+fi
+# without systemd and without a desktop nothing mounts USB sticks: offer it once (the place USB must still be free)
+if [ "$INIT" = plain ] && [ -z "$YES" ] && [ ! -f /etc/xplorio-usbmount.conf ] && [ ! -L "$BASE/musik/USB" ] && command -v blkid >/dev/null; then
+  ask "USB-Sticks automatisch einhängen, wie bei Volumio (unter USB)? ($SUDO) [J/n]" j && setup_automount "$APP/tools/linux/xplorio-usbmount.sh"
 fi
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 [ -z "$IP" ] && IP=$(ip -o -4 addr show scope global 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4; exit}')
