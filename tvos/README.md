@@ -22,7 +22,7 @@ Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 
 
 Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
-Antippen der Mitte des Clickpads (ohne zu drücken) schaltet den Liedtext an und aus, ein Klick öffnet die Einstellungen.
+Antippen der Mitte des Clickpads (ohne zu drücken) schaltet den Liedtext an und aus, Doppeltippen die Messwerte, Kreisen auf dem Ring regelt die Helligkeit. Ein Klick öffnet die Einstellungen.
 
 Du erreichst die 3D-Landschaften mit der Fernbedienung: Sie liegen in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
 
@@ -41,6 +41,9 @@ Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jede
 | Links / rechts (wischen oder drücken) | Voriger oder nächster Titel |
 | Hoch / runter (wischen oder drücken) | Vorige oder nächste Kunstwelt, zuerst „Auto“, dann die Welten wie auf der Seite „Art“, am Ende die Welten nur fürs Apple TV. Das gilt auch für Xplorio. |
 | Klick | Einstellungen |
+| Antippen der Mitte (ohne zu drücken) | Liedtext an/aus |
+| Doppeltippen der Mitte | Messwerte an/aus |
+| Kreisen auf dem Ring | Helligkeit (im Uhrzeigersinn heller) |
 | Play/Pause | Wiedergabe in Xplorio anhalten oder fortsetzen |
 | Menü / Zurück | App verlassen |
 

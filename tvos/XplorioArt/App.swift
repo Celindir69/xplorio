@@ -35,6 +35,7 @@ final class Settings: ObservableObject {
     @Published var adaptive: Bool { didSet { d.set(adaptive, forKey: "adaptive") } }
     @Published var realSun: Bool { didSet { d.set(realSun, forKey: "realSun") } }
     @Published var auto3D: Bool { didSet { d.set(auto3D, forKey: "auto3D") } }
+    @Published var bright: Double { didSet { d.set(bright, forKey: "bright") } }
 
     init() {
         host = d.string(forKey: "host") ?? ""
@@ -47,6 +48,7 @@ final class Settings: ObservableObject {
         adaptive = (d.object(forKey: "adaptive") as? Bool) ?? true
         realSun = (d.object(forKey: "realSun") as? Bool) ?? true
         auto3D = (d.object(forKey: "auto3D") as? Bool) ?? true
+        bright = (d.object(forKey: "bright") as? Double) ?? 1
     }
 
     var server: Server? {
@@ -153,10 +155,18 @@ struct MetalView: UIViewRepresentable {
    reports where the finger lies. Only a short touch that barely moves counts, so a swipe (world, track) never does;
    a click in between (settings) cancels it */
 final class RemoteTap {
-    var onTap: (() -> Void)?
+    var onTap: (() -> Void)?                             /* one short touch in the middle */
+    var onDoubleTap: (() -> Void)?                       /* two short touches in a row */
+    var onTurn: ((Int) -> Void)?                         /* circling on the ring: +1 per step clockwise, -1 the other way */
     var enabled = true                                   /* off while the settings are open */
-    private var down = 0.0, start = SIMD2<Float>(0, 0), moved: Float = 0, clicked = false, touching = false
+    private(set) var touching = false
+    private(set) var turned = false                      /* this touch has been a circle, so its swipes don't count */
+    private var down = 0.0, start = SIMD2<Float>(0, 0), moved: Float = 0, clicked = false
+    private var lastAng: Float? = nil, turn: Float = 0
+    var held: (() -> Void)?                              /* a swipe or ring click during a touch: done once the finger is lifted, unless it was a circle */
+    private var pending: DispatchWorkItem?               /* a first tap waits briefly for a second one */
     private var obs: NSObjectProtocol?
+    private let step: Float = .pi / 6                    /* one step per twelfth of a turn */
 
     init() {
         obs = NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in self?.attach() }
@@ -177,12 +187,40 @@ final class RemoteTap {
     private func touch(_ p: SIMD2<Float>) {
         let now = CACurrentMediaTime()
         if p.x == 0 && p.y == 0 {                          /* the finger is lifted */
-            if enabled && touching && !clicked && now - down < 0.35 && moved < 0.15 && abs(start.x) < 0.4 && abs(start.y) < 0.4 { onTap?() }
-            touching = false
+            if enabled && touching && !clicked && !turned && now - down < 0.35 && moved < 0.15 && abs(start.x) < 0.4 && abs(start.y) < 0.4 { tapped() }
+            touching = false; lastAng = nil
+            if !turned { held?() }
+            held = nil
             return
         }
-        if !touching { touching = true; down = now; start = p; moved = 0; clicked = false; return }
+        if !touching { touching = true; turned = false; down = now; start = p; moved = 0; clicked = false; turn = 0; lastAng = nil }
         moved = max(moved, simd_length(p - start))
+        /* circling: only out on the ring, the angle is added up while the finger goes round */
+        guard simd_length(p) > 0.55 else { lastAng = nil; return }
+        let a = atan2(p.y, p.x)
+        if let l = lastAng {
+            var d = a - l
+            if d > .pi { d -= 2 * .pi } else if d < -.pi { d += 2 * .pi }
+            turn += d
+        }
+        lastAng = a
+        if abs(turn) > 0.9 { turned = true }               /* about a sixth of a turn: this is a circle, not a swipe */
+        while turned && abs(turn) >= step {
+            let s: Float = turn > 0 ? 1 : -1
+            turn -= s * step
+            if enabled { onTurn?(s > 0 ? -1 : 1) }          /* the angle grows counter-clockwise */
+        }
+    }
+
+    private func tapped() {
+        if let p = pending {                               /* the second tap */
+            p.cancel(); pending = nil
+            onDoubleTap?()
+            return
+        }
+        let w = DispatchWorkItem { [weak self] in self?.pending = nil; self?.onTap?() }
+        pending = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
     }
 }
 
@@ -206,6 +244,7 @@ struct ArtScreen: View {
                     MetalView(model: model)
                     LyricLayer(engine: engine, size: geo.size)
                     TitleLayer(engine: engine, size: geo.size)
+                    Color.black.opacity(1 - settings.bright).allowsHitTesting(false)
                     Overlays(engine: engine, settings: settings, size: geo.size)
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -214,13 +253,16 @@ struct ArtScreen: View {
             .focused($focused)
             .focusEffectDisabled()
             .onMoveCommand { d in
-                switch d {
-                case .left: engine.track(-1)
-                case .right: engine.track(1)
-                case .up: engine.swipe(-1)
-                case .down: engine.swipe(1)
-                default: break
+                let act: () -> Void = { [engine] in
+                    switch d {
+                    case .left: engine.track(-1)
+                    case .right: engine.track(1)
+                    case .up: engine.swipe(-1)
+                    case .down: engine.swipe(1)
+                    default: break
+                    }
                 }
+                if tap.touching { tap.held = act } else { act() }   /* while the finger is on: wait, it may be a circle */
             }
             .onPlayPauseCommand { engine.playPause() }
         }
@@ -229,6 +271,14 @@ struct ArtScreen: View {
         .onAppear {
             focused = true
             tap.onTap = { [engine] in engine.toggleLyrics() }
+            tap.onDoubleTap = { [settings, model, engine] in
+                settings.stats.toggle(); model.apply()
+                engine.flash(settings.stats ? "Messwerte an" : "Messwerte aus")
+            }
+            tap.onTurn = { [settings, engine] s in
+                settings.bright = min(1, max(0.2, settings.bright + 0.05 * Double(s)))
+                engine.flash("Helligkeit \(Int((settings.bright * 100).rounded())) %")
+            }
             if settings.server == nil { showSettings = true }
         }
         .onChange(of: showSettings) { _, open in tap.enabled = !open }
@@ -345,7 +395,7 @@ struct Overlays: View {
                 if !engine.connection.isEmpty {
                     VStack(spacing: 8) {
                         Text(engine.connection).font(.system(size: 26, weight: .semibold))
-                        Text("Klick auf der Fernbedienung: Einstellungen · Antippen der Mitte: Liedtext an/aus").font(.system(size: 20))
+                        Text("Klick: Einstellungen · Antippen der Mitte: Liedtext · Doppeltippen: Messwerte · Kreisen: Helligkeit").font(.system(size: 20))
                     }
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 30).padding(.vertical, 16)
