@@ -252,6 +252,23 @@ t('linuxservices: without systemd the stand-in named in opts.systemctl', functio
   s.status(function(){});
   assert.deepStrictEqual(calls, ['/x/xplorio-svc.sh', '/x/xplorio-svc.sh']);
 });
+t('linuxservices: switch the computer off through sudo, else doas, else systemctl; nosudo when nothing is allowed', function(){
+  function make(have, allow, noSystemd) {
+    var calls = [], res = null;
+    var s = new linuxservices.LinuxServices({systemctl: 'systemctl', noSystemd: noSystemd, exists: function(p){ return have.indexOf(p) >= 0; },
+      run: function(f, a, cb){ calls.push(f + ' ' + a.join(' ')); cb(allow.indexOf(f) >= 0 ? null : new Error('no')); }});
+    return {s: s, calls: calls, go: function(act){ s.power(act, function(c, o){ res = [c, o]; }); return res; }};
+  }
+  var a = make(['/usr/bin/sudo', '/usr/bin/doas', '/sbin/poweroff'], ['doas'], true);
+  assert.deepStrictEqual(a.go('poweroff'), [200, {ok: true}]);
+  assert.deepStrictEqual(a.calls, ['sudo -n /sbin/poweroff', 'doas -n /sbin/poweroff']);
+  var b = make(['/usr/sbin/reboot'], ['systemctl'], false);
+  assert.deepStrictEqual(b.go('reboot'), [200, {ok: true}]);
+  assert.deepStrictEqual(b.calls, ['systemctl reboot']);
+  var c = make(['/usr/bin/sudo'], [], true);
+  assert.deepStrictEqual(c.go('poweroff'), [200, {ok: false, error: 'nosudo'}]);
+  assert.deepStrictEqual(make([], [], true).go('halt'), [400, {ok: false, error: 'not allowed'}]);
+});
 t('macupdate: on Linux without systemd the script runs detached, not through systemd-run', function(){
   var dir = tmp(), script = path.join(dir, 'xplorio-update.sh'), got = null;
   fs.writeFileSync(script, '#!/bin/bash\n');

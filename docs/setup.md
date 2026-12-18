@@ -1163,6 +1163,11 @@ system's own MPD (package `mpd`) runs, it offers to switch it off (it holds port
 Quit: right click on the icon → “Xplorio beenden”, “Quit” on the System page, or `xplorio stop` in a terminal (`xplorio`
 also knows `start`, `restart`, `status`, `open`, `update`, `uninstall`; it lives in `~/.local/bin`).
 
+**Shut down the computer:** gear → “Quit Xplorio” and the System page also offer “Shut down computer” and “Restart
+computer”, handy without a screen. For this the install script asks once for a sudo rule (`/etc/sudoers.d/xplorio-power`)
+or doas rule (`/etc/doas.d/xplorio-power.conf`) that allows exactly `poweroff` and `reboot`; add it later with
+`bash ~/.local/share/xplorio/app/tools/linux/install.sh --power`.
+
 Options: `--music <folder>`, `--branch <branch>`, `--yes` (no questions), `--uninstall` (removes services and program;
 settings, library and history stay).
 

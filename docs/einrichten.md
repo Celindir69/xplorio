@@ -1621,6 +1621,11 @@ auf das Symbol → „Xplorio beenden“, auf der Seite System „Beenden“ ode
 kennt außerdem `start`, `restart`, `status`, `open`, `update` und `uninstall` (er liegt in `~/.local/bin` und geht nach
 dem nächsten Anmelden).
 
+**Rechner ausschalten:** Zahnrad → „Xplorio beenden“ und die Seite System bieten auch „Rechner ausschalten“ und
+„Rechner neu starten“, praktisch ohne Bildschirm. Dafür fragt das Installationsskript einmal nach einer Regel für sudo
+(`/etc/sudoers.d/xplorio-power`) oder doas (`/etc/doas.d/xplorio-power.conf`), die genau `poweroff` und `reboot`
+erlaubt; nachholen mit `bash ~/.local/share/xplorio/app/tools/linux/install.sh --power`.
+
 Optionen: `--music <Ordner>`, `--branch <Zweig>` (anderer Zweig auf GitHub), `--yes` (keine Fragen),
 `--uninstall` (entfernt Dienste und Programm; Einstellungen, Bibliothek und Verlauf bleiben).
 

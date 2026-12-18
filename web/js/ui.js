@@ -304,7 +304,8 @@ document.addEventListener('keydown', function(e){
 /* Questions in Xplorio's own look instead of the browser's confirm/prompt/alert (those show the page address as a heading,
    ignore light/dark mode and look different on every device). Promise-based:
    xpConfirm(text, okLabel?) -> true/false, xpPrompt(text, value) -> text or null, xpAlert(text) -> undefined.
-   opts.body: an element below the text (e.g. a list to choose from); opts.ready(okButton) once the card is built.
+   opts.body: an element below the text (e.g. a list to choose from); opts.ready(okButton) once the card is built;
+   opts.more: [{label, value}] further buttons between Cancel and OK, each resolves with its value.
    Enter = OK, Escape or a tap beside the card = Cancel. */
 var xpDlg = null;
 function xpDialog(text, opts) {
@@ -342,6 +343,7 @@ function xpDialog(text, opts) {
       return b;
     }
     if (!opts.alert) button(T('dlg.cancel'), 'cancel', cancel);
+    (opts.more || []).forEach(function(m){ button(m.label, 'cancel', function(){ close(m.value); }); });
     var okBtn = button(opts.ok || T('dlg.ok'), 'ok', ok);
     card.appendChild(btns);
     back.appendChild(card);
