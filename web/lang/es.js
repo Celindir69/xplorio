@@ -1420,6 +1420,7 @@ langRegister('es', 'Español', {
   'warn.hint.mem': 'Más del 80 % durante al menos 5 minutos. Suele ayudar: reiniciar el servicio de abajo o el reproductor.',
   'warn.hint.space': 'A partir del 90 % queda poco espacio.',
   'warn.noKernel': 'No se puede leer el registro del kernel, así que no se detectan errores de unidades. Solución como para los registros: añadir el usuario volumio al grupo systemd-journal.',
+  'warn.noKernelLinux': 'No se puede leer el registro del kernel, así que no se detectan errores de unidades. Solución: una vez sudo sysctl -w kernel.dmesg_restrict=0, de forma permanente con la línea kernel.dmesg_restrict=0 en /etc/sysctl.d/xplorio.conf. Con systemd también sirve añadir tu usuario al grupo systemd-journal.',
   'sys.volumio': 'Volumio',
   'sys.os': 'Sistema operativo',
   'sys.kernel': 'Kernel',

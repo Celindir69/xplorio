@@ -1420,6 +1420,7 @@ langRegister('it', 'Italiano', {
   'warn.hint.mem': 'Oltre l’80 % da almeno 5 minuti. Spesso aiuta: riavviare il servizio qui sotto o il lettore.',
   'warn.hint.space': 'Dal 90 % lo spazio è poco.',
   'warn.noKernel': 'Il log del kernel non è leggibile, quindi gli errori delle unità non vengono rilevati. Rimedio come per i log: aggiungere l’utente volumio al gruppo systemd-journal.',
+  'warn.noKernelLinux': 'Il log del kernel non è leggibile, quindi gli errori delle unità non vengono rilevati. Rimedio: una volta sudo sysctl -w kernel.dmesg_restrict=0, in modo permanente con la riga kernel.dmesg_restrict=0 in /etc/sysctl.d/xplorio.conf. Con systemd si può anche aggiungere il proprio utente al gruppo systemd-journal.',
   'sys.volumio': 'Volumio',
   'sys.os': 'Sistema operativo',
   'sys.kernel': 'Kernel',

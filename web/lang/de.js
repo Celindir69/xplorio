@@ -1420,6 +1420,7 @@ langRegister('de', 'Deutsch', {
   'warn.hint.mem': 'Seit mindestens 5 Minuten über 80 %. Hilft oft: Dienst unten neu starten oder den Player neu starten.',
   'warn.hint.space': 'Ab 90 % wird es eng.',
   'warn.noKernel': 'Das Kernel-Protokoll ist nicht lesbar, Laufwerksfehler werden daher nicht erkannt. Abhilfe wie bei den Protokollen: Benutzer volumio in die Gruppe systemd-journal.',
+  'warn.noKernelLinux': 'Das Kernel-Protokoll ist nicht lesbar, Laufwerksfehler werden daher nicht erkannt. Abhilfe: einmal sudo sysctl -w kernel.dmesg_restrict=0, dauerhaft mit der Zeile kernel.dmesg_restrict=0 in /etc/sysctl.d/xplorio.conf. Mit systemd geht auch: den eigenen Benutzer in die Gruppe systemd-journal aufnehmen.',
   'sys.volumio': 'Volumio',
   'sys.os': 'Betriebssystem',
   'sys.kernel': 'Kernel',

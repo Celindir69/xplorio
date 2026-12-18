@@ -1421,6 +1421,7 @@ langRegister('fr', 'Français', {
   'warn.hint.mem': 'Plus de 80 % depuis au moins 5 minutes. Aide souvent : redémarrer le service ci-dessous ou le lecteur.',
   'warn.hint.space': 'À partir de 90 %, cela devient juste.',
   'warn.noKernel': 'Le journal du noyau n’est pas lisible, les erreurs de disque ne sont donc pas détectées. Solution comme pour les journaux : ajouter l’utilisateur volumio au groupe systemd-journal.',
+  'warn.noKernelLinux': 'Le journal du noyau n’est pas lisible, les erreurs de disque ne sont donc pas détectées. Solution : une fois sudo sysctl -w kernel.dmesg_restrict=0, durablement avec la ligne kernel.dmesg_restrict=0 dans /etc/sysctl.d/xplorio.conf. Avec systemd, on peut aussi ajouter son utilisateur au groupe systemd-journal.',
   'sys.volumio': 'Volumio',
   'sys.os': 'Système d\'exploitation',
   'sys.kernel': 'Noyau',
