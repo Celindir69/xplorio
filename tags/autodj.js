@@ -16,6 +16,9 @@ var SEEDS = 5;             /* seed pool: the last tracks of the queue */
 var RETRIES = 2;           /* other seeds when the first gives nothing */
 var ARTISTS = 4, TRACKS = 15;
 var DEADLINE_MS = 25000;
+var MISS_WAIT_MS = 10 * 60000;   /* nothing suitable found for this queue: next try after this, or once the queue changes */
+var SEARCH_KEEP_MS = 30 * 60000; /* an artist's tracks (MPD search: the whole database each time) kept this long */
+var SEARCH_MAX = 300;
 
 function q(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&') + '"'; }
 function norm(s) { return String(s || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9À-ɏ]+/g, ''); }
@@ -57,6 +60,8 @@ function AutoDJ(opts) {
   this.o = opts;
   this.rnd = opts.random || Math.random;
   this.busy = false;
+  this.miss = null;                                     /* {key, at}: the last pick that found nothing */
+  this.found = {};                                      /* artist name -> {at, list}: MPD search results */
   this.s = {enabled: false, excludes: '', maxMinutes: 20, artists: [], tracks: []};
   try { var d = JSON.parse(fs.readFileSync(opts.file, 'utf8')); Object.keys(this.s).forEach(function(k){ if (d[k] !== undefined) this.s[k] = d[k]; }, this); }
   catch (e) { /* first start */ }
@@ -79,7 +84,7 @@ AutoDJ.prototype.api = function(body, cb) {
     if (!(m >= 0 && m <= 600)) return cb({ok: false, error: 'value'});
     s.maxMinutes = m; ch = true;
   }
-  if (ch) this.save();
+  if (ch) { this.save(); this.miss = null; }
   if (body.enabled === true) this.tick(function(){});
   cb({ok: true, enabled: s.enabled, ready: !!this.o.ready(), replayGain: null, crossfade: null, excludes: s.excludes, maxMinutes: s.maxMinutes});
 };
@@ -97,10 +102,19 @@ AutoDJ.prototype.tick = function(cb) {
     if (st.repeat === '1' || st.single === '1' || st.state !== 'play' && st.state !== 'pause' || !queue.length) return done(null, '');
     var left = queue.length - (+st.song + 1);
     if (!(left <= LOW)) return done(null, '');
+    /* a pick searches MPD's whole database for each similar artist (seconds of CPU on a large library): after one
+       that found nothing, not again every tick for the same queue, but once it changes or MISS_WAIT_MS later */
+    var key = queue.length + ':' + st.song + ':' + queue[queue.length - 1].file, now = Date.now();
+    if (self.miss && self.miss.key === key && now - self.miss.at < MISS_WAIT_MS) return done(null, '');
     self.pick(queue, function(e2, t){
+      if (!e2 && !t) {
+        if (!self.miss || self.miss.key !== key) self.log('AutoDJ: no suitable track found, next try in ' + MISS_WAIT_MS / 60000 + ' min or when the queue changes');
+        self.miss = {key: key, at: Date.now()};
+      }
       if (e2 || !t) return done(e2, '');
+      self.miss = null;
       self.o.mpd(['add ' + q(t.file)], function(e3){
-        if (e3) return done(e3);
+        if (e3) { self.found = {}; return done(e3); }   /* e.g. the file is gone: search afresh */
         var s = self.s;
         s.artists = s.artists.filter(function(a){ return a !== norm(t.artist); }).concat(norm(t.artist)).slice(-ARTISTS);
         s.tracks = s.tracks.filter(function(f){ return f !== t.file; }).concat(t.file).slice(-TRACKS);
@@ -154,17 +168,25 @@ AutoDJ.prototype.pick = function(queue, cb) {
 
 /* the artist's tracks in the library that may be added (same name, case and "The" aside) */
 AutoDJ.prototype.tracksOf = function(name, inQueue, cb) {
-  var self = this, want = norm(name);
+  var self = this, want = norm(name), now = Date.now(), hit = this.found[want];
+  if (hit && now - hit.at < SEARCH_KEEP_MS) return setImmediate(function(){ pass(hit.list); });
   this.o.mpd(['search artist ' + q(name)], function(err, lists){
     if (err) return cb([]);
+    var all = songs(lists[0]).filter(function(t){ return norm(mainArtist(t.artist)) === want; });
+    var keys = Object.keys(self.found);
+    if (keys.length >= SEARCH_MAX) keys.forEach(function(k){ if (Date.now() - self.found[k].at >= SEARCH_KEEP_MS) delete self.found[k]; });
+    if (Object.keys(self.found).length < SEARCH_MAX) self.found[want] = {at: Date.now(), list: all};
+    pass(all);
+  });
+  function pass(all) {
     var skip = {};
     try { skip = (self.o.skipped && self.o.skipped()) || {}; } catch (e) { self.log('AutoDJ: NoMix list not available: ' + e.message); }
-    var list = songs(lists[0]).filter(function(t){
-      return norm(mainArtist(t.artist)) === want && !inQueue[t.file] && self.s.tracks.indexOf(t.file) < 0 && allowed(t, self.s) && !/^https?:/.test(t.file) &&
+    var list = all.filter(function(t){
+      return !inQueue[t.file] && self.s.tracks.indexOf(t.file) < 0 && allowed(t, self.s) && !/^https?:/.test(t.file) &&
              !skip[String(t.file).replace(/^\/+/, '')];
     });
-    cb(list);
-  });
+    cb(list.map(function(t){ var c = {}; Object.keys(t).forEach(function(k){ c[k] = t[k]; }); return c; }));
+  }
 };
 
 module.exports = {AutoDJ: AutoDJ, songs: songs, norm: norm, allowed: allowed, mainArtist: mainArtist, LOW: LOW};
