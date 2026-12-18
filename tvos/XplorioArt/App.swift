@@ -1,6 +1,7 @@
 import SwiftUI
 import MetalKit
 import UIKit
+import GameController
 
 /* Xplorio Art for the Apple TV: the picture of web/art.html, drawn natively with Metal in up to 4K at 60 fps.
    The player (Xplorio's tag service) delivers the data: settings of the page "Art", the track, the analysis and
@@ -148,6 +149,43 @@ struct MetalView: UIViewRepresentable {
     func updateUIView(_ uiView: MTKView, context: Context) {}
 }
 
+/* a light tap (touch without a click) in the middle of the Siri Remote's clickpad: read over GameController, which
+   reports where the finger lies. Only a short touch that barely moves counts, so a swipe (world, track) never does;
+   a click in between (settings) cancels it */
+final class RemoteTap {
+    var onTap: (() -> Void)?
+    var enabled = true                                   /* off while the settings are open */
+    private var down = 0.0, start = SIMD2<Float>(0, 0), moved: Float = 0, clicked = false, touching = false
+    private var obs: NSObjectProtocol?
+
+    init() {
+        obs = NotificationCenter.default.addObserver(forName: .GCControllerDidConnect, object: nil, queue: .main) { [weak self] _ in self?.attach() }
+        attach()
+    }
+    deinit { if let o = obs { NotificationCenter.default.removeObserver(o) } }
+
+    private func attach() {
+        for c in GCController.controllers() {
+            guard let g = c.microGamepad else { continue }
+            g.reportsAbsoluteDpadValues = true
+            g.allowsRotation = false
+            g.buttonA.pressedChangedHandler = { [weak self] _, _, pressed in if pressed { self?.clicked = true } }
+            g.dpad.valueChangedHandler = { [weak self] _, x, y in self?.touch(SIMD2(x, y)) }
+        }
+    }
+
+    private func touch(_ p: SIMD2<Float>) {
+        let now = CACurrentMediaTime()
+        if p.x == 0 && p.y == 0 {                          /* the finger is lifted */
+            if enabled && touching && !clicked && now - down < 0.35 && moved < 0.15 && abs(start.x) < 0.4 && abs(start.y) < 0.4 { onTap?() }
+            touching = false
+            return
+        }
+        if !touching { touching = true; down = now; start = p; moved = 0; clicked = false; return }
+        moved = max(moved, simd_length(p - start))
+    }
+}
+
 /* a button without any look of its own: the whole picture takes the click of the remote */
 struct BareButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
@@ -158,6 +196,7 @@ struct ArtScreen: View {
     @ObservedObject var engine: Engine
     @ObservedObject var settings: Settings
     @State private var showSettings = false
+    @State private var tap = RemoteTap()
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -189,8 +228,10 @@ struct ArtScreen: View {
         .background(Color.black)
         .onAppear {
             focused = true
+            tap.onTap = { [engine] in engine.toggleLyrics() }
             if settings.server == nil { showSettings = true }
         }
+        .onChange(of: showSettings) { _, open in tap.enabled = !open }
         .sheet(isPresented: $showSettings, onDismiss: {
             model.apply()
             model.connect()
@@ -304,7 +345,7 @@ struct Overlays: View {
                 if !engine.connection.isEmpty {
                     VStack(spacing: 8) {
                         Text(engine.connection).font(.system(size: 26, weight: .semibold))
-                        Text("Klick auf der Fernbedienung: Einstellungen").font(.system(size: 20))
+                        Text("Klick auf der Fernbedienung: Einstellungen · Antippen der Mitte: Liedtext an/aus").font(.system(size: 20))
                     }
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 30).padding(.vertical, 16)

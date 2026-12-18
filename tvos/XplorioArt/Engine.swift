@@ -849,6 +849,15 @@ final class Engine: ObservableObject {
         flash(name)
     }
 
+    /* the remote: a light tap in the middle of the clickpad switches the lyrics on and off (for everyone: the page
+       "Art" shows the same switch) */
+    func toggleLyrics() {
+        lyricsOn.toggle()
+        lyrLoad()
+        Net.post(server?.url("/art"), ["lyrics": lyricsOn])
+        flash(lyricsOn ? "Liedtext an" : "Liedtext aus")
+    }
+
     func flash(_ text: String) {
         toast = text
         toastWork?.cancel()

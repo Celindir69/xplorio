@@ -22,6 +22,8 @@ Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 
 
 Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
+Antippen der Mitte des Clickpads (ohne zu drücken) schaltet den Liedtext an und aus, ein Klick öffnet die Einstellungen.
+
 Du erreichst die 3D-Landschaften mit der Fernbedienung: Sie liegen in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
 
 Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jedes Bild neu. Jede Ebene liegt als Bildstreifen im Speicher, und neue Spalten kommen dazu, wenn sie ins Bild ziehen. Das Licht auf den Ebenen bleibt so, wie es beim Zeichnen war, und wird bei jedem neuen Titel neu gerechnet. Live gerechnet werden nur Himmel, Wolken und Wasser. Beim Wechsel zur Welt dauert es deshalb etwa zwei Sekunden, bis das Bild erscheint.
