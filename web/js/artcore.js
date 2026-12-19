@@ -390,7 +390,7 @@ function artAlbumStyles(info, seed, cycle) {
    (the pieces show the old cover, the new one comes up behind), so does a clear jump in loudness while the cover is
    whole. artPiecesStep is called every frame (also on the Apple TV) and returns [way, gone 0..1, old cover 1/0, seed]
    for uSt */
-var ART_PCS = {whole: 16, go: 16};   /* go: the pieces leave (60 %), then the cover grows from a point in the middle */
+var ART_PCS = {whole: 11, go: 22};   /* thirds: whole, the pieces leave (first half of go), the new cover comes in */
 /* the tempo of the music sets the pace: seconds above are for 110 BPM, slower music takes longer (up to 1.6x),
    faster music is quicker (down to 0.65x); without BPM the energy decides; fixed per round so nothing jumps */
 function artPiecesPace(info) {
