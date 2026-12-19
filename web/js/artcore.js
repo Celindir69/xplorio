@@ -391,7 +391,7 @@ function artAlbumStyles(info, seed, cycle) {
    whole. artPiecesStep is called every frame (also on the Apple TV) and returns [way, gone 0..1, old cover 1/0, seed]
    for uSt */
 var ART_PCS = {whole: 16, go: 9};
-var ART_PCS_CALM = [0, 1, 3], ART_PCS_LIVELY = [4, 5, 2];
+var ART_PCS_CALM = [0, 1, 3, 8, 10, 11], ART_PCS_LIVELY = [4, 5, 2, 6, 7, 9];
 var artPcs = {key: null, start: 0, round: 0, way: 0, slow: 0, quick: 0, t: 0, jumpAt: 0, cov: 1, old: 0};
 function artPiecesWay(info, seed, round) {
   var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
