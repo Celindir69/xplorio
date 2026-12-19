@@ -391,8 +391,15 @@ function artAlbumStyles(info, seed, cycle) {
    whole. artPiecesStep is called every frame (also on the Apple TV) and returns [way, gone 0..1, old cover 1/0, seed]
    for uSt */
 var ART_PCS = {whole: 16, go: 16};   /* go: the pieces leave (60 %), a dark pause, the cover grows from the middle */
+/* the tempo of the music sets the pace: seconds above are for 110 BPM, slower music takes longer (up to 1.6x),
+   faster music is quicker (down to 0.65x); without BPM the energy decides; fixed per round so nothing jumps */
+function artPiecesPace(info) {
+  var bpm = info && typeof info.bpm === 'number' && info.bpm > 40 && info.bpm < 220 ? info.bpm : 0;
+  if (!bpm) bpm = info && typeof info.energy === 'number' ? 70 + 15 * artClamp(info.energy, 1, 5) : 110;
+  return artClamp(110 / bpm, 0.65, 1.6);
+}
 var ART_PCS_CALM = [0, 1, 3, 8, 10, 11], ART_PCS_LIVELY = [4, 5, 2, 6, 7, 9];
-var artPcs = {key: null, start: 0, round: 0, way: 0, slow: 0, quick: 0, t: 0, jumpAt: 0, cov: 1, old: 0};
+var artPcs = {key: null, start: 0, round: 0, way: 0, pace: 1, slow: 0, quick: 0, t: 0, jumpAt: 0, cov: 1, old: 0};
 function artPiecesWay(info, seed, round) {
   var e = info && typeof info.energy === 'number' ? (artClamp(info.energy, 1, 5) - 1) / 4 : 0.5;
   if (info && typeof info.dance === 'number') e = 0.7 * e + 0.3 * info.dance;
@@ -401,15 +408,17 @@ function artPiecesWay(info, seed, round) {
   return list[artHash(seed + ':pcw:' + round) % list.length];
 }
 function artPiecesStep(now, lvl, covMix, live, info, key) {
-  var P = ART_PCS, st = artPcs, total = P.whole + P.go;
-  if (st.key !== key) { if (st.key === null) st.start = now; st.key = key; st.round = 0; st.way = artPiecesWay(info, key, 0); }
+  var st = artPcs;
+  if (st.key !== key) { if (st.key === null) st.start = now; st.key = key; st.round = 0; st.way = artPiecesWay(info, key, 0); st.pace = artPiecesPace(info); }
+  var P = {whole: ART_PCS.whole * (st.pace || 1), go: ART_PCS.go * (st.pace || 1)}, total = P.whole + P.go;
   var sec = (now - st.start) / 1000;
-  if (sec >= total) { st.start = now; st.round++; st.way = artPiecesWay(info, key, st.round); st.old = 0; sec = 0; }
+  if (sec >= total) { st.start = now; st.round++; st.way = artPiecesWay(info, key, st.round); st.old = 0; sec = 0; st.pace = artPiecesPace(info); }
   var fd = Math.min(250, now - (st.t || now)); st.t = now;
   st.slow = artFollow(st.slow, lvl, fd, 8000, 8000); st.quick = artFollow(st.quick, lvl, fd, 500, 500);
   var fresh = covMix < st.cov - 0.3; st.cov = covMix;   /* a new cover has just come */
   if (sec < P.whole && (fresh || (sec > 4 && live && now - st.jumpAt > 25000 && st.quick > 0.45 && st.quick > st.slow * 1.3 + 0.08))) {
     if (!fresh) st.jumpAt = now;
+    if (fresh) { st.pace = artPiecesPace(info); P = {whole: ART_PCS.whole * st.pace, go: ART_PCS.go * st.pace}; }
     st.old = fresh ? 1 : 0; st.start = now - P.whole * 1000; sec = P.whole;
   }
   var a = sec < P.whole ? 0 : artClamp((sec - P.whole) / P.go, 0, 1);
