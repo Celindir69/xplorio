@@ -252,12 +252,8 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
   float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */
   vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1)*mix(.06,1.,dayK()),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
   c=mix(c,cc,cov*.95);}
- /* die Grate der beiden fernen Ketten leuchten mit den Höhen auf, wie in der 2D-Welt: ein schmaler Saum unter der
-    Kante (dort, wo die Ebene knapp darüber schon leer ist), in der Farbe des Sonnenlichts */
- vec3 rim=tone(mix(sunCol(L),uC3+.2,.35))*mix(.25,1.,dayK())*(.25+.45*uA.z);
  for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);
   vec3 lc=l.rgb*(1.+.05*uA.w);
-  if(k<2&&l.a>0.){float cr=l.a*(1.-layer(float(k),x,v+.008).a);lc+=rim*cr*.55;}
   c=mix(c,lc,l.a);}
  return c;}
 
