@@ -31,27 +31,6 @@ float iEll(vec3 ro,vec3 rd,vec3 c,vec3 r,out vec3 n){
  vec3 o=(ro-c)/r,d=rd/r;float a=dot(d,d),b=dot(o,d),cc=dot(o,o)-1.,h=b*b-a*cc;
  if(h<0.)return -1.;float t=(-b-sqrt(h))/a;if(t<0.)return -1.;
  n=normalize((ro+rd*t-c)/(r*r));return t;}
-/* die Krone eines Laubbaums: ein Ellipsoid mit unruhigem Rand (der Radius schwankt mit der Richtung) */
-float iCrown(vec3 ro,vec3 rd,vec3 c,vec3 r,float sd,out vec3 n){
- vec3 o=(ro-c)/r,d=rd/r;float a=dot(d,d),b=dot(o,d);
- vec3 q=o-d*(b/a);float m=length(q);
- if(m>1.15)return -1.;
- vec3 qd=q/max(m,1e-4);
- float R=.9+.22*(noise(vec2(atan(qd.x,qd.z)*2.5,qd.y*3.)+sd)-.5)*2.+.06*(noise(vec2(atan(qd.x,qd.z)*9.,qd.y*9.)+sd*3.)-.5);
- float cc=dot(o,o)-R*R,h=b*b-a*cc;
- if(h<0.)return -1.;float t=(-b-sqrt(h))/a;if(t<0.)return -1.;
- n=normalize((ro+rd*t-c)/(r*r));return t;}
-float iCone(vec3 ro,vec3 rd,vec3 A,float yb,float k,out vec3 n){   /* Spitze A oben, Grund bei yb, Radius = k*(A.y-y) */
- vec3 o=ro-A;float k2=k*k;
- float a=rd.x*rd.x+rd.z*rd.z-k2*rd.y*rd.y,b=o.x*rd.x+o.z*rd.z-k2*o.y*rd.y,c=o.x*o.x+o.z*o.z-k2*o.y*o.y;
- float h=b*b-a*c;if(h<0.||abs(a)<1e-6)return -1.;h=sqrt(h);
- float t=1e9;
- float t1=(-b-h)/a,t2=(-b+h)/a;
- float y1=o.y+t1*rd.y,y2=o.y+t2*rd.y,yl=yb-A.y;
- if(t1>0.&&y1<=0.&&y1>=yl)t=t1;
- if(t2>0.&&t2<t&&y2<=0.&&y2>=yl)t=t2;
- if(t>1e8)return -1.;
- vec3 p=o+rd*t;n=normalize(vec3(p.x,-k2*p.y,p.z));return t;}
 float iCyl(vec3 ro,vec3 rd,vec3 c,float r,float h,out vec3 n){    /* senkrecht, von c.y bis c.y+h */
  vec2 o=ro.xz-c.xz,d=rd.xz;float a=dot(d,d),b=dot(o,d),cc=dot(o,o)-r*r,hh=b*b-a*cc;
  if(hh<0.||a<1e-8)return -1.;float t=(-b-sqrt(hh))/a;if(t<0.)return -1.;
@@ -96,11 +75,6 @@ float hitTree(vec3 ro,vec3 rd,vec3 b,float th,float tw,float cone,float tmax,out
  vec3 r=(cone>.5?vec3(tw*.7,th*.46,tw*.7):vec3(tw*.6,th*.33,tw*.6))*1.3;
  vec3 o=(ro-c)/r,d=rd/r;float A=dot(d,d),B=dot(o,d),C=dot(o,o)-1.,h=B*B-A*C;
  if(h>0.){h=sqrt(h);float t0=max((-B-h)/A,0.),t1=min((-B+h)/A,tmax);
-  if(t0>30.&&t0<t1){   /* weiter weg: die einfachen Körper, der zerzauste Rand ist dort nur wenige Bildpunkte breit */
-   vec3 n1;float tc=cone>.5?iCone(ro,rd,b+vec3(0.,th,0.),b.y+th*.2,tw*.5/(th*.8),n1)
-                           :iCrown(ro,rd,b+vec3(0.,th*.6,0.),vec3(tw*.55,th*.3,tw*.55),sd,n1);
-   if(tc>0.){t=tc;n=n1;part=1.;}
-   t1=-1.;}
   float tt=t0;
   for(int i=0;i<24;i++){
    if(tt>t1)break;
