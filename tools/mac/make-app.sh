@@ -199,7 +199,7 @@ fi
 
 # another program named Xplorio (e.g. a Safari web app for Xplorio on a Volumio box, "Add to Dock") makes
 # "open -a Xplorio" and Spotlight start that one instead of this one: it shows the old address, MPD and node stay off
-for o in /Applications/Xplorio*.app "$HOME/Applications/Xplorio"*.app; do
+for o in /Applications/Xplorio.app "$HOME/Applications/Xplorio.app"; do
   [ -d "$o" ] || continue
   [ "$(cd "$o" && pwd -P)" = "$(cd "$APPS/Xplorio.app" && pwd -P)" ] && continue
   echo
