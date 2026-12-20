@@ -763,6 +763,7 @@ final class Engine: ObservableObject {
         /* 3D worlds: the music may change the pace only gently, else the drive and the surf jerk with every beat */
         flowS = follow(flowS == 0 ? flow : flowS, flow, dt, 4000, 4000)
         if (kit.tvWorlds ?? []).contains(cur.style) || (cur.style == "landscape" && (cur.scene == "beach" || cur.scene == "road")) { flow = flowS }
+        if cur.style == "landscape" && cur.scene == "road" { flow *= core.roadK(info, chr.speed) }
         t += dt / 1000 * flow
         /* Particles: a light wind, gusts that grow with the mids turn them for a while */
         let g = (0.5 + 0.5 * sin(t * 0.07 + 1.3)) * (0.25 + 0.75 * (live() ? a[1] : 0.3))
