@@ -185,16 +185,18 @@ vec3 aurora(vec3 rd,float t,int n){
   float hb=100.+15.*noise(vec2(q.x*.008,fk+t*.02));
   float hit=exp(-d*d/300.);                            /* dick und dunstig: ein Band, keine scharfe Fläche */
   /* leise Strahlen entlang des Vorhangs */
-  float ray=.45+.55*smoothstep(.25,.85,noise(vec2(q.x*.05+fk*13.,t*(.06+.2*uK.w))));
+  float ray=.45+.55*smoothstep(.25,.85,noise(vec2(q.x*.05+fk*13.,t*(.1+.35*uK.w))));   /* mit der Reaktion schneller, wie in 2D */
   /* die Unterkante weich, nach oben sanft auslaufend */
   float v=smoothstep(hb-25.,hb+10.,h)*exp(-max(h-hb,0.)/(20.+8.*fk));   /* nach oben rasch ausklingend */
   float pch=.04+.96*smoothstep(.42,.72,noise(vec2(q.x*.003+t*.01,fk*7.)));
   /* der vorderste Vorhang steht hoch am Himmel: ein dünneres Band, das immer wieder kommt und verblasst */
   if(k==0){pch*=smoothstep(.35,.65,noise(vec2(t*.015,uSeed.x*3.)));hit=exp(-d*d/120.);}
   vec3 col=mix(auLo(),auHi(),smoothstep(hb+25.,hb+130.,h));
-  s+=col*hit*ray*v*pch*(1.-.15*fk);
+  /* der Bass lässt das Band stellenweise aufflackern, wie in der 2D-Welt */
+  float bs=1.+.6*uK.w*uA.x*noise(vec2(q.x*.006+fk*3.,t*2.));
+  s+=col*hit*ray*v*pch*bs*(1.-.15*fk);
  }
- s*=.75*(.55+.25*uA.w);                             /* auch laut nicht grell: Liedtexte bleiben lesbar */
+ s*=1.1*(.35+.3*uA.w+.2*uA.y);                     /* Pegel und Mitten wie in der 2D-Welt; laut nicht grell: Liedtexte bleiben lesbar */
  return s/(1.+.5*s);}                                /* weiche Grenze: hell, aber nie weiß ausgebrannt */
 /* Sterne, fest am Himmel (weniger als früher, nur die hellen) */
 vec3 stars(vec3 rd,float t){
