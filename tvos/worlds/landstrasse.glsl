@@ -22,7 +22,7 @@ const float LANE=1.75;               /* wir fahren rechts: Mitte der rechten Spu
 float rX(float d){return 60.*sin(d*.0042+uSeed.x*3.)+26.*sin(d*.0113+uSeed.y*5.);}
 float rD(float d){return 60.*.0042*cos(d*.0042+uSeed.x*3.)+26.*.0113*cos(d*.0113+uSeed.y*5.);}
 float sq(float x){return x*x;}   /* pow(x,2.) ist für negative x nicht festgelegt (NaN) */
-float ridge(float x,float k){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(vec2(x,k));x*=2.03;a*=.5;}return v;}
+float ridge(float x,float k){float v=0.,a=.5;for(int i=0;i<3;i++){v+=a*noise(vec2(x,k));x*=2.03;a*=.5;}return v;}
 
 vec3 L;float day,dusk,night,hi,HZD;vec3 zen,hor,sunC;
 
@@ -74,20 +74,20 @@ bool tree(float k,float sg,out vec3 b,out float th,out float tw,out float cone){
  return hh<=.62;}
 /* Kronen als Abstandsfeld, das der Strahl abtastet: so bekommen sie einen lockeren, zerzausten Rand wie in der
    2D-Szene statt glatter Körper. Laubbaum: eine Kugel mit Klumpen in zwei Größen; Nadelbaum: ein Kegel in Etagen
-   mit unruhigem Rand. n3 ist ein billiges Rauschen im Raum (drei ebene Rauschen gemittelt). */
-float n3(vec3 p){return (noise(p.xy)+noise(p.yz+vec2(3.1,7.7))+noise(p.zx+vec2(5.3,1.9)))*.3333;}
+   mit unruhigem Rand. bl sind Klumpen aus Sinuswellen. */
+float bl(vec3 p){return sin(p.x)*sin(p.y+1.7)*sin(p.z+.6);}   /* Klumpen im Raum, -1..1: drei Sinus statt Rauschen, auf dem Apple TV viel billiger */
 float sdCrown(vec3 p,vec3 b,float th,float tw,float cone,float sd){
  if(cone>.5){
   vec3 q=p-b;float y0=th*.18,H=th-y0,h=(q.y-y0)/H;
   float a=atan(q.x,q.z);
   float tier=1.-fract(h*6.+.6*noise(vec2(a*1.5+sd,sd)));
-  float R=tw*.5*max(1.-h,0.)*(.78+.25*tier)*(1.+.55*(noise(vec2(a*5.+sd,h*18.))-.5)+.6*(n3(q*3.+sd)-.5));
-  return max((length(q.xz)-R)*.4,max(y0-q.y,q.y-th));}
+  float R=tw*.5*max(1.-h,0.)*(.78+.25*tier)*(1.+.55*(noise(vec2(a*5.+sd,h*18.))-.5)+.15*bl(q*3.+sd));
+  return max((length(q.xz)-R)*.32,max(y0-q.y,q.y-th));}
  vec3 c=b+vec3(0.,th*.6,0.),r=vec3(tw*.6,th*.33,tw*.6);
  vec3 q=(p-c)/r;
  float fy=.4+.6*smoothstep(-.9,0.,q.y);   /* unten ruhiger, sonst hängen einzelne Klumpen herab */
- float d=length(q)-.78-1.1*(n3(q*1.7+sd)-.5)-(.6*(n3(q*4.6+sd*1.3)-.5)+.3*(n3(q*10.+sd)-.5))*fy;
- return d*min(r.x,r.y)*.45;}
+ float d=length(q)-.8-.38*bl(q*2.+sd)-.3*bl(vec3(q.x+q.z,q.y-q.x,q.z-q.y)*4.4+sd)*fy;
+ return d*min(r.x,r.y)*.3;}
 float hitTree(vec3 ro,vec3 rd,vec3 b,float th,float tw,float cone,float tmax,out vec3 n,out float part){
  vec3 n2;float t=-1.;part=0.;
  float sd=b.x*.37+b.z*.11;
@@ -96,18 +96,24 @@ float hitTree(vec3 ro,vec3 rd,vec3 b,float th,float tw,float cone,float tmax,out
  vec3 r=(cone>.5?vec3(tw*.7,th*.46,tw*.7):vec3(tw*.6,th*.33,tw*.6))*1.3;
  vec3 o=(ro-c)/r,d=rd/r;float A=dot(d,d),B=dot(o,d),C=dot(o,o)-1.,h=B*B-A*C;
  if(h>0.){h=sqrt(h);float t0=max((-B-h)/A,0.),t1=min((-B+h)/A,tmax);
+  if(t0>30.&&t0<t1){   /* weiter weg: die einfachen Körper, der zerzauste Rand ist dort nur wenige Bildpunkte breit */
+   vec3 n1;float tc=cone>.5?iCone(ro,rd,b+vec3(0.,th,0.),b.y+th*.2,tw*.5/(th*.8),n1)
+                           :iCrown(ro,rd,b+vec3(0.,th*.6,0.),vec3(tw*.55,th*.3,tw*.55),sd,n1);
+   if(tc>0.){t=tc;n=n1;part=1.;}
+   t1=-1.;}
   float tt=t0;
-  for(int i=0;i<40;i++){
+  for(int i=0;i<24;i++){
    if(tt>t1)break;
    float dd=sdCrown(ro+rd*tt,b,th,tw,cone,sd);
-   if(dd<.0015*tt){t=tt;part=1.;break;}
-   tt+=max(dd,.01);}
-  if(t>0.){vec3 P=ro+rd*t;vec2 e=vec2(.06,-.06);
-   n=normalize(e.xyy*sdCrown(P+e.xyy,b,th,tw,cone,sd)+e.yyx*sdCrown(P+e.yyx,b,th,tw,cone,sd)
-              +e.yxy*sdCrown(P+e.yxy,b,th,tw,cone,sd)+e.xxx*sdCrown(P+e.xxx,b,th,tw,cone,sd));}}
+   if(dd<.003*tt){t=tt;part=2.;break;}   /* 2: getastet, die Normale kommt erst für den nächsten Baum (crownN) */
+   tt+=max(dd,.01);}}
  float tt=iCyl(ro,rd,b,.14+.03*th/11.,th*.45,n2);
  if(tt>0.&&(t<0.||tt<t)){t=tt;n=n2;part=0.;}
  return t;}
+vec3 crownN(vec3 P,vec3 b,float th,float tw,float cone){
+ float sd=b.x*.37+b.z*.11;vec2 e=vec2(.06,-.06);
+ return normalize(e.xyy*sdCrown(P+e.xyy,b,th,tw,cone,sd)+e.yyx*sdCrown(P+e.yyx,b,th,tw,cone,sd)
+                 +e.yxy*sdCrown(P+e.yxy,b,th,tw,cone,sd)+e.xxx*sdCrown(P+e.xxx,b,th,tw,cone,sd));}
 /* weicher Schatten eines Baums für den Punkt p: wie nah der Strahl zur Sonne an der Krone vorbeigeht */
 float shTree(vec3 p,vec3 b,float th,float tw,float cone){
  vec3 c=b+vec3(0.,th*(cone>.5?.5:.6),0.),r=cone>.5?vec3(tw*.42,th*.42,tw*.42):vec3(tw*.55,th*.3,tw*.55);
@@ -188,21 +194,31 @@ void main(){
  vec3 rd=normalize(fw*FOC+rt*p.x+vec3(0.,p.y,0.));
  float amb=mix(.06,.55,day),dir=1.1*clamp(sy*2.2,0.,1.)*day;
  float lvl=.95+.1*uA.w;
+ /* wie weit ein Körper überhaupt getroffen werden kann: nach unten bis zum Boden, nach oben bis 11.5 m Höhe
+    (die höchsten Bäume). Dahinter brauchen die Schleifen nicht weiter zu suchen, das spart am Himmel fast alles. */
+ float tlim=rd.y<0.?CH/-rd.y:(11.5-CH)/max(rd.y,1e-4);
 
  /* der nächste Körper */
  float tb=1e9,kind=0.;vec3 nb=vec3(0.,1.,0.),bb=vec3(0.);float bth=1.,btw=1.,bpart=0.,bsg=1.,bk=0.;
  for(int si=0;si<2;si++){float sg=si==0?-1.:1.;
   float k0=floor(s/19.);
-  for(int i=0;i<16;i++){vec3 b;float th,tw,cone;float k=k0+float(i);
+  for(int i=0;i<13;i++){vec3 b;float th,tw,cone;float k=k0+float(i);
+   float dz=k*19.+5.7-s;
+   if(dz-18.>min(tlim,tb))break;
+   /* erst grob seitlich prüfen, ob der Strahl in diesem Abschnitt überhaupt am Rand bei den Bäumen ist */
+   float sl=rd.x/max(rd.z,.05),lat=(ro.x+sl*dz-rX(k*19.+5.7))*sg,sp=abs(sl)*6.+4.;
+   if(lat<7.-sp||lat>21.+sp)continue;
    if(!tree(k,sg,b,th,tw,cone)||b.z<s+1.)continue;
    vec3 n;float part;float th0=hitTree(ro,rd,b,th,tw,cone,tb,n,part);
    if(th0>0.&&th0<tb){tb=th0;kind=1.+cone*.5;nb=n;bb=b;bth=th;btw=tw;bpart=part;bk=k+sg*31.;}}
   /* Leitpfosten alle 50 m */
   float k5=floor(s/50.);
   for(int i=1;i<9;i++){float z=(k5+float(i))*50.;
+   if(rd.y>=0.||z-s-2.>min(tlim,tb))break;   /* die Pfosten sind niedriger als die Augen */
    vec3 c=vec3(rX(z)+sg*4.1,.5,z);vec3 n;
    float tp=iBox(ro,rd,c,vec3(.07,.5,.07),n);
    if(tp>0.&&tp<tb){tb=tp;kind=3.;nb=n;bb=c;bsg=sg;}}}
+ if(bpart>1.5&&kind<2.9){nb=crownN(ro+rd*tb,bb,bth,btw,kind>1.4?1.:0.);bpart=1.;}
  /* Gegenverkehr auf der linken Spur, wie in der 2D-Szene */
  float P=20.,cyc=floor(t/P),ph=fract(t/P);
  float carOn=step(hash(vec2(cyc,5.)+uSeed),.75);
@@ -281,12 +297,12 @@ void main(){
   float sh=1.;
   if(kind<2.9){                                   /* Baum */
    vec3 lq=(P3-bb)*1.3+bk*1.7;
-   float lum=n3(lq*2.);                           /* Laub in Büscheln: Rauschen im Raum, nicht auf der Oberfläche verzerrt */
+   float lum=.5+.5*bl(lq*2.);                           /* Laub in Büscheln: Rauschen im Raum, nicht auf der Oberfläche verzerrt */
    vec3 tc=mix(vec3(.06,.12,.045),uC2*.35+vec3(.03,.08,.03),.4);   /* Laub: dunkles Grün wie in 2D, die Sonne hellt die Seite zu ihr auf */
    if(bpart<.5)tc=vec3(.1,.08,.06);
    else{
-    vec3 np=normalize(n+.9*(vec3(n3(lq*3.),n3(lq*3.+7.),n3(lq*3.+13.))-.5));
-    diff=max(dot(np,L),0.)*(.5+.8*n3(lq*5.));
+    vec3 np=normalize(n+.45*vec3(bl(lq*3.),bl(lq*3.+7.),bl(lq*3.+13.)));
+    diff=max(dot(np,L),0.)*(.5+.4*(1.+bl(lq*5.)));
     up=.5+.5*np.y;}
    /* Licht innerhalb der Krone: zur Sonne hin heller, innen dunkler */
    float ao=bpart>.5?mix(.55,1.,smoothstep(bth*.25,bth*.9,P3.y)):.7;
