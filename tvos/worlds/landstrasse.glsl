@@ -49,7 +49,7 @@ bool tree(float k,float sg,out vec3 b,out float th,out float tw,out float cone){
  float off=7.+14.*hash(vec2(k,sg+7.));
  b=vec3(rX(z)+sg*off,0.,z);
  cone=hash(vec2(k,sg+13.))<.5?1.:0.;   /* 1: Pappel (hoch und schmal), 0: Laubbaum mit runder Krone */
- th=cone>.5?14.+8.*hash(vec2(k,sg+9.)):5.+6.*hash(vec2(k,sg+9.));tw=2.+2.*hash(vec2(k,sg+11.));
+ th=cone>.5?10.+5.*hash(vec2(k,sg+9.)):5.+6.*hash(vec2(k,sg+9.));tw=2.+2.*hash(vec2(k,sg+11.));
  return hh<=.62;}
 /* Kronen als Abstandsfeld, das der Strahl abtastet: so bekommen sie einen lockeren, zerzausten Rand wie in der
    2D-Szene statt glatter Körper. Beide Baumarten sind ein Ellipsoid mit Klumpen in zwei Größen: der Laubbaum rund,
@@ -165,9 +165,9 @@ void main(){
  vec3 rd=normalize(fw*FOC+rt*p.x+vec3(0.,p.y,0.));
  float amb=mix(.06,.55,day),dir=1.1*clamp(sy*2.2,0.,1.)*day;
  float lvl=.95+.1*uA.w;
- /* wie weit ein Körper überhaupt getroffen werden kann: nach unten bis zum Boden, nach oben bis 22.5 m Höhe
+ /* wie weit ein Körper überhaupt getroffen werden kann: nach unten bis zum Boden, nach oben bis 15.5 m Höhe
     (die höchsten Pappeln). Dahinter brauchen die Schleifen nicht weiter zu suchen, das spart am Himmel fast alles. */
- float tlim=rd.y<0.?CH/-rd.y:(22.5-CH)/max(rd.y,1e-4);
+ float tlim=rd.y<0.?CH/-rd.y:(15.5-CH)/max(rd.y,1e-4);
 
  /* der nächste Körper */
  float tb=1e9,kind=0.;vec3 nb=vec3(0.,1.,0.),bb=vec3(0.);float bth=1.,btw=1.,bpart=0.,bsg=1.,bk=0.;
@@ -316,9 +316,17 @@ void main(){
   }
   col*=mix(vec3(1.),vec3(1.,.72,.55),dusk*.6);
   c=haze(col,tb,tb);
-  /* ganz hinten (der letzte Platz liegt 265 bis 295 m voraus) kommen die Bäume langsam aus dem Dunst, statt plötzlich
-     da zu sein: zwischen 265 und 200 m von der Farbe des Dunstes am Horizont zu ihrer eigenen */
-  if(kind<2.9)c=mix(haze(c,1e6,tb),c,smoothstep(265.,200.,bb.z-s));
+  /* ganz hinten (der letzte Platz liegt bis knapp 300 m voraus) werden die Bäume langsam sichtbar, statt plötzlich
+     da zu sein: zwischen 290 und 200 m aus dem, was ohne sie dort zu sehen wäre (Himmel und Hügel oder ferne Wiese),
+     in ihre eigene Farbe */
+  if(kind<2.9){float fd=smoothstep(290.,200.,bb.z-s);
+   if(fd<1.){vec3 bg;
+    if(rd.y>=0.)bg=hills(rd,skyCol(rd,ro,t));
+    else{float tg2=min(CH/-rd.y,2e4);
+     vec3 g0=mix(mix(vec3(.17,.25,.1),vec3(.2,.34,.09),hi),uC2*.45,.2);
+     g0*=(vec3(amb)*mix(vec3(1.),hor*1.3,.3*day)+sunC*dir)*mix(vec3(1.),vec3(1.,.72,.55),dusk*.6);
+     bg=haze(g0,tg2,tg2);}
+    c=mix(bg,c,fd);}}
  }
  /* Schein der Scheinwerfer des Gegenverkehrs bei Nacht: als Glanz über allem */
  if(carOn>.5&&zc>s+2.){
