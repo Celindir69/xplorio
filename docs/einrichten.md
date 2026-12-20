@@ -1415,6 +1415,10 @@ eine Test-Einrichtung in `~/xplorio-mpd` wird samt Bibliothek und Verlauf übern
 `~/Library/Logs/Xplorio`. Für eine neuere Version das Skript aus dem neuen Ordner noch einmal ausführen; die
 Einstellungen bleiben. Das Programm wird auf dem Mac selbst übersetzt (swiftc aus Apples Befehlszeilenwerkzeugen).
 
+**Leeres Fenster mit fremder Adresse** (z. B. `mxstream.local:4040`), node läuft nicht: Da hat der Mac ein anderes Programm
+namens „Xplorio“ geöffnet, meist eine Safari-Web-App für Xplorio auf Volumio („Zum Dock hinzufügen“). Das Skript weist
+darauf hin; diese Web-App löschen oder umbenennen und Xplorio aus Programme öffnen.
+
 **Einstellungen** (Zahnrad → Einstellungen, nur ohne Volumio) ersetzen die Einstellungsseite des Plugins:
 - **Musikordner:** Ordner als Verknüpfung unter INTERNAL, USB oder NAS eintragen oder entfernen (entfernt wird nur die
   Verknüpfung, nie Musik). Danach liest MPD die Bibliothek neu ein.

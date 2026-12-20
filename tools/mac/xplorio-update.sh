@@ -29,7 +29,11 @@ finish() {
     state false "$OLD_SHA" "$STEP"
   fi
   echo "Starte Xplorio …"
-  open -a Xplorio 2>/dev/null || echo "Xplorio konnte nicht gestartet werden, bitte von Hand öffnen."
+  # by its path: "open -a Xplorio" may start another program of that name (e.g. a Safari web app for Volumio)
+  local app; app=$(cat "$TMP/app-path" 2>/dev/null)
+  [ -d "$app" ] || app=/Applications/Xplorio.app
+  [ -d "$app" ] || app="$HOME/Applications/Xplorio.app"
+  open "$app" 2>/dev/null || echo "Xplorio konnte nicht gestartet werden, bitte von Hand öffnen."
   [ -n "$TMP" ] && [ -d "$TMP" ] && rm -rf "$TMP"
 }
 trap finish EXIT
@@ -56,6 +60,6 @@ if pgrep -xq Xplorio; then
 fi
 
 STEP=build
-bash "$DIR/tools/mac/make-app.sh"
+XPLORIO_APP_PATH_FILE="$TMP/app-path" bash "$DIR/tools/mac/make-app.sh"
 state true "$SHA" ""
 echo "Fertig${SHA:+: ${SHA:0:7}}. Zip und entpackter Ordner werden gelöscht."

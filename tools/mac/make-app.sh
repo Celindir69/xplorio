@@ -197,6 +197,18 @@ if [ -n "$NEW_LIBRARY" ] && command -v mpc >/dev/null; then
   mpc -p "$MPD_PORT" update >/dev/null 2>&1 || true
 fi
 
+# another program named Xplorio (e.g. a Safari web app for Xplorio on a Volumio box, "Add to Dock") makes
+# "open -a Xplorio" and Spotlight start that one instead of this one: it shows the old address, MPD and node stay off
+for o in /Applications/Xplorio*.app "$HOME/Applications/Xplorio"*.app; do
+  [ -d "$o" ] || continue
+  [ "$(cd "$o" && pwd -P)" = "$(cd "$APPS/Xplorio.app" && pwd -P)" ] && continue
+  echo
+  echo "Achtung: Es gibt noch ein anderes Programm „$(basename "$o" .app)“: $o"
+  echo "Das ist nicht Xplorio4Mac (vielleicht eine Safari-Web-App für Volumio). Bitte löschen oder umbenennen,"
+  echo "sonst öffnet der Mac womöglich das statt $APPS/Xplorio.app."
+done
+[ -n "$XPLORIO_APP_PATH_FILE" ] && printf '%s\n' "$APPS/Xplorio.app" >"$XPLORIO_APP_PATH_FILE"
+
 echo
 echo "Fertig: $APPS/Xplorio.app"
 echo "Öffnen per Doppelklick (oder im Launchpad). Zum Dock hinzufügen: Xplorio öffnen, dann Rechtsklick aufs Dock-Symbol"

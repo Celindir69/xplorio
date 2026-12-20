@@ -971,6 +971,10 @@ in `~/xplorio-mpd` is taken over with its library and history. Settings live in 
 (`xplorio.conf`, `config.local.js`, `mpd/`), logs in `~/Library/Logs/Xplorio`. For a newer version run the script again
 from the new folder; the settings stay. The program is compiled on the Mac itself (swiftc from Apple's command line tools).
 
+**Empty window with another address** (e.g. `mxstream.local:4040`), node not running: the Mac opened another program
+called “Xplorio”, usually a Safari web app for Xplorio on Volumio (“Add to Dock”). The script points it out; delete or
+rename that web app and open Xplorio from Applications.
+
 **Settings** (gear → Settings, only without Volumio) replace the plugin's settings page:
 - **Music folders:** add or remove folders as links under INTERNAL, USB or NAS (only the link is removed, never music).
   MPD reads the library again afterwards.
