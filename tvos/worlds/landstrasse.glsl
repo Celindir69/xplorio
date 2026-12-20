@@ -48,31 +48,28 @@ bool tree(float k,float sg,out vec3 b,out float th,out float tw,out float cone){
  float z=k*19.+19.*.6*hash(vec2(k,sg));
  float off=7.+14.*hash(vec2(k,sg+7.));
  b=vec3(rX(z)+sg*off,0.,z);
- th=5.+6.*hash(vec2(k,sg+9.));tw=2.+2.*hash(vec2(k,sg+11.));
- cone=hash(vec2(k,sg+13.))<.5?1.:0.;
+ cone=hash(vec2(k,sg+13.))<.5?1.:0.;   /* 1: Pappel (hoch und schmal), 0: Laubbaum mit runder Krone */
+ th=cone>.5?14.+8.*hash(vec2(k,sg+9.)):5.+6.*hash(vec2(k,sg+9.));tw=2.+2.*hash(vec2(k,sg+11.));
  return hh<=.62;}
 /* Kronen als Abstandsfeld, das der Strahl abtastet: so bekommen sie einen lockeren, zerzausten Rand wie in der
-   2D-Szene statt glatter Körper. Laubbaum: eine Kugel mit Klumpen in zwei Größen; Nadelbaum: ein Kegel in Etagen
-   mit unruhigem Rand. bl sind Klumpen aus Sinuswellen. */
+   2D-Szene statt glatter Körper. Beide Baumarten sind ein Ellipsoid mit Klumpen in zwei Größen: der Laubbaum rund,
+   die Pappel hoch und schmal, nach oben spitz zulaufend. bl sind Klumpen aus Sinuswellen. */
 float bl(vec3 p){return sin(p.x)*sin(p.y+1.7)*sin(p.z+.6);}   /* Klumpen im Raum, -1..1: drei Sinus statt Rauschen, auf dem Apple TV viel billiger */
+void crownCR(vec3 b,float th,float tw,float cone,out vec3 c,out vec3 r){
+ if(cone>.5){c=b+vec3(0.,th*.56,0.);r=vec3(th*.085,th*.45,th*.085);}
+ else{c=b+vec3(0.,th*.6,0.);r=vec3(tw*.6,th*.33,tw*.6);}}
 float sdCrown(vec3 p,vec3 b,float th,float tw,float cone,float sd){
- if(cone>.5){
-  vec3 q=p-b;float y0=th*.18,H=th-y0,h=(q.y-y0)/H;
-  float a=atan(q.x,q.z);
-  float tier=1.-fract(h*6.+.6*noise(vec2(a*1.5+sd,sd)));
-  float R=tw*.5*max(1.-h,0.)*(.78+.25*tier)*(1.+.55*(noise(vec2(a*5.+sd,h*18.))-.5)+.15*bl(q*3.+sd));
-  return max((length(q.xz)-R)*.32,max(y0-q.y,q.y-th));}
- vec3 c=b+vec3(0.,th*.6,0.),r=vec3(tw*.6,th*.33,tw*.6);
+ vec3 c,r;crownCR(b,th,tw,cone,c,r);
  vec3 q=(p-c)/r;
+ if(cone>.5)q.xz*=1.+.7*smoothstep(.1,1.,q.y);   /* die Pappel: oben spitz */
  float fy=.4+.6*smoothstep(-.9,0.,q.y);   /* unten ruhiger, sonst hängen einzelne Klumpen herab */
  float d=length(q)-.8-.38*bl(q*2.+sd)-.3*bl(vec3(q.x+q.z,q.y-q.x,q.z-q.y)*4.4+sd)*fy;
- return d*min(r.x,r.y)*.3;}
+ return d*min(r.x,r.y)*.28;}
 float hitTree(vec3 ro,vec3 rd,vec3 b,float th,float tw,float cone,float tmax,out vec3 n,out float part){
  vec3 n2;float t=-1.;part=0.;
  float sd=b.x*.37+b.z*.11;
  /* Hülle: ein Ellipsoid um die Krone, nur darin wird getastet */
- vec3 c=cone>.5?b+vec3(0.,th*.59,0.):b+vec3(0.,th*.6,0.);
- vec3 r=(cone>.5?vec3(tw*.7,th*.46,tw*.7):vec3(tw*.6,th*.33,tw*.6))*1.3;
+ vec3 c,r;crownCR(b,th,tw,cone,c,r);r*=1.3;
  vec3 o=(ro-c)/r,d=rd/r;float A=dot(d,d),B=dot(o,d),C=dot(o,o)-1.,h=B*B-A*C;
  if(h>0.){h=sqrt(h);float t0=max((-B-h)/A,0.),t1=min((-B+h)/A,tmax);
   float tt=t0;
@@ -90,7 +87,7 @@ vec3 crownN(vec3 P,vec3 b,float th,float tw,float cone){
                  +e.yxy*sdCrown(P+e.yxy,b,th,tw,cone,sd)+e.xxx*sdCrown(P+e.xxx,b,th,tw,cone,sd));}
 /* weicher Schatten eines Baums für den Punkt p: wie nah der Strahl zur Sonne an der Krone vorbeigeht */
 float shTree(vec3 p,vec3 b,float th,float tw,float cone){
- vec3 c=b+vec3(0.,th*(cone>.5?.5:.6),0.),r=cone>.5?vec3(tw*.42,th*.42,tw*.42):vec3(tw*.55,th*.3,tw*.55);
+ vec3 c,r;crownCR(b,th,tw,cone,c,r);r*=.9;
  vec3 o=(p-c)/r,d=L/r;float dd=dot(d,d),tm=-dot(o,d)/dd;
  if(tm<0.)return 1.;
  float m=length(o+d*tm);
@@ -103,7 +100,7 @@ float shTree(vec3 p,vec3 b,float th,float tw,float cone){
  return s;}
 float shadow(vec3 p){
  if(L.y<.01)return 0.;
- float s=1.,dz=L.z/max(L.y,.08)*5.;
+ float s=1.,dz=L.z/max(L.y,.08)*8.;
  for(int si=0;si<2;si++){float sg=si==0?-1.:1.;
   float k0=floor((p.z+dz)/19.);
   for(int i=-1;i<=1;i++){vec3 b;float th,tw,cone;
@@ -168,15 +165,15 @@ void main(){
  vec3 rd=normalize(fw*FOC+rt*p.x+vec3(0.,p.y,0.));
  float amb=mix(.06,.55,day),dir=1.1*clamp(sy*2.2,0.,1.)*day;
  float lvl=.95+.1*uA.w;
- /* wie weit ein Körper überhaupt getroffen werden kann: nach unten bis zum Boden, nach oben bis 11.5 m Höhe
-    (die höchsten Bäume). Dahinter brauchen die Schleifen nicht weiter zu suchen, das spart am Himmel fast alles. */
- float tlim=rd.y<0.?CH/-rd.y:(11.5-CH)/max(rd.y,1e-4);
+ /* wie weit ein Körper überhaupt getroffen werden kann: nach unten bis zum Boden, nach oben bis 22.5 m Höhe
+    (die höchsten Pappeln). Dahinter brauchen die Schleifen nicht weiter zu suchen, das spart am Himmel fast alles. */
+ float tlim=rd.y<0.?CH/-rd.y:(22.5-CH)/max(rd.y,1e-4);
 
  /* der nächste Körper */
  float tb=1e9,kind=0.;vec3 nb=vec3(0.,1.,0.),bb=vec3(0.);float bth=1.,btw=1.,bpart=0.,bsg=1.,bk=0.;
  for(int si=0;si<2;si++){float sg=si==0?-1.:1.;
   float k0=floor(s/19.);
-  for(int i=0;i<13;i++){vec3 b;float th,tw,cone;float k=k0+float(i);
+  for(int i=0;i<16;i++){vec3 b;float th,tw,cone;float k=k0+float(i);
    float dz=k*19.+5.7-s;
    if(dz-18.>min(tlim,tb))break;
    /* erst grob seitlich prüfen, ob der Strahl in diesem Abschnitt überhaupt am Rand bei den Bäumen ist */
@@ -281,8 +278,8 @@ void main(){
    /* Licht innerhalb der Krone: zur Sonne hin heller, innen dunkler */
    float ao=bpart>.5?mix(.55,1.,smoothstep(bth*.25,bth*.9,P3.y)):.7;
    if(bpart>.5){   /* in den Mulden zwischen den Klumpen dunkler */
-    vec3 cq=kind>1.4?vec3((P3.xz-bb.xz)/(btw*.5*max(1.-(P3.y-bb.y-bth*.18)/(bth*.82),.05)),0.).xzy:(P3-bb-vec3(0.,bth*.6,0.))/vec3(btw*.6,bth*.33,btw*.6);
-    ao*=mix(kind>1.4?.7:.45,1.,smoothstep(.55,1.,length(cq)));}
+    vec3 cc,cr;crownCR(bb,bth,btw,kind>1.4?1.:0.,cc,cr);
+    ao*=mix(.45,1.,smoothstep(.55,1.,length((P3-cc)/cr)));}
    vec3 li=vec3(amb)*(.45+.55*up)*ao+sunC*dir*diff*1.3+sunC*dir*.25*pow(max(dot(rd,L),0.),3.);   /* dazu Durchscheinen bei Gegenlicht */
    col=tc*li*(.6+.8*lum);
   }else if(kind<3.5){                             /* Leitpfosten */
@@ -319,6 +316,9 @@ void main(){
   }
   col*=mix(vec3(1.),vec3(1.,.72,.55),dusk*.6);
   c=haze(col,tb,tb);
+  /* ganz hinten (der letzte Platz liegt 265 bis 295 m voraus) kommen die Bäume langsam aus dem Dunst, statt plötzlich
+     da zu sein: zwischen 265 und 200 m von der Farbe des Dunstes am Horizont zu ihrer eigenen */
+  if(kind<2.9)c=mix(haze(c,1e6,tb),c,smoothstep(265.,200.,bb.z-s));
  }
  /* Schein der Scheinwerfer des Gegenverkehrs bei Nacht: als Glanz über allem */
  if(carOn>.5&&zc>s+2.){
