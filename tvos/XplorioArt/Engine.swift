@@ -149,7 +149,7 @@ final class Engine: ObservableObject {
     /* the 3D version of a world chosen by Auto (Kamerafahrt only once the cover's subject is cut out) */
     private func auto3DWorld(_ st: String, _ sc: String) -> String? {
         switch st {
-        case "landscape": return ["plain": "weite", "mountains": "gebirge", "city": "nachtstadt", "beach": "strand"][sc]
+        case "landscape": return ["plain": "weite", "mountains": "gebirge", "city": "nachtstadt", "beach": "strand", "road": "landstrasse"][sc]
         case "aurora": return "nordlicht"
         case "depth":
             guard let r = renderer else { return nil }
@@ -763,7 +763,7 @@ final class Engine: ObservableObject {
         /* 3D worlds: the music may change the pace only gently, else the drive and the surf jerk with every beat */
         flowS = follow(flowS == 0 ? flow : flowS, flow, dt, 4000, 4000)
         if (kit.tvWorlds ?? []).contains(cur.style) || (cur.style == "landscape" && (cur.scene == "beach" || cur.scene == "road")) { flow = flowS }
-        if cur.style == "landscape" && cur.scene == "road" { flow *= core.roadK(info, chr.speed) }
+        if (cur.style == "landscape" && cur.scene == "road") || cur.style == "landstrasse" { flow = core.roadFlow(info, flow, chr.speed) }
         t += dt / 1000 * flow
         /* Particles: a light wind, gusts that grow with the mids turn them for a while */
         let g = (0.5 + 0.5 * sin(t * 0.07 + 1.3)) * (0.25 + 0.75 * (live() ? a[1] : 0.3))
@@ -804,7 +804,7 @@ final class Engine: ObservableObject {
         u.uG = SIMD4(Float(form.edge), Float(form.regular), Float(form.fine), Float(form.soft))
         u.uSt = SIMD4(Float(album.a), Float(album.b), Float(album.mix), Float(album.amt))
         if realSun && (cur.style == "weite" || cur.style == "gebirge") { u.uSt = sunNow() }   /* these worlds read uSt as the sun */
-        if cur.style == "landscape" && cur.scene == "road" { u.uSt = sunNow() }               /* the drive: always the real time of day */
+        if (cur.style == "landscape" && cur.scene == "road") || cur.style == "landstrasse" { u.uSt = sunNow() }   /* the drive: always the real time of day */
         if cur.style == "pieces" { u.uSt = core.piecesStep(now, a[3], covMix, live(), info, albumKey) }   /* Zerlegen: the round */
         if cur.style == "kamera3d", let r = renderer {          /* Kamerafahrt 3D: the camera circles the cut-out subject */
             let a = r.subject[covFrom], b = r.subject[1 - covFrom], m = Float(covMix)
