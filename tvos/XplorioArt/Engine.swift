@@ -560,7 +560,7 @@ final class Engine: ObservableObject {
 
     /* ---------- title on a track change ---------- */
     private func showTitleCard(_ st: [String: Any], _ cands: [String]) {
-        guard showTitle, mode == "live" else { return }
+        guard mode == "live" else { return }
         var ar = str(st["artist"]), ti = str(st["title"])
         if str(st["service"]) == "webradio" || str(st["trackType"]) == "webradio", let r = ti.range(of: " - "), r.lowerBound > ti.startIndex {
             ar = ti[..<r.lowerBound].trimmingCharacters(in: .whitespaces)
@@ -568,11 +568,19 @@ final class Engine: ObservableObject {
         }
         titleSeq += 1
         title = TitleCard(id: titleSeq, artist: ar, track: ti, cover: nil)
+        if showTitle { titleShow() } else { titleWork?.cancel(); titleOn = false }   /* aus: nur für das Antippen vorgehalten */
+    }
+    private func titleShow() {
         titleOn = true
         titleWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.titleOn = false }
         titleWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: w)
+    }
+    /* Antippen der Fernbedienung: Titel, Künstler und Cover noch einmal so lange wie beim Titelwechsel */
+    func reshowTitle() {
+        guard mode == "live", title != nil else { return }
+        titleShow()
     }
 
     /* ---------- lyrics (LRCLIB, offset per track from the tag service) ---------- */
