@@ -239,7 +239,7 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
    ms*=.75+.25*z;                                     /* zum Rand hin etwas dunkler */
    c=mix(c,tone(ms*1.1*lit+c*.0),mk*lit);
    c=mix(c,c*.9+tone(vec3(.006,.008,.014)),mk*(1.-lit)*.5);}   /* die dunkle Seite: kaum heller als der Himmel */
-  c+=tone(vec3(.5,.55,.7))*.06*exp(-sqrt(r2)*1.4)*(1.-smoothstep(-.1,-.07,sunY()))*(.2+.8*(1.-abs(fract(uSt.w)-.5)*2.));}  /* ein schwacher Hof, am hellsten bei Vollmond */
+  c+=tone(vec3(.5,.55,.7))*.06*(.5+1.2*uA.w)*exp(-sqrt(r2)*1.4)*(1.-smoothstep(-.1,-.07,sunY()))*(.2+.8*(1.-abs(fract(uSt.w)-.5)*2.));}  /* ein schwacher Hof, am hellsten bei Vollmond */
  if(dayK()<.99&&rd.y>0.){                            /* Sterne, sobald es dunkel wird */
   vec2 sg=rd.xy/(rd.z+.6)*300.;float hs=hash(floor(sg)+uSeed*9.);
   c+=step(.993,hs)*smoothstep(.45,.1,length(fract(sg)-.5))*pow(1.-dayK(),2.)*smoothstep(.05,.3,rd.y)*vec3(.85,.9,1.)*(.7+.3*sin(uT+hs*90.));}
@@ -252,12 +252,8 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
   float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */
   vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1)*mix(.06,1.,dayK()),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
   c=mix(c,cc,cov*.95);}
- /* die Grate der beiden fernen Ketten leuchten mit den Höhen auf, wie in der 2D-Welt: ein schmaler Saum unter der
-    Kante (dort, wo die Ebene knapp darüber schon leer ist), in der Farbe des Sonnenlichts */
- vec3 rim=tone(mix(sunCol(L),uC3+.2,.35))*mix(.25,1.,dayK())*(.25+.45*uA.z);
  for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);
   vec3 lc=l.rgb*(1.+.05*uA.w);
-  if(k<2&&l.a>0.){float cr=l.a*(1.-layer(float(k),x,v+.008).a);lc+=rim*cr*.55;}
   c=mix(c,lc,l.a);}
  return c;}
 
