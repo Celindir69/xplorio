@@ -156,6 +156,7 @@ struct MetalView: UIViewRepresentable {
    a click in between (settings) cancels it */
 final class RemoteTap {
     var onTap: (() -> Void)?                             /* one short touch in the middle */
+    var onDoubleTap: (() -> Void)?                       /* two short touches in a row */
     var onLongPress: (() -> Void)?                       /* the clickpad held down */
     var onTurn: ((Int) -> Void)?                         /* circling on the ring: +1 per step clockwise, -1 the other way */
     var enabled = true                                   /* off while the settings are open */
@@ -213,7 +214,22 @@ final class RemoteTap {
         }
     }
 
-    private func tapped() { onTap?() }
+    /* a single tap waits a moment, in case a second one follows: then it is a double tap and the single one is dropped */
+    private var single: DispatchWorkItem?
+    private func tapped() {
+        if let w = single {
+            w.cancel(); single = nil
+            onDoubleTap?()
+            return
+        }
+        let w = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.single = nil
+            if self.enabled { self.onTap?() }
+        }
+        single = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
+    }
 
     /* held for 0.6 s: the long press fires while still held, and the click that follows on release is swallowed */
     private func press(_ on: Bool) {
@@ -286,7 +302,8 @@ struct ArtScreen: View {
         .background(Color.black)
         .onAppear {
             focused = true
-            tap.onTap = { [engine] in engine.toggleLyrics() }
+            tap.onTap = { [engine] in engine.reshowTitle() }
+            tap.onDoubleTap = { [engine] in engine.toggleLyrics() }
             tap.onLongPress = { [settings, model, engine] in
                 settings.stats.toggle(); model.apply()
                 engine.flash(settings.stats ? "Messwerte an" : "Messwerte aus")
