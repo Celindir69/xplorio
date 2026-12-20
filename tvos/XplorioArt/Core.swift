@@ -190,7 +190,7 @@ final class Core {
     }
     func albumCycle(_ n: Int) -> Double { fn("artAlbumCycle", [n])?.toDouble() ?? 200 }
     /* Pieces: [way, apart, coming apart, seed] for uSt (artcore.js keeps the round) */
-    func roadK(_ info: [String: Any]?, _ speed: Double) -> Double { fn("artRoadK", [js(info), speed])?.toDouble() ?? 1 }
+    func roadFlow(_ info: [String: Any]?, _ flow: Double, _ speed: Double) -> Double { fn("artRoadFlow", [js(info), flow, speed])?.toDouble() ?? flow }
     func piecesStep(_ now: Double, _ lvl: Double, _ covMix: Double, _ live: Bool, _ info: [String: Any]?, _ key: String) -> SIMD4<Float> {
         let v = (fn("artPiecesStep", [now, lvl, covMix, live, js(info), key])?.toArray() ?? []).map { Float(num($0)) }
         return v.count == 4 ? SIMD4(v[0], v[1], v[2], v[3]) : SIMD4(0, 0, 1, 0)
