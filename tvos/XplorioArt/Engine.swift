@@ -816,7 +816,8 @@ final class Engine: ObservableObject {
         u.uG = SIMD4(Float(form.edge), Float(form.regular), Float(form.fine), Float(form.soft))
         u.uSt = SIMD4(Float(album.a), Float(album.b), Float(album.mix), Float(album.amt))
         if realSun && (cur.style == "weite" || cur.style == "gebirge") { u.uSt = sunNow() }   /* these worlds read uSt as the sun */
-        if (cur.style == "landscape" && cur.scene == "road") || cur.style == "landstrasse" { u.uSt = sunNow() }   /* the drive: always the real time of day */
+        if (cur.style == "landscape" && cur.scene == "road") || cur.style == "landstrasse" { u.uSt = sunNow() }
+        if cur.style == "nachtstadt" { u.uSt = sunNow() }   /* the city at night: only the real moon phase (w) is used */   /* the drive: always the real time of day */
         if cur.style == "pieces" { u.uSt = core.piecesStep(now, a[3], covMix, live(), info, albumKey) }   /* Zerlegen: the round */
         if cur.style == "kamera3d", let r = renderer {          /* Kamerafahrt 3D: the camera circles the cut-out subject */
             let a = r.subject[covFrom], b = r.subject[1 - covFrom], m = Float(covMix)

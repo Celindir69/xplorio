@@ -239,7 +239,7 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
    ms*=.75+.25*z;                                     /* zum Rand hin etwas dunkler */
    c=mix(c,tone(ms*1.1*lit+c*.0),mk*lit);
    c=mix(c,c*.9+tone(vec3(.006,.008,.014)),mk*(1.-lit)*.5);}   /* die dunkle Seite: kaum heller als der Himmel */
-  c+=tone(vec3(.5,.55,.7))*.06*exp(-sqrt(r2)*1.4)*(1.-smoothstep(-.1,-.07,sunY()))*(.2+.8*(1.-abs(fract(uSt.w)-.5)*2.));}  /* ein schwacher Hof, am hellsten bei Vollmond */
+  c+=tone(vec3(.5,.55,.7))*.06*(.5+1.2*uA.w)*exp(-sqrt(r2)*1.4)*(1.-smoothstep(-.1,-.07,sunY()))*(.2+.8*(1.-abs(fract(uSt.w)-.5)*2.));}  /* ein schwacher Hof, am hellsten bei Vollmond */
  if(dayK()<.99&&rd.y>0.){                            /* Sterne, sobald es dunkel wird */
   vec2 sg=rd.xy/(rd.z+.6)*300.;float hs=hash(floor(sg)+uSeed*9.);
   c+=step(.993,hs)*smoothstep(.45,.1,length(fract(sg)-.5))*pow(1.-dayK(),2.)*smoothstep(.05,.3,rd.y)*vec3(.85,.9,1.)*(.7+.3*sin(uT+hs*90.));}

@@ -12,7 +12,7 @@
    ring: speed=1.4 foc=0.9 depth=1600,330,150
    Musik nur leise und langsam: der Mond wandert mit dem Titel (uProg), der Pegel hebt den Schein der Stadt, der Bass
    kräuselt das Wasser, die Höhen lassen die Sterne funkeln. */
-uniform float uProg;uniform float uQ;uniform float uWind;
+uniform float uProg;uniform float uQ;uniform float uWind;uniform vec4 uSt;
 uniform float uTx;uniform float uTz;uniform float uFlip;uniform sampler2D uTerr;
 #ifndef PASS
 #define PASS 0
@@ -218,8 +218,13 @@ vec3 sky(vec3 rd,vec3 M,vec2 uv){
   float disc=smoothstep(.03+px,.03-px,rm);
   vec2 mq=dm*360.;
   float crater=.82+.18*noise(mq*.6+3.);
-  c=mix(c,vec3(.85,.82,.8)*crater,disc);
-  c+=vec3(.5,.48,.5)*(.25*exp(-md*25.)+.1*exp(-md*6.));   /* diesiger Hof um den Mond */
+  /* die echte Mondphase (uSt.w = 1 + Phase, 0 Neumond, .5 Vollmond; Engine.swift sunNow), sonst Vollmond */
+  float ph=uSt.w>.5?uSt.w-1.:.5,full=1.-abs(ph-.5)*2.;
+  vec2 mn=dm/.03;float mz=sqrt(max(1.-dot(mn,mn),0.));
+  float lit=smoothstep(-.12,.12,dot(vec3(mn,mz),vec3(sin(6.2832*ph),0.,-cos(6.2832*ph))));
+  c=mix(c,vec3(.85,.82,.8)*crater,disc*lit);
+  c=mix(c,c*.9+vec3(.006,.008,.014),disc*(1.-lit)*.5);   /* die dunkle Seite: kaum heller als der Himmel */
+  c+=vec3(.5,.48,.5)*(.25*exp(-md*25.)+.1*exp(-md*6.))*(.15+.85*full)*(.6+.8*uA.w);   /* diesiger Hof, atmet mit dem Pegel */
   /* Wolkenbänder, von unten vom Schein der Stadt angeleuchtet, am Mond hell gerändert */
   vec2 q=rd.xz/(rd.y+.1)*.9+vec2(uT*.009,uT*.003)+uSeed;
   float f=fbm4(q)*.65+fbm4(q*2.7+3.)*.35;
