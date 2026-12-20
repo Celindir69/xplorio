@@ -87,7 +87,7 @@ final class Engine: ObservableObject {
     private(set) var covFrom = 0
     var cur: (style: String, scene: String) = ("fluid", "plain")
     private var autoScene = "plain", autoWorld = "fluid"
-    private var wind = 0.0, gust = 0.0, flowS = 0.0   /* flowS: the pace of uT, smoothed for the 3D worlds */
+    private var wind = 0.0, gust = 0.0, flowS = 0.0, flow3 = 0.0   /* the pace of uT, smoothed: flowS over 4 s, flow3 over 1 s */
     private var recent: [String] = []
     private var geoLay = 0
     var fade = 0.0
@@ -768,9 +768,13 @@ final class Engine: ObservableObject {
         cov = follow(cov, covTo, dt, 2000, 2000)
 
         var flow = live() ? chr.speed * (1 + 0.6 * a[1] * chr.react) : 0.35
-        /* 3D worlds: the music may change the pace only gently, else the drive and the surf jerk with every beat */
+        /* 2D beach and road, and the drive in Landstraße 3D: the music changes the pace only gently (4 s), else the
+           drive and the surf jerk with every beat (also Strand 3D). The other 3D worlds follow the mids within about a second, so
+           the pace still breathes with the music as in 2D. */
         flowS = follow(flowS == 0 ? flow : flowS, flow, dt, 4000, 4000)
-        if (kit.tvWorlds ?? []).contains(cur.style) || (cur.style == "landscape" && (cur.scene == "beach" || cur.scene == "road")) { flow = flowS }
+        flow3 = follow(flow3 == 0 ? flow : flow3, flow, dt, 1000, 1000)
+        if cur.style == "landstrasse" || cur.style == "strand" || (cur.style == "landscape" && (cur.scene == "beach" || cur.scene == "road")) { flow = flowS }
+        else if (kit.tvWorlds ?? []).contains(cur.style) { flow = flow3 }
         if (cur.style == "landscape" && cur.scene == "road") || cur.style == "landstrasse" { flow = core.roadFlow(info, flow, chr.speed) }
         t += dt / 1000 * flow
         /* Particles: a light wind, gusts that grow with the mids turn them for a while */

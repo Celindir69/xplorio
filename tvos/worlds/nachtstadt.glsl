@@ -191,8 +191,11 @@ vec4 layer(float k,float x,float v){
  if(l.a>.83&&l.a<.997&&max(l.r,max(l.g,l.b))>.3){
   float g=floor(254.5-l.a*255.)+k*41.;
   float on=step(fract(uT/(25.+50.*hash(vec2(g,3.)))+hash(vec2(g,7.))),.55);
-  l.rgb*=mix(.08,1.,on);l.a=1.;}
+  l.rgb*=mix(.08,1.,on);l.a=1.;
+  /* mit den Höhen blitzen einzelne Gruppen kurz auf, wie die Fenster in der 2D-Welt */
+  l.rgb*=1.+.5*uA.z*step(.7,hash(vec2(g,floor(uT*6.))));}
  else if(l.a>.83)l.a=1.;
+ if(l.a>.99&&max(l.r,max(l.g,l.b))>.3)l.rgb*=.85+.3*uA.w;   /* alle hellen Fenster mit dem Pegel */
  return l;}
 vec4 layerSoft(float k,float x,float v){float d=.7/uTz;vec4 s=vec4(0.);
  for(int i=0;i<4;i++){vec2 o=vec2(i==0||i==1?-d:d,i==0||i==2?-d:d)*vec2(1.,.8);vec4 l=layer(k,x+o.x,v+o.y);s+=vec4(l.rgb*l.a,l.a);}
@@ -260,6 +263,8 @@ void main(){
    /* der Mond als Glitzerbahn */
    float sx=x+du-M.x/max(M.z,.15)*FOC;
    wc+=vec3(.6,.65,.75)*smoothstep(.55,1.,-n.y*6.)*smoothstep(.12,0.,abs(sx))*smoothstep(.05,.3,M.y)*.6;
+   /* Glitzern auf dem Fluss mit den Höhen, wie in der 2D-Welt: einzelne Funken im Licht der Stadt */
+   wc+=mix(glowCol(),vec3(1.,.85,.6),.5)*pow(noise(vec2(P.x*1.6,P.y*.7)+vec2(0.,uT*.5)),22.)*(.15+.6*uA.z)*smoothstep(80.,10.,dist)*4.;
    c=mix(wc,c,near.a);
   }
  }

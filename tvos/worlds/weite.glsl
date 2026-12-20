@@ -69,7 +69,7 @@ vec3 skyCol(vec3 rd,vec3 L){
  nc+=vec3(.55,.22,.14)*exp(-y*7.)*smoothstep(-.14,-.02,sy)*(1.-smoothstep(-.02,.06,sy));
  c=mix(nc,c,dk);
  float s=max(dot(rd,L),0.);
- c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*(uSt.w>.5?smoothstep(-.012,.01,sy):1.);   /* den Mond zeichnet scene() rund ins Bild */
+ c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(.6+.8*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*(uSt.w>.5?smoothstep(-.012,.01,sy):1.);   /* den Mond zeichnet scene() rund ins Bild */
  return c;}
 
 /* Rauschen mit Ableitung (Wert -1..1) */

@@ -77,7 +77,7 @@ vec3 skyCol(vec3 rd,vec3 L){
  nc+=vec3(.55,.22,.14)*exp(-y*7.)*smoothstep(-.14,-.02,sy)*(1.-smoothstep(-.02,.06,sy));
  c=mix(nc,c,dk);
  float s=max(dot(rd,L),0.);
- c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(1.+.12*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*(uSt.w>.5?smoothstep(-.012,.01,sy):1.);   /* den Mond zeichnet scene() rund ins Bild */
+ c+=sunCol(L)*(.2*pow(s,6.)+.45*pow(s,90.))*(.6+.8*uA.w)+sunCol(L)*7.*smoothstep(.9993,.9996,s)*(uSt.w>.5?smoothstep(-.012,.01,sy):1.);   /* den Mond zeichnet scene() rund ins Bild */
  return c;}
 
 /* Rauschen mit Ableitung (Wert -1..1) */
@@ -252,7 +252,13 @@ vec3 scene(float x,float v,vec3 rd,vec3 L){
   float lit=clamp(.6+(f-fbm4(q+L.xz*.18)*.65-.35*.5)*7.,0.,1.);   /* Licht: nur die grobe Form zur Sonne hin (spart Zeit in 4K) */
   vec3 cc=tone(mix(vec3(.5,.55,.66)*(1.+.25*uC1)*mix(.06,1.,dayK()),sunCol(L)*1.35,lit)+sunCol(L)*.2*pow(max(dot(rd,L),0.),6.));
   c=mix(c,cc,cov*.95);}
- for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);c=mix(c,l.rgb*(1.+.05*uA.w),l.a);}
+ /* die Grate der beiden fernen Ketten leuchten mit den Höhen auf, wie in der 2D-Welt: ein schmaler Saum unter der
+    Kante (dort, wo die Ebene knapp darüber schon leer ist), in der Farbe des Sonnenlichts */
+ vec3 rim=tone(mix(sunCol(L),uC3+.2,.35))*mix(.25,1.,dayK())*(.25+.45*uA.z);
+ for(int k=0;k<3;k++){vec4 l=k==2?layerSoft(2.,x,v):layer(float(k),x,v);
+  vec3 lc=l.rgb*(1.+.05*uA.w);
+  if(k<2&&l.a>0.){float cr=l.a*(1.-layer(float(k),x,v+.008).a);lc+=rim*cr*.55;}
+  c=mix(c,lc,l.a);}
  return c;}
 
 void main(){

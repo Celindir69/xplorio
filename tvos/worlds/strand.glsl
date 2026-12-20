@@ -40,7 +40,7 @@ vec3 skyCol(vec3 rd,vec3 L){
  vec3 c=mix(hor,mid,smoothstep(0.,.18,y));c=mix(c,top,smoothstep(.12,.6,y));
  c*=(1.-.55*dusk)*mix(.62,.38,smoothstep(.05,.4,y));                              /* dunkler, damit weiße Liedtexte lesbar bleiben */
  float sd=max(dot(rd,L),0.);
- c+=sunCol(L)*(.35*pow(sd,8.)+.5*pow(sd,60.))*(1.+.15*uA.w);
+ c+=sunCol(L)*(.35*pow(sd,8.)+.5*pow(sd,60.))*(.6+.8*uA.w);   /* der Schein mit dem Pegel, so stark wie in 2D */
  return c;}
 
 vec3 nd(vec2 x){vec2 i=floor(x),f=fract(x);
@@ -224,7 +224,7 @@ void main(){
    c=mix(deep+shallow,refl,fr);
    float sx=x+n.x*.3-L.x/L.z*FOC;
    float sv=smoothstep(-.04,.02,L.y);
-   c+=tone(sunCol(L))*smoothstep(.5,1.,-n.y*5.)*smoothstep(.12+.05/a*.01,0.,abs(sx))*sv*(.7+.8*uA.z);
+   c+=tone(sunCol(L))*smoothstep(.5,1.,-n.y*5.)*smoothstep(.12+.05/a*.01,0.,abs(sx))*sv*(.7+.8*uA.z)*(.7+.6*uA.w);   /* die Glitzerbahn mit Höhen und Pegel */
    /* Schaum: auf den brechenden Wellen nah am Strand und an der Wasserkante */
    float br=smoothstep(shore+26.,shore+2.,dist);
    float fo=smoothstep(.28,.55,w0)*br*(.5+.5*noise(P*vec2(.6,1.5)+uT*.3));
