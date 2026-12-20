@@ -19,6 +19,7 @@ function make(dir, env) {
   fs.mkdirSync(e.HOME, {recursive: true});
   var r = cp.spawnSync('bash', [path.join(ROOT, 'tools', 'mac', 'make-app.sh')], {env: e, encoding: 'utf8'});
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
+  e.out = r.stdout;
   return e;
 }
 function conf(e) {
@@ -84,6 +85,20 @@ t('test setup in ~/xplorio-mpd is taken over (library, port, history); own setti
   var s = fs.readFileSync(cl, 'utf8');
   assert.ok(/LANGUAGE = 'de'/.test(s));
   assert.strictEqual((s.match(/PLAYER/g) || []).length, 1);
+});
+
+t('another program named Xplorio (Safari web app) is pointed out; the place of the new one is written down', function() {
+  var d = tmp();
+  var m = path.join(d, 'musik'); fs.mkdirSync(m);
+  var web = path.join(d, 'home', 'Applications', 'Xplorio.app');
+  fs.mkdirSync(web, {recursive: true});
+  var pf = path.join(d, 'app-path');
+  var e = make(d, {XPLORIO_MUSIC: m, XPLORIO_APP_PATH_FILE: pf});
+  assert.ok(e.out.indexOf('anderes Programm') >= 0 && e.out.indexOf(web) >= 0, e.out);
+  assert.strictEqual(fs.readFileSync(pf, 'utf8').trim(), path.join(d, 'apps', 'Xplorio.app'));
+  fs.rmSync(web, {recursive: true});
+  e = make(d);
+  assert.ok(e.out.indexOf('anderes Programm') < 0, e.out);   /* only its own Xplorio.app: no warning */
 });
 
 console.log(n + ' tests passed');

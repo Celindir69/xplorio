@@ -231,6 +231,7 @@ fi
 
 say ""
 [ -n "$MUSIC" ] && export XPLORIO_MUSIC="${MUSIC/#\~/$HOME}"
+export XPLORIO_APP_PATH_FILE="$TMP/app-path"   # make-app.sh writes where it put Xplorio.app
 bash "$SRC/tools/mac/make-app.sh" || fail "make-app.sh ist nicht durchgelaufen (Meldungen oben)."
 
 # installed version for the settings page ("Xplorio aktualisieren"), as xplorio-update.sh writes it
@@ -243,6 +244,10 @@ fi
 
 if [ -n "$OPEN" ] && [ -z "${XPLORIO_APPS:-}" ] && command -v open >/dev/null && [ "$(uname -s)" = Darwin ]; then
   say "Öffne Xplorio …"
-  open -a Xplorio >/dev/null 2>&1 || say "Xplorio bitte von Hand öffnen (Programme → Xplorio)."
+  # by its path: "open -a Xplorio" may start another program of that name (e.g. a Safari web app for Volumio)
+  APP_PATH=$(cat "$TMP/app-path" 2>/dev/null)
+  [ -d "$APP_PATH" ] || APP_PATH=/Applications/Xplorio.app
+  [ -d "$APP_PATH" ] || APP_PATH="$HOME/Applications/Xplorio.app"
+  open "$APP_PATH" >/dev/null 2>&1 || say "Xplorio bitte von Hand öffnen (Programme → Xplorio)."
 fi
 exit 0
