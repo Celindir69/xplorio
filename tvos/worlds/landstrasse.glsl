@@ -173,7 +173,7 @@ void main(){
  float tb=1e9,kind=0.;vec3 nb=vec3(0.,1.,0.),bb=vec3(0.);float bth=1.,btw=1.,bpart=0.,bsg=1.,bk=0.;
  for(int si=0;si<2;si++){float sg=si==0?-1.:1.;
   float k0=floor(s/19.);
-  for(int i=0;i<13;i++){vec3 b;float th,tw,cone;float k=k0+float(i);
+  for(int i=0;i<16;i++){vec3 b;float th,tw,cone;float k=k0+float(i);
    float dz=k*19.+5.7-s;
    if(dz-18.>min(tlim,tb))break;
    /* erst grob seitlich prüfen, ob der Strahl in diesem Abschnitt überhaupt am Rand bei den Bäumen ist */
@@ -316,6 +316,9 @@ void main(){
   }
   col*=mix(vec3(1.),vec3(1.,.72,.55),dusk*.6);
   c=haze(col,tb,tb);
+  /* ganz hinten (der letzte Platz liegt 265 bis 295 m voraus) kommen die Bäume langsam aus dem Dunst, statt plötzlich
+     da zu sein: zwischen 265 und 200 m von der Farbe des Dunstes am Horizont zu ihrer eigenen */
+  if(kind<2.9)c=mix(haze(c,1e6,tb),c,smoothstep(265.,200.,bb.z-s));
  }
  /* Schein der Scheinwerfer des Gegenverkehrs bei Nacht: als Glanz über allem */
  if(carOn>.5&&zc>s+2.){
