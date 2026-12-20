@@ -112,6 +112,17 @@ function artCharacter(info, dyn) {
   return c;
 }
 
+/* the drive on the country road: the pace as a real speed. uT runs at flow units per second, the road moves 14 m per
+   unit. Energy sets the speed (1: ~50 km/h, 3: ~80, 4: ~95, 5: ~110), the BPM nudges it a little; the result is a
+   factor on the smoothed flow, so the mids still speed up and slow down gently */
+function artRoadK(info, speed) {
+  info = info || {};
+  var e = typeof info.energy === 'number' ? artClamp(info.energy, 1, 5) : 2.5;
+  var bpm = typeof info.bpm === 'number' && info.bpm > 40 && info.bpm < 220 ? info.bpm : 100;
+  var v = (10 + 4 * e) * Math.pow(bpm / 100, 0.3);   /* m/s */
+  return v / 14 / Math.max(0.05, speed || 0.5);
+}
+
 /* landscape scene for ?scene=auto, from Essentia's values (not from the genre, which is often imprecise):
    much energy or a hard mood -> mountains, a dark or melancholic mood -> city at night, lounge, chillout, bossa and
    the like or a relaxed and happy mood -> the beach at sunset, folk, country and acoustic songs -> the campfire,

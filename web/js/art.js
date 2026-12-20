@@ -2104,6 +2104,7 @@
     /* the beach: the music may change the pace only gently, else palms and surf rock with every beat */
     S.flowS = artFollow(S.flowS || flow, flow, dt, 4000, 4000);
     if (S.cur.style === 'landscape' && (S.cur.scene === 'beach' || S.cur.scene === 'road')) flow = S.flowS;
+    if (S.cur.style === 'landscape' && S.cur.scene === 'road') flow *= artRoadK(S.info, S.chr.speed);
     S.t += dt / 1000 * flow;
     /* Particles: a light wind. Mostly they drift up and to the left; gusts that grow with the mids turn them up and
        to the right for a while. g follows slowly (about 3 s), so the turn is a soft curve, never a jerk */
