@@ -68,6 +68,19 @@ ta('radio stations: add (http only, no duplicates), list as web radio, remove', 
   done();
 });
 
+ta('radio stations: next and previous station, round the end, none for other addresses', function(done){
+  var f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-radio-')), 'r.json');
+  var l = new ml.Lists({mpd: fakeMpd(), radioFile: f});
+  l.radioAdd({title: 'C', uri: 'http://c/live'}); l.radioAdd({title: 'B', uri: 'http://b/live'}); l.radioAdd({title: 'A', uri: 'http://a/live'});
+  assert.strictEqual(l.radioNext('http://a/live', 1).title, 'B');
+  assert.strictEqual(l.radioNext('HTTPS://B/live/', 1).title, 'C');
+  assert.strictEqual(l.radioNext('http://c/live', 1).title, 'A');
+  assert.strictEqual(l.radioNext('http://a/live', -1).title, 'C');
+  assert.strictEqual(l.radioNext('http://other/live', 1), null);
+  assert.strictEqual(l.radioNext('Music/x.flac', 1), null);
+  done();
+});
+
 ta('radio stations: own order, new ones on top, back to a position (Undo), move with the handle', function(done){
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-radio-')), f = path.join(dir, 'r.json');
   function titles(l) { return items(l.radio()).map(function(x){ return x.title; }); }

@@ -23,7 +23,7 @@ Die Landschaften der Web-Version gibt es auf dem Apple TV zusätzlich in echtem 
 
 Die Musik wirkt nur leise und langsam: Die Sonne wandert mit dem laufenden Titel vom Morgen zum Abend, der Pegel hebt das Licht ein wenig, der Bass kräuselt das Wasser. Farben des Covers färben Himmel, Wiesen und Licht leicht ein.
 
-Antippen der Mitte des Clickpads (ohne zu drücken) zeigt Titel, Künstler und Cover unten links noch einmal, zweimal kurz hintereinander antippen schaltet den Liedtext an und aus, langes Drücken die Messwerte, Kreisen auf dem Ring regelt die Helligkeit. Ein Klick öffnet die Einstellungen.
+Antippen der Mitte des Clickpads (ohne zu drücken) zeigt Titel, Künstler und Cover unten links noch einmal, zweimal kurz hintereinander antippen schaltet den Liedtext an und aus, langes Drücken die Messwerte, Kreisen auf dem Ring regelt die Helligkeit, in Welten mit echter Tageszeit (Weite, Gebirge, Landstraße) stattdessen die Uhrzeit. Links und rechts wechseln den Titel, beim Radio den Sender. Ein Klick öffnet die Einstellungen.
 
 Du erreichst die 3D-Landschaften mit der Fernbedienung: Sie liegen in der Reihe der Kunstwelten hinter „Kaminfeuer“. Xplorio selbst kennt sie nicht, deshalb merkt sich das Apple TV die Wahl. Wählst du auf der Seite „Art“ eine andere Welt, folgt das Apple TV wieder der Seite.
 
@@ -39,13 +39,13 @@ Damit das Apple TV sie in 4K schafft, rechnet die App die Ebenen nicht für jede
 
 | Taste | Wirkung |
 | --- | --- |
-| Links / rechts (wischen oder drücken) | Voriger oder nächster Titel |
+| Links / rechts (wischen oder drücken) | Voriger oder nächster Titel, beim Radio der vorige oder nächste eigene Sender |
 | Hoch / runter (wischen oder drücken) | Vorige oder nächste Kunstwelt, zuerst „Auto“, dann die Welten wie auf der Seite „Art“, am Ende die Welten nur fürs Apple TV. Das gilt auch für Xplorio. |
 | Klick | Einstellungen |
 | Antippen der Mitte (ohne zu drücken) | Titel, Künstler und Cover unten links noch einmal einblenden (so lange wie beim Titelwechsel) |
 | Zweimal kurz antippen | Liedtext an/aus |
 | Lang drücken (Klick halten) | Messwerte an/aus |
-| Kreisen auf dem Ring | Helligkeit (im Uhrzeigersinn heller) |
+| Kreisen auf dem Ring | Helligkeit (im Uhrzeigersinn heller); in Weite, Gebirge und Landstraße mit echter Tageszeit stattdessen die Uhrzeit, je Schritt eine halbe Stunde, bis 12 h vor oder zurück |
 | Play/Pause | Wiedergabe in Xplorio anhalten oder fortsetzen |
 | Menü / Zurück | App verlassen |
 

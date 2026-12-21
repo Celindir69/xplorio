@@ -89,6 +89,17 @@ Lists.prototype.radio = function() {
     return {service: 'webradio', type: 'webradio', title: s.title, name: s.title, uri: s.uri, albumart: s.albumart || ''};
   }));
 };
+/* the station next to the one playing (dir 1 or -1, in the own order, round the end), or null when uri is no own station.
+   For "next" and "previous" while a station plays, from any remote (the web page does it itself, ui.js radioStep) */
+function radioKey(u) { return String(u || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[\/;]+$/, ''); }
+Lists.prototype.radioNext = function(uri, dir) {
+  var l = this.stations(), k = radioKey(uri), i = -1;
+  if (!k || !l.length) return null;
+  l.some(function(s, x){ if (radioKey(s.uri) === k) { i = x; return true; } return false; });
+  if (i < 0) return null;
+  var s = l[(i + (dir < 0 ? -1 : 1) + l.length) % l.length];
+  return {service: 'webradio', type: 'webradio', title: s.title, uri: s.uri, albumart: s.albumart || ''};
+};
 /* st: {title, uri, albumart, pos}; on top, or at pos (Undo after taking it out); an address already there moves along */
 Lists.prototype.radioAdd = function(st) {
   var uri = String((st && st.uri) || '').trim(), title = String((st && st.title) || '').trim().slice(0, 200) || uri;

@@ -4039,6 +4039,13 @@ function doMpd(req, res, route) {
         if (la === 'radioRemove') return send(res, 200, mpdLists.radioRemove(String(body.uri || '')));
         if (la === 'radioMove') return send(res, 200, mpdLists.radioMove(body.from, body.to, String(body.uri || '')));
       } catch (e) { return send(res, 500, {ok: false, error: 'fs'}); }
+      if (la === 'next' || la === 'prev') {   /* while a own station plays: the next or previous station (Apple TV remote) */
+        return mpdPlayer.mpd(['currentsong'], function(err, lists){
+          var st = err ? null : mpdLists.radioNext(mpdplayer.fields(lists[0]).file, la === 'next' ? 1 : -1);
+          if (!st) return mpdPlayer.command(body, function(c, o){ send(res, c, o); });
+          mpdPlayer.command({action: 'replace', items: [st]}, function(c, o){ if (o && o.ok) o.station = st.title; send(res, c, o); });
+        });
+      }
       mpdPlayer.command(body, function(c, o){ send(res, c, o); });
     });
     return;
