@@ -230,8 +230,8 @@ final class Engine: ObservableObject {
     var auto3D = true                                       /* Auto: on the TV the 3D version of a world where there is one */
     private var sunAt = 0.0, sunVec = SIMD4<Float>(0, 1, 0, 1)
     private func sunNow() -> SIMD4<Float> {
-        let nowS = Date().timeIntervalSince1970
-        if nowS - sunAt < 10 { return sunVec }
+        let nowS = Date().timeIntervalSince1970 + timeShift * 3600     /* the circle on the ring may move the time */
+        if abs(nowS - sunAt) < 10 { return sunVec }
         sunAt = nowS
         let tz = TimeZone.current
         let lon = Double(tz.secondsFromGMT() - Int(tz.daylightSavingTimeOffset())) / 240
@@ -882,9 +882,31 @@ final class Engine: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8, execute: w)
     }
 
-    /* remote left / right: the previous or next track (the player restarts the track first after 3 s, like a CD player) */
+    /* remote left / right: the previous or next track (the player restarts the track first after 3 s, like a CD player);
+       while a own radio station plays, the tag service steps to the previous or next station and names it */
     func track(_ dir: Int) {
-        Net.post(server?.url("/mpd/cmd"), ["action": dir < 0 ? "prev" : "next"])
+        Net.post(server?.url("/mpd/cmd"), ["action": dir < 0 ? "prev" : "next"]) { [weak self] r in
+            guard let name = (r as? [String: Any])?["station"] as? String, !name.isEmpty else { return }
+            DispatchQueue.main.async { self?.flash(name) }
+        }
+    }
+
+    /* the circle on the ring: in worlds with the real time of day it moves the time (half an hour a step, up to
+       12 h either way; kept until the app restarts), elsewhere it sets the brightness (App.swift). true when used */
+    private(set) var timeShift = 0.0
+    var timeWorld: Bool {
+        (realSun && (cur.style == "weite" || cur.style == "gebirge")) || cur.style == "landstrasse"
+            || (cur.style == "landscape" && cur.scene == "road")
+    }
+    func shiftTime(_ s: Int) -> Bool {
+        guard timeWorld else { return false }
+        timeShift = min(12, max(-12, timeShift + 0.5 * Double(s)))
+        sunAt = 0                                            /* compute the sun again at once */
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        let t = f.string(from: Date().addingTimeInterval(timeShift * 3600))
+        let d = abs(timeShift).truncatingRemainder(dividingBy: 1) == 0 ? String(Int(abs(timeShift))) : String(format: "%.1f", abs(timeShift)).replacingOccurrences(of: ".", with: ",")
+        flash(timeShift == 0 ? "Tageszeit \(t) (jetzt)" : "Tageszeit \(t) (\(timeShift > 0 ? "+" : "−")\(d) h)")
+        return true
     }
 
     func playPause() {
