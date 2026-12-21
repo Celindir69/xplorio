@@ -255,6 +255,36 @@ function writeBuffer(text, kib) {
   return t.replace(/\n*$/, '\n') + 'audio_buffer_size "' + kib + '"\n';
 }
 
+/* input_cache of mpd.conf (MB, 0 = off): MPD loads the next files of the queue into memory before they play, as they are
+   on disk (FLAC stays packed), so playback no longer waits for the disk (USB/SMR drives, network shares, disks that
+   sleep). Needs MPD 0.23; before 0.24.17 the cache had deadlock and data race bugs (MPD's NEWS 0.24.10, 0.24.16, 0.24.17),
+   so it is offered only from there. An unknown block stops MPD from starting. Offered up to a quarter of the memory */
+var CACHES = [0, 256, 512, 1024, 2048];
+var CACHE_MPD = [0, 24, 17];
+function inputCache(text) {
+  var b = /^[ \t]*input_cache[ \t]*\{([^}]*)\}/m.exec(text);
+  if (!b) return 0;
+  var m = /^[ \t]*size[ \t]+"?(\d+)[ \t]*([kKMG]?)B?"?/m.exec(b[1]);
+  if (!m) return 0;
+  var f = {'': 1 / 1048576, k: 1 / 1024, K: 1 / 1024, M: 1, G: 1024}[m[2]];
+  return Math.round(+m[1] * f);
+}
+function writeInputCache(text, mb) {
+  var t = text.replace(/^[ \t]*input_cache[ \t]*\{[^}]*\}[ \t]*\n?/gm, '');
+  if (!mb) return t;
+  return t.replace(/\n*$/, '\n') + 'input_cache {\n  size "' + (mb % 1024 ? mb + ' MB' : mb / 1024 + ' GB') + '"\n}\n';
+}
+/* "Music Player Daemon 0.25.2" of mpd --version: new enough for the input cache? */
+function cacheOk(versionText) {
+  var m = /Music Player Daemon (\d+)\.(\d+)(?:\.(\d+))?/.exec(String(versionText || ''));
+  if (!m) return false;
+  var v = [+m[1], +m[2], +(m[3] || 0)];
+  for (var i = 0; i < 3; i++) if (v[i] !== CACHE_MPD[i]) return v[i] > CACHE_MPD[i];
+  return true;
+}
+/* the sizes offered with this much memory (bytes) */
+function cachesFor(totalBytes) { return CACHES.filter(function(mb){ return mb * 1048576 * 4 <= totalBytes; }); }
+
 /* format of the stream to the phone (the httpd output "Mobile" that make-app.sh adds; Xplorio > headphones button).
    mp3: as set up (192 kbit/s); mp3hq: LAME VBR V0 (about 245 kbit/s); opus: 160 kbit/s in Ogg (MPD makes it 48 kHz);
    flac: lossless in CD quality (about 900 kbit/s). Offered only what MPD's encoders allow (mpd --version) */
@@ -344,7 +374,8 @@ MacAudio.prototype.status = function(cb) {
       /* the expert settings per device: those of the device playing now (none: the system output plays) */
       var cur = list.filter(function(o){ return o.enabled && !o.system && !o.via && o.device; })[0];
       self.ffmpegOk(function(ff){
-      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS, exclusive: !!(cur && cur.hog), fixedVolume: !!(cur && cur.fixed),
+      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS,
+                inputCache: inputCache(confText), inputCaches: self.cacheOk ? self.caches() : [], exclusive: !!(cur && cur.hog), fixedVolume: !!(cur && cur.fixed),
                 dop: !!(cur && cur.dop), current: cur ? cur.device : '', currentName: cur ? cur.name : '', managed: managed, busy: self.busy});
       });
     }
@@ -418,7 +449,7 @@ MacAudio.prototype.ffmpegOk = function(cb) {
   var self = this;
   if (this.ffmpeg !== undefined) return cb(this.ffmpeg);
   if (!this.o.decoders) return cb(false);
-  this.o.decoders(function(e, text){ self.ffmpeg = !e && ffmpegDecodes(text); self.encoders = e ? [] : streamsOf(text); cb(self.ffmpeg); });
+  this.o.decoders(function(e, text){ self.ffmpeg = !e && ffmpegDecodes(text); self.encoders = e ? [] : streamsOf(text); self.cacheOk = !e && cacheOk(text); cb(self.ffmpeg); });
 };
 /* format of the stream to the phone (one of STREAM_KEYS that MPD can encode): mpd.conf, MPD restarts */
 MacAudio.prototype.setStream = function(key, cb) {
@@ -433,6 +464,14 @@ MacAudio.prototype.setDsd = function(on, cb) { this.change(function(t){ return w
 MacAudio.prototype.setBuffer = function(kib, cb) {
   if (BUFFERS.indexOf(kib) < 0) return cb(new Error('value'));
   this.change(function(t){ return writeBuffer(t, kib); }, cb);
+};
+/* sizes of the input cache offered here (MB): a quarter of the memory at most (opts.totalmem for the tests) */
+MacAudio.prototype.caches = function() { return cachesFor(this.o.totalmem || require('os').totalmem()); };
+/* MPD's input cache (MB, one of caches(); 0 = off): mpd.conf, MPD restarts. Only with an MPD that has it working */
+MacAudio.prototype.setInputCache = function(mb, cb) {
+  if (mb && !this.cacheOk) return cb(new Error('version'));
+  if (this.caches().indexOf(mb) < 0) return cb(new Error('value'));
+  this.change(function(t){ return writeInputCache(t, mb); }, cb);
 };
 /* gain for streams and untagged files with ReplayGain on (dB, one of PREAMPS): mpd.conf, MPD restarts */
 MacAudio.prototype.setMissingPreamp = function(db, cb) {
@@ -607,4 +646,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, WinRegDevices: WinRegDevices, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, WinRegDevices: WinRegDevices, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, inputCache: inputCache, writeInputCache: writeInputCache, cacheOk: cacheOk, cachesFor: cachesFor, CACHES: CACHES, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};

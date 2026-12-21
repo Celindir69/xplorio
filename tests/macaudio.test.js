@@ -74,6 +74,41 @@ t('buffer: audio_buffer_size written once, replaced, removed for the default; on
   ma.BUFFERS.forEach(function(k){ assert.ok(k * 1024 / 4096 < 32768, k); });                       /* MPD starts with each */
 });
 
+t('input cache: input_cache block written once, replaced, removed at 0; read in MB, GB and KiB', function(){
+  var t1 = ma.writeInputCache(CONF, 1024);
+  assert.ok(/^input_cache \{\n  size "1 GB"\n\}$/m.test(t1));
+  assert.strictEqual(ma.inputCache(t1), 1024);
+  var t2 = ma.writeInputCache(t1, 512);
+  assert.ok(/size "512 MB"/.test(t2));
+  assert.strictEqual((t2.match(/input_cache/g) || []).length, 1);
+  assert.strictEqual(ma.inputCache(t2), 512);
+  assert.strictEqual(ma.writeInputCache(t2, 0).indexOf('input_cache'), -1);
+  assert.strictEqual(ma.blocks(t2).length, ma.blocks(CONF).length);                             /* audio outputs untouched */
+  assert.strictEqual(ma.inputCache(CONF), 0);
+  assert.strictEqual(ma.inputCache('input_cache {\n    size "2GB"\n}\n'), 2048);                 /* written by hand */
+  assert.strictEqual(ma.inputCache('input_cache {\n  size "268435456"\n}\n'), 256);              /* bytes without suffix */
+  assert.strictEqual(ma.inputCache(ma.writeInputCache('input_cache {\n  size "2GB"\n}\n', 256)), 256);
+});
+
+t('input cache: only from MPD 0.24.17 (cache bugs fixed), at most a quarter of the memory', function(){
+  assert.strictEqual(ma.cacheOk('Music Player Daemon 0.25.2 (0.25.2)\n'), true);
+  assert.strictEqual(ma.cacheOk('Music Player Daemon 0.24.17\n'), true);
+  assert.strictEqual(ma.cacheOk('Music Player Daemon 0.24.16\n'), false);
+  assert.strictEqual(ma.cacheOk('Music Player Daemon 0.23.12 (0.23.12)\n'), false);
+  assert.strictEqual(ma.cacheOk('Music Player Daemon 1.0\n'), true);
+  assert.strictEqual(ma.cacheOk(''), false);
+  var G = 1024 * 1048576;
+  assert.deepStrictEqual(ma.cachesFor(16 * G), [0, 256, 512, 1024, 2048]);
+  assert.deepStrictEqual(ma.cachesFor(4 * G), [0, 256, 512, 1024]);
+  assert.deepStrictEqual(ma.cachesFor(1 * G), [0, 256]);
+  var a = new ma.MacAudio({confFile: '/gibt/es/nicht', totalmem: 4 * G}), got = [];
+  a.setInputCache(512, function(e){ got.push(e && e.message); });               /* MPD version not known yet */
+  a.cacheOk = true;
+  a.setInputCache(2048, function(e){ got.push(e && e.message); });              /* more than a quarter */
+  a.setInputCache(300, function(e){ got.push(e && e.message); });
+  assert.deepStrictEqual(got, ['version', 'value', 'value']);
+});
+
 t('ReplayGain for radio/streaming: replaygain_missing_preamp written once, replaced, removed at 0; only offered values', function(){
   var t1 = ma.writeMissingPreamp(CONF, -6);
   assert.strictEqual(ma.missingPreamp(t1), -6);

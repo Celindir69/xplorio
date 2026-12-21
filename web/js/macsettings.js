@@ -189,6 +189,16 @@ function msAudioCard() {
       c.appendChild(br);
       c.appendChild(histEl('div', 'syNote', msBufferTime(a.bufferKib || 4096)));
       c.appendChild(histEl('div', 'syNote', T('mac.audioBufferNote')));
+      if ((a.inputCaches || []).length > 1) {             /* MPD's input cache: the next tracks into memory (MPD 0.24.17 and newer) */
+        var cr = histEl('div', 'msSetRow');
+        cr.appendChild(histEl('div', 'msSetLabel', T('mac.audioCache')));
+        cr.appendChild(pbChips(a.inputCaches.map(function(mb){ return [mb, !mb ? T('pb.off') : mb % 1024 ? T('mac.audioBufferMb', {n: mb}) : T('mac.audioCacheGb', {n: mb / 1024})]; }),
+          a.inputCache || 0, function(v){
+            if (!msAudioBusy) msAudioSend({action: 'audioCache', mb: v}, 'mac.tidalSaved');
+          }));
+        c.appendChild(cr);
+        c.appendChild(histEl('div', 'syNote', T('mac.audioCacheNote')));
+      }
       if (a.stream !== null && a.stream !== undefined && (a.streams || []).length > 1) {   /* stream to the phone (headphones button) */
         var sr = histEl('div', 'msSetRow');
         sr.appendChild(histEl('div', 'msSetLabel', T('mac.audioStream')));
