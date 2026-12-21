@@ -309,7 +309,6 @@ struct ArtScreen: View {
                 engine.flash(settings.stats ? "Messwerte an" : "Messwerte aus")
             }
             tap.onTurn = { [settings, engine] s in
-                if engine.shiftTime(s) { return }               /* worlds with the real time of day: the circle moves the time */
                 settings.bright = min(1, max(0.2, settings.bright + 0.05 * Double(s)))
                 engine.flash("Helligkeit \(Int((settings.bright * 100).rounded())) %")
             }
@@ -429,7 +428,7 @@ struct Overlays: View {
                 if !engine.connection.isEmpty {
                     VStack(spacing: 8) {
                         Text(engine.connection).font(.system(size: 26, weight: .semibold))
-                        Text("Klick: Einstellungen · Antippen der Mitte: Liedtext · Lang drücken: Messwerte · Kreisen: Helligkeit oder Tageszeit").font(.system(size: 20))
+                        Text("Klick: Einstellungen · Antippen der Mitte: Liedtext · Lang drücken: Messwerte · Kreisen: Helligkeit").font(.system(size: 20))
                     }
                     .foregroundColor(.white.opacity(0.85))
                     .padding(.horizontal, 30).padding(.vertical, 16)
