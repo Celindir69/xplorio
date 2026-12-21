@@ -765,6 +765,8 @@ langRegister('fr', 'Français', {
   'mac.updAgain': 'Réinstaller',
   'mac.updAsk': 'Xplorio va se fermer, être reconstruit et redémarrer dans une à deux minutes. La lecture sera interrompue. Continuer ?',
   'mac.updCheck': 'Vérifier à nouveau',
+  'mac.updAutostart': 'Démarrer à l’ouverture de session',
+  'mac.updAutostartNote': 'Lance Xplorio automatiquement à l’ouverture de session sur le Mac, même après chaque mise à jour. Supprimez une ancienne entrée Xplorio sous Réglages Système → Général → Ouverture. À l’activation, macOS peut signaler un nouvel élément d’arrière-plan « open » : c’est ce démarrage automatique.',
   'mac.updChecking': 'Interrogation de GitHub …',
   'mac.updBusy': 'Une analyse, rsgain, une importation ou une sauvegarde est en cours. Veuillez mettre à jour ensuite.',
   'mac.updRunning': 'La mise à jour est déjà en cours.',

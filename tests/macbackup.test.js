@@ -138,6 +138,25 @@ t('update: installed and newest version, newer only when the commit differs; ins
   });
 });
 
+t('update: start at login as a launch agent that opens the app by its path; not offered outside an app', function(){
+  var d = tmp(), agent = path.join(d, 'LaunchAgents', 'local.xplorio.autostart.plist');
+  var u = new mu.Updater({repo: 'o/r', stateFile: path.join(d, 'update.json'), script: path.join(d, 'x.sh'), logFile: path.join(d, 'l.log'),
+    agent: agent, app: '/Applications/X & Y/Xplorio.app'});
+  assert.strictEqual(u.autostart(), false);
+  assert.strictEqual(u.setAutostart(true), '');
+  assert.strictEqual(u.autostart(), true);
+  var pl = fs.readFileSync(agent, 'utf8');
+  assert.ok(pl.indexOf('<string>/usr/bin/open</string><string>/Applications/X &amp; Y/Xplorio.app</string>') >= 0, pl);
+  assert.ok(/<key>Label<\/key><string>local\.xplorio\.autostart<\/string>/.test(pl));
+  assert.strictEqual(u.setAutostart(false), '');
+  assert.strictEqual(u.autostart(), false);
+  assert.ok(!fs.existsSync(agent));
+  var u2 = new mu.Updater({repo: 'o/r', stateFile: path.join(d, 'update.json'), script: path.join(d, 'x.sh'), logFile: path.join(d, 'l.log'), agent: agent, app: ''});
+  assert.strictEqual(u2.autostart(), undefined);
+  assert.strictEqual(u2.setAutostart(true), 'value');
+  assert.ok(!fs.existsSync(agent));
+});
+
 t('update script: download, commit from the zip, quit, build, update.json, start again; on an error the old commit stays', function(){
   if (!/zip/.test(cp.spawnSync('bash', ['-c', 'command -v zip && command -v unzip'], {encoding: 'utf8'}).stdout || '')) { console.log('     (zip/unzip missing: skipped)'); return; }
   var d = tmp(), bin = path.join(d, 'bin'), calls = path.join(d, 'calls'), src = path.join(d, 'xplorio-test');

@@ -58,6 +58,26 @@ t('new setup: music folder as USB, MPD settings, program with the interface and 
   assert.strictEqual(fs.realpathSync(path.join(app, 'Resources', 'xplorio.conf')), fs.realpathSync(path.join(e.XPLORIO_SUPPORT, 'xplorio.conf')));
 });
 
+t('rebuild keeps the folder Xplorio.app (a login item stays valid) and renews an existing autostart with the app path', function(){
+  var d = tmp(), music = path.join(d, 'Musik');
+  fs.mkdirSync(music);
+  var agent = path.join(d, 'home', 'Library', 'LaunchAgents', 'local.xplorio.autostart.plist');
+  var e = make(d, {XPLORIO_MUSIC: music, XPLORIO_LAUNCH_AGENT: agent});
+  var appDir = path.join(e.XPLORIO_APPS, 'Xplorio.app'), ino = fs.statSync(appDir).ino;
+  fs.writeFileSync(path.join(appDir, 'Contents', 'alt.txt'), 'alt');
+  assert.ok(!fs.existsSync(agent));                                            /* no autostart unless switched on */
+  fs.mkdirSync(path.dirname(agent), {recursive: true});
+  fs.writeFileSync(agent, 'alt');
+  make(d, {XPLORIO_MUSIC: music, XPLORIO_LAUNCH_AGENT: agent});
+  assert.strictEqual(fs.statSync(appDir).ino, ino);
+  assert.ok(!fs.existsSync(path.join(appDir, 'Contents', 'alt.txt')));          /* the contents are new */
+  assert.ok(!fs.existsSync(path.join(appDir, 'Contents.alt')));
+  assert.ok(fs.existsSync(path.join(appDir, 'Contents', 'MacOS', 'Xplorio')));
+  var pl = fs.readFileSync(agent, 'utf8');
+  assert.ok(pl.indexOf('<string>/usr/bin/open</string><string>' + appDir + '</string>') >= 0, pl);
+  assert.ok(/<key>RunAtLoad<\/key><true\/>/.test(pl));
+});
+
 t('folder that already has INTERNAL/USB/NAS is used as it is', function(){
   var d = tmp(), music = path.join(d, 'Musik');
   fs.mkdirSync(path.join(music, 'INTERNAL'), {recursive: true});

@@ -766,6 +766,8 @@ langRegister('en', 'English', {
   'mac.updAgain': 'Reinstall',
   'mac.updAsk': 'Xplorio will quit, be rebuilt and start again after a minute or two. Playback will be interrupted. Continue?',
   'mac.updCheck': 'Check again',
+  'mac.updAutostart': 'Start at login',
+  'mac.updAutostartNote': 'Starts Xplorio by itself when you log in to the Mac, also after every update. Please remove an earlier entry for Xplorio under System Settings → General → Login Items. When switching on, macOS may report a new background item “open”: that is this autostart.',
   'mac.updChecking': 'Asking GitHub …',
   'mac.updBusy': 'An analysis, rsgain, an import or a backup is running. Please update afterwards.',
   'mac.updRunning': 'The update is already running.',
