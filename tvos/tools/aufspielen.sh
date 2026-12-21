@@ -119,7 +119,19 @@ if command -v atvremote >/dev/null && [ "${XPLORIO_SLEEP:-1}" = 1 ]; then
   atvremote -n "$ATVNAME" power_state 2>/dev/null | grep -qi "off" && ASLEEP=1
 fi
 
-if xcrun devicectl device install app --device "$ATV" "$WORK/build/Release-appletvos/XplorioArt.app" > "$WORK/install.log" 2>&1; then
+# Der erste Versuch scheitert oft mit „connection could not be established“ (CoreDevice 4000 / RemotePairing 1001):
+# die Verbindung zum Apple TV (ein Tunnel übers Netz) war eingeschlafen und steht erst, nachdem dieser Versuch sie
+# geweckt hat. Darum bis zu dreimal, mit einer kleinen Pause dazwischen.
+install() { xcrun devicectl device install app --device "$ATV" "$WORK/build/Release-appletvos/XplorioArt.app" > "$WORK/install.log" 2>&1; }
+OK=0
+for TRY in 1 2 3; do
+  if install; then OK=1; break; fi
+  [ "$TRY" = 3 ] && break
+  grep -q "could not be established\|connectivity was interrupted\|error 4000\|error 1001" "$WORK/install.log" || break
+  echo "Verbindung zum Apple TV noch nicht bereit, neuer Versuch in 5 s ($((TRY + 1)). von 3)"
+  sleep 5
+done
+if [ "$OK" = 1 ]; then
   note "App aufs Apple TV gespielt, gültig für 7 Tage"
   if [ "$ASLEEP" = 1 ]; then          # wieder schlafen legen, aber nur, wenn es vorher schlief
     sleep 10
