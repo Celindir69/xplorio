@@ -5,7 +5,8 @@
    opts: repo ("owner/name"), branch() -> branch from the environment, settingsFile (branch chosen on the card), defaultBranch, stateFile (update.json), script (xplorio-update.sh in the app),
          logFile, env (extra environment for the script), spawn, get(url, cb(err, json)), now(), tmpDir,
          windows (the script is xplorio-update.ps1 for Windows PowerShell instead of bash),
-         linux (the script runs as a systemd service of the user, systemd-run --user) */
+         linux (the script runs as a systemd service of the user, systemd-run --user),
+         agent, app (Mac: start at login, see below) */
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), https = require('https');
 
 var CHECK_MS = 10 * 60 * 1000;
@@ -78,7 +79,7 @@ Updater.prototype.status = function(force, cb) {
     var inst = self.installed();
     var running = !!self.started && self.now() - self.started < 15 * 60 * 1000;
     cb({ok: true, branch: self.branch(), defaultBranch: self.o.defaultBranch || 'main', installed: inst, latest: l, running: running, script: fs.existsSync(self.o.script),
-        newer: !!l.sha && l.sha !== inst.sha, log: inst.ok === false ? self.tail() : []});
+        newer: !!l.sha && l.sha !== inst.sha, log: inst.ok === false ? self.tail() : [], autostart: self.autostart()});
   });
 };
 
@@ -166,4 +167,39 @@ Updater.prototype.install = function(cb) {
   cb(null);
 };
 
-module.exports = {Updater: Updater, httpsJson: httpsJson};
+/* ---------- start at login (Mac): a launch agent of the user that opens Xplorio.app by its path (/usr/bin/open). It
+   survives every update, unlike a login item, which macOS ties to the app it saw then (rebuilt and signed anew by each
+   update). opts.agent: path of the plist, opts.app: path of Xplorio.app (empty when not running from an app) ---------- */
+function xmlText(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function agentText(app) {
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+    '<plist version="1.0">\n<dict>\n' +
+    '  <key>Label</key><string>local.xplorio.autostart</string>\n' +
+    '  <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>' + xmlText(app) + '</string></array>\n' +
+    '  <key>RunAtLoad</key><true/>\n' +
+    '  <key>LimitLoadToSessionType</key><string>Aqua</string>\n' +
+    '</dict>\n</plist>\n';
+}
+/* writes the plist (also from make-app.sh, when the app moved) */
+function writeAgent(file, app) {
+  try { fs.mkdirSync(path.dirname(file), {recursive: true}); } catch (e) { /* exists */ }
+  fs.writeFileSync(file + '.neu', agentText(app));
+  fs.renameSync(file + '.neu', file);
+}
+/* undefined: not available (no app, or not a Mac) */
+Updater.prototype.autostart = function() {
+  if (!this.o.agent || !this.o.app) return undefined;
+  return fs.existsSync(this.o.agent);
+};
+/* on/off -> error code or '' */
+Updater.prototype.setAutostart = function(on) {
+  if (this.autostart() === undefined) return 'value';
+  try {
+    if (on) writeAgent(this.o.agent, this.o.app);
+    else if (fs.existsSync(this.o.agent)) fs.unlinkSync(this.o.agent);
+  } catch (e) { console.error('autostart: ' + e.message); return 'fs'; }
+  return '';
+};
+
+module.exports = {Updater: Updater, httpsJson: httpsJson, writeAgent: writeAgent, agentText: agentText};

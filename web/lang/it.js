@@ -764,6 +764,8 @@ langRegister('it', 'Italiano', {
   'mac.updAgain': 'Reinstalla',
   'mac.updAsk': 'Xplorio verrà chiuso, ricompilato e riavviato dopo uno o due minuti. La riproduzione verrà interrotta. Continuare?',
   'mac.updCheck': 'Controlla di nuovo',
+  'mac.updAutostart': 'Avvia al login',
+  'mac.updAutostartNote': 'Avvia Xplorio da solo quando accedi al Mac, anche dopo ogni aggiornamento. Rimuovi una voce precedente di Xplorio in Impostazioni di Sistema → Generali → Elementi login. All’attivazione macOS può segnalare un nuovo elemento in background «open»: è questo avvio automatico.',
   'mac.updChecking': 'Interrogo GitHub …',
   'mac.updBusy': 'È in corso un\'analisi, rsgain, un\'importazione o un backup. Aggiorna dopo.',
   'mac.updRunning': 'L\'aggiornamento è già in corso.',

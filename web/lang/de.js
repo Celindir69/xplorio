@@ -764,6 +764,8 @@ langRegister('de', 'Deutsch', {
   'mac.updAgain': 'Neu installieren',
   'mac.updAsk': 'Xplorio wird beendet, neu gebaut und nach ein bis zwei Minuten wieder gestartet. Laufende Wiedergabe wird unterbrochen. Fortfahren?',
   'mac.updCheck': 'Erneut prüfen',
+  'mac.updAutostart': 'Beim Anmelden starten',
+  'mac.updAutostartNote': 'Startet Xplorio nach dem Anmelden am Mac von selbst, auch nach jeder Aktualisierung. Einen früheren Eintrag für Xplorio unter Systemeinstellungen → Allgemein → Anmeldeobjekte bitte entfernen. macOS meldet beim Einschalten eventuell ein neues Hintergrundobjekt „open“, das ist dieser Autostart.',
   'mac.updChecking': 'Frage GitHub …',
   'mac.updBusy': 'Gerade läuft eine Analyse, rsgain, ein Import oder eine Sicherung. Bitte danach aktualisieren.',
   'mac.updRunning': 'Die Aktualisierung läuft schon.',

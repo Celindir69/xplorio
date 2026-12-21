@@ -184,10 +184,30 @@ if command -v sips >/dev/null && command -v iconutil >/dev/null; then
 fi
 command -v codesign >/dev/null && codesign --force --deep --sign - "$TMP/Xplorio.app" >/dev/null 2>&1 || true
 
-rm -rf "$APPS/Xplorio.app"
-mv "$TMP/Xplorio.app" "$APPS/"
+# an existing Xplorio.app keeps its folder, only its contents are replaced: a login item ("open at login") points to that
+# folder, deleting and moving a new one there left it pointing to nothing, so Xplorio no longer started after an update
+if [ -d "$APPS/Xplorio.app/Contents" ] && [ ! -L "$APPS/Xplorio.app" ]; then
+  rm -rf "$APPS/Xplorio.app/Contents.alt"
+  mv "$APPS/Xplorio.app/Contents" "$APPS/Xplorio.app/Contents.alt"
+  mv "$TMP/Xplorio.app/Contents" "$APPS/Xplorio.app/Contents"
+  rm -rf "$APPS/Xplorio.app/Contents.alt"
+  touch "$APPS/Xplorio.app"
+else
+  rm -rf "$APPS/Xplorio.app"
+  mv "$TMP/Xplorio.app" "$APPS/"
+fi
 rm -rf "$TMP"
 command -v xattr >/dev/null && xattr -dr com.apple.quarantine "$APPS/Xplorio.app" 2>/dev/null || true
+# tell Launch Services about the new version at once (else the first start after the update, at login too, may wait for it)
+LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+[ -x "$LSREG" ] && "$LSREG" -f "$APPS/Xplorio.app" >/dev/null 2>&1 || true
+# start at login (settings page, card "Xplorio aktualisieren"): the launch agent opens the app by its path; written again
+# here in case the app now lives in another folder
+AGENT="${XPLORIO_LAUNCH_AGENT:-$HOME/Library/LaunchAgents/local.xplorio.autostart.plist}"
+if [ -f "$AGENT" ]; then
+  node -e 'require(process.argv[1]).writeAgent(process.argv[2], process.argv[3])' "$SRC/tags/macupdate.js" "$AGENT" "$APPS/Xplorio.app" ||
+    echo "Hinweis: Autostart konnte nicht aktualisiert werden."
+fi
 
 # a new library: start MPD once and read the music in, so the first start shows it
 if [ -n "$NEW_LIBRARY" ] && command -v mpc >/dev/null; then

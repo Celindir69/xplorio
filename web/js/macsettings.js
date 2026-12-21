@@ -887,7 +887,7 @@ function msBakCard() {
 var MS_UPD_ERRORS = {value: 'mac.err.value', busy: 'mac.updBusy', running: 'mac.updRunning', script: 'mac.updErrScript', fs: 'mac.err.fs', start: 'mac.err.fs'};
 function msUpdSend(body, okText) {
   var seq = msSeq;
-  if (body.action === 'install' || body.branch !== undefined) body.token = msToken();
+  if (body.action === 'install' || body.branch !== undefined || body.autostart !== undefined) body.token = msToken();
   if (body.action === 'check') { msUpdMsg = T('mac.updChecking'); msUpdBad = false; if (msData) msRender(); }
   tagPostJson('/mac/update', body).then(function(r){
     if (seq !== msSeq) return;
@@ -922,6 +922,13 @@ function msUpdCard() {
   }, a.newer ? 'on' : ''));
   row.appendChild(msButton(T('mac.updCheck'), function(){ msUpdSend({action: 'check'}); }));
   c.appendChild(row);
+  if (a.autostart !== undefined) {          /* Mac: start at login (launch agent, stays through updates) */
+    var ar = histEl('div', 'msSetRow');
+    ar.appendChild(histEl('div', 'msSetLabel', T('mac.updAutostart')));
+    ar.appendChild(pbChips([[true, T('pb.on')], [false, T('pb.off')]], !!a.autostart, function(v){ msUpdSend({autostart: v}, 'mac.tidalSaved'); }));
+    c.appendChild(ar);
+    c.appendChild(histEl('div', 'syNote', T('mac.updAutostartNote')));
+  }
   if (msUpdMsg) c.appendChild(histEl('div', 'syNote' + (msUpdBad ? ' syWarn' : ''), msUpdMsg));
   return c;
 }

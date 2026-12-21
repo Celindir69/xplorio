@@ -4564,9 +4564,16 @@ function macUpdater() {
       branch: function(){ return process.env.XPLORIO_UPDATE_BRANCH || ''; }, defaultBranch: win || lin ? 'main' : 'claude/project-thread-6k5f1h',
       stateFile: path.join(macSupport(), 'update.json'), settingsFile: path.join(macSupport(), 'update-settings.json'), script: fs.existsSync(a[0]) ? a[0] : a[1] || a[0],
       logFile: win || lin ? path.join(process.env.XPLORIO_LOG || path.join(macSupport(), 'logs'), 'update.log') : path.join(os.homedir(), 'Library', 'Logs', 'Xplorio', 'update.log'),
-      env: lin ? {XPLORIO_SUPPORT: macSupport(), XPLORIO_APP: path.join(__dirname, '..')} : {XPLORIO_SUPPORT: macSupport()}});
+      env: lin ? {XPLORIO_SUPPORT: macSupport(), XPLORIO_APP: path.join(__dirname, '..')} : {XPLORIO_SUPPORT: macSupport()},
+      /* start at login: only on the Mac and only from inside Xplorio.app (…/Xplorio.app/Contents/Resources/xplorio/tags) */
+      agent: win || lin ? '' : process.env.XPLORIO_LAUNCH_AGENT || path.join(os.homedir(), 'Library', 'LaunchAgents', 'local.xplorio.autostart.plist'),
+      app: win || lin ? '' : macAppPath()});
   }
   return macUpd;
+}
+function macAppPath() {
+  var a = path.resolve(__dirname, '..', '..', '..', '..');
+  return /\.app$/.test(a) ? a : '';
 }
 function doMacUpdate(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
@@ -4576,8 +4583,9 @@ function doMacUpdate(req, res) {
   if (req.method === 'GET') return state(false);
   macBody(req, res, function(body){
     if (body.action === 'check') return state(true, {done: 'check'});
-    if (body.action !== 'install' && body.branch === undefined) return state(false);
+    if (body.action !== 'install' && body.branch === undefined && body.autostart === undefined) return state(false);
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
+    if (body.autostart !== undefined) { var ae = macUpdater().setAutostart(!!body.autostart); return state(false, ae ? {startError: ae} : {done: 'autostart'}); }
     if (body.branch !== undefined) { var be = macUpdater().setBranch(body.branch); return state(true, be ? {startError: be} : {done: 'branch'}); }
     if ((essRun && essRun.child) || (rgRun && rgRun.running()) || (musicImp && musicImp.running()) || (macBak && macBak.running()))
       return state(false, {startError: 'busy'});
