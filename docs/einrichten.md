@@ -244,6 +244,19 @@ Album-Tag abweicht (Jahr und Künstler vorne im Namen sowie Zusätze in Klammern
 „Singles“ werden nicht gemeldet, CD-Ordner zählen mit dem Namen darüber). Dort öffnet „Dateimanager“ den Ordner zum
 Umbenennen. Beide letzten lassen sich mit „Behalten“ ausblenden.
 
+**Beschädigte Dateien:** Nach jedem Prüflauf dekodiert der Tag-Dienst im Hintergrund jede Musikdatei einmal ganz, eine nach
+der anderen und mit niedriger Priorität (Mac: `taskpolicy`, Linux/Volumio: `nice` und `ionice`, Windows: „niedriger als
+normal“). FLAC prüft `flac -t` (jeder Rahmen mit seiner CRC und die MD5-Prüfsumme aus STREAMINFO), alle anderen Formate
+`ffmpeg -v error -i <datei> -map 0:a -f null -`; jede Fehlermeldung des Decoders zählt. Gemeldet werden die betroffenen
+Titel je Album mit der Meldung des Decoders. Das Ergebnis steht je Datei mit Größe und Änderungszeit in
+`integrity.json` im Datenordner; beim nächsten Lauf werden nur neue und geänderte Dateien dekodiert. Ein Neustart
+unterbricht den Lauf, er geht drei Minuten nach dem Start weiter. FLAC-Dateien ohne MD5 in STREAMINFO (lauter Nullen)
+werden nur Rahmen für Rahmen geprüft und gezählt. Fehlt `flac`, prüft ffmpeg auch FLAC (ohne MD5); fehlt ffmpeg, bleiben
+die anderen Formate ungeprüft. Die Kategorie zeigt dann den Befehl zum Nachrüsten: Mac `brew install flac ffmpeg`,
+Windows `winget install Xiph.FLAC` und `winget install Gyan.FFmpeg` (danach Xplorio neu starten), Linux und Volumio
+(per SSH) `sudo apt-get install flac ffmpeg`. Von Hand geht dasselbe mit `flac -t datei.flac` bzw.
+`ffmpeg -v error -i datei -f null -`.
+
 **Schnellere Prüfung:** Was die Prüfung aus den Dateien liest (eingebettetes Cover, DSF-Tag-Block, Bildgröße), merkt sie
 sich in `/data/xplorio/data/check-files.json`. Beim nächsten Mal liest sie nur Dateien neu, deren Änderungsdatum in MPD sich
 geändert hat, und Bilder mit anderer Größe oder anderem Datum. Die MPD-Datenbank selbst wird weiterhin ganz gelesen; das

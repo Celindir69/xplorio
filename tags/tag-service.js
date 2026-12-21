@@ -885,7 +885,24 @@ function checkCovers(songs, cand, cache, extra) {
     res.seconds = Math.round((res.at - checkRun.started) / 1000);
     try { writeCheck(res); } catch (e) { checkError = 'cannot save result: ' + e.message; }
     checkRun = null;
+    integrity.feed(songs);                               /* damaged files: decoded in the background, changed ones only */
   }
+}
+
+/* ---------- Damaged files (integrity.js): flac -t / ffmpeg over every file, low priority, after each check ---------- */
+var integrity = new (require('./integrity.js').Integrity)({
+  root: MUSIC_ROOT, file: path.join(DATA_DIR, 'integrity.json'), write: writeAtomic,
+  pauseMs: function(){ return playerIsMpd() ? 0 : 500; }   /* Volumio (Raspberry Pi): a breath between two files */
+});
+/* a round cut short by a restart goes on a few minutes after the start, with MPD's song list of then */
+setTimeout(function(){
+  integrity.resume(function(cb){ libcheck.mpdWalk({host: MPD_HOST, port: MPD_PORT}, function(err, songs){ cb(err, songs); }); });
+}, 3 * 60000).unref();
+/* the report for GET /check, with the system for the install hint when flac or ffmpeg is missing */
+function integrityReport() {
+  var r = integrity.report();
+  r.os = process.platform === 'darwin' ? 'mac' : process.platform === 'win32' ? 'win' : playerIsMpd() ? 'linux' : 'volumio';
+  return r;
 }
 
 /* GET /genres?dir=… -> main category and substyles of an album from the audio analysis (as of the last check);
@@ -907,7 +924,8 @@ function doCheckGet(query, cb) {
   var stamp = [last ? last.at : 0, releaseDates.fetched, st.fetched, genreOkRev].join(':');
   var ys = releaseDates.progress();
   ys.busy = mbgate.shared.congested();                 /* MusicBrainz answered 503 within the last minute */
-  var o = {ok: true, running: checkRun, error: checkError, result: same ? 'same' : last, artistStatus: st, yearStatus: ys, fixStamp: stamp};
+  var o = {ok: true, running: checkRun, error: checkError, result: same ? 'same' : last, artistStatus: st, yearStatus: ys, fixStamp: stamp,
+           integrity: integrityReport()};
   if (same && query.fix && String(query.fix) === stamp) o.fix = 'same';
   else {
     o.genreOk = ok;

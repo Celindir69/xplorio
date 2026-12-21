@@ -10,6 +10,7 @@ var checkDone    = {};          /* edited entries (tag service remembers them un
 var checkDoneAt  = 0;           /* which check run checkDone belongs to */
 
 var CHECK_CATS = [
+  {key: 'damaged', name: T('check.cat.damaged'), hint: T('check.cat.damagedHint')},
   {key: 'noCover', name: T('check.cat.noCover'), hint: T('check.cat.noCoverHint')},
   {key: 'albumArtist', name: T('check.cat.albumArtist'), hint: T('check.cat.albumArtistHint')},
   {key: 'artistFix', name: T('check.cat.artistFix'), hint: T('check.cat.artistFixHint')},
@@ -79,8 +80,11 @@ function checkLoad() {
     var res = both[0];
     if (!overlayCheck.classList.contains('on')) return;
     checkMood = both[1];
-    if (res.result === 'same' && res.fix === 'same' && !res.running && checkShown && !checkShown.running) {
-      /* nothing new (asked again while MusicBrainz looks for years): leave the page as it is */
+    var integSame = !res.integrity || (checkShown && checkShown.res.integrity && checkShown.res.integrity.stamp === res.integrity.stamp);
+    if (res.result === 'same' && res.fix === 'same' && !res.running && checkShown && !checkShown.running && integSame) {
+      /* nothing new (asked again while MusicBrainz looks for years or files are decoded): leave the page as it is,
+         only the progress of the damaged-files check moves on */
+      if (res.integrity) { checkShown.res.integrity = res.integrity; checkIntegrityText(res.integrity); }
     } else if (res.result === 'same' && checkShown && checkShown.running && res.running) {
       checkShown.info.textContent = checkRunText(res.running) + (res.error ? T('check.errorSuffix', {error: res.error}) : '');
     } else {
@@ -96,7 +100,7 @@ function checkLoad() {
     else if ((checkShown && checkShown.res && checkShown.res.yearFix || []).some(function(it){ return it.missing && !it.suggest; }) ||
              (res.yearStatus && res.yearStatus.check && res.yearStatus.check.done + res.yearStatus.rest.done < res.yearStatus.check.todo + res.yearStatus.rest.todo)) {
       checkTimer = setTimeout(checkLoad, 15000);               /* albums without a year: MusicBrainz suggestions appear by themselves */
-    }
+    } else if (res.integrity && res.integrity.running) checkTimer = setTimeout(checkLoad, 15000);   /* damaged files: progress */
   }).catch(function(){
     while (checkBody.firstChild) checkBody.removeChild(checkBody.firstChild);
     checkBody.appendChild(browseNote(T('check.serviceDownPort', {port: (window.APP_CONFIG && window.APP_CONFIG.TAGS_PORT) || 8766})));
@@ -167,6 +171,7 @@ function checkRender(res) {
   r.artistFix = res.artistFix || [];
   r.year = res.yearFix || [];                            /* with the MusicBrainz suggestion of the moment (tag service) */
   r.albumName = res.nameFix || [];
+  r.damaged = (res.integrity && res.integrity.list) || [];  /* decoded in the background (integrity.js), not part of the result */
   var fixed = {};                                        /* names with a usual spelling: not again under "several spellings" */
   r.artistFix.forEach(function(g){ g.variants.forEach(function(v){ fixed[v.name] = 1; }); });
 
@@ -369,6 +374,7 @@ function checkFill(box, cat, list) {
       else if (cat.key === 'duplicates') checkDupRows(list[shown]).forEach(function(el){ box.insertBefore(el, moreRow); });
       else if (cat.key === 'splitAlbums') checkSplitRows(list[shown]).forEach(function(el){ box.insertBefore(el, moreRow); });
       else if (cat.key === 'dupTracks') checkDupTrackRows(list[shown]).forEach(function(el){ box.insertBefore(el, moreRow); });
+      else if (cat.key === 'damaged') box.insertBefore(checkDamagedRow(list[shown]), moreRow);
       else if (CHECK_SIMPLE[cat.key]) box.insertBefore(checkSimpleRow(cat.key, list[shown], false), moreRow);
       else box.insertBefore(checkAlbumRow(cat.key, list[shown]), moreRow);
     }
@@ -379,6 +385,7 @@ function checkFill(box, cat, list) {
   if (cat.key === 'duplicates' && list.length) checkDupTrash(box);
   if (cat.key === 'artistFix') checkArtistStatus(box);
   if (cat.key === 'year') checkYearStatus(box);
+  if (cat.key === 'damaged') checkIntegrityStatus(box);
   var moreRow = document.createElement('div'); moreRow.className = 'ckMore';
   moreRow.addEventListener('click', function(){ more(); });
   box.appendChild(moreRow);
@@ -570,6 +577,45 @@ function checkAlbumRow(key, it) {
     if (key === 'albumArtist') openBulkEditor(it.files.map(function(f){ return f.uri; }), it.name);
     else openTagEditor(it.files, it.name, {move: true});
   });
+}
+
+/* ---------- Damaged files: flac -t or ffmpeg found errors (tag service integrity.js) ---------- */
+/* one row per album folder, one line per damaged file with what the decoder said; pen: album editor (play, move away) */
+function checkDamagedRow(it) {
+  var row = checkRow('damaged|' + it.dir, it.name + (it.artist ? ' · ' + it.artist : ''),
+    T('check.damaged.sub', {n: checkNum(it.count)}) + ' · /mnt/' + it.dir, function(){ openTagEditor(it.files, it.name, {move: true}); });
+  var meta = row.querySelector('.sMeta');
+  it.files.forEach(function(f){
+    var line = document.createElement('div'); line.className = 'sSub';
+    line.textContent = f.title + ': ' + T(f.kind === 'md5' ? 'check.damaged.md5' : f.kind === 'open' ? 'check.damaged.open' : 'check.damaged.decode') +
+      (f.e ? ' (' + f.e + ')' : '');
+    line.title = f.uri; line.style.whiteSpace = 'normal';   /* the decoder's message in full */
+    meta.appendChild(line);
+  });
+  return row;
+}
+/* progress, FLAC files without checksum, missing programs with the install command of this system */
+var checkIntegLine = null;
+function checkIntegrityStatus(box) {
+  var line = document.createElement('div'); line.className = 'ckMoodLine';
+  checkIntegLine = line;
+  box.insertBefore(line, box.children[1] || null);
+  checkIntegrityText(checkShown && checkShown.res.integrity);
+}
+function checkIntegrityText(g) {
+  var line = checkIntegLine;
+  if (!line || !line.isConnected || !g) return;
+  var os = g.os || 'linux', parts = [];
+  if (g.running) parts.push(T('check.damaged.running', {done: checkNum(g.done), total: checkNum(g.total)}));
+  else if (g.at) parts.push(T('check.damaged.doneAt', {n: checkNum(g.checked), date: langDate(g.at), time: langTime(g.at)}));
+  else if (g.open) parts.push(T('check.damaged.resume'));
+  else parts.push(T('check.damaged.never'));
+  if (g.nomd5) parts.push(T('check.damaged.nomd5', {n: checkNum(g.nomd5)}));
+  var tools = g.tools || {};
+  function cmd(pkg) { return T('check.damaged.cmd.' + os, {pkgs: os === 'win' ? {flac: 'Xiph.FLAC', ffmpeg: 'Gyan.FFmpeg'}[pkg] : pkg}); }   /* winget: package ids */
+  if (g.tools && !tools.flac) parts.push(T('check.damaged.noFlac', {cmd: cmd('flac')}));
+  if (g.tools && !tools.ffmpeg) parts.push(T('check.damaged.noFfmpeg', {cmd: cmd('ffmpeg')}));
+  line.textContent = parts.join(' ');
 }
 
 /* ---------- DSF tags too large, cover image too small or too large, folder name does not fit the album ---------- */
