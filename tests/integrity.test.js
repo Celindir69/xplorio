@@ -49,6 +49,15 @@ t('ffmpegResult: any error line counts (ffmpeg ends with 0), "[mp3float @ 0x…]
   assert.strictEqual(r.r, 'bad'); assert.strictEqual(r.kind, 'decode');
   assert.strictEqual(r.e, 'Header missing · Error submitting packet');
   assert.strictEqual(ig.ffmpegResult(1, '/m/a.mp3: No such file or directory\n', '/m/a.mp3').kind, 'open');
+  assert.strictEqual(ig.ffmpegResult(1, '/m/a.mp3: Invalid data found when processing input\n', '/m/a.mp3').kind, 'open');
+  assert.strictEqual(ig.ffmpegResult(0, '[aist#0:0/mp3 @ 0x1] Error submitting packet to decoder: Invalid data found when processing input\n', '/m/a.mp3').kind, 'decode');
+});
+
+t('mp3valResult: FIXED and warnings without file name and offset', function(){
+  var r = ig.mp3valResult(0, 'Analyzing file "a.mp3"...\nWARNING: "/m/a.mp3" (offset 0xccbd): MPEG stream error, resynchronized successfully\n' +
+    'WARNING: "/m/a.mp3" (offset 0xe8d3): MPEG stream error, resynchronized successfully\nRebuilding file "a.mp3"...\nFIXED: "/m/a.mp3": File was rebuilt\nDone!\n', '/m/a.mp3');
+  assert.deepStrictEqual(r, {ok: true, fixed: true, lines: ['MPEG stream error, resynchronized successfully', 'File was rebuilt']});
+  assert.strictEqual(ig.mp3valResult(1, '', '/m/a.mp3').ok, false);
 });
 
 /* fake programs: spawn(bin, args) answers by script(bin, args) -> {code, err} or 'ENOENT' */
@@ -85,7 +94,7 @@ ta('a round: flac for FLAC, ffmpeg for the rest; bad files grouped per folder; s
   var log = [], file = path.join(root, 'integrity.json');
   var o = {root: root, file: file, bins: {flac: 'flac', ffmpeg: 'ffmpeg'}, prio: noPrio, lower: function(){},
            spawn: fakeSpawn(function(bin, args){
-             if (args[0] === '--version' || args[1] === '-version') return {code: 0};
+             if (args[0] === '--version' || args[1] === '-version' || args[0] === '-v') return {code: 0};
              var f = args[args.length - 1] === '-' ? args[args.indexOf('-i') + 1] : args[args.length - 1];
              if (/03\.mp3$/.test(f)) return {code: 0, err: '[mp3float @ 0x1] Header missing\n'};
              return {code: 0};
@@ -93,18 +102,18 @@ ta('a round: flac for FLAC, ffmpeg for the rest; bad files grouped per folder; s
   var songs = [{file: 'A/01.flac', album: 'Alb', albumartist: 'Art', title: 'Eins'}, {file: 'A/02.flac'},
                {file: 'A/03.mp3', album: 'Alb', artist: 'Art', title: 'Drei'}, {file: 'B/01.m4a'}, {file: 'B/cover.jpg'}];
   runRound(o, songs, function(g){
-    var decoded = log.filter(function(l){ return l[1] !== '--version' && l[2] !== '-version'; });
+    var decoded = log.filter(function(l){ return l[1] !== '--version' && l[2] !== '-version' && l[1] !== '-v'; });
     assert.deepStrictEqual(decoded.map(function(l){ return l[0]; }), ['flac', 'flac', 'ffmpeg', 'ffmpeg']);
     var rep = g.report();
     assert.strictEqual(rep.running, false); assert.strictEqual(rep.checked, 4); assert.strictEqual(rep.nomd5, 1);
     assert.strictEqual(rep.list.length, 1);
     assert.deepStrictEqual(rep.list[0], {dir: 'A', name: 'Alb', artist: 'Art', count: 1,
       files: [{uri: 'A/03.mp3', title: 'Drei', kind: 'decode', e: 'Header missing'}]});
-    assert.deepStrictEqual(rep.tools, {flac: true, ffmpeg: true});
+    assert.deepStrictEqual(rep.tools, {flac: true, ffmpeg: true, mp3val: true});
     assert.ok(JSON.parse(fs.readFileSync(file, 'utf8')).open === false);
     log.length = 0;
     runRound(o, songs, function(g2){                       /* loaded from integrity.json: unchanged files are passed over */
-      assert.strictEqual(log.filter(function(l){ return l[1] !== '--version' && l[2] !== '-version'; }).length, 0);
+      assert.strictEqual(log.filter(function(l){ return l[1] !== '--version' && l[2] !== '-version' && l[1] !== '-v'; }).length, 0);
       assert.strictEqual(g2.report().list.length, 1);
       fs.writeFileSync(path.join(root, 'A/03.mp3'), 'xx');  /* changed size: decoded again, now fine */
       log.length = 0;
@@ -126,14 +135,14 @@ ta('without flac: FLAC through ffmpeg (CRC), counted as "no MD5"; without ffmpeg
            spawn: fakeSpawn(function(bin){ return bin === 'flac' ? 'ENOENT' : {code: 0}; }, log)};
   runRound(o, [{file: 'A/01.flac'}, {file: 'A/02.mp3'}], function(g){
     var rep = g.report();
-    assert.deepStrictEqual(rep.tools, {flac: false, ffmpeg: true});
+    assert.deepStrictEqual(rep.tools, {flac: false, ffmpeg: true, mp3val: true});
     assert.strictEqual(rep.noflac, 1); assert.strictEqual(rep.checked, 2);
     assert.ok(log.some(function(l){ return l[0] === 'ffmpeg' && l.indexOf('crccheck') > 0; }));
     var o2 = {root: root, file: path.join(root, 'j.json'), bins: o.bins, prio: noPrio, lower: function(){},
               spawn: fakeSpawn(function(){ return 'ENOENT'; }, [])};
     runRound(o2, [{file: 'A/01.flac'}, {file: 'A/02.mp3'}], function(g2){
       var r2 = g2.report();
-      assert.deepStrictEqual(r2.tools, {flac: false, ffmpeg: false});
+      assert.deepStrictEqual(r2.tools, {flac: false, ffmpeg: false, mp3val: false});
       assert.strictEqual(r2.checked, 0); assert.deepStrictEqual(r2.skipped, {flac: 1, ffmpeg: 1});
       done();
     });
@@ -182,6 +191,27 @@ if (have('flac') && have('ffmpeg')) ta('real flac and ffmpeg: broken frame and b
   })();
 });
 else console.log('skip real flac/ffmpeg test (not installed)');
+if (have('ffmpeg') && cp.spawnSync('mp3val', ['-v']).status === 0) ta('real mp3val: "Header missing" repaired with backup, file decoded again', function(done){
+  var root = fs.mkdtempSync(path.join(os.tmpdir(), 'integ-mp3-')), d = path.join(root, 'Alb');
+  fs.mkdirSync(d);
+  var f = path.join(d, '01.mp3');
+  cp.execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=440:d=10', '-b:a', '192k', f]);
+  var b = fs.readFileSync(f), junk = Buffer.alloc(3000, 0x41);   /* junk between frames: "Header missing" */
+  fs.writeFileSync(f, Buffer.concat([b.slice(0, 60000), junk, b.slice(60000)]));
+  var g = new ig.Integrity({root: root, file: path.join(root, 'i.json'), bins: {flac: 'flac', ffmpeg: 'ffmpeg', mp3val: 'mp3val'}});
+  g.feed([{file: 'Alb/01.mp3', album: 'Alb', title: 'Eins'}]);
+  (function wait() {
+    if (g.run) return setTimeout(wait, 20);
+    assert.strictEqual(g.report().list.length, 1, 'found before');
+    assert.strictEqual(g.report().tools.mp3val, true);
+    g.repair('Alb/01.mp3', true, function(r){
+      assert.strictEqual(r.ok, true); assert.strictEqual(r.fixed, true); assert.strictEqual(r.r, 'ok', r.e);
+      assert.ok(fs.existsSync(f + '.bak'));
+      assert.strictEqual(g.report().list.length, 0);
+      done();
+    });
+  })();
+});
 
 (function next() {
   var p = pending.shift();
