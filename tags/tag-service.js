@@ -898,6 +898,37 @@ var integrity = new (require('./integrity.js').Integrity)({
 setTimeout(function(){
   integrity.resume(function(cb){ libcheck.mpdWalk({host: MPD_HOST, port: MPD_PORT}, function(err, songs){ cb(err, songs); }); });
 }, 3 * 60000).unref();
+/* which programs are there: known soon after the start, so the check shows hints and the repair button before a round */
+setTimeout(function(){ if (!integrity.have) integrity.probe(function(){}); }, 20000).unref();
+/* POST /integrityfix {dir, backup, token}: the damaged MP3 files of an album listed under "Damaged files" through mp3val
+   (backup: mp3val keeps "<file>.bak"), each decoded again afterwards; one album at a time, MPD reads the folder again.
+   GET /integrityfix?dir=… -> {ok, state: {status: running | done, done, total, results: [{uri, ok, fixed, r, e, error}]}} */
+var integFix = {};                                       /* dir -> state; the last finished one per folder stays until the next */
+var integFixBusy = null;
+function doIntegrityFix(body, cb) {
+  if (authFail(body)) return cb(200, {ok: false, error: authFail(body)});
+  var dir = String(body.dir || '');
+  var it = integrity.report().list.filter(function(a){ return a.dir === dir; })[0];
+  var files = it ? it.files.filter(function(f){ return /\.mp3$/i.test(f.uri); }).map(function(f){ return f.uri; }) : [];
+  if (!files.length) return cb(200, {ok: false, error: 'not listed by the check'});
+  if (integFixBusy) return cb(200, {ok: false, error: integFixBusy === dir ? 'running' : 'busy'});
+  var st = integFix[dir] = {status: 'running', done: 0, total: files.length, results: []};
+  integFixBusy = dir;
+  cb(200, {ok: true, state: st});
+  var i = 0;
+  (function next() {
+    if (i >= files.length) {
+      st.status = 'done'; integFixBusy = null;
+      return mpdUpdate(files, function(){});           /* new length and frames: MPD reads the files again */
+    }
+    var uri = files[i++], full = path.join(MUSIC_ROOT, uri);
+    /* Windows: the file MPD plays is locked, MPD lets go of it meanwhile (as for tag writes) */
+    winrelease.around({on: process.platform === 'win32', root: MUSIC_ROOT, mpd: function(cmds, done){ mpdPlayer.mpd(cmds, done); }},
+      {op: 'write', path: full}, function(done){ integrity.repair(uri, body.backup !== false, done); },
+      function(r){ st.results.push(r); st.done = i; next(); });
+  })();
+}
+function doIntegrityFixGet(query, cb) { cb(200, {ok: true, state: integFix[String(query.dir || '')] || null}); }
 /* the report for GET /check, with the system for the install hint when flac or ffmpeg is missing */
 function integrityReport() {
   var r = integrity.report();
@@ -4790,6 +4821,7 @@ function handle(req, res) {
   if ((req.method === 'GET' || req.method === 'HEAD') && route === '/track') return doTrack(req, res);
   if (req.method === 'GET' && route === '/trip/log') return doTripLog(req, res);
   if (req.method === 'GET' && route === '/remote')  { if (/[?&]trip=1(&|$)/.test(req.url)) tripListen(); return doRemoteGet(function(c, o){ send(res, c, o); }); }
+  if (req.method === 'GET' && route === '/integrityfix') return doIntegrityFixGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/cdcheck') return doCdCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/vu')      return doVu(req, res);
   if (req.method === 'GET' && route === '/vustatus') return doVuStatus(function(c, o){ send(res, c, o); });
@@ -4851,7 +4883,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
   if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
-  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl', '/releasecover', '/art', '/art/seen', '/art/mix'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
+  if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/integrityfix', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl', '/releasecover', '/art', '/art/seen', '/art/mix'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;
   req.setEncoding('utf8');
   req.on('data', function(d){ data += d; if (data.length > MAX_BODY) { tooBig = true; req.destroy(); } });
@@ -4860,7 +4892,7 @@ function handle(req, res) {
     var body;
     try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
-    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost, '/releasecover': doReleaseCover, '/art': doArtSet, '/art/seen': doArtSeen, '/art/mix': doArtMix}[route];
+    var fn = {'/read': doRead, '/write': doWrite, '/cover': doCover, '/scan': doScan, '/undo': doUndo, '/check': doCheckStart, '/checkdone': doCheckDone, '/genreok': doGenreOk, '/patterns': doPatterns, '/remote': doRemoteSet, '/dupmove': doDupMove, '/filemove': doFileMove, '/cdcheck': doCdCheck, '/integrityfix': doIntegrityFix, '/trashrestore': doTrashRestore, '/trashdelete': doTrashDelete, '/files': doFiles, '/dupfill': doDupFill, '/lastfm': doLastfm, '/lyricsoffset': doOffsetSet, '/wikilink': doWikiLinkSet, '/randommix': doRandomMix, '/ratings': doRatings, '/rate': doRate, '/service': doService, '/servicelogin': doServiceLogin, '/power': doPower, '/logs': doLogs, '/playback': doPlaybackSet, '/applemusic': doAppleMusic, '/warnings': doWarningsRead, '/coverbest': doCoverBest, '/albumid': doAlbumId, '/albumsearch': doAlbumSearch, '/albumrelease': doAlbumRelease, '/vinyl': doVinylPost, '/releasecover': doReleaseCover, '/art': doArtSet, '/art/seen': doArtSeen, '/art/mix': doArtMix}[route];
     try { fn(body || {}, function(c, o){ send(res, c, o); }); }
     catch (e) { console.error('request ' + route + ' failed: ' + (e && e.stack || e)); if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'}); }
   });

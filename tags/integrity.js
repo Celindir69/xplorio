@@ -7,7 +7,9 @@
    Results are kept per file with its size and modification time (integrity.json): the next check only decodes files
    that are new or changed. A started round survives a restart of the tag service (resume()).
    Node 8, ES5 only.
-   opts: root (music folder), file (results), bins {flac, ffmpeg} (default: find()), spawn, prio(bin, args) and
+   Repair (button in the check): MP3 files through mp3val -f, which rebuilds the frame structure ("Header missing"),
+   then decoded again.
+   opts: root (music folder), file (results), bins {flac, ffmpeg, mp3val} (default: find()), spawn, prio(bin, args) and
          lower(pid) (default lowprio.js), write(file, text), now(), pauseMs (between two decoded files, or a function),
          timeoutMs (per file), platform */
 var fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -29,7 +31,8 @@ function findBin(name, env, exists, platform) {
 function find(env, exists, platform) {
   exists = exists || function(f){ try { return fs.statSync(f).isFile(); } catch (e) { return false; } };
   env = env || {};
-  return {flac: findBin('flac', env.FLAC, exists, platform), ffmpeg: findBin('ffmpeg', env.FFMPEG, exists, platform)};
+  return {flac: findBin('flac', env.FLAC, exists, platform), ffmpeg: findBin('ffmpeg', env.FFMPEG, exists, platform),
+          mp3val: findBin('mp3val', env.MP3VAL, exists, platform)};
 }
 
 /* is the MD5 in STREAMINFO set? FLAC header: "fLaC", block header (4), STREAMINFO (34) with the MD5 in its last 16 bytes;
@@ -94,7 +97,7 @@ function Integrity(opts) {
   this.c = {v: 1, open: false, f: {}};
   try {
     var j = JSON.parse(fs.readFileSync(this.o.file, 'utf8'));
-    if (j && j.v === 1 && j.f) this.c = {v: 1, open: !!j.open, f: j.f};
+    if (j && j.v === 1 && j.f) this.c = {v: 1, open: !!j.open, at: j.at || null, f: j.f};
   } catch (e) { /* first round */ }
 }
 Integrity.prototype.now = function() { return this.o.now ? this.o.now() : Date.now(); };
@@ -121,7 +124,10 @@ Integrity.prototype.probe = function(cb) {
     have.flac = c1 === 0;
     self.exec(self.bins.ffmpeg, ['-hide_banner', '-version'], function(c2){
       have.ffmpeg = c2 === 0;
-      self.have = have; cb(have);
+      self.exec(self.bins.mp3val || 'mp3val', ['-v'], function(c3){
+        have.mp3val = c3 === 0;
+        self.have = have; cb(have);
+      });
     });
   });
 };
@@ -205,6 +211,46 @@ Integrity.prototype.next = function() {
     });
   });
 };
+/* mp3val's report -> {fixed, lines}: what it changed ("FIXED: …"), its warnings without the file name */
+function mp3valResult(code, out, file) {
+  var lines = [], fixed = false;
+  String(out || '').split(/\r?\n/).forEach(function(l){
+    if (/^FIXED:/.test(l)) fixed = true;
+    var m = /^(WARNING|ERROR|FIXED):\s*"[^"]*"\s*(\(offset [^)]*\))?:?\s*(.*)$/.exec(l);
+    if (m && m[3]) lines.push((m[1] === 'ERROR' ? 'ERROR: ' : '') + m[3]);
+  });
+  return {ok: code === 0, fixed: fixed, lines: lines.filter(function(l, i, all){ return all.indexOf(l) === i; }).slice(0, 5)};
+}
+/* repair one MP3 with mp3val -f (backup: keeps "<file>.bak" next to it), then decode it again; the result replaces the
+   kept one -> cb({uri, ok, fixed, r: ok | bad, e, error}) */
+Integrity.prototype.repair = function(uri, backup, cb) {
+  var self = this, full = path.join(this.o.root, uri), out = '', done = false, ch;
+  if (!/\.mp3$/i.test(uri)) return setImmediate(function(){ cb({uri: uri, ok: false, error: 'not mp3'}); });
+  if (!this.have) return this.probe(function(){ self.repair(uri, backup, cb); });   /* ffmpeg for the check afterwards */
+  function end(res) { if (!done) { done = true; cb(res); } }
+  var args = ['-f', '-si'].concat(backup ? [] : ['-nb'], [full]);
+  try { ch = (this.o.spawn || cp.spawn)(this.bins.mp3val || 'mp3val', args, {stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true}); }
+  catch (e) { return end({uri: uri, ok: false, error: 'mp3val'}); }
+  ch.stdout.on('data', function(d){ if (out.length < ERR_MAX) out += d; });
+  ch.stderr.on('data', function(d){ if (out.length < ERR_MAX) out += d; });
+  ch.on('error', function(e){ end({uri: uri, ok: false, error: e && e.code === 'ENOENT' ? 'mp3val' : 'run'}); });
+  ch.on('close', function(code){
+    var m = mp3valResult(code, out, full);
+    if (!m.ok) return end({uri: uri, ok: false, error: m.lines[0] || 'mp3val ' + code});
+    self.test(full, function(r){                           /* decoded again: is it clean now? */
+      fs.stat(full, function(e, st){
+        var old = self.c.f[uri] || {};
+        if (!e && r.r !== 'skip') {
+          var v = {s: stampOf(st), r: r.r};
+          if (r.r === 'bad') { v.kind = r.kind; v.e = r.e; v.al = old.al || ''; v.ar = old.ar || ''; v.t = old.t || ''; }
+          self.c.f[uri] = v; self.dirty++; self.save(true);
+        }
+        end({uri: uri, ok: true, fixed: m.fixed, r: r.r, e: r.e || '', notes: m.lines});
+      });
+    });
+  });
+};
+
 /* after a restart: the open round goes on, with the songs MPD lists now (walk(cb(err, songs))) */
 Integrity.prototype.resume = function(walk) {
   var self = this;
@@ -227,7 +273,8 @@ Integrity.prototype.report = function() {
     var d = path.posix.dirname(uri);
     if (!by[d]) { by[d] = {dir: d, name: v.al || path.posix.basename(d), artist: v.ar || '', count: 0, files: []}; order.push(d); }
     by[d].count++;
-    by[d].files.push({uri: uri, title: v.t || path.posix.basename(uri), kind: v.kind, e: v.e});
+    var kind = v.kind === 'open' && /decod|packet|frame/i.test(v.e || '') ? 'decode' : v.kind;   /* kept before the fix of ffmpegResult */
+    by[d].files.push({uri: uri, title: v.t || path.posix.basename(uri), kind: kind, e: v.e});
   });
   var list = order.sort().map(function(d){
     by[d].files.sort(function(a, b){ return a.uri < b.uri ? -1 : a.uri > b.uri ? 1 : 0; });
@@ -242,4 +289,4 @@ Integrity.prototype.report = function() {
 };
 
 module.exports = {Integrity: Integrity, find: find, findBin: findBin, flacMd5Set: flacMd5Set, flacResult: flacResult,
-                  ffmpegResult: ffmpegResult, errLines: errLines, AUDIO_RE: AUDIO_RE};
+                  ffmpegResult: ffmpegResult, errLines: errLines, mp3valResult: mp3valResult, AUDIO_RE: AUDIO_RE};

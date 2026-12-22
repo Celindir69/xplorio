@@ -256,6 +256,11 @@ die anderen Formate ungeprüft. Die Kategorie zeigt dann den Befehl zum Nachrüs
 Windows `winget install Xiph.FLAC` und `winget install Gyan.FFmpeg` (danach Xplorio neu starten), Linux und Volumio
 (per SSH) `sudo apt-get install flac ffmpeg`. Von Hand geht dasselbe mit `flac -t datei.flac` bzw.
 `ffmpeg -v error -i datei -f null -`.
+Ist **mp3val** installiert (`brew install mp3val`, `sudo apt-get install mp3val`), steht bei Alben mit beschädigten
+MP3-Dateien neben dem Stift ein Schraubenschlüssel. Er fragt „Mit Backup“ / „Ohne Backup“ / „Abbrechen“ und schickt die
+MP3-Dateien des Albums durch `mp3val -f` (mit Backup bleibt das Original als `<datei>.bak` daneben). mp3val baut die
+Frame-Struktur neu auf, das hilft bei „Header missing“; Tags bleiben. Danach wird jede Datei gleich noch einmal dekodiert,
+und MPD liest den Ordner neu ein. Was in einem kaputten Frame verloren ist, kommt nicht zurück.
 
 **Schnellere Prüfung:** Was die Prüfung aus den Dateien liest (eingebettetes Cover, DSF-Tag-Block, Bildgröße), merkt sie
 sich in `/data/xplorio/data/check-files.json`. Beim nächsten Mal liest sie nur Dateien neu, deren Änderungsdatum in MPD sich

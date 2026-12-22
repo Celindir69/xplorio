@@ -592,7 +592,53 @@ function checkDamagedRow(it) {
     line.title = f.uri; line.style.whiteSpace = 'normal';   /* the decoder's message in full */
     meta.appendChild(line);
   });
+  var g = checkShown && checkShown.res && checkShown.res.integrity;
+  var mp3 = it.files.filter(function(f){ return /\.mp3$/i.test(f.uri); });
+  if (g && g.tools && g.tools.mp3val && mp3.length) row.insertBefore(checkRepairButton(it, mp3, meta), row.lastChild);
   return row;
+}
+/* wrench next to the pen (mp3val on the player, MP3 files in the album): repair with or without backup (POST /integrityfix),
+   progress below the files; afterwards the list is loaded again (repaired files are decoded once more by the tag service) */
+var CHECK_WRENCH_SVG = '<svg viewBox="0 0 24 24"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>';
+function checkRepairButton(it, mp3, meta) {
+  var busy = false, line = null;
+  function say(text) {
+    if (!line) { line = document.createElement('div'); line.className = 'sSub'; line.style.whiteSpace = 'normal'; meta.appendChild(line); }
+    line.textContent = text;
+  }
+  function poll() {
+    tagGetJson('/integrityfix?dir=' + encodeURIComponent(it.dir)).then(function(r){
+      var st = r && r.state;
+      if (!st) { busy = false; return; }
+      if (st.status === 'running') { say(T('check.damaged.fixRunning', {done: checkNum(st.done), total: checkNum(st.total)})); return setTimeout(poll, 1500); }
+      busy = false;
+      var fixed = st.results.filter(function(x){ return x.ok && x.r !== 'bad'; }).length;
+      var still = st.results.filter(function(x){ return x.ok && x.r === 'bad'; }).length;
+      var failed = st.results.filter(function(x){ return !x.ok; });
+      var text = T('check.damaged.fixDone', {fixed: checkNum(fixed), total: checkNum(st.total)});
+      if (still) text += ' ' + T('check.damaged.fixStill', {n: checkNum(still)});
+      if (failed.length) text += ' ' + T('check.damaged.fixFailed', {n: checkNum(failed.length), error: failed[0].error || '?'});
+      say(text); showToast(text);
+      setTimeout(checkLoad, 1500);                         /* the list without the repaired files */
+    }).catch(function(){ busy = false; say(T('check.damaged.fixFailed', {n: checkNum(mp3.length), error: '?'})); });
+  }
+  var b = tagPenButton('tagEditMini', T('check.damaged.fixHint'), function(){
+    if (busy) return;
+    xpDialog(T('check.damaged.fixAsk', {n: checkNum(mp3.length), dir: '/mnt/' + it.dir}),
+             {ok: T('check.damaged.fixBackup'), more: [{label: T('check.damaged.fixNoBackup'), value: 'nb'}]}).then(function(v){
+      if (!v) return;
+      busy = true;
+      var token = (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem === 'string' ? sysSvcMem : '');
+      tagPostJson('/integrityfix', {dir: it.dir, backup: v === true, token: token}).then(function(r){
+        if (r && r.ok) { clearTimeout(checkTimer); say(T('check.damaged.fixRunning', {done: '0', total: checkNum(mp3.length)})); return setTimeout(poll, 1000); }
+        busy = false;
+        showToast(r && r.error === 'auth' ? T('check.dup.auth') : r && r.error === 'pwneeded' ? T('mac.err.pwneeded')
+          : r && r.error === 'busy' ? T('check.damaged.fixBusy') : T('check.dup.error', {error: (r && r.error) || '?'}));
+      }).catch(function(){ busy = false; showToast(T('check.dup.error', {error: '?'})); });
+    });
+  });
+  b.innerHTML = CHECK_WRENCH_SVG;
+  return b;
 }
 /* progress, FLAC files without checksum, missing programs with the install command of this system */
 var checkIntegLine = null;
