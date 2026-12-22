@@ -181,8 +181,8 @@ function artForm(info) {
    Leanings: soft and calm -> abstract (fluid); strict rhythm or hard edges -> geometric; much energy and danceable ->
    particles; instrumental, cinematic or melancholic -> landscape; a readable cover with songs (voice) -> album art;
    a readable cover with calm, cinematic or dreamy music -> camera flight (depth); a readable cover with lively music
-   -> pieces */
-var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire', 'pieces'];
+   -> pieces; psychedelic, progressive, trance, IDM, space or fusion -> fractal */
+var ART_WORLDS_AUTO = ['fluid', 'geometric', 'particles', 'landscape', 'album', 'depth', 'ink', 'aurora', 'topo', 'glass', 'brush', 'fire', 'fractal', 'pieces'];
 var ART_COVER_WORLDS = ['album', 'depth', 'pieces'];   /* need a readable cover */
 function artWorld(info, hasCover, prev, seed, skip) {
   seed = seed >>> 0; skip = skip || [];
@@ -221,6 +221,9 @@ function artWorld(info, hasCover, prev, seed, skip) {
     brush: 0.3 * f.soft + 0.2 * (1 - dance) + 0.1 * e + (/jazz|blues|folk|impressionis|bossa|piano/.test(styles) ? 0.35 : 0),
     fire: 0.35 * (1 - e) + 0.2 * f.soft + (/acoustic|singer-songwriter|folk|country|americana|blues|christmas|holiday/.test(styles) ? 0.4 : 0) +
           (has(['calm', 'relaxed', 'romantic']) ? 0.1 : 0),
+    fractal: 0.25 * f.fine + 0.15 * e + 0.15 * (1 - voice) +
+             (/psychedeli|progressive|trance|idm|space|experimental|fusion|krautrock|downtempo/.test(styles) ? 0.35 : 0) +
+             (/psychedeli/.test(styles) ? 0.15 : 0) + (has(['dreamy']) ? 0.1 : 0),
     pieces: hasCover ? 0.25 + 0.25 * e + 0.15 * dance + (/rock|punk|hip hop|rap|electronic|pop/.test(styles) ? 0.1 : 0) : -1
   };
   var best = null, bestV = -9;

@@ -23,14 +23,14 @@
 
   function param(name) { var m = new RegExp('[?&]' + name + '=([^&]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; }
   var OPT = {
-    style: /^(auto|fluid|geometric|particles|landscape|album|pieces|ink|aurora|topo|glass|brush|depth|fire)$/.test(param('style')) ? param('style') : 'fluid',
+    style: /^(auto|fluid|geometric|particles|landscape|album|pieces|ink|aurora|topo|glass|brush|depth|fire|fractal)$/.test(param('style')) ? param('style') : 'fluid',
     scene: /^(plain|mountains|city|beach|camp|auto)$/.test(param('scene')) ? param('scene') : 'auto',
     mode: param('mode') === 'independent' ? 'independent' : 'live',
     dyn: ART_DYN.hasOwnProperty(param('dyn')) ? param('dyn') : 'calm',
     title: param('title') !== '0',
     lyrics: param('lyrics') === '1' || param('lyrics') === 'verse',
     lyrMove: param('lyrics') === 'verse' ? 'verse' : 'line',
-    layout: /^[0-2]$/.test(param('layout')) ? +param('layout') : -1,   /* Geometric: 0 grid, 1 spiral, 2 kaleidoscope (for trying) */
+    layout: /^[0-2]$/.test(param('layout')) ? +param('layout') : -1,   /* Geometric and Fractal: 0 grid / whole figure, 1 spiral, 2 kaleidoscope (for trying) */
     stats: param('stats') === '1',
     fps: artClamp(+param('fps') || 24, 10, 60),
     width: artClamp(+param('width') || 800, 320, 3840),
@@ -1391,6 +1391,73 @@
        camera glides slowly over the whole cover (about a minute for a pass) and zooms in and out (no bass push, too
        restless); mids sway it a little, highs make dust in the light glitter, level brightens. Far parts are a little
        darker and softer. Without a readable cover a relief of the palette (noise) */
+    /* Fractal: a Julia set z^2+c that keeps changing its form. c walks along the edge of the Mandelbrot set's main
+       cardioid (there the shapes are richest: spirals, chains, branches): its place per album (uSeed), a slow walk with
+       the flow time, and the track's course (uProg) carry it on, so a track ends in another form than it began.
+       Energy and the loudness of the last half minute (uK.x) push c a little outward: the figure breaks up into finer
+       branches. Bass: the figure breathes (a small zoom) and its inside glows, highs: the fine edges light up (distance
+       estimate), level: the halo. Never an endless zoom (that would turn into pixels): only a gentle drift in and out.
+       uLay per album like Geometric (artGeoLayout): 0 the whole figure, 1 spiral (close up on its spiral centre, the
+       alpha fixed point), 2 kaleidoscope (six mirrored segments, turning slowly). Costs about as much as Fluid */
+    fractal: [
+      'uniform float uProg,uLay;',
+      'vec2 cm(vec2 a,vec2 b){return vec2(a.x*b.x-a.y*b.y,a.x*b.y+a.y*b.x);}',
+      'vec2 csq(vec2 w){float r=length(w);return vec2(sqrt(max(0.,.5*(r+w.x))),(w.y<0.?-1.:1.)*sqrt(max(0.,.5*(r-w.x))));}',
+      'void main(){',
+      ' vec2 uv=gl_FragCoord.xy/uRes;',
+      ' vec2 p=(gl_FragCoord.xy-.5*uRes)/uRes.y;',
+      ' float t=uT,lv=clamp((uK.x-2.2)/2.,0.,1.);',
+      ' float th=uSeed.x*.9+uSeed.y*.37+t*.018+uProg*1.4+.3*sin(t*.011);',
+      ' vec2 e1=vec2(cos(th),sin(th));',
+      ' vec2 c=(.5*e1-.25*cm(e1,e1))*(1.006+.03*lv);',
+      ' float ra=t*.015+uSeed.x;',
+      ' vec2 cs=vec2(cos(ra),sin(ra));',
+      ' p=cm(p,cs);',
+      ' float zm,br=1.-.035*uA.x;',
+      ' vec2 o=vec2(0.);',
+      ' if(uLay>1.5){',
+      '  float a=atan(p.y,p.x),sg=6.2832/6.;',
+      '  a=abs(mod(a+t*.01,sg)-.5*sg);',
+      '  p=length(p)*vec2(cos(a),sin(a));',
+      '  zm=.9+.25*sin(t*.021+uSeed.y);',
+      '  o=vec2(-.15+.2*sin(t*.009),0.);',
+      ' }else if(uLay>.5){',
+      '  o=.5-csq(vec2(.25,0.)-c);',
+      '  zm=.32+.12*sin(t*.023+uSeed.y);',
+      ' }else{',
+      '  zm=1.05+.3*sin(t*.023+uSeed.y);',
+      '  o=.12*vec2(sin(t*.017+uSeed.y),cos(t*.013));',
+      ' }',
+      ' zm*=1.9*br;',
+      ' vec2 z=o+p*zm,dz=vec2(1.,0.);',
+      ' float px=zm/uRes.y,tr=9.,tl=9.,m2=0.,n=0.;',
+      ' for(int i=0;i<64;i++){',
+      '  dz=2.*cm(z,dz);',
+      '  z=cm(z,z)+c;',
+      '  m2=dot(z,z);',
+      '  tr=min(tr,abs(length(z)-.45));',            /* orbit traps: a ring and a line, for the patterns inside */
+      '  tl=min(tl,abs(z.x*cs.y-z.y*cs.x));',
+      '  if(m2>256.)break;',
+      '  n+=1.;',
+      ' }',
+      ' vec3 col;',
+      ' if(m2>256.){',
+      '  float sm=n+1.-log2(log2(m2)*.5);',           /* smooth iteration count */
+      '  float de=.25*sqrt(m2)*log(m2)/length(dz);',   /* distance to the figure */
+      '  float f=sm*.06-t*.04;',                        /* colour bands that flow slowly outward */
+      '  vec3 b=mix(uC1,uC2,.5+.5*cos(6.2832*f));',
+      '  float g=smoothstep(1.,30.,sm);',
+      '  col=mix(uC0,b,.25+.75*sqrt(g));',
+      '  col*=.75+.25*cos(6.2832*(f*2.+.3));',
+      '  col+=b*.6*exp(-de/(px*14.))*(.5+.5*uA.w);',
+      '  col+=uC3*exp(-de/(px*(1.2+2.5*uA.z)))*(.35+.65*uA.z)*g;',
+      '  col+=uC3*.2*exp(-tl*30.)*g;',
+      ' }else{',
+      '  col=uC0*.6+uC2*.5*exp(-tr*12.)*(.75+.35*uA.x)+uC3*.4*exp(-tl*40.);',
+      ' }',
+      ' gl_FragColor=vec4(finish(col,uv),1.);',
+      '}'
+    ].join('\n'),
     /* Pieces: the cover is taken apart and put together again, each round another way (artcore.js artPiecesStep) */
     pieces: [
       'uniform sampler2D uCovA,uCovB;uniform float uCovMix,uCov;uniform vec4 uSt;',
@@ -2174,7 +2241,7 @@
   /* swipe left/right (or arrow keys): the next or previous art world, the landscapes once per scene. It is saved
      like a choice on the page "Art", so the TV follows when it shows Art; "auto" becomes that fixed world */
   var SWIPE_SEQ = [['fluid'], ['geometric'], ['particles'], ['landscape', 'plain'], ['landscape', 'mountains'], ['landscape', 'city'], ['landscape', 'beach'], ['landscape', 'camp'], ['landscape', 'road'],
-                   ['album'], ['pieces'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush'], ['fire']];
+                   ['album'], ['pieces'], ['depth'], ['ink'], ['aurora'], ['topo'], ['glass'], ['brush'], ['fire'], ['fractal']];
   var swipeEl = document.getElementById('swipe'), swipeTimer = null, names = {};
   window.addEventListener('message', function(e){
     if (e.origin === location.origin && e.data && e.data.type === 'xplorio-art-names') names = e.data.names || {};

@@ -1181,6 +1181,8 @@ langRegister('en', 'English', {
   'art.w.brushSub': 'The picture paints itself stroke by stroke',
   'art.w.fire': 'Fireplace',
   'art.w.fireSub': 'A gas fireplace in a living room, its flames grow with the music',
+  'art.w.fractal': 'Fractal',
+  'art.w.fractalSub': 'A fractal that breathes with the music and changes its form over the track',
   'art.scene': 'Scene',
   'art.sc.auto': 'Automatic',
   'art.sc.plain': 'Plain',
