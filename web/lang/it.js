@@ -1179,6 +1179,8 @@ langRegister('it', 'Italiano', {
   'art.w.brushSub': 'L\'immagine si dipinge tratto per tratto',
   'art.w.fire': 'Caminetto',
   'art.w.fireSub': 'Un caminetto a gas in un soggiorno, le fiamme crescono con la musica',
+  'art.w.fractal': 'Frattale',
+  'art.w.fractalSub': 'Un frattale che respira con la musica e cambia forma nel corso del brano',
   'art.scene': 'Scena',
   'art.sc.auto': 'Automatica',
   'art.sc.plain': 'Pianura',

@@ -1180,6 +1180,8 @@ langRegister('fr', 'Français', {
   'art.w.brushSub': 'L\'image se peint trait par trait',
   'art.w.fire': 'Feu de cheminée',
   'art.w.fireSub': 'Une cheminée au gaz dans un salon, ses flammes grandissent avec la musique',
+  'art.w.fractal': 'Fractale',
+  'art.w.fractalSub': 'Une fractale qui respire avec la musique et se transforme au fil du morceau',
   'art.scene': 'Scène',
   'art.sc.auto': 'Automatique',
   'art.sc.plain': 'Plaine',

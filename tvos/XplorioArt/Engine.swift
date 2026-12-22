@@ -798,7 +798,7 @@ final class Engine: ObservableObject {
     private func uniforms(_ now: Double, _ size: CGSize) -> Uniforms {
         var u = Uniforms()
         var dip = 1.0
-        if cur.style == "landscape" || (kit.tvWorlds ?? []).contains(cur.style) {
+        if cur.style == "landscape" || cur.style == "fractal" || (kit.tvWorlds ?? []).contains(cur.style) {
             /* the sun follows the track; a jump (new track, seek) dims the picture for a moment instead of racing */
             let want = trackProg(now)
             if prog == nil { prog = want }

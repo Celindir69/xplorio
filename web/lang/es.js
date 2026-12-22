@@ -1179,6 +1179,8 @@ langRegister('es', 'Español', {
   'art.w.brushSub': 'La imagen se pinta trazo a trazo',
   'art.w.fire': 'Chimenea',
   'art.w.fireSub': 'Una chimenea de gas en un salón, sus llamas crecen con la música',
+  'art.w.fractal': 'Fractal',
+  'art.w.fractalSub': 'Un fractal que respira con la música y cambia de forma a lo largo del tema',
   'art.scene': 'Escena',
   'art.sc.auto': 'Automática',
   'art.sc.plain': 'Llanura',
