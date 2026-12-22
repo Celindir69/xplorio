@@ -346,7 +346,7 @@
      LRCLIB, like Xplorio's lyrics, with the same offset per track (GET /lyricsoffset). One line at a time, faded in
      and out; with each line (or each verse, artcore.js artLrc) it moves to another place, the old line fading meanwhile. Only DOM work when the line changes. ---------- */
   var lyricEl = document.getElementById('lyric');
-  var L = {track: null, key: '', lines: [], offset: 0, at: -2, spot: -1, el: null, tick: 0};
+  var L = {track: null, key: '', lines: [], offset: 0, at: -2, spot: -1, el: null, tick: 0, lum: null, lumAt: 0, lumEl: null, dark: false};
   function lyrTrack(st) {
     L.track = st.service === 'webradio' || !st.artist || !st.title ? null : {artist: st.artist, title: st.title};
     L.key = ''; L.lines = []; L.offset = 0; lyrShow(-1);
@@ -400,12 +400,40 @@
     lyrShow(on ? artLyricAt(L.lines, lyrPos(now)) : -1);
     if (!L.el || now - L.tick < 250) return;               /* colors and the soft glow: 4 times a second is plenty */
     L.tick = now;
-    var hl = artRgb2hsl(S.pal[3][0], S.pal[3][1], S.pal[3][2]);
-    var c = artHsl2rgb(hl[0], Math.min(hl[1], 0.45), 0.9), g = S.pal[0];
+    var look = artLyricLook(L.lum, L.dark, S.pal[3], S.pal[0], S.a[0]);
+    L.dark = look.dark;
+    function rgba(c) { return 'rgba(' + c.slice(0, 3).map(function(v){ return Math.round(v * 255); }).join(',') + ',' + c[3].toFixed(2) + ')'; }
     lyricEl.className = 'w-' + style;
-    lyricEl.style.color = 'rgb(' + c.map(function(v){ return Math.round(v * 255); }).join(',') + ')';
-    lyricEl.style.setProperty('--sh', 'rgba(' + [g[0] * 80, g[1] * 80, g[2] * 80].map(Math.round).join(',') + ',.75)');
-    lyricEl.style.setProperty('--glow', (0.25 + 0.35 * Math.min(1, S.a[0])).toFixed(2));
+    lyricEl.style.color = 'rgb(' + look.color.slice(0, 3).map(function(v){ return Math.round(v * 255); }).join(',') + ')';
+    lyricEl.style.setProperty('--sh', rgba(look.sh));
+    lyricEl.style.setProperty('--sh2', rgba(look.sh2));
+    lyricEl.style.setProperty('--gl', rgba(look.glow));
+  }
+  /* how bright the picture is behind the line: right after drawing (WebGL keeps the picture only until then), at most
+     twice a second and only while a line is shown, a small piece of the canvas under the line (artLyricLum). On the Mac
+     mini 2011 one readPixels of a few thousand pixels every 500 ms costs well under a millisecond. */
+  var lumBuf = null;
+  function lyrMeasure(now) {
+    if (!L.el || now - L.lumAt < 500 && L.lumEl === L.el) return;
+    var fresh = L.lumEl !== L.el;
+    L.lumAt = now; L.lumEl = L.el;
+    var r = L.el.getBoundingClientRect(), sx = W / innerWidth, sy = H / innerHeight, pad = innerWidth * 0.01;
+    var x0 = Math.max(0, Math.floor((r.left - pad) * sx)), x1 = Math.min(W, Math.ceil((r.right + pad) * sx));
+    var y0 = Math.max(0, Math.floor((r.top - pad) * sy)), y1 = Math.min(H, Math.ceil((r.bottom + pad) * sy));
+    var w = x1 - x0, h = y1 - y0;
+    if (w < 2 || h < 2) return;
+    var px, step = Math.max(1, Math.round(Math.sqrt(w * h / 3000)));   /* about 3000 pixels are plenty */
+    try {
+      if (gl) {
+        if (!lumBuf || lumBuf.length < w * h * 4) lumBuf = new Uint8Array(w * h * 4);
+        px = lumBuf.subarray(0, w * h * 4);
+        gl.readPixels(x0, H - y1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);   /* WebGL counts rows from the bottom */
+      } else px = ctx2d.getImageData(x0, y0, w, h).data;
+    } catch (e) { return; }
+    var v = artLyricLum(px, step);
+    if (v == null) return;
+    L.lum = v;
+    if (fresh) { L.dark = false; L.tick = 0; }             /* a new line at a new place: decided anew, and at once */
   }
 
   /* ---------- Drawing ---------- */
@@ -2199,6 +2227,7 @@
     S.dark = false;
     if (S.turning || S.lost) return;
     if (gl) drawGl(); else draw2d();
+    lyrMeasure(now);
     win.n++; win.js += performance.now() - t0;
 
     /* every 2 s: measured frame rate; too few frames -> smaller picture, long enough fine -> a little larger again */

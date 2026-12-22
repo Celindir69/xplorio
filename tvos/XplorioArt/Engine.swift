@@ -33,9 +33,10 @@ final class Engine: ObservableObject {
     @Published var title: TitleCard?
     @Published var titleOn = false
     @Published var lyric: Lyric?
-    @Published var lyricColor: [Double] = [0.9, 0.9, 0.9]
-    @Published var lyricShadow: [Double] = [0, 0, 0]
-    @Published var lyricGlow = 0.3
+    @Published var lyricColor: [Double] = [0.9, 0.9, 0.9, 0.95]   /* r, g, b, a (artcore.js artLyricLook) */
+    @Published var lyricShadow: [Double] = [0, 0, 0, 0.75]
+    @Published var lyricShadow2: [Double] = [0, 0, 0, 0]
+    @Published var lyricGlow: [Double] = [1, 1, 1, 0.3]
     @Published var lyricWorld = "fluid"
     @Published var toast: String?
     @Published var stats = ""
@@ -584,7 +585,8 @@ final class Engine: ObservableObject {
     }
 
     /* ---------- lyrics (LRCLIB, offset per track from the tag service) ---------- */
-    private struct LyrState { var track: (artist: String, title: String)?; var key = ""; var lines: [LyricLine] = []; var offset = 0.0; var at = -2; var tick = 0.0; var seq = 0 }
+    private struct LyrState { var track: (artist: String, title: String)?; var key = ""; var lines: [LyricLine] = []; var offset = 0.0; var at = -2; var tick = 0.0; var seq = 0
+        var lum: Double?; var dark = false; var lumSeq = -1; var probeSeq = -1; var probeAt = 0.0 }
     private var L = LyrState()
     private func lyrTrack(_ st: [String: Any]) {
         let ar = str(st["artist"]), ti = str(st["title"])
@@ -635,11 +637,39 @@ final class Engine: ObservableObject {
         lyrShow(on ? lyricAt(lyrPos(now)) : -1)
         guard lyric != nil, now - L.tick >= 250 else { return }   /* colors and the soft glow: 4 times a second */
         L.tick = now
-        let hl = core.rgb2hsl(pal[3])
-        if hl.count == 3 { lyricColor = core.hsl2rgb(hl[0], min(hl[1], 0.45), 0.9) }
-        lyricShadow = pal[0].map { min(1, $0 * 80 / 255) }
-        lyricGlow = 0.25 + 0.35 * min(1, a[0])
+        /* light line on a dark picture, a dark line with a light halo on a light one (brightness: lyricMeasured) */
+        if let look = core.lyricLook(L.lum, L.dark, pal[3], pal[0], a[0]) {
+            L.dark = look.dark
+            if lyricColor != look.color { lyricColor = look.color }
+            if lyricShadow != look.sh { lyricShadow = look.sh }
+            if lyricShadow2 != look.sh2 { lyricShadow2 = look.sh2 }
+            if lyricGlow != look.glow { lyricGlow = look.glow }
+        }
         if lyricWorld != cur.style { lyricWorld = cur.style }
+    }
+    /* how bright the picture is behind the line: the renderer asks every frame; at most twice a second (and at once for
+       a new line) it gets the piece of the picture under the line (x0, y0, x1, y1 from the top left, 0...1) and draws
+       the world once more, small, to measure it (Renderer.probe). The size of the text is estimated as LyricLayer sets it. */
+    func lyricProbe(_ now: Double) -> (rect: SIMD4<Double>, seq: Int)? {
+        guard let l = lyric, l.id != L.probeSeq || now - L.probeAt >= 500 else { return nil }
+        L.probeSeq = l.id; L.probeAt = now
+        let fs: Double, chr: Double                        /* font size in % of the width, width of a letter in font sizes */
+        switch lyricWorld {
+        case "geometric": fs = 2.5; chr = 0.78
+        case "particles": fs = 3.5; chr = 0.5
+        case "landscape": fs = 2.9; chr = 0.45
+        case "album": fs = 3.6; chr = 0.55
+        default: fs = 3.3; chr = 0.5
+        }
+        let f = fs / 100, maxW = max(0.1, min(l.x, 1 - l.x) * 2 - 0.08)
+        let textW = Double(l.text.count) * chr * f, lines = max(1, (textW / maxW).rounded(.up))
+        let w = min(textW, maxW) + 0.02, h = (lines * 1.25 * f + 0.02) * aspect
+        return (SIMD4(max(0, l.x - w / 2), max(0, l.y - h / 2), min(1, l.x + w / 2), min(1, l.y + h / 2)), l.id)
+    }
+    func lyricMeasured(_ px: [UInt8], seq: Int) {
+        guard seq == lyric?.id, let v = core.lyricLum(px) else { return }
+        if seq != L.lumSeq { L.lumSeq = seq; L.dark = false; L.tick = 0 }   /* a new line at a new place: decided anew, at once */
+        L.lum = v
     }
 
     /* ---------- steps of single worlds ---------- */

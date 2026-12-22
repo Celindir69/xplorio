@@ -177,6 +177,19 @@ final class Core {
         let d = dict(fn("artLyricSpot", [block, seed]))
         return (num(d["x"], 0.5), num(d["y"], 0.5), str(d["align"]))
     }
+    /* lyrics on a light background: brightness behind the line (RGBA bytes) and the look of the line */
+    func lyricLum(_ px: [UInt8]) -> Double? {
+        guard let v = fn("artLyricLum", [px.map { Int($0) }, 1]), v.isNumber else { return nil }
+        return v.toDouble()
+    }
+    func lyricLook(_ lum: Double?, _ dark: Bool, _ hi: [Double], _ ground: [Double], _ bass: Double)
+        -> (dark: Bool, color: [Double], sh: [Double], sh2: [Double], glow: [Double])? {
+        let lv: Any = lum.map { NSNumber(value: $0) } ?? NSNull()
+        let d = dict(fn("artLyricLook", [lv, dark, hi, ground, bass]))
+        func c(_ k: String) -> [Double]? { let v = ((d[k] as? [Any]) ?? []).map { num($0) }; return v.count == 4 ? v : nil }
+        guard let co = c("color"), let sh = c("sh"), let sh2 = c("sh2"), let gl = c("glow") else { return nil }
+        return ((d["dark"] as? Bool) ?? false, co, sh, sh2, gl)
+    }
     func rgb2hsl(_ c: [Double]) -> [Double] { ((fn("artRgb2hsl", [c[0], c[1], c[2]])?.toArray()) ?? []).map { num($0) } }
     func hsl2rgb(_ h: Double, _ s: Double, _ l: Double) -> [Double] { ((fn("artHsl2rgb", [h, s, l])?.toArray()) ?? []).map { num($0) } }
 

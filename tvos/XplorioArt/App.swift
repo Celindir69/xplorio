@@ -374,7 +374,7 @@ struct LyricLayer: View {
         }
     }
     private func rgb(_ c: [Double], _ o: Double = 1) -> Color {
-        Color(red: c.count > 0 ? c[0] : 1, green: c.count > 1 ? c[1] : 1, blue: c.count > 2 ? c[2] : 1).opacity(o)
+        Color(red: c.count > 0 ? c[0] : 1, green: c.count > 1 ? c[1] : 1, blue: c.count > 2 ? c[2] : 1).opacity(c.count > 3 ? c[3] * o : o)
     }
 
     var body: some View {
@@ -389,9 +389,10 @@ struct LyricLayer: View {
                     .tracking(f.1)
                     .multilineTextAlignment(align)
                     .lineSpacing(0.25 * 3 * vw * 0.3)
-                    .foregroundColor(rgb(engine.lyricColor, 0.95))
-                    .shadow(color: rgb(engine.lyricShadow, 0.75), radius: 2.2 * vw)
-                    .shadow(color: Color.white.opacity(engine.lyricGlow), radius: 0.9 * vw)
+                    .foregroundColor(rgb(engine.lyricColor))
+                    .shadow(color: rgb(engine.lyricShadow), radius: 2.2 * vw)
+                    .shadow(color: rgb(engine.lyricShadow2), radius: 0.35 * vw)   /* light picture: tighter, darker */
+                    .shadow(color: rgb(engine.lyricGlow), radius: 0.9 * vw)
                     .frame(maxWidth: max(10 * vw, (min(l.x, 1 - l.x) * 2 - 0.08) * size.width))
                     .fixedSize(horizontal: false, vertical: true)
                     .position(x: l.x * size.width, y: l.y * size.height)
@@ -401,6 +402,7 @@ struct LyricLayer: View {
             }
         }
         .animation(.easeInOut(duration: 1.3), value: engine.lyric?.id)
+        .animation(.easeInOut(duration: 1), value: engine.lyricColor)
         .allowsHitTesting(false)
     }
 }

@@ -358,6 +358,38 @@ function artLyricSpot(block, seed) {
   return {x: s[0], y: s[1], align: s[2], k: k};
 }
 
+/* Lyrics on a light background. artLyricLum(px, step): brightness behind the line from RGBA bytes (every step-th
+   pixel), the 80th percentile of the luminance (0..1): bright spots behind the letters count, not the average with
+   the dark rest. artLyricLook(lum, dark, hi, ground, bass) -> {dark, color, sh, sh2, glow}, each [r, g, b, a] 0..1:
+   on a dark ground the light line as before (palette highlight, shadow from the ground color, soft white glow); the
+   brighter the ground, the darker and tighter the shadow and the less glow; on a light ground a dark line (the hue of
+   the highlight) with a light halo. dark: the look so far, the switch has a gap so the line does not flicker. */
+var ART_LYR_DARK_ON = 0.62, ART_LYR_DARK_OFF = 0.5;
+function artLyricLum(px, step) {
+  var bins = new Array(32), n = 0, i, s = Math.max(1, step || 1) * 4;
+  for (i = 0; i < 32; i++) bins[i] = 0;
+  for (i = 0; i + 2 < px.length; i += s) {
+    var y = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255;
+    bins[Math.min(31, Math.floor(y * 32))]++; n++;
+  }
+  if (!n) return null;
+  var want = n * 0.8, sum = 0;
+  for (i = 0; i < 32; i++) { sum += bins[i]; if (sum >= want) return (i + 0.5) / 32; }
+  return 1;
+}
+function artLyricLook(lum, dark, hi, ground, bass) {
+  lum = lum == null || !(lum >= 0) ? 0 : Math.min(1, lum);
+  dark = dark ? lum > ART_LYR_DARK_OFF : lum > ART_LYR_DARK_ON;
+  var hl = artRgb2hsl(hi[0], hi[1], hi[2]);
+  if (dark) return {dark: true, color: artHsl2rgb(hl[0], Math.min(hl[1], 0.5), 0.12).concat(0.95),
+                    sh: artHsl2rgb(hl[0], Math.min(hl[1], 0.3), 0.94).concat(0.75), sh2: [1, 1, 1, 0.5], glow: [1, 1, 1, 0]};
+  var k = Math.max(0, Math.min(1, (lum - 0.3) / 0.3));   /* 0 dark ground .. 1 almost light: more shadow, less glow */
+  var g = (80 / 255) * (1 - k);
+  return {dark: false, color: artHsl2rgb(hl[0], Math.min(hl[1], 0.45), 0.9).concat(0.95),
+          sh: [ground[0] * g, ground[1] * g, ground[2] * g, 0.75 + 0.2 * k], sh2: [0, 0, 0, 0.75 * k],
+          glow: [1, 1, 1, (0.25 + 0.35 * Math.min(1, bass || 0)) * (1 - k)]};
+}
+
 /* Living Album Art: the cover turns step by step into paintings. Styles (index in the shader): 0 impressionism,
    1 expressionism, 2 cubism, 3 pointillism, 4 op art, 5 pop art, 6 watercolor, 7 Warhol grid, 8 comic, 9 mosaic. One cycle: the cover as it is (ART_ALB.plain s),
    slowly into a first style (ramp), held (hold), then over (cross) into the next ones, at the end slowly back.
