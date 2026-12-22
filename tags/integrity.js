@@ -78,7 +78,9 @@ function ffmpegResult(code, stderr, file) {
   var lines = errLines(stderr, file);
   if (code === 0 && !lines.length) return {r: 'ok'};
   var t = lines.join(' ');
-  return {r: 'bad', kind: /No such file|Permission denied|Invalid data found when processing input$/i.test(lines[0] || '') && lines.length === 1 ? 'open' : 'decode',
+  /* "open": ffmpeg could not open the file at all; an error while decoding packets (also with exit code 0) is "decode" */
+  var open = /No such file|Permission denied/i.test(t) || (code !== 0 && !/decod|packet|frame/i.test(t));
+  return {r: 'bad', kind: open ? 'open' : 'decode',
           e: (lines.slice(0, 3).join(' · ') || 'ffmpeg ' + code).slice(0, 300), more: lines.length > 3 ? lines.length - 3 : 0};
 }
 

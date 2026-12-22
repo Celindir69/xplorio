@@ -49,6 +49,8 @@ t('ffmpegResult: any error line counts (ffmpeg ends with 0), "[mp3float @ 0x…]
   assert.strictEqual(r.r, 'bad'); assert.strictEqual(r.kind, 'decode');
   assert.strictEqual(r.e, 'Header missing · Error submitting packet');
   assert.strictEqual(ig.ffmpegResult(1, '/m/a.mp3: No such file or directory\n', '/m/a.mp3').kind, 'open');
+  assert.strictEqual(ig.ffmpegResult(1, '/m/a.mp3: Invalid data found when processing input\n', '/m/a.mp3').kind, 'open');
+  assert.strictEqual(ig.ffmpegResult(0, '[aist#0:0/mp3 @ 0x1] Error submitting packet to decoder: Invalid data found when processing input\n', '/m/a.mp3').kind, 'decode');
 });
 
 /* fake programs: spawn(bin, args) answers by script(bin, args) -> {code, err} or 'ENOENT' */
