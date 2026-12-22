@@ -318,21 +318,26 @@ final class Renderer: NSObject, MTKViewDelegate {
         let ring = kit.programs[frame.key]?.ring
         if let m = multi, ring == nil || ([frame.key] + m).contains(where: { failed[$0] != nil }) { multi = nil; broken = true }
         let ready = multi.map { drawRing(cb, frame.key, $0, ring!, &u) } ?? true
+        let ps = ready ? (broken ? pipelines["fluid"] : multi == nil ? pipeline(frame.key) : pipelines[frame.key]) : nil
+        func world(_ enc: MTLRenderCommandEncoder, _ u: Uniforms) {
+            guard let ps = ps else { return }
+            var u = u
+            enc.setRenderPipelineState(ps)
+            enc.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
+            enc.setFragmentTexture(cover[frame.covFrom], index: 1)
+            enc.setFragmentTexture(cover[1 - frame.covFrom], index: 2)
+            if !hist.isEmpty { enc.setFragmentTexture(hist[histAt], index: 3) }
+            enc.setFragmentSamplerState(sampler, index: 1)
+            enc.setFragmentSamplerState(sampler, index: 2)
+            enc.setFragmentSamplerState(sampler, index: 3)
+            if multi != nil { enc.setFragmentTexture(ringTex, index: 4); enc.setFragmentSamplerState(ringSampler, index: 4) }
+            enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
         if let enc = cb.makeRenderCommandEncoder(descriptor: rpd) {
-            if ready, let ps = broken ? pipelines["fluid"] : multi == nil ? pipeline(frame.key) : pipelines[frame.key] {
-                enc.setRenderPipelineState(ps)
-                enc.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
-                enc.setFragmentTexture(cover[frame.covFrom], index: 1)
-                enc.setFragmentTexture(cover[1 - frame.covFrom], index: 2)
-                if !hist.isEmpty { enc.setFragmentTexture(hist[histAt], index: 3) }
-                enc.setFragmentSamplerState(sampler, index: 1)
-                enc.setFragmentSamplerState(sampler, index: 2)
-                enc.setFragmentSamplerState(sampler, index: 3)
-                if multi != nil { enc.setFragmentTexture(ringTex, index: 4); enc.setFragmentSamplerState(ringSampler, index: 4) }
-                enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            }
+            world(enc, u)
             enc.endEncoding()
         }
+        if ps != nil, let p = engine.lyricProbe(now) { probe(cb, size, u, p.rect, p.seq, world) }
         cb.addCompletedHandler { [weak self] b in
             let ms = (b.gpuEndTime - b.gpuStartTime) * 1000
             DispatchQueue.main.async { if ms > 0 && ms < 1000 { self?.gpuSum += ms; self?.gpuN += 1 } }
@@ -340,6 +345,44 @@ final class Renderer: NSObject, MTKViewDelegate {
         cb.present(drawable)
         cb.commit()
         measure(now, view, engine)
+    }
+
+    /* ---------- lyrics: how bright the picture is behind the line ----------
+       The drawable cannot be read (framebufferOnly, the fastest way to the screen), so for a measurement the world is
+       drawn once more into a small picture of 192 pixels width (a few thousand pixels, nothing next to 4K), and the
+       piece under the line goes to Engine.lyricMeasured when the GPU is done. At most twice a second, only with lyrics. */
+    private var probeTex: MTLTexture?
+    private func probe(_ cb: MTLCommandBuffer, _ size: CGSize, _ u: Uniforms, _ rect: SIMD4<Double>, _ seq: Int,
+                       _ world: (MTLRenderCommandEncoder, Uniforms) -> Void) {
+        let w = 192, h = max(2, Int((192 * size.height / max(1, size.width)).rounded()))
+        if probeTex == nil || probeTex!.height != h {
+            let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixelFormat, width: w, height: h, mipmapped: false)
+            td.usage = .renderTarget; td.storageMode = .shared
+            probeTex = device.makeTexture(descriptor: td)
+        }
+        guard let tex = probeTex else { return }
+        let rp = MTLRenderPassDescriptor()
+        rp.colorAttachments[0].texture = tex
+        rp.colorAttachments[0].loadAction = .clear
+        rp.colorAttachments[0].storeAction = .store
+        rp.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        guard let enc = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
+        var uu = u
+        uu.resSeed.x = Float(w); uu.resSeed.y = Float(h)
+        world(enc, uu)
+        enc.endEncoding()
+        let x0 = min(w - 1, Int(rect.x * Double(w))), x1 = max(x0 + 1, min(w, Int((rect.z * Double(w)).rounded(.up))))
+        let y0 = min(h - 1, Int(rect.y * Double(h))), y1 = max(y0 + 1, min(h, Int((rect.w * Double(h)).rounded(.up))))
+        cb.addCompletedHandler { [weak self] _ in
+            let rw = x1 - x0, rh = y1 - y0
+            var bgra = [UInt8](repeating: 0, count: rw * rh * 4)
+            bgra.withUnsafeMutableBytes { p in
+                if let base = p.baseAddress { tex.getBytes(base, bytesPerRow: rw * 4, from: MTLRegionMake2D(x0, y0, rw, rh), mipmapLevel: 0) }
+            }
+            var rgba = bgra
+            for i in stride(from: 0, to: rgba.count, by: 4) { rgba[i] = bgra[i + 2]; rgba[i + 2] = bgra[i] }
+            DispatchQueue.main.async { self?.engine?.lyricMeasured(rgba, seq: seq) }
+        }
     }
 
     /* ---------- ring worlds (Gebirge 3D, tvos/worlds/gebirge.glsl) ----------

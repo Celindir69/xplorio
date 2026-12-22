@@ -163,6 +163,23 @@ t('lyrics: lines, verses, the line to show', function(){
   assert.strictEqual(artLyricAt(L, 12000), -1);                       /* empty line: nothing */
   assert.strictEqual(artLyricAt(L, 32000 + ART_LYR_HOLD + 1), -1);   /* held too long */
 });
+t('lyrics: brightness behind the line, bright spots count', function(){
+  assert.strictEqual(artLyricLum([], 1), null);
+  assert(artLyricLum(field([[10, 10, 10, 100]]), 1) < 0.1);
+  assert(artLyricLum(field([[250, 250, 240, 100]]), 1) > 0.9);
+  assert(artLyricLum(field([[10, 10, 10, 70], [240, 240, 240, 30]]), 1) > 0.8);   /* 30 % light: the letters sit on it */
+  assert(artLyricLum(field([[10, 10, 10, 90], [240, 240, 240, 10]]), 1) < 0.1);
+});
+t('lyrics: light line on dark, dark line on light, with a gap against flicker', function(){
+  var hi = [0.95, 0.85, 0.6], gr = [0.1, 0.05, 0.02];
+  var d = artLyricLook(0.1, false, hi, gr, 0.5), m = artLyricLook(0.55, false, hi, gr, 0.5), l = artLyricLook(0.8, false, hi, gr, 0.5);
+  assert(!d.dark && lum(d.color) > 0.8 && d.sh2[3] === 0 && d.glow[3] > 0.3);
+  assert(!m.dark && lum(m.color) > 0.8 && m.sh2[3] > 0.5 && m.glow[3] < 0.1 && m.sh[3] > d.sh[3]);   /* stronger dark shadow */
+  assert(l.dark && lum(l.color) < 0.2 && lum(l.sh) > 0.85 && l.glow[3] === 0);
+  assert(!artLyricLook(0.58, false, hi, gr, 0).dark && artLyricLook(0.58, true, hi, gr, 0).dark);
+  assert(!artLyricLook(0.45, true, hi, gr, 0).dark);
+  assert(!artLyricLook(null, false, hi, gr, 0).dark);
+});
 t('lyrics: the place changes with every verse, never twice in a row', function(){
   for (var s = 0; s < 30; s++) {
     var prev = -1;
