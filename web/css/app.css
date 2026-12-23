@@ -866,6 +866,9 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 .fmLeft .fmList.fmHasIdx { padding-right:0; padding-left:24px; }
 .fmLeft .fmIdx { right:auto; left:2px; }
 .fmIdxKey:hover { opacity:1; }
+/* the same index beside the records and the playlists (listIndexOn, listrows.js): placed by script, room on the right */
+.lsIdx { z-index:2; }
+#playlistResults.lsHasIdx, #browseBody.lsHasIdx { padding-right:max(calc(5 * var(--vw)), 28px); }
 .fmRow { display:flex; align-items:center; gap:calc(2 * var(--vw)); padding:calc(1.6 * var(--vw)) calc(2 * var(--vw));
   cursor:pointer; user-select:none; -webkit-user-select:none; border-radius:6px; margin:0 calc(1 * var(--vw)); }
 .fmRow:hover { background:rgba(var(--fg-rgb),.06); }

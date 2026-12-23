@@ -498,7 +498,8 @@ function browseRecords(e, seq) {
         while (rows.firstChild) rows.removeChild(rows.firstChild);
         var q = vinylKey(filter.value);
         list.filter(function(it){ return !q || vinylKey(it.ar + ' ' + it.al).indexOf(q) >= 0; }).forEach(function(it){
-          rows.appendChild(vinylRow(it, !!e.artist));
+          var row = rows.appendChild(vinylRow(it, !!e.artist));
+          if (!e.artist) row.dataset.az = it.ar;                 /* A–Z index by artist, as sorted (listIndexOn, browse.js) */
         });
         if (!rows.firstChild) rows.appendChild(browseNote(T('search.noResults')));
       }

@@ -232,4 +232,84 @@ function listRemovable(row, title, fn) {
   return b;
 }
 
-if (typeof module !== 'undefined') module.exports = {listSwipeBusy: listSwipeBusy};
+/* ---------- index # 0-9 A … Z at the right edge (records, playlists; the file manager has it too, files.js) ----------
+   Rows carry their name in data-az. listIndexOn(scroller) once per list: a bar beside the list, shown only while the
+   visible rows do not fit; it follows the list by itself (filter, tabs, another page). Tap a key or slide along it. */
+var LIST_INDEX = ['#', '0-9'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
+/* the group of a name: first letter without accents (Ä -> A), digits, else # */
+function listGroup(name) {
+  var c = String(name || '').charAt(0);
+  try { c = c.normalize('NFD').charAt(0); } catch (e) { /* old browser */ }
+  c = c.toUpperCase();
+  if (/[0-9]/.test(c)) return '0-9';
+  return /[A-Z]/.test(c) ? c : '#';
+}
+/* the first row of group g, else of the next group that has rows */
+function listGroupRow(first, g) {
+  var k = LIST_INDEX.indexOf(g);
+  while (k >= 0 && k < LIST_INDEX.length && !first[LIST_INDEX[k]]) k++;
+  return k >= 0 && k < LIST_INDEX.length ? first[LIST_INDEX[k]] : null;
+}
+/* the keys of a bar (first: group -> first row); jump(g) on a tap or while sliding (touch too) */
+function listIndexKeys(bar, first) {
+  while (bar.firstChild) bar.removeChild(bar.firstChild);
+  LIST_INDEX.forEach(function(g){
+    var el = document.createElement('div');
+    el.className = 'fmIdxKey' + (first[g] ? '' : ' off');
+    el.textContent = g === '0-9' ? '0–9' : g;
+    el.dataset.g = g;
+    bar.appendChild(el);
+  });
+}
+function listIndexEvents(bar, jump) {
+  var on = false;
+  function at(ev) {
+    var el = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (el && el.dataset && el.dataset.g && bar.contains(el)) jump(el.dataset.g);
+  }
+  bar.addEventListener('pointerdown', function(ev){
+    on = true; ev.preventDefault(); ev.stopPropagation();
+    try { bar.setPointerCapture(ev.pointerId); } catch (e) { /* not supported */ }
+    at(ev);
+  });
+  bar.addEventListener('pointermove', function(ev){ if (on) at(ev); });
+  ['pointerup', 'pointercancel'].forEach(function(t){ bar.addEventListener(t, function(){ on = false; }); });
+  bar.addEventListener('click', function(ev){ ev.stopPropagation(); });
+}
+function listIndexOn(scroller) {
+  var host = scroller.parentNode, bar = document.createElement('div'), first = {}, keys = '', queued = false;
+  bar.className = 'fmIdx lsIdx';
+  bar.style.display = 'none';
+  host.appendChild(bar);                                      /* beside the list (host is its offset parent): does not scroll */
+  function refresh() {
+    queued = false;
+    var rows = [].filter.call(scroller.querySelectorAll('[data-az]'), function(r){ return r.offsetParent !== null; });
+    var was = scroller.classList.contains('lsHasIdx');
+    if (rows.length < 2 || scroller.offsetParent === null) { show(false); return; }
+    if (!was) scroller.classList.add('lsHasIdx');              /* room for the bar, measured with it */
+    if (scroller.scrollHeight <= scroller.clientHeight + 4) { show(false); return; }
+    first = {};
+    rows.forEach(function(r){ var g = listGroup(r.dataset.az); if (!first[g]) first[g] = r; });
+    var now = LIST_INDEX.filter(function(g){ return first[g]; }).join(',');
+    if (now !== keys || !bar.firstChild) { keys = now; listIndexKeys(bar, first); }
+    bar.style.top = (scroller.offsetTop + 4) + 'px';
+    bar.style.bottom = 'auto';
+    bar.style.height = Math.max(0, scroller.clientHeight - 8) + 'px';
+    bar.style.right = (host.clientWidth - scroller.offsetLeft - scroller.clientLeft - scroller.clientWidth + 2) + 'px';
+    bar.style.display = '';
+  }
+  function show(on) {
+    if (!on && scroller.classList.contains('lsHasIdx')) scroller.classList.remove('lsHasIdx');
+    bar.style.display = on ? '' : 'none';
+  }
+  function later() { if (!queued) { queued = true; requestAnimationFrame(refresh); } }
+  listIndexEvents(bar, function(g){
+    var row = listGroupRow(first, g);
+    if (row && document.body.contains(row)) scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 4;
+  });
+  if (window.MutationObserver) new MutationObserver(later).observe(scroller, {childList: true, subtree: true, attributes: true, attributeFilter: ['style']});
+  window.addEventListener('resize', later);
+  return later;                                               /* call when the list may have changed in another way */
+}
+
+if (typeof module !== 'undefined') module.exports = {listSwipeBusy: listSwipeBusy, listGroup: listGroup, listGroupRow: listGroupRow};

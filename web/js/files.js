@@ -298,53 +298,22 @@ function filesHiddenHere(i, rel, h) {
 
 /* ---------- index at the outer edge (left pane left, right pane right): # (other), 0-9, A … Z; only when the list does not fit ---------- */
 
-var FILES_INDEX = ['#', '0-9'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
-/* the group of a name: first letter without accents (Ä -> A), digits, else # */
-function filesGroup(name) {
-  var c = String(name).charAt(0);
-  try { c = c.normalize('NFD').charAt(0); } catch (e) { /* old browser */ }
-  c = c.toUpperCase();
-  if (/[0-9]/.test(c)) return '0-9';
-  return /[A-Z]/.test(c) ? c : '#';
-}
+/* groups, keys and touch: the same as the index of records and playlists (listrows.js) */
 function filesIndex(p) {
   var rows = p.list.querySelectorAll('.fmRow'), first = {};
-  Array.prototype.forEach.call(rows, function(row){ var g = filesGroup(row.dataset.name); if (!first[g]) first[g] = row; });
+  Array.prototype.forEach.call(rows, function(row){ var g = listGroup(row.dataset.name); if (!first[g]) first[g] = row; });
   p.first = first;
   var long = rows.length > 1 && p.list.scrollHeight > p.list.clientHeight + 4;
   p.list.classList.toggle('fmHasIdx', long);
   p.idx.style.display = long ? '' : 'none';
-  filesClear(p.idx);
-  if (!long) return;
-  FILES_INDEX.forEach(function(g){
-    var el = histEl('div', 'fmIdxKey' + (first[g] ? '' : ' off'), g === '0-9' ? '0–9' : g);
-    el.dataset.g = g;
-    p.idx.appendChild(el);
-  });
+  if (long) listIndexKeys(p.idx, first); else filesClear(p.idx);
 }
 /* jump to the first entry of a group; an empty group: the next one that has entries */
 function filesJump(p, g) {
-  var k = FILES_INDEX.indexOf(g);
-  while (k >= 0 && k < FILES_INDEX.length && !(p.first && p.first[FILES_INDEX[k]])) k++;
-  var row = k >= 0 && k < FILES_INDEX.length ? p.first[FILES_INDEX[k]] : null;
+  var row = p.first ? listGroupRow(p.first, g) : null;
   if (row) p.list.scrollTop = row.offsetTop - 4;
 }
-/* tap on a key, or slide along the bar (touch too) */
-function filesIndexEvents(p) {
-  var on = false;
-  function at(ev) {
-    var el = document.elementFromPoint(ev.clientX, ev.clientY);
-    if (el && el.dataset && el.dataset.g && p.idx.contains(el)) filesJump(p, el.dataset.g);
-  }
-  p.idx.addEventListener('pointerdown', function(ev){
-    on = true; ev.preventDefault(); ev.stopPropagation();
-    try { p.idx.setPointerCapture(ev.pointerId); } catch (e) { /* not supported */ }
-    at(ev);
-  });
-  p.idx.addEventListener('pointermove', function(ev){ if (on) at(ev); });
-  ['pointerup', 'pointercancel'].forEach(function(t){ p.idx.addEventListener(t, function(){ on = false; }); });
-  p.idx.addEventListener('click', function(ev){ ev.stopPropagation(); });
-}
+function filesIndexEvents(p) { listIndexEvents(p.idx, function(g){ filesJump(p, g); }); }
 window.addEventListener('resize', function(){ if (filesEls) filesEls.panes.forEach(function(p){ filesIndex(p); filesCrumbsFit(p); }); });
 
 /* ---------- ticks ---------- */
