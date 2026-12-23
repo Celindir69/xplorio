@@ -5,6 +5,7 @@ var overlayBrowse = document.getElementById('overlayBrowse');
 var browseTitle   = document.getElementById('browseTitle');
 var browseBack    = document.getElementById('browseBack');
 var browseBody    = document.getElementById('browseBody');
+listIndexOn(browseBody);                                     /* # 0-9 A … Z beside lists whose rows carry data-az (records) */
 var browseStack   = [];       /* history: {kind:'artist'|'album'|'genre'|'playlist', artist, album, uri, genre, sub} */
 var browseOrigin  = null;     /* overlay the view was opened from (search, info): the back arrow leads there */
 var browseSeq     = 0;        /* discards answers to outdated requests */

@@ -28,6 +28,7 @@ function renderPlList(items, container, clickFn, tiles, note, side) {   /* tiles
     }
     var nm = document.createElement('div');
     nm.className = 'plName'; nm.textContent = it.title || it.name || '';
+    row.dataset.az = nm.textContent;                         /* A–Z index beside the playlists (listIndexOn) */
     row.appendChild(icon); row.appendChild(nm);
     var btn = side && side(it);
     if (btn) { btn.addEventListener('click', function(e){ e.stopPropagation(); }); row.appendChild(btn); }
@@ -120,6 +121,7 @@ function plTileLater(icon, uri) {
   plTileSeen.observe(icon);
 }
 
+listIndexOn(playlistResults);                                /* # 0-9 A … Z at the right edge (listrows.js) */
 function loadPlaylists() {
   while (playlistResults.firstChild) playlistResults.removeChild(playlistResults.firstChild);
   var hint = document.createElement('div');
