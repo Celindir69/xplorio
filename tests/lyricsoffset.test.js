@@ -1,4 +1,4 @@
-/* lyrics offset per track: GET/POST /lyricsoffset in the tag service */
+/* lyrics offset per track and "No Sync" per file: GET/POST /lyricsoffset in the tag service */
 var assert = require('assert'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 var n = 0;
 function t(name, fn) { fn(); n++; console.log('ok   ' + name); }
@@ -36,8 +36,33 @@ svc.listen(0, function(){
                 t('full: no new entries, existing ones can still change', function(){
                   assert.strictEqual(c5, 400); assert.strictEqual(c6, 200);
                 });
-                console.log(n + ' tests');
-                svc.close();
+                var uri = 'NAS/Musik/INXS/Live Baby Live/03 Need You Tonight.flac';
+                req('POST', '/lyricsoffset', {uri: uri, nosync: true}, function(c7){
+                  req('GET', '/lyricsoffset?key=' + encodeURIComponent('a|5') + '&uri=' + encodeURIComponent(uri), null, function(c8, j8){
+                    req('GET', '/lyricsoffset?key=' + encodeURIComponent('a|5') + '&uri=' + encodeURIComponent('other.flac'), null, function(c9, j9){
+                      t('No Sync per file: saved, read back with the offset, other files untouched', function(){
+                        assert.strictEqual(c7, 200); assert.strictEqual(c8, 200);
+                        assert.strictEqual(j8.nosync, true); assert.strictEqual(j8.ms, 300);
+                        assert.strictEqual(j9.nosync, false);
+                        assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'lyrics-nosync.json'), 'utf8'))[uri], 1);
+                        assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'lyrics-offsets.json'), 'utf8'))['a|5'], 300);
+                      });
+                      req('POST', '/lyricsoffset', {uri: uri, nosync: false}, function(){
+                        req('GET', '/lyricsoffset?uri=' + encodeURIComponent(uri), null, function(c10, j10){
+                          req('POST', '/lyricsoffset', {uri: '', nosync: true}, function(c11){
+                            t('No Sync off removes the entry; uri alone is enough to ask; rejected without uri', function(){
+                              assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'lyrics-nosync.json'), 'utf8')), {});
+                              assert.strictEqual(c10, 200); assert.strictEqual(j10.nosync, false); assert.strictEqual(j10.ms, 0);
+                              assert.strictEqual(c11, 400);
+                            });
+                            console.log(n + ' tests');
+                            svc.close();
+                          });
+                        });
+                      });
+                    });
+                  });
+                });
               });
             });
           });

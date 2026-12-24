@@ -674,6 +674,8 @@ If synchronized lyrics consistently appear too early or too late (for example, b
 
 The value applies to that track on all devices (`/data/xplorio/data/lyrics-offsets.json`); tapping the value resets it to 0.
 
+If the timing doesn't fit at all (a live or extended version), "no sync" next to "+" (stage view: the third round button) turns the timestamps off for this file: the lyrics are shown as plain text and don't follow the song, and Art shows no lines for this file. The setting is remembered per file, not per track, on all devices (`/data/xplorio/data/lyrics-nosync.json`); tapping it again turns sync back on.
+
 ## Rotel Bridge (Optional)
 
 Controls a Rotel amplifier on the network: power, volume and the remote control (see below). The bridge is a small service on

@@ -401,7 +401,7 @@ updateSyncedLyrics();
     var tracks = (preview || (typeof stagePaneTracks === 'function' && stagePaneTracks())) && stageOn && !!album;
     if (vinylRec) tracks = !!(vinylRec.tracks && vinylRec.tracks.length);   /* record: its side/track list everywhere */   /* stage view, album only queued (other input) or "Track list" chosen: its track list */
     var lyrKey = vinylRec ? 'vinyl|' + st.uri + '|' + (vinylRec.tracks ? vinylRec.tracks.length : 0)   /* the track list may come later */
-      : tracks ? 'tracks|' + artist + '|' + album : artist + '|' + title;
+      : tracks ? 'tracks|' + artist + '|' + album : artist + '|' + title + (radio ? '' : '|' + curUri);   /* per file: a live version with the same name has its own "No Sync" */
 
     if (lyrKey !== lastLyrKey) {
       lastLyrKey = lyrKey;
@@ -416,7 +416,9 @@ updateSyncedLyrics();
       }
       else if (!artist || !title) showLyrics(null);                /* e.g. other input */
       else {
-        askExtra(artist, title, radio).then(function(res){ if (lyrKey === lastLyrKey) showLyrics(res); });   /* discard a late answer for the previous track */
+        (function(uri){                                            /* the file: "No Sync" is remembered per file (lyrics.js) */
+          askExtra(artist, title, radio).then(function(res){ if (lyrKey === lastLyrKey) { if (res) res.uri = uri; showLyrics(res); } });   /* discard a late answer for the previous track */
+        })(radio ? '' : curUri);
         (function(k, ti){
           askTrack(artist, ti).then(function(res){ if (k === lastLyrKey) setTrackInfo(k, ti, res, radio); });
         })(lyrKey, title);

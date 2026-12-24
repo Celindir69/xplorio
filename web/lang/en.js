@@ -1561,6 +1561,8 @@ langRegister('en', 'English', {
   'html.lyrics': 'Lyrics',
   'html.lyricsEarlier': 'Lyrics earlier',
   'html.lyricsLater': 'Lyrics later',
+  'html.lyricsNoSync': 'No Sync: lyrics without timing (remembered per file)',
+  'html.noSync': 'no sync',
   'html.lyricsSync': 'Lyrics earlier or later (remembered per track)',
   'html.lyricsSyncReset': 'Tap: reset to 0',
   'html.openNewTab': 'Open in new tab',
@@ -1622,6 +1624,8 @@ langRegister('en', 'English', {
   'vu.pane.vu': 'VU',
   'vu.dsdOff': 'off for DSD',
   'lyrics.reset': 'Lyrics timing reset',
+  'lyrics.noSyncOff': 'Lyrics synced again',
+  'lyrics.noSyncOn': 'No Sync: lyrics without timing for this file',
   'lyrics.seconds': '{s} s',
   'lyrics.sync': 'sync',
 

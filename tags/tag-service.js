@@ -3129,13 +3129,30 @@ var OFFSET_FILE = path.join(DATA_DIR, 'lyrics-offsets.json');
 var OFFSET_MAX = 10000;          /* tracks with their own lyrics offset; more are refused */
 function readOffsets() { try { return JSON.parse(fs.readFileSync(OFFSET_FILE, 'utf8')) || {}; } catch (e) { return {}; } }
 
+/* "No Sync" per file (uri, e.g. a live or maxi version with other timing than the lyrics from LRCLIB): the lines are
+   shown as plain text, Art shows none; in lyrics-nosync.json as {uri: 1}. GET ?…&uri=… also answers nosync. */
+var NOSYNC_FILE = path.join(DATA_DIR, 'lyrics-nosync.json');
+function readNoSync() { try { return JSON.parse(fs.readFileSync(NOSYNC_FILE, 'utf8')) || {}; } catch (e) { return {}; } }
+function doNoSyncSet(body, cb) {
+  var uri = String(body.uri || ''), on = !!body.nosync;
+  if (!uri || uri.length > 1000) return cb(400, {ok: false, error: 'invalid uri'});
+  var all = readNoSync();
+  if (on && !Object.prototype.hasOwnProperty.call(all, uri) && Object.keys(all).length >= OFFSET_MAX) return cb(400, {ok: false, error: 'too many files'});
+  if (on) all[uri] = 1; else delete all[uri];
+  try { mkdirs(DATA_DIR); fs.writeFileSync(NOSYNC_FILE + '.neu', JSON.stringify(all)); fs.renameSync(NOSYNC_FILE + '.neu', NOSYNC_FILE); }
+  catch (e) { return cb(500, {ok: false, error: e.message}); }
+  cb(200, {ok: true, nosync: on});
+}
+
 function doOffsetGet(query, cb) {
-  var key = String(query.key || '');
-  if (!key || key.length > 400) return cb(400, {ok: false, error: 'key missing'});
-  var all = readOffsets();
-  cb(200, {ok: true, ms: Object.prototype.hasOwnProperty.call(all, key) ? Number(all[key]) || 0 : 0});
+  var key = String(query.key || ''), uri = String(query.uri || '');
+  if ((!key && !uri) || key.length > 400 || uri.length > 1000) return cb(400, {ok: false, error: 'key missing'});
+  var all = key ? readOffsets() : {};
+  cb(200, {ok: true, ms: Object.prototype.hasOwnProperty.call(all, key) ? Number(all[key]) || 0 : 0,
+           nosync: !!uri && Object.prototype.hasOwnProperty.call(readNoSync(), uri)});
 }
 function doOffsetSet(body, cb) {
+  if (body.nosync !== undefined) return doNoSyncSet(body, cb);
   var key = String(body.key || ''), ms = Math.round(Number(body.ms) || 0);
   if (!key || key.length > 400 || Math.abs(ms) > 600000) return cb(400, {ok: false, error: 'invalid key or ms'});
   var all = readOffsets();

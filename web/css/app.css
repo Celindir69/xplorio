@@ -1079,6 +1079,13 @@ html.lyrSynced #lyrSync { display:flex; }
 #lyrShiftBar { display:none; position:absolute; top:0; bottom:0; align-items:center; justify-content:flex-start; gap:12px; pointer-events:none; }
 html.stage.lyrSynced #lyrShiftBar { display:flex; }
 html.stage body.ovMain #lyrShiftBar { visibility:hidden; }
+/* "No Sync" for this file: plain lines, no shifting; the switch stays to turn it off again */
+#lyrNoSync { font-size:calc(3.2 * var(--vw)); opacity:.6; cursor:pointer; white-space:nowrap; padding:.2em .7em; border-radius:1em;
+  border:1px solid rgba(var(--fg-rgb),.25); margin-left:calc(1 * var(--vw)); }
+#lyrNoSync.set { opacity:1; font-weight:700; background:rgba(var(--fg-rgb),.16); }
+#btnLyrNoSync.set { opacity:1; background:rgba(var(--fg-rgb),.22); }
+html.lyrNoSync #lyrSync .lyrShift, html.lyrNoSync #lyrSyncVal, html.lyrNoSync #lyrShiftBar .lyrShift { display:none; }
+#lyricsText.nosync .lyric-line { cursor:default; opacity:1; }
 
 /* history, review: change from the previous year */
 .hDelta { font-size:calc(2.4 * var(--vw)); opacity:.45; margin-top:calc(.5 * var(--vw)); white-space:nowrap; }
