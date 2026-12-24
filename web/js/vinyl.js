@@ -499,14 +499,15 @@ function browseRecords(e, seq) {
         var q = vinylKey(filter.value);
         list.filter(function(it){ return !q || vinylKey(it.ar + ' ' + it.al).indexOf(q) >= 0; }).forEach(function(it){
           var row = rows.appendChild(vinylRow(it, !!e.artist));
-          if (!e.artist) row.dataset.az = it.ar;                 /* A–Z index by artist, as sorted (listIndexOn, browse.js) */
+          if (!e.artist) row.dataset.az = artistSortName(it.ar);  /* A–Z index by artist without The/Die …, as sorted (listIndexOn, browse.js) */
         });
         if (!rows.firstChild) rows.appendChild(browseNote(T('search.noResults')));
       }
       filter.addEventListener('input', draw);
       draw();
     }
-    items = items.slice().sort(function(x, y){ return x.ar.localeCompare(y.ar, undefined, {sensitivity: 'base'}) || (x.y || 9999) - (y.y || 9999) || x.al.localeCompare(y.al); });
+    items = items.slice().sort(function(x, y){                   /* by artist without The/Die … (core.js), then year */
+      return artistSortName(x.ar).localeCompare(artistSortName(y.ar), undefined, {sensitivity: 'base'}) || (x.y || 9999) - (y.y || 9999) || x.al.localeCompare(y.al); });
     if (groups.length <= 2) { fill(browseBody, items); return; }   /* one folder only: no tabs */
     browseTabs(e, groups.map(function(g){
       return [g[0], g[1], function(box){ fill(box, g[0] === 'all' ? items : items.filter(function(it){ return String(it.f) === g[0]; })); }];
