@@ -1,5 +1,8 @@
 /* Basics: elements, state, time display, requests (plugin, discography, Last.fm)
    Classic script, shared global scope; see xplorio.html for load order. */
+/* an artist's name for sorting: without a leading article ("The Beatles" -> "Beatles", "Die Ärzte" -> "Ärzte") */
+var ARTIST_ARTICLE = /^(the|die|der|das|les|la|le|el|los|las|il)\s+/i;
+function artistSortName(name) { return String(name || '').trim().replace(ARTIST_ARTICLE, '').trim(); }
 /* Images that fail to load (missing cover, server gone) stay empty instead of showing the question-mark icon.
    error/load do not bubble, so listen in the capture phase on the document; the space in the row is kept. */
 function imgCheck(img) {
@@ -17,7 +20,7 @@ function artistInitial(img) {
   if (!m || !img.classList.contains('hRound')) return false;
   var name = '';
   try { name = decodeURIComponent(m[1]); } catch (e) { name = m[1]; }
-  var ch = (name.replace(/^(the|die|der|les|la|le|el)\s+/i, '').trim().charAt(0) || '?').toUpperCase();
+  var ch = (artistSortName(name).charAt(0) || '?').toUpperCase();
   var esc = ch.replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; });
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#85858b"/>' +
