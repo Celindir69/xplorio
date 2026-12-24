@@ -133,7 +133,52 @@ function lyrLocal(key, ms) {
   } catch (e) { return 0; }
 }
 
-function lyrSyncShow(on) { document.documentElement.classList.toggle('lyrSynced', !!on); lyrShiftPlace(); }
+function lyrSyncShow(on) { document.documentElement.classList.toggle('lyrSynced', !!on); if (!on) lyrNoSyncPaint(false); lyrShiftPlace(); }
+
+/* ---------- "No Sync" per file (uri): a live or maxi version runs differently from the lyrics LRCLIB has; the lines
+   are then shown as plain text without following the song, Art (art.js) shows none. In the tag service
+   (POST /lyricsoffset {uri, nosync}, lyrics-nosync.json), else in the browser. ---------- */
+var lyrNoSync = false, lyrUri = '';
+function lyrNoSyncLocal(uri, on) {
+  try {
+    var all = JSON.parse(localStorage.getItem('lyrNoSync') || '{}');
+    if (on === undefined) return !!all[uri];
+    if (on) all[uri] = 1; else delete all[uri];
+    localStorage.setItem('lyrNoSync', JSON.stringify(all));
+  } catch (e) { return false; }
+}
+function lyrNoSyncPaint(on) {
+  document.documentElement.classList.toggle('lyrNoSync', !!on);
+  Array.prototype.forEach.call(document.querySelectorAll('.lyrNoSyncBtn'), function(b){
+    b.classList.toggle('set', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function lyrSetNoSync(on, save) {
+  on = !!on;
+  if (on === lyrNoSync && !save) return;
+  lyrNoSync = on;
+  lyrNoSyncPaint(on);
+  body.classList.toggle('nosync', on);
+  var els = body.querySelectorAll('.lyric-line');
+  for (var i = 0; i < els.length; i++) els[i].classList.remove('current', 'past');
+  lyrActive = -2; lyrPending = false; lyrUserUntil = 0;
+  cancelAnimationFrame(lyrAnim);
+  if (on) { body.style.paddingBottom = ''; area.scrollTop = 0; }
+  else updateSyncedLyrics();
+  lyrShiftPlace();
+  if (!save || !lyrUri) return;
+  lyrNoSyncLocal(lyrUri, on);
+  if (lyrTags()) fetch(lyrTags() + '/lyricsoffset', {method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'},
+                                                   body: JSON.stringify({uri: lyrUri, nosync: on})}).catch(function(){});
+}
+Array.prototype.forEach.call(document.querySelectorAll('.lyrNoSyncBtn'), function(b){
+  b.addEventListener('click', function(e){
+    e.stopPropagation();
+    if (!lyricLines.length || !lyrUri) return;
+    lyrSetNoSync(!lyrNoSync, true);
+    showToast(T(lyrNoSync ? 'lyrics.noSyncOn' : 'lyrics.noSyncOff'));
+  });
+});
 
 /* stage view: − and + between the start and middle of the lyrics, left of the buttons at the top right */
 function lyrShiftPlace() {
@@ -171,17 +216,21 @@ function lyrSetOffset(ms, save) {
   }, 800);
 }
 
-function lyrLoadOffset(key) {
-  lyrKey = key || '';
+function lyrLoadOffset(key, uri) {
+  lyrKey = key || ''; lyrUri = uri || '';
   lyrSetOffset(key ? lyrLocal(key) : 0, false);
+  lyrSetNoSync(lyrUri ? lyrNoSyncLocal(lyrUri) : false, false);
   if (!key || !lyrTags()) return;
-  fetch(lyrTags() + '/lyricsoffset?key=' + encodeURIComponent(key)).then(function(r){ return r.json(); }).then(function(j){
-    if (j && j.ok && key === lyrKey && j.ms !== lyrOffset) lyrSetOffset(j.ms, false);
-  }).catch(function(){});
+  fetch(lyrTags() + '/lyricsoffset?key=' + encodeURIComponent(key) + (lyrUri ? '&uri=' + encodeURIComponent(lyrUri) : ''))
+    .then(function(r){ return r.json(); }).then(function(j){
+      if (!j || !j.ok || key !== lyrKey || (uri || '') !== lyrUri) return;
+      if (j.ms !== lyrOffset) lyrSetOffset(j.ms, false);
+      if (lyrUri && !!j.nosync !== lyrNoSync) lyrSetNoSync(j.nosync, false);
+    }).catch(function(){});
 }
 
 function lyrShift(d) {
-  if (!lyricLines.length) return;
+  if (!lyricLines.length || lyrNoSync) return;
   lyrSetOffset(lyrOffset + d, true);
   showToast(T(d > 0 ? 'lyrics.later' : 'lyrics.earlier', {state: lyrOffset ? document.getElementById('lyrSyncVal').textContent : T('lyrics.asDelivered')}));
 }
@@ -194,10 +243,9 @@ document.getElementById('lyrSyncVal').addEventListener('click', function(){
 
 });
 
-function renderSyncedLyrics(lines, key) {
+function renderSyncedLyrics(lines, key, uri) {
   body.className = 'synced';
   lyrSyncShow(true);
-  lyrLoadOffset(key);
   lyricLines = lines || [];
   lyrActive = -2; lyrPending = false; lyrUserUntil = 0; lyrLastH = 0;
   cancelAnimationFrame(lyrAnim);
@@ -217,6 +265,8 @@ function renderSyncedLyrics(lines, key) {
     body.appendChild(div);
   });
 
+  lyrNoSync = false;
+  lyrLoadOffset(key, uri);                      /* offset and "No Sync" of this file; paints the lines */
   updateSyncedLyrics();
 }
 
@@ -243,7 +293,7 @@ function lyrCenter(el, animate) {
 }
 
 function updateSyncedLyrics() {
-  if (!lyricLines.length || document.hidden) return;
+  if (!lyricLines.length || lyrNoSync || document.hidden) return;
 
   var pos = (Number(window.currentSeekMs) || 0) - lyrOffset
     - (typeof remoteDelayMs === 'function' ? remoteDelayMs() : 0);   /* listening on this device: its sound comes later (remote.js) */
@@ -304,7 +354,7 @@ body.addEventListener('click', function(e) {
   while (el && el !== body && !(el.classList && el.classList.contains('lyric-line'))) el = el.parentNode;
   if (!el || el === body) return;
   var line = lyricLines[Number(el.dataset.index)];
-  if (!line || !curDur) return;                 /* web radio: no seeking */
+  if (!line || !curDur || lyrNoSync) return;    /* web radio: no seeking; "No Sync": the times don't fit this file */
   lyrUserUntil = 0; lyrPending = true;
   seekToMs(Math.max(0, line.time + lyrOffset));
 });

@@ -1559,6 +1559,8 @@ langRegister('es', 'Español', {
   'html.lyrics': 'Letras',
   'html.lyricsEarlier': 'Letras antes',
   'html.lyricsLater': 'Letras después',
+  'html.lyricsNoSync': 'No Sync: letras sin sincronización (se recuerda por archivo)',
+  'html.noSync': 'no sync',
   'html.lyricsSync': 'Letras antes o después (se recuerda por canción)',
   'html.lyricsSyncReset': 'Toca: restablecer a 0',
   'html.openNewTab': 'Abrir en una pestaña nueva',
@@ -1620,6 +1622,8 @@ langRegister('es', 'Español', {
   'vu.pane.vu': 'VU',
   'vu.dsdOff': 'apagado con DSD',
   'lyrics.reset': 'Sincronización de letras restablecida',
+  'lyrics.noSyncOff': 'Letras sincronizadas de nuevo',
+  'lyrics.noSyncOn': 'No Sync: letras sin sincronización para este archivo',
   'lyrics.seconds': '{s} s',
   'lyrics.sync': 'sync',
 

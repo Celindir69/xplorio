@@ -12,7 +12,7 @@ paintTime();
   lyrSyncShow(false);
   if (!data) return;
   if (data.kind === 'syncedLyrics') {
-    renderSyncedLyrics(data.value, data.key);
+    renderSyncedLyrics(data.value, data.key, data.uri);
   } else if (data.kind === 'tracks') {
     renderTrackList(data.value);
   } else {

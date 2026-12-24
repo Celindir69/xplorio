@@ -1560,6 +1560,8 @@ langRegister('fr', 'Français', {
   'html.lyrics': 'Paroles',
   'html.lyricsEarlier': 'Paroles plus tôt',
   'html.lyricsLater': 'Paroles plus tard',
+  'html.lyricsNoSync': 'No Sync : paroles sans synchro (mémorisé par fichier)',
+  'html.noSync': 'no sync',
   'html.lyricsSync': 'Paroles plus tôt ou plus tard (mémorisé par titre)',
   'html.lyricsSyncReset': 'Toucher : remettre à 0',
   'html.openNewTab': 'Ouvrir dans un nouvel onglet',
@@ -1621,6 +1623,8 @@ langRegister('fr', 'Français', {
   'vu.pane.vu': 'VU',
   'vu.dsdOff': 'éteint en DSD',
   'lyrics.reset': 'Synchro des paroles réinitialisée',
+  'lyrics.noSyncOff': 'Paroles de nouveau synchronisées',
+  'lyrics.noSyncOn': 'No Sync : paroles sans synchro pour ce fichier',
   'lyrics.seconds': '{s} s',
   'lyrics.sync': 'synchro',
 

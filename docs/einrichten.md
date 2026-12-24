@@ -961,6 +961,11 @@ Laufen synchrone Lyrics konstant zu früh oder zu spät (andere Fassung des Tite
 Überschrift „Lyrics“ (Bühnenansicht: runde Knöpfe oben rechts) den Text um je 0,5 s. Der Wert gilt für diesen Titel auf
 allen Geräten (`/data/xplorio/data/lyrics-offsets.json`); Tippen auf den Wert setzt ihn auf 0 zurück.
 
+Passt das Timing gar nicht (Live- oder Maxiversion), schaltet „no sync“ neben „+“ (Bühnenansicht: dritter runder Knopf)
+die Zeitmarken für diese Datei ab: Die Lyrics stehen dann als normaler Text da und folgen dem Lied nicht, Art zeigt für
+diese Datei keine Zeilen. Die Einstellung gilt je Datei, nicht je Titel, auf allen Geräten
+(`/data/xplorio/data/lyrics-nosync.json`); erneutes Tippen schaltet den Sync wieder ein.
+
 ## Rotel-Bridge (optional)
 Steuert einen Rotel-Verstärker im Netz: Ein/Aus, Lautstärke und die Fernbedienung (siehe unten). Die Bridge ist ein
 kleiner Dienst auf dem Player (`xplorio-rotel`, Port 8765), der die Verbindung zum Verstärker hält (TCP, Port 9590); die

@@ -132,6 +132,7 @@
     S.seekMs = (+st.seek || 0) + (late > 0 && late < 15000 ? late : 0); S.seekAt = performance.now();
     var key = [st.artist, st.album, st.title].join('\u0001');
     if (key !== S.key) { newTrack(key, st); lyrTrack(st); }
+    else if (L.track && (st.uri || '') !== L.uri) lyrTrack(st);     /* another file with the same names (e.g. live version) */
     vuWanted();
   }
   function newTrack(key, st) {
@@ -346,10 +347,11 @@
      LRCLIB, like Xplorio's lyrics, with the same offset per track (GET /lyricsoffset). One line at a time, faded in
      and out; with each line (or each verse, artcore.js artLrc) it moves to another place, the old line fading meanwhile. Only DOM work when the line changes. ---------- */
   var lyricEl = document.getElementById('lyric');
-  var L = {track: null, key: '', lines: [], offset: 0, at: -2, spot: -1, el: null, tick: 0, lum: null, lumAt: 0, lumEl: null, dark: false};
+  var L = {track: null, key: '', uri: '', nosync: false, lines: [], offset: 0, at: -2, spot: -1, el: null, tick: 0, lum: null, lumAt: 0, lumEl: null, dark: false};
   function lyrTrack(st) {
     L.track = st.service === 'webradio' || !st.artist || !st.title ? null : {artist: st.artist, title: st.title};
-    L.key = ''; L.lines = []; L.offset = 0; lyrShow(-1);
+    L.uri = L.track && st.uri || '';               /* "No Sync" is per file (Xplorio's lyrics): then no lines here */
+    L.key = ''; L.lines = []; L.offset = 0; L.nosync = false; lyrShow(-1);
     lyrLoad();
   }
   function lyrLoad() {
@@ -363,16 +365,18 @@
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){ if (L.key === key) L.lines = j && typeof j.syncedLyrics === 'string' ? artLrc(j.syncedLyrics) : []; })
       .catch(function(){});
-    fetch(TAGS + '/lyricsoffset?key=' + encodeURIComponent(key)).then(function(r){ return r.json(); })
-      .then(function(j){ if (L.key === key && j && j.ok) L.offset = +j.ms || 0; }).catch(function(){});
+    lyrOffsetAsk(key);
   }
-  /* the offset can change while the track plays (Xplorio's lyrics, "earlier/later" on the phone): ask again every 4 s
+  function lyrOffsetAsk(key) {
+    var uri = L.uri;
+    fetch(TAGS + '/lyricsoffset?key=' + encodeURIComponent(key) + (uri ? '&uri=' + encodeURIComponent(uri) : '')).then(function(r){ return r.json(); })
+      .then(function(j){ if (L.key === key && L.uri === uri && j && j.ok) { L.offset = +j.ms || 0; L.nosync = !!j.nosync; } }).catch(function(){});
+  }
+  /* the offset and "No Sync" can change while the track plays (Xplorio's lyrics, "earlier/later" on the phone): ask again every 4 s
      while lines are shown */
   setInterval(function(){
     if (!OPT.lyrics || !L.key || !L.lines.length || !visible() || document.hidden) return;
-    var key = L.key;
-    fetch(TAGS + '/lyricsoffset?key=' + encodeURIComponent(key)).then(function(r){ return r.json(); })
-      .then(function(j){ if (L.key === key && j && j.ok) L.offset = +j.ms || 0; }).catch(function(){});
+    lyrOffsetAsk(L.key);
   }, 4000);
   function lyrPos(now) { return S.seekMs + (S.status === 'play' ? now - S.seekAt : 0) - L.offset; }
   function lyrShow(i) {
@@ -396,7 +400,7 @@
     L.el = el;
   }
   function lyrStep(now, style) {
-    var on = OPT.lyrics && OPT.mode === 'live' && !S.vinyl && visible() && S.ready && S.status !== 'stop' && L.lines.length;
+    var on = OPT.lyrics && OPT.mode === 'live' && !S.vinyl && visible() && S.ready && S.status !== 'stop' && L.lines.length && !L.nosync;
     lyrShow(on ? artLyricAt(L.lines, lyrPos(now)) : -1);
     if (!L.el || now - L.tick < 250) return;               /* colors and the soft glow: 4 times a second is plenty */
     L.tick = now;
