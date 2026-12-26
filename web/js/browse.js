@@ -576,7 +576,20 @@ function browseAlbum(e, seq) {
       e.uri = 'music-library/' + e.file.replace(/^\/?(music-library\/|mnt\/)?/, '').replace(/\/[^\/]*$/, '');
       return browseAlbum(e, seq);                           /* -> the folder of the playing track */
     }
-    if (!tracks.length) { browseBody.appendChild(browseNote(T('browse.noTracks'))); return; }
+    if (!tracks.length) {                                 /* e.g. an album from the imported history that is not here (or under */
+      browseBody.appendChild(browseNote(T('browse.noTracks')));   /* another name): search for it yourself, streaming included */
+      if (e.album && typeof searchFor === 'function') {
+        var again = document.createElement('div');
+        again.className = 'bSearchAgain';
+        var chip = document.createElement('span');
+        chip.className = 'mxChip';
+        chip.textContent = T('browse.searchAlbum', {album: e.album});
+        chip.addEventListener('click', function(){ searchFor(e.album, 'albums'); });
+        again.appendChild(chip);
+        browseBody.appendChild(again);
+      }
+      return;
+    }
 
     var art = info.albumart || e.albumart || tracks[0].albumart || (e.album === curAlbum ? lastArt : '');
     var head = document.createElement('div');

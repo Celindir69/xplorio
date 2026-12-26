@@ -2793,6 +2793,15 @@ function doRadioCover(query, res) {
   if (!artist || !title || artist.length + title.length > 300) return send(res, 400, {ok: false, error: 'artist and title required'});
   radioCovers.get(artist + '\n' + title, function(e, buf){ if (e === 'busy') sendBusy(res); else sendImage(res, buf); });
 }
+/* GET /albumcover?artist=…&album=…: cover of an album outside the library (history from Last.fm/ListenBrainz/Apple Music,
+   imported plays under another album name); stored under album-covers/, 404 without image (the interface then shows a plain record) */
+var albumCovers = new artistimg.Store(path.join(DATA_DIR, 'album-covers'), {lookup: radio.albumLookup, noneTtl: 7 * 86400000, max: 5000, maxBytes: 300 * 1024 * 1024});
+function doAlbumCover(query, res) {
+  var artist = String(query.artist || '').trim(), album = String(query.album || '').trim();
+  if (artist === 'Verschiedene' || /^various( artists)?$/i.test(artist)) artist = '';
+  if (!album || artist.length + album.length > 300) return send(res, 400, {ok: false, error: 'album required'});
+  albumCovers.get(artist + '\n' + album, function(e, buf){ if (e === 'busy') sendBusy(res); else sendImage(res, buf); });
+}
 function doStationLogo(query, res) {
   var name = String(query.name || '').trim(), u = String(query.url || '').trim();
   if (!name || name.length > 200 || u.length > 1000) return send(res, 400, {ok: false, error: 'name missing'});
@@ -4867,6 +4876,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/patterns') return send(res, 200, {ok: true, patterns: patternsLoad()});
   if (req.method === 'GET' && route === '/genres')  return doGenres(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/radiocover')  return doRadioCover(url.parse(req.url, true).query, res);
+  if (req.method === 'GET' && route === '/albumcover')  return doAlbumCover(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/stationlogo') return doStationLogo(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/playback') return doPlaybackGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/m4acodec') return doM4aCodec(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
