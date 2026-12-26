@@ -1201,6 +1201,7 @@ html:not(.light) .wCard { background:rgba(40,40,46,.86); }   /* dark: lighter th
   background:rgba(var(--fg-rgb),.1); border:1px solid rgba(var(--fg-rgb),.12); user-select:none; -webkit-user-select:none; }
 .mxChip.on { background:var(--accent, var(--fg)); border-color:transparent; color:var(--on-accent); font-weight:600; }
 .mxChip.mxMore { background:none; opacity:.7; }
+.bSearchAgain { display:flex; justify-content:center; padding:calc(2 * var(--vw)) 0 calc(4 * var(--vw)); }
 .mxChip.mxSmall { font-size:calc(3.1 * var(--vw)); padding:calc(1.2 * var(--vw)) calc(2.8 * var(--vw)); }
 .dMore { padding-bottom:calc(4 * var(--vw)); }
 .dMoreSec .mxLabel { padding-top:calc(3 * var(--vw)); text-transform:none; letter-spacing:.14em; font-size:calc(2.8 * var(--vw)); }   /* section like "Recently played", not a form label */

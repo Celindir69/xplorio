@@ -186,6 +186,7 @@ langRegister('it', 'Italiano', {
   'browse.noAlbums': 'Nessun album trovato',
   'browse.noAlbumsLocal': 'Nessun album trovato nella tua libreria',
   'browse.noTracks': 'Nessun brano trovato',
+  'browse.searchAlbum': 'Cerca «{album}»',
   'browse.play': 'Riproduci',
   'browse.playAlbum': 'Riproduci tutto l\'album',
   'browse.playFull': 'Completo su {service}',

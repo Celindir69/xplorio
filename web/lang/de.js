@@ -186,6 +186,7 @@ langRegister('de', 'Deutsch', {
   'browse.noAlbums': 'Keine Alben gefunden',
   'browse.noAlbumsLocal': 'Keine Alben in der Bibliothek gefunden',
   'browse.noTracks': 'Keine Titel gefunden',
+  'browse.searchAlbum': 'Nach „{album}“ suchen',
   'browse.play': 'Abspielen',
   'browse.playAlbum': 'Ganzes Album abspielen',
   'browse.playFull': 'Vollständig bei {service}',

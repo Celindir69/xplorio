@@ -187,6 +187,7 @@ langRegister('fr', 'Français', {
   'browse.noAlbums': 'Aucun album trouvé',
   'browse.noAlbumsLocal': 'Aucun album trouvé dans ta bibliothèque',
   'browse.noTracks': 'Aucun titre trouvé',
+  'browse.searchAlbum': 'Rechercher « {album} »',
   'browse.play': 'Lire',
   'browse.playAlbum': 'Lire tout l\'album',
   'browse.playFull': 'En entier sur {service}',

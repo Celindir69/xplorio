@@ -84,6 +84,8 @@ function histRel(u) {
   return u.replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, '');
 }
 function histAlbumArt(artist, album, dir) {
+  if (!dir && album && artist === 'Verschiedene' && typeof TAGS !== 'undefined' && TAGS)   /* compilation outside the library */
+    return TAGS + '/albumcover?album=' + encodeURIComponent(album);
   var web = artist && album && artist !== 'Verschiedene' ? 'web=' + encodeURIComponent(artist) + '/' + encodeURIComponent(album) + '/extralarge' : '';
   var path = dir ? 'path=' + encodeURIComponent('/mnt/' + dir) : '';
   return web || path ? '/albumart?' + [web, path].filter(Boolean).join('&') : '';
@@ -100,8 +102,34 @@ function histImg(src, round) {
   var img = histEl('img', 'sCover' + (round ? ' hRound' : ''));
   img.loading = 'lazy';
   img.decoding = 'async';
+  if (!round) histCoverFallback(img, src);
   if (src) img.src = artUrl(src);
+  else if (!round) img.src = HIST_NO_COVER;
   return img;
+}
+/* Albums that are not in the library (or only under another name), e.g. from an imported listening history: if neither the
+   folder nor Volumio's web search has a cover, the tag service searches online (iTunes, Deezer; GET /albumcover), and if
+   that finds nothing either, a plain record in place of an empty space */
+var HIST_NO_COVER = 'data:image/svg+xml,' + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8888" fill-opacity=".22"/>' +
+  '<circle cx="50" cy="50" r="34" fill="#8888" fill-opacity=".5"/><circle cx="50" cy="50" r="24" fill="none" stroke="#fff" stroke-opacity=".18"/>' +
+  '<circle cx="50" cy="50" r="10" fill="#fff" fill-opacity=".35"/><circle cx="50" cy="50" r="2.5" fill="#8888"/></svg>');
+function histWebOf(src) {                     /* "/albumart?web=<artist>/<album>/extralarge" -> {ar, al} or null */
+  var m = /[?&]web=([^&]*)/.exec(src || ''), p = m ? m[1].split('/') : [];
+  if (p.length < 2) return null;
+  try { return {ar: decodeURIComponent(p[0]), al: decodeURIComponent(p[1])}; } catch (e) { return null; }
+}
+function histCoverFallback(img, src) {
+  var web = histWebOf(src), online = !!web && typeof TAGS !== 'undefined' && !!TAGS;
+  img.addEventListener('error', function fail(){
+    if (online) {
+      online = false;
+      img.src = TAGS + '/albumcover?artist=' + encodeURIComponent(web.ar) + '&album=' + encodeURIComponent(web.al);
+      return;
+    }
+    img.removeEventListener('error', fail);
+    img.src = HIST_NO_COVER;
+  });
 }
 function histTrackArt(e) {
   var rel = histRel(e.u);

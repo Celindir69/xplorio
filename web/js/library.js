@@ -337,6 +337,17 @@ document.getElementById('searchTabBar').querySelectorAll('.qTab').forEach(functi
   });
 });
 
+/* open the search with this text in this tab (artists, albums, songs), e.g. from an album that has no tracks here */
+function searchFor(q, cat) {
+  closeAllOverlays();
+  overlaySearch.classList.add('on');
+  var tab = document.querySelector('#searchTabBar .qTab[data-cat="' + cat + '"]');
+  if (tab && searchCat !== cat) tab.click();
+  searchInput.value = q;
+  paintSearchClear();
+  triggerSearch();
+}
+
 function triggerSearch() {
   var q = searchInput.value.trim();
   if (q.length < 2 && q !== '*') {                 /* "*": everything (MPD alone: mpdlibrary.js) */

@@ -188,6 +188,7 @@ langRegister('en', 'English', {
   'browse.noAlbums': 'No albums found',
   'browse.noAlbumsLocal': 'No albums found in your library',
   'browse.noTracks': 'No tracks found',
+  'browse.searchAlbum': 'Search for “{album}”',
   'browse.play': 'Play',
   'browse.playAlbum': 'Play whole album',
   'browse.playFull': 'Complete on {service}',

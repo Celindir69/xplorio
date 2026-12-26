@@ -70,6 +70,36 @@ function songLookup(name, cb) {
   }
 }
 
+/* cover for an album that is not in the library (or only under another name), e.g. from an imported listening history:
+   name = artist + "\n" + album, artist empty for compilations ("Various Artists"). iTunes, else Deezer; 600 px is
+   plenty for the tiles. cb(image or null, temporary?) */
+function albumLookup(name, cb) {
+  var p = String(name || '').split('\n');
+  var artist = p.length === 2 ? p[0].trim() : '', album = p.length === 2 ? p[1].trim() : '';
+  if (!album) return cb(null);
+  var who = artist || 'Various Artists';
+  json(ITUNES + '/search?media=music&entity=album&limit=15&term=' + encodeURIComponent((artist ? artist + ' ' : '') + album), function(e, j){
+    var hit = !e && j && best((j.results || []).filter(function(r){ return r.artworkUrl100; }),
+      function(r){ return r.artistName; }, function(r){ return r.collectionName; }, who, album);
+    if (hit) return loadImage(hit.artworkUrl100.replace(/\/\d+x\d+(bb)?\.(jpg|png)$/, '/600x600bb.jpg'), COVER_MAX, function(img, tmp){
+      if (img) return cb(img);
+      deezer(tmp || !!e);
+    });
+    deezer(!!e);
+  });
+  function deezer(failed) {
+    var q = (artist ? 'artist:"' + artist.replace(/"/g, '') + '" ' : '') + 'album:"' + album.replace(/"/g, '') + '"';
+    json(DEEZER + '/search/album?limit=15&q=' + encodeURIComponent(q), function(e, j){
+      var list = !e && j && Array.isArray(j.data) ? j.data : null;
+      if (!list) return cb(null, true);
+      var hit = best(list.filter(function(a){ return a.artist && (a.cover_big || a.cover_xl); }),
+        function(a){ return a.artist.name; }, function(a){ return a.title; }, who, album);
+      if (!hit) return cb(null, failed);
+      loadImage(hit.cover_big || hit.cover_xl, COVER_MAX, cb);
+    });
+  }
+}
+
 /* station logo: first the URL from Volumio (extra), else radio-browser.info by station name */
 function logoLookup(name, cb, extra) {
   if (extra && /^https?:\/\//.test(extra)) {
@@ -126,4 +156,4 @@ function search(q, cb) {
 
 /* logo search got better (without spaces, brand): "nothing found" from before is asked again */
 var LOGO_SEARCH_SINCE = Date.UTC(2026, 10, 19);
-module.exports = {songLookup: songLookup, logoLookup: logoLookup, LOGO_SEARCH_SINCE: LOGO_SEARCH_SINCE, mime: mime, search: search};
+module.exports = {songLookup: songLookup, albumLookup: albumLookup, logoLookup: logoLookup, LOGO_SEARCH_SINCE: LOGO_SEARCH_SINCE, mime: mime, search: search};
