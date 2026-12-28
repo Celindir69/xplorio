@@ -42,4 +42,16 @@ function higher(pid, env) {
   try { setp(pid, above); return true; } catch (e) { return false; }
 }
 
-module.exports = {wrap: wrap, lower: lower, higher: higher};
+/* background work waits while music plays: opts.hold(cb(busy)) (tag-service.js: MPD's state is "play") is asked before
+   each file; busy -> asked again after opts.holdMs (default 1 minute). Without opts.hold go() runs at once. On an old Mac
+   a decoder running next to playback caused dropouts (MPD's output thread has no real-time priority there) */
+function whenIdle(opts, go) {
+  if (!opts || typeof opts.hold !== 'function') return go();
+  opts.hold(function(busy){
+    if (!busy) return go();
+    var t = setTimeout(function(){ whenIdle(opts, go); }, opts.holdMs || 60000);
+    if (t && t.unref) t.unref();
+  });
+}
+
+module.exports = {wrap: wrap, lower: lower, higher: higher, whenIdle: whenIdle};

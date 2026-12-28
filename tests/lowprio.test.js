@@ -34,4 +34,19 @@ t('Windows: higher() puts MPD to above normal, elsewhere nothing', function(){
   assert.strictEqual(lp.higher(7, {platform: 'linux', setPriority: function(){}}), false);
 });
 
+t('whenIdle: waits while hold() says busy, asks again after holdMs; without hold at once', function(){
+  var ran = 0, asks = 0;
+  lp.whenIdle({}, function(){ ran++; });
+  lp.whenIdle(null, function(){ ran++; });
+  assert.strictEqual(ran, 2);
+  var opts = {holdMs: 1, hold: function(cb){ asks++; cb(asks < 3); }};
+  lp.whenIdle(opts, function(){ ran++; });
+  assert.strictEqual(ran, 2);                                      /* not yet: music plays */
+  setTimeout(function(){                                           /* its own timer is unref'd */
+    assert.strictEqual(ran, 3);
+    assert.strictEqual(asks, 3);                                   /* playing twice, then idle */
+    console.log('ok   whenIdle: went on after playback stopped');
+  }, 100);
+});
+
 console.log(n + ' tests passed');
