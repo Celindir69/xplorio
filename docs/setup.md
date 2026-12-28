@@ -1036,6 +1036,14 @@ rename that web app and open Xplorio from Applications.
   “DSD through ffmpeg” switches off MPD's own DSD decoders (`dsf`, `dsdiff`) in `mpd.conf`; ffmpeg then converts DSD
   to PCM. Needed with MPD 0.24.0 from MacPorts, whose DSD decoder only produces noise on the Mac; needs an MPD with
   ffmpeg (`sudo port upgrade --enforce-variants mpd +mad +ffmpeg`), otherwise the switch does not appear. Fixed from MPD 0.24.19 on (not yet in MacPorts; script `mpd-neu.sh` with the guides).
+  “Decode HDCD” (Automatic/Off): in the background Xplorio checks the first track of each album in CD format with
+  ffmpeg's `hdcd` filter (up to 5 minutes, low priority, result in `hdcd.json`). Albums with HDCD codes show the “HDCD”
+  badge in versions and the player, on every system with ffmpeg, Volumio too. If an album uses HDCD audibly (Peak
+  Extend or gain adjustment), Xplorio switches to a second output to the same device for that album (“<name> · HDCD”,
+  with `filters "HDCD"` and without ReplayGain) and back afterwards; everything else stays bit-perfect. Needs an MPD
+  with libavfilter (MacPorts with `+ffmpeg`, Homebrew; not mpd.exe from musicpd.org), otherwise the switch does not
+  appear. It switches itself on once the first album with an HDCD effect is found (MPD restarts once for it, only while
+  nothing plays). Off if the DAC decodes HDCD itself.
   These switches and the “Buffer” (`audio_buffer_size`: default 4 MB, 16, 32, 64 or 128 MB, against dropouts at high rates and
   with slow disks) are under the folding “Expert settings”.
   MPD cannot open Bluetooth devices itself (OSStatus -10851): they play through “System output”, “Use” makes them the

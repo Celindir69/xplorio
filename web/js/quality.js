@@ -64,6 +64,8 @@ function classifyQuality(st, cfg) {
   }
 
   if (!kind && lossless === true && st.fileMqa) { kind = 'mqa'; label = 'MQA'; }   /* FLAC with MQA tags (poll.js mqaFetch) */
+  /* CD with HDCD codes (tag service /hdcd, poll.js hdcdAttach; st.fileHdcd {r, dec}): only in CD format */
+  if (!kind && lossless === true && st.fileHdcd && (!rate || rate === 44100) && (!bits || bits === 16)) { kind = 'hdcd'; label = 'HDCD'; }
   if (!kind) {
     if (lossless === true)  { kind = ((bits > 16 && !unsure) || rate > 48000) ? 'hires' : 'lossless'; label = (kind === 'hires') ? 'Hi-Res' : 'Lossless'; }
     else if (lossless === false) { kind = 'lossy'; label = 'Lossy'; }
@@ -84,6 +86,10 @@ function classifyQuality(st, cfg) {
     var fk = st.fileKbps;
     if (fk && fk.kbps) { tech.push((fk.vbr ? 'VBR ' : '') + fk.kbps + ' kbps'); info.kbps = fk.kbps; info.vbr = !!fk.vbr; }
     else if (kbps) { tech.push(kbps + ' kbps'); info.kbps = kbps; }
+  }
+  if (kind === 'hdcd') {
+    info.hdcd = {r: st.fileHdcd.r || 1, dec: !!st.fileHdcd.dec};
+    if (info.hdcd.dec) tech.push('HDCD 20 bit');           /* MPD decodes it (Mac): what reaches the DAC */
   }
   if (kind === 'mqa' && st.fileMqa.orig) { tech.push('Original ' + qRateText(st.fileMqa.orig)); info.orig = st.fileMqa.orig; }
   return { kind: kind, label: label, tech: tech, info: info };

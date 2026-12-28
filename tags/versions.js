@@ -5,7 +5,7 @@
 var duplicates = require('./duplicates.js');
 var albums = require('./albums.js');
 
-/* songs as from libcheck.mpdWalk -> [{n: album name without additions, a, v: [{dir, dirs, al, ext, bits, rate, codec, ch, mqa, tracks, seconds}]}], best version first;
+/* songs as from libcheck.mpdWalk -> [{n: album name without additions, a, v: [{dir, dirs, al, ext, bits, rate, codec, ch, mqa, hdcd, tracks, seconds}]}], best version first;
    dir: the album folder (disc folders: their parent, as in albums.albumDir) */
 function build(songs, artistKey) {
   return duplicates.find(songs, artistKey).map(function(g){
@@ -13,6 +13,7 @@ function build(songs, artistKey) {
       var dir = albums.albumDir(v.dirs[0] + '/x');
       var o = {dir: dir, dirs: v.dirs, al: v.name, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, ch: v.ch, tracks: v.tracks, seconds: v.seconds};
       if (v.mqa) o.mqa = v.mqa;
+      if (v.hdcd) o.hdcd = v.hdcd;
       return o;
     })};
   });
@@ -44,6 +45,7 @@ function answer(g, yearOf) {
   return {name: g.n, artist: g.a, versions: g.v.map(function(v, i){
     var o = {dir: v.dir, al: v.al, ext: v.ext, bits: v.bits, rate: v.rate, codec: v.codec, ch: v.ch, tracks: v.tracks, seconds: v.seconds, best: i === 0};
     if (v.mqa) o.mqa = v.mqa;
+    if (v.hdcd) o.hdcd = v.hdcd;
     var y = yearOf ? yearOf(v.dir) : 0;
     if (y) o.y = y;
     return o;

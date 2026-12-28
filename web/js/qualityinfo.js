@@ -40,7 +40,7 @@ function qiJudge(q, hr, why) {
   if (!q || !q.kind) return null;
   var steps = [], k = q.kind;
   function step(s, key, v) { steps.push({s: s, k: key, v: v || {}}); }
-  step('info', 'qi.what.' + (['hires', 'lossless', 'lossy', 'dsd', 'mqa', 'radio', 'stream'].indexOf(k) > -1 ? k : 'other'), {label: q.label});
+  step('info', 'qi.what.' + (['hires', 'lossless', 'lossy', 'dsd', 'mqa', 'hdcd', 'radio', 'stream'].indexOf(k) > -1 ? k : 'other'), {label: q.label});
   var rows = qiRows(q);
   /* the encoder, as written in the file (LAME tag, iTunes, libFLAC …) */
   if (hr && hr.enc && (k === 'lossy' ? hr.lossyFile : !hr.lossyFile) && rows.length) {
@@ -49,7 +49,12 @@ function qiJudge(q, hr, why) {
   if (rows.length) steps.push({s: 'info', k: k === 'radio' ? 'qi.radioHead' : 'qi.fileHead', v: {}, rows: rows});
   else if (q.tech && q.tech.length) step('info', k === 'radio' || k === 'stream' ? 'qi.stream' : 'qi.file', {what: q.tech.join(' · ')});
 
-  var pcm = k === 'hires' || k === 'lossless' || k === 'mqa', sum = '';
+  /* HDCD: does the CD use it, and does MPD decode it here (Mac) */
+  if (k === 'hdcd' && q.info && q.info.hdcd) {
+    var hd = q.info.hdcd;
+    step(hd.r === 2 && hd.dec ? 'ok' : 'info', hd.r !== 2 ? 'qi.hdcdNoEffect' : hd.dec ? 'qi.hdcdDecoded' : 'qi.hdcdNotDecoded');
+  }
+  var pcm = k === 'hires' || k === 'lossless' || k === 'mqa' || k === 'hdcd', sum = '';
   /* below CD rate (e.g. 16 or 22.05 kHz): exact, from the file's header. The music can reach at most half the rate, so
      the file is lossless but holds less than a CD; the frequency picture below has nothing to look at (it searches from 12 kHz) */
   var low = pcm && q.info && q.info.rate > 0 && q.info.rate < QI_CD_RATE;

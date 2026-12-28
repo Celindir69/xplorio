@@ -47,6 +47,25 @@ function mqaAttach(st) {
       if (qualityState && qualityState.uri === uri) paintQuality(qualityState);
     }).catch(function(){ delete mqaPending[uri]; });
 }
+/* HDCD: the tag service probes one track per CD-format album in the background (GET /hdcd); once per file, again later
+   while the album is not probed yet */
+var hdcdCache = {}, hdcdPending = {}, HDCD_TYPES = /^(flac|wav|aiff?|wv|ape|m4a|alac)$/;
+function hdcdAttach(st) {
+  var type = String(st.fileFormat || st.trackType || '').toLowerCase();
+  if (!HDCD_TYPES.test(type) || typeof TAGS === 'undefined' || typeof isLocalTrack !== 'function' || !isLocalTrack(st)) return;
+  var uri = st.uri, c = hdcdCache[uri];
+  if (c && (c.done || Date.now() - c.at < 60000)) { st.fileHdcd = c.v; return; }
+  if (hdcdPending[uri]) return;
+  hdcdPending[uri] = true;
+  withTimeout(fetch(TAGS + '/hdcd?uri=' + encodeURIComponent(uri)), 8000).then(function(r){ return r.json(); })
+    .then(function(j){
+      delete hdcdPending[uri];
+      if (!j || !j.ok) return;
+      var v = j.hdcd ? {r: j.hdcd.r, pe: j.hdcd.pe || 0, gain: j.hdcd.gain || 0, dec: !!j.dec} : null;
+      hdcdCache[uri] = {v: v, at: Date.now(), done: j.probed && !(v && v.r === 2)};   /* decoding can start a moment later */
+      if (qualityState && qualityState.uri === uri) { qualityState.fileHdcd = v; paintQuality(qualityState); }
+    }).catch(function(){ delete hdcdPending[uri]; });
+}
 /* Bitrate of a lossy file (GET /bitrate from the tag service): Volumio's getState has none for files, MPD's status only
    the bitrate of the moment (jumps with VBR). Once per file; m4a only once the probe found AAC */
 var brCache = {}, brPending = {};
@@ -75,6 +94,7 @@ function paintQuality(st) {
   if (inp) { mTech.dataset.key = ''; mTech.textContent = inp.name; mBadge.textContent = ''; mBadge.className = 'qBadge'; return; }
   mp4Attach(st, function(){ if (qualityState === st) paintQuality(st); });   /* m4a: codec from the file, once known */
   mqaAttach(st);
+  hdcdAttach(st);
   bitrateAttach(st);
   var rq = typeof remoteQuality === 'function' ? remoteQuality() : null;   /* listening here: the stream (MP3 etc.) */
   var q = rq || classifyQuality(st, window.APP_CONFIG);

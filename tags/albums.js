@@ -58,7 +58,7 @@ function fromSongs(songs) {
 }
 
 /* file info of an album for the lists: {ext, bits, rate, codec, ch: channels, mqa: MQA (original
-   rate or true), n: tracks, s: seconds}, quality as in duplicates.quality */
+   rate or true), hdcd: HDCD (1 without effect, 2 with), n: tracks, s: seconds}, quality as in duplicates.quality */
 function fileInfo(songs, n, sec) {
   var q = duplicates.quality(songs), o = {ext: q.ext || '', n: n, s: Math.round(sec)};
   if (q.bits) o.bits = q.bits;
@@ -66,6 +66,7 @@ function fileInfo(songs, n, sec) {
   if (q.codec) o.codec = q.codec;
   if (q.ch) o.ch = q.ch;
   if (q.mqa) o.mqa = q.mqa;
+  if (q.hdcd) o.hdcd = q.hdcd;
   return o;
 }
 

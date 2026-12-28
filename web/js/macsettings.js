@@ -141,7 +141,7 @@ function msAudioCard() {
       row.appendChild(msButton(T('mac.audioScan'), function(){ scan(); }, 'on'));
       c.appendChild(row);
       /* expert settings: folded away; folded, a line says what is on */
-      var on = [a.exclusive ? T('mac.audioExclusiveOn') : '', a.fixedVolume ? T('mac.audioFixedOn') : '', a.dsdFfmpeg ? T('mac.audioDsdFf') : '',
+      var on = [a.exclusive ? T('mac.audioExclusiveOn') : '', a.fixedVolume ? T('mac.audioFixedOn') : '', a.dsdFfmpeg ? T('mac.audioDsdFf') : '', a.hdcd && a.hdcd.on ? 'HDCD' : '',
                 a.dop && !a.dsdFfmpeg ? 'DoP' : '', a.bufferKib ? T('mac.audioBufferMb', {n: Math.round(a.bufferKib / 1024)}) : ''].filter(Boolean);
       var head = histEl('div', 'sHint listLink pbLink', (msAudioExpert ? '▾ ' : '▸ ') + T('mac.audioExpert') + (!msAudioExpert && on.length ? ' · ' + on.join(' · ') : ''));
       head.addEventListener('click', function(){ msAudioExpert = !msAudioExpert; msRender(); });
@@ -181,6 +181,15 @@ function msAudioCard() {
         c.appendChild(histEl('div', 'syNote', T('mac.audioDsdFfNote')));
       }
       if (!a.ffmpegDecoder && !a.dsdFfmpeg) c.appendChild(histEl('div', 'syNote', T('mac.audioDsdFfMissing')));
+      if (a.hdcd && (a.hdcd.ok || a.hdcd.on)) {             /* HDCD albums decoded by themselves (hdcdauto.js), only those with an effect */
+        var hr = histEl('div', 'msSetRow');
+        hr.appendChild(histEl('div', 'msSetLabel', T('mac.audioHdcd')));
+        hr.appendChild(pbChips([[true, T('mac.audioHdcdAuto')], [false, T('pb.off')]], !!a.hdcd.on, function(v){
+          if (!msAudioBusy) msAudioSend({action: 'audioHdcd', on: v}, 'mac.tidalSaved');
+        }));
+        c.appendChild(hr);
+        c.appendChild(histEl('div', 'syNote', T(a.hdcd.playing ? 'mac.audioHdcdPlaying' : 'mac.audioHdcdNote')));
+      }
       var br = histEl('div', 'msSetRow');
       br.appendChild(histEl('div', 'msSetLabel', T('mac.audioBuffer')));
       br.appendChild(pbChips((a.buffers || [0]).map(function(k){ return [k, k ? T('mac.audioBufferMb', {n: Math.round(k / 1024)}) : T('mac.audioBufferStd')]; }), a.bufferKib || 0, function(v){

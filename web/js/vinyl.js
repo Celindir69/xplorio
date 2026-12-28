@@ -221,7 +221,7 @@ function browseVinyl(e, seq) {
 /* a local version without loss (CD quality, hi-res, DSD, MQA); unknown quality counts as not */
 function vinylLossless(v) {
   if (!v || !v.ext || typeof versionQuality !== 'function') return false;
-  return /^(lossless|hires|dsd|mqa)$/.test(versionQuality(v).kind || '');
+  return /^(lossless|hires|dsd|mqa|hdcd)$/.test(versionQuality(v).kind || '');
 }
 
 /* own versions of the record: "Play local" (several: "Play best local", which one it is in the line below, then each
