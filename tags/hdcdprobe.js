@@ -6,7 +6,7 @@
    first track (the codes come all along; a CD with HDCD has them on every track).
    Result per folder: 1 HDCD codes without any effect (no peak extend, no gain adjustment: decoding changes only the level),
    2 HDCD with an audible effect (peak extend or low-level gain adjustment used), -1 no HDCD. Kept in opts.file
-   ({v: 1, n, open, left, at, d: {dir: [file, last-modified, result, peak extend 0|1|2, gain dB]}}) with MPD's
+   ({v: 2, n, open, left, at, d: {dir: [file, last-modified, result, peak extend 0|1|2, gain dB]}}) with MPD's
    last-modified of the probed file, so only new or changed folders are decoded again. n counts the changes of the HDCD
    folders (stamp()); open: a round is running (left: folders still to probe), at: end of the last round. A round cut
    short by a restart of the tag service goes on with the next feed (tag-service.js feeds a few minutes after the start).
@@ -24,9 +24,12 @@ var ERR_MAX = 8000;                                      /* the last bytes of st
 var SAVE_EVERY = 20;
 var PE = {'never enabled': 0, 'enabled intermittently': 1, 'enabled permanently': 2};
 
-/* FFmpeg's stderr -> {r: -1 | 1 | 2, pe, gain} or null (no result line: no hdcd filter, unreadable file) */
+/* FFmpeg's stderr -> {r: -1 | 1 | 2, pe, gain} or null (no result line: no hdcd filter, unreadable file).
+   FFmpeg can set up the filter twice (e.g. m4a: once more when the decoder reports its format); each instance prints its
+   line, the first one often "no" before it saw any audio. Any "yes" counts, the last one */
 function parse(text) {
-  var m = /HDCD detected: (yes|no)([^\n]*)/.exec(String(text || ''));
+  var re = /HDCD detected: (yes|no)([^\n]*)/g, x, m = null;
+  while ((x = re.exec(String(text || '')))) if (!m || m[1] === 'no' || x[1] === 'yes') m = x;
   if (!m) return null;
   if (m[1] === 'no') return {r: -1, pe: 0, gain: 0};
   var p = /peak_extend: ([a-z ]+?)\s*,/.exec(m[2]), g = /max_gain_adj: (-?\d+(?:\.\d+)?) dB/.exec(m[2]);
@@ -59,10 +62,14 @@ function HdcdScan(opts) {
   this.o = opts || {};
   this.queue = []; this.run = null; this.dirty = 0; this.changed = false; this.changedAt = 0;
   this.missing = false;                                  /* ffmpeg (or its hdcd filter) is not there */
-  this.c = {v: 1, n: 0, d: {}};
+  this.c = {v: 2, n: 0, d: {}};
   try {
     var j = JSON.parse(fs.readFileSync(this.o.file, 'utf8'));
-    if (j && j.v === 1 && j.d) this.c = {v: 1, n: j.n || 0, d: j.d, at: j.at || null, open: !!j.open, left: j.left || 0};
+    if (j && j.v === 2 && j.d) this.c = {v: 2, n: j.n || 0, d: j.d, at: j.at || null, open: !!j.open, left: j.left || 0};
+    else if (j && j.v === 1 && j.d) {                    /* version 1 read only ffmpeg's first line: its "no" is probed again */
+      this.c.n = (j.n || 0) + 1;
+      Object.keys(j.d).forEach(function(d){ if (j.d[d][2] > 0) this.c.d[d] = j.d[d]; }, this);
+    }
   } catch (e) { /* first round */ }
 }
 HdcdScan.prototype.now = function() { return this.o.now ? this.o.now() : Date.now(); };

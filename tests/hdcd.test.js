@@ -19,6 +19,9 @@ t('ffmpeg\'s result line: effect (peak extend or gain), codes without effect, no
   assert.deepStrictEqual(hp.parse(YES_NONE), {r: 1, pe: 0, gain: 0});
   assert.deepStrictEqual(hp.parse('[Parsed_hdcd_0 @ 0x1] HDCD detected: no'), {r: -1, pe: 0, gain: 0});
   assert.strictEqual(hp.parse('Error opening input file'), null);
+  /* m4a: FFmpeg sets the filter up twice, the first one answers "no" (Mike Oldfield, Incantations) */
+  assert.deepStrictEqual(hp.parse('[Parsed_hdcd_0 @ 0x7fa5] HDCD detected: no\n[Parsed_hdcd_0 @ 0x7fa6] HDCD detected: yes, peak_extend: enabled permanently, max_gain_adj: 0.0 dB, transient_filter: not detected, detectable errors: 0\n'),
+    {r: 2, pe: 2, gain: 0});
   assert.ok(hp.noFilter("[AVFilterGraph @ 0x1] No such filter: 'hdcd'"));
 });
 
@@ -29,6 +32,15 @@ var SONGS = [
   {file: 'B/MP3/01.mp3', format: '44100:24:2', album: 'X', albumartist: 'Y'},
   {file: 'C/Wav/01.wav', format: '44100:16:2', 'last-modified': 't2', album: 'Z', albumartist: 'Q'}
 ];
+t('results of version 1: HDCD kept, "no" probed again', function(){
+  var f = path.join(dir, 'old.json');
+  fs.writeFileSync(f, JSON.stringify({v: 1, n: 3, d: {'A/CD': ['A/CD/01.flac', 't', 2, 2, 0], 'B/CD': ['B/CD/01.m4a', 't', -1, 0, 0]}}));
+  var s = new hp.HdcdScan({file: f});
+  assert.strictEqual(s.of('A/CD'), 2);
+  assert.strictEqual(s.info('B/CD'), null);
+  assert.strictEqual(s.stamp(), 4);
+});
+
 t('candidates: lossless folders in CD format, their first track', function(){
   var c = hp.candidates(SONGS);
   assert.deepStrictEqual(Object.keys(c).sort(), ['A/CD', 'C/Wav']);
