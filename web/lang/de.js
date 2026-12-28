@@ -1333,6 +1333,7 @@ langRegister('de', 'Deutsch', {
   'files.pickTarget': 'Öffne zuerst in der anderen Spalte den Zielordner.',
   'files.rmdir': 'Leere Ordner löschen',
   'files.editTags': 'Tags bearbeiten',
+  'files.play': 'Abspielen',
   'files.preview': 'Vorschau',
   'files.all': 'Alle anhaken',
   'files.rename': 'Umbenennen',

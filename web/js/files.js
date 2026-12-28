@@ -409,6 +409,13 @@ function filesBar() {
       bar.appendChild(sb);
     }
   }
+  /* only audio files ticked, all in the library: play them in place of the queue, the file manager stays open (listen in) */
+  var playable = ent.filter(function(e){ return e.audio && !e.hidden; });
+  if (data && !data.hidden && playable.length && playable.length === n) {
+    var pl = histEl('button', 'ckBtn', T('files.play'));
+    pl.addEventListener('click', function(){ filesPlay(i, playable); });
+    bar.appendChild(pl);
+  }
   var tagItems = filesItems(i).filter(function(f){ return TAG_EXT_RE.test(f); });
   if (tagItems.length && tagItems.length === n) {                 /* only audio files ticked: their tags together */
     var ed = histEl('button', 'ckBtn', T('files.editTags'));
@@ -540,6 +547,14 @@ function filesRmdir(i) {
     filesPost({op: 'rmdir', path: it}).then(function(r){ if (!r || !r.ok) bad.push(filesName(it) + (r && r.file ? ' (' + r.file + ')' : '')); next(); })
       .catch(function(){ bad.push(filesName(it)); next(); });
   })();
+}
+
+/* ticked audio files in the order listed: replace the queue, the first one plays (core.js); the panes stay as they are */
+function filesPlay(i, entries) {
+  var base = filesPanes[i].path;
+  playItems(entries.map(function(e){
+    return {uri: 'music-library/' + base + '/' + e.name, service: 'mpd', type: 'song', title: e.name, album: e.al || '', artist: e.aa || ''};
+  }), true);
 }
 
 /* tag editor (tagedit.js) over the file manager; when it closes, both panes are read again (folder.jpg, names) */

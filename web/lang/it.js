@@ -1333,6 +1333,7 @@ langRegister('it', 'Italiano', {
   'files.pickTarget': 'Apri prima la cartella di destinazione nell’altra colonna.',
   'files.rmdir': 'Elimina cartelle vuote',
   'files.editTags': 'Modifica tag',
+  'files.play': 'Riproduci',
   'files.preview': 'Anteprima',
   'files.all': 'Seleziona tutto',
   'files.rename': 'Rinomina',
