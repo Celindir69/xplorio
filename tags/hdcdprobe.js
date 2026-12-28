@@ -6,8 +6,10 @@
    first track (the codes come all along; a CD with HDCD has them on every track).
    Result per folder: 1 HDCD codes without any effect (no peak extend, no gain adjustment: decoding changes only the level),
    2 HDCD with an audible effect (peak extend or low-level gain adjustment used), -1 no HDCD. Kept in opts.file
-   ({v: 1, n, d: {dir: [file, last-modified, result, peak extend 0|1|2, gain dB]}}) with MPD's last-modified of the
-   probed file, so only new or changed folders are decoded again. n counts the changes of the HDCD folders (stamp()).
+   ({v: 1, n, open, left, at, d: {dir: [file, last-modified, result, peak extend 0|1|2, gain dB]}}) with MPD's
+   last-modified of the probed file, so only new or changed folders are decoded again. n counts the changes of the HDCD
+   folders (stamp()); open: a round is running (left: folders still to probe), at: end of the last round. A round cut
+   short by a restart of the tag service goes on with the next feed (tag-service.js feeds a few minutes after the start).
    opts: root (music folder), file, ffmpeg (path, default integrity.find()), spawn, prio, lower (lowprio.js), write(file,
          text), pauseMs (between two files, or a function), timeoutMs (per file), onChange() (the HDCD folders changed;
          called at most every opts.changeMs, default 10 minutes, and at the end of a round).
@@ -60,7 +62,7 @@ function HdcdScan(opts) {
   this.c = {v: 1, n: 0, d: {}};
   try {
     var j = JSON.parse(fs.readFileSync(this.o.file, 'utf8'));
-    if (j && j.v === 1 && j.d) this.c = {v: 1, n: j.n || 0, d: j.d, at: j.at || null};
+    if (j && j.v === 1 && j.d) this.c = {v: 1, n: j.n || 0, d: j.d, at: j.at || null, open: !!j.open, left: j.left || 0};
   } catch (e) { /* first round */ }
 }
 HdcdScan.prototype.now = function() { return this.o.now ? this.o.now() : Date.now(); };
@@ -105,7 +107,8 @@ HdcdScan.prototype.feed = function(songs) {
     queue.push({dir: d, file: s.file, lm: s['last-modified'] || ''});
   });
   this.queue = queue; this.total = queue.length; this.pos = 0;
-  this.save(true);
+  this.c.open = queue.length > 0 && !this.missing; this.c.left = queue.length;
+  this.dirty++; this.save(true);
   if (!this.run && queue.length && !this.missing) this.next();
   else this.change(true);
 };
@@ -126,13 +129,15 @@ HdcdScan.prototype.exec = function(full, cb) {
 HdcdScan.prototype.next = function() {
   var self = this;
   if (!this.queue.length || this.missing) {
-    this.run = null; this.c.at = this.now();
+    var was = !!this.run;
+    this.run = null; this.c.at = this.now(); this.c.open = false; this.c.left = 0; this.dirty++;
     this.save(true); this.change(true);
+    if (was) { var r = this.report(); console.error('hdcd: round done, ' + r.probed + ' albums probed, ' + r.hdcd + ' with HDCD (' + r.effect + ' with effect)' + (this.missing ? ', ffmpeg or its hdcd filter missing' : '')); }
     return;
   }
   this.run = this.run || {started: this.now()};
   var item = this.queue.shift();
-  this.pos++;
+  this.pos++; this.c.left = this.queue.length;
   this.exec(path.join(this.o.root || '', item.file), function(code, err){
     var r = code === 0 ? parse(err) : null;                /* a failed run prints "no" as well */
     if (!r && (code === -1 || noFilter(err))) {          /* no ffmpeg or no hdcd filter: stop, the next feed tries again */
