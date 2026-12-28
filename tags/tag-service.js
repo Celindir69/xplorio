@@ -1089,6 +1089,12 @@ var hdcdScan = new (require('./hdcdprobe.js').HdcdScan)({
   pauseMs: function(){ return playerIsMpd() ? 0 : 2000; },            /* Volumio (Raspberry Pi): a breath between two files */
   onChange: function(){ albumChecked = 0; albumsEnsure(null, true); if (typeof hdcdSwitchOn === 'function') hdcdSwitchOn(); }
 });
+/* after a start (update, new MPD, restart of the Mac) the album list is often unchanged and not built again, so the
+   probe gets MPD's song list itself a few minutes later: folders not probed yet (a round cut short) go on */
+setTimeout(function(){
+  if (hdcdScan.run) return;
+  libcheck.mpdWalk({host: MPD_HOST, port: MPD_PORT}, function(err, songs){ if (!err && songs && songs.length && !hdcdScan.run) hdcdScan.feed(songs); });
+}, 3 * 60000).unref();
 var trash = require('./trash.js');
 /* journal of what went into "Xplorio Trash" (trash.js): from where, when, why; for the Papierkorb view */
 var TRASH_FILE = path.join(DATA_DIR, 'trash.json');
