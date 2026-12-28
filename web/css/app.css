@@ -56,7 +56,7 @@
     padding:.46em .7em .24em; border-radius:calc(1.2 * var(--vw));   /* capitals: text visually centered */
     border:1px solid currentColor; text-transform:uppercase; white-space:nowrap; opacity:.9; }
   .qBadge.hires, .qBadge.dsd, .qBadge.mqa { display:inline-block; color:var(--gold); }
-  .qBadge.lossless { display:inline-block; color:var(--fg); }
+  .qBadge.lossless, .qBadge.hdcd { display:inline-block; color:var(--fg); }
   .qBadge.lossy, .qBadge.radio, .qBadge.stream { display:inline-block; color:var(--fg); opacity:.5; }
   /* where supported, the box hugs the capitals exactly: centered with any font (iOS showed the text too low) */
   #mBadge { cursor:pointer; }

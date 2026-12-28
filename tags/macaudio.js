@@ -13,6 +13,13 @@
    "DSD through ffmpeg": MPD's own DSD decoders (dsf, dsdiff) switched off, ffmpeg decodes DSD to PCM instead. MPD 0.24.0
    (MacPorts) turns DSD into noise on the Mac; needs an MPD with ffmpeg (sudo port install mpd +mad +ffmpeg).
    opts also: decoders(cb(err, text)) (mpd --version)
+   "HDCD" (hdcdauto.js): with an MPD that has the hdcd filter (built with FFmpeg's libavfilter, opts.linked(cb(err, text)):
+   otool -L / ldd of mpd), each sound output gets a twin "<name> · HDCD" for the same device with filters "HDCD". It
+   stays off; hdcdauto.js switches the playing output over to its twin while an HDCD album with an audible effect plays
+   (useTwin) and back after it. The filter always works on 44.1 kHz / 16 bit and makes normal CDs 6 dB quieter, so it is
+   never on for them. The twins have replay_gain_handler "none": MPD's ReplayGain filter comes before the others and turns
+   16 bit into 24 bit with the software mixer, then the hdcd filter (only for 16 bit) would let everything through
+   unchanged; ReplayGain would destroy the codes anyway. Twins are left out of the list on the settings page; the output shows as playing while its twin does.
    Node 8, ES5 only.
    opts: mpd(cmds, cb(err, lists)), confFile (mpd.conf), devices(cb(err, json)) (audiodevices, else system_profiler SPAudioDataType -json),
          restart(cb) (MPD stops and starts again), listDevices(cb(err, json)) and setDefault(uid, cb(err)) (audiodevices only:
@@ -22,6 +29,9 @@ var fs = require('fs');
 var BEGIN = '# ---- Xplorio: audio outputs (settings page; replaced on every device scan) ----';
 var END = '# ---- Xplorio: end of audio outputs ----';
 var SYSTEM = 'Systemausgabe';
+var TWIN = ' \u00b7 HDCD';                          /* name suffix of the twin outputs with the HDCD filter */
+var HDCD_FILTER = 'HDCD';
+function isTwin(b) { return !!b && String(b.filters || '').split(',').map(function(x){ return x.trim(); }).indexOf(HDCD_FILTER) >= 0; }
 /* the sound output plugin: "osx" on the Mac, "wasapi" on Windows (Xplorio4Win; opts.type). Same idea on both: one output
    per device plus the system output; "exclusive" is hog_device there and exclusive here.
    Linux (Xplorio4Linux): "alsa" per device (device "hw:…": straight to the card, nothing else plays on it meanwhile, so
@@ -166,7 +176,7 @@ function blocks(text) {
     var b = m[0];
     function val(k) { var x = new RegExp('^\\s*' + k + '\\s+"((?:[^"\\\\]|\\\\.)*)"', 'm').exec(b); return x ? x[1].replace(/\\(.)/g, '$1') : ''; }
     out.push({start: m.index, end: m.index + b.length, type: val('type'), name: val('name'), device: val('device'), hog: val('hog_device') === 'yes' || val('exclusive') === 'yes',
-              mixer: val('mixer_type'), dop: val('dop') === 'yes'});
+              mixer: val('mixer_type'), dop: val('dop') === 'yes', filters: val('filters')});
   }
   return out;
 }
@@ -174,16 +184,18 @@ function q(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]
 
 /* mpd.conf with all "osx" outputs replaced by the managed part: Systemausgabe and one per device.
    opts: {exclusive, fixedVolume, dop, device} (or just exclusive as a boolean). Each of exclusive, fixedVolume, dop:
-   true/false -> set (only for the device named in device, else for all), left out -> every device keeps its own */
+   true/false -> set (only for the device named in device, else for all), left out -> every device keeps its own.
+   opts.hdcd: true/false -> twin outputs with the HDCD filter (see above) written or not, left out -> as before */
 var PER_DEVICE = ['exclusive', 'fixedVolume', 'dop'];
 function devOf(d) { return d.device || d.name; }   /* what MPD's device line holds: the name (Mac, Windows), ALSA's id (Linux) */
 function writeConf(text, devices, opts, type, systemType) {
   if (typeof opts !== 'object' || !opts) opts = {exclusive: !!opts};
   type = type || 'osx';
   var hk = hogKey(type), pad = '           '.slice(hk.length);
-  var had = {};
-  blocks(text).forEach(function(b){
-    if (!SOUND_TYPES.test(b.type) || !b.device || had[b.device]) return;
+  var had = {}, all = blocks(text);
+  var hdcd = typeof opts.hdcd === 'boolean' ? opts.hdcd : all.some(isTwin);
+  all.forEach(function(b){
+    if (!SOUND_TYPES.test(b.type) || !b.device || had[b.device] || isTwin(b)) return;
     had[b.device] = {exclusive: b.hog, fixedVolume: b.mixer === 'none', dop: b.dop};
   });
   function on(key, name) {
@@ -198,18 +210,28 @@ function writeConf(text, devices, opts, type, systemType) {
     keep += text.slice(pos, b.start); pos = b.end;
   });
   keep += text.slice(pos);
-  var names = [SYSTEM], lines = [BEGIN];
-  lines.push('audio_output {', '  type       ' + q(systemType || type), '  name       ' + q(SYSTEM), '  mixer_type "software"', '}');
+  var names = [SYSTEM], lines = [BEGIN], twins = [];
+  if (hdcd) lines.push('filter {', '  plugin     "hdcd"', '  name       ' + q(HDCD_FILTER), '}');
+  function output(name, body) {
+    lines.push('audio_output {', '  type       ' + body[0], '  name       ' + q(name));
+    lines.push.apply(lines, body.slice(1));
+    lines.push('}');
+    if (hdcd) twins.push(['audio_output {', '  type       ' + body[0], '  name       ' + q(twinName(name))]
+      .concat(body.slice(1), ['  replay_gain_handler "none"', '  filters    ' + q(HDCD_FILTER), '  enabled    "no"', '}']));
+  }
+  output(SYSTEM, [q(systemType || type), '  mixer_type "software"']);
   (devices || []).forEach(function(d){
     if (viaSystem(d)) return;
     var name = d.name, dev = devOf(d);
     while (names.indexOf(name) >= 0) name += ' ';
     names.push(name);
-    lines.push('audio_output {', '  type       ' + q(type), '  name       ' + q(name), '  device     ' + q(dev));
-    if (hk && on('exclusive', dev) && !NO_HOG.test(d.kind)) lines.push('  ' + hk + pad + '"yes"');
-    if (on('dop', dev) && DOP_KINDS.test(d.kind)) lines.push('  dop        "yes"');
-    lines.push('  mixer_type ' + (on('fixedVolume', dev) && !NO_HOG.test(d.kind) ? '"none"' : '"software"'), '}');
+    var body = [q(type), '  device     ' + q(dev)];
+    if (hk && on('exclusive', dev) && !NO_HOG.test(d.kind)) body.push('  ' + hk + pad + '"yes"');
+    if (on('dop', dev) && DOP_KINDS.test(d.kind)) body.push('  dop        "yes"');
+    body.push('  mixer_type ' + (on('fixedVolume', dev) && !NO_HOG.test(d.kind) ? '"none"' : '"software"'));
+    output(name, body);
   });
+  twins.forEach(function(t){ lines.push.apply(lines, t); });
   lines.push(END);
   return keep.replace(/\n*$/, '\n') + lines.join('\n') + '\n';
 }
@@ -339,6 +361,12 @@ function writeMissingPreamp(text, db) {
 /* mpd --version lists a decoder plugin [ffmpeg] that knows dsf */
 function ffmpegDecodes(versionText) { return /^\s*\[ffmpeg\][^\n]*\bdsf\b/m.test(String(versionText || '')); }
 
+/* name of a twin output -> name of its output ("DAC · HDCD" -> "DAC", trailing blanks of doubled names kept) */
+function baseName(name) { var i = String(name).indexOf(TWIN); return i < 0 ? String(name) : name.slice(0, i) + name.slice(i + TWIN.length); }
+function twinName(name) { return String(name).replace(/ +$/, '') + TWIN + String(name).replace(/^.*?( *)$/, '$1'); }
+/* does this MPD have the hdcd filter? It is built in whenever MPD is linked with libavfilter (otool -L / ldd) */
+function linksAvfilter(text) { return /libavfilter/.test(String(text || '')); }
+
 /* MPD's "outputs" lines -> [{id, name, plugin, enabled}] */
 function parseOutputs(lines) {
   var out = [], cur = null;
@@ -361,12 +389,21 @@ MacAudio.prototype.status = function(cb) {
   var self = this, conf = blocks(this.conf());
   this.o.mpd(['outputs'], function(err, lists){
     if (err) return cb(err);
-    var outs = parseOutputs(lists[0]).filter(function(o){
+    var all = parseOutputs(lists[0]), twinOn = {}, twins = [];    /* an HDCD twin playing: its output counts as playing */
+    all.forEach(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0];
-      return b ? SOUND_TYPES.test(b.type) : SOUND_TYPES.test(o.plugin);
+      if (!isTwin(b)) return;
+      twins.push({id: o.id, name: o.name, base: baseName(o.name), enabled: o.enabled});
+      if (o.enabled) twinOn[baseName(o.name)] = true;
+    });
+    var outs = all.filter(function(o){
+      var b = conf.filter(function(x){ return x.name === o.name; })[0];
+      return b ? SOUND_TYPES.test(b.type) && !isTwin(b) : SOUND_TYPES.test(o.plugin) && o.name.indexOf(TWIN) < 0;
     }).map(function(o){
       var b = conf.filter(function(x){ return x.name === o.name; })[0] || {};
-      return {id: o.id, name: o.name.trim(), device: b.device || '', enabled: o.enabled, system: !b.device, hog: !!b.hog, fixed: b.mixer === 'none', dop: !!b.dop};
+      var r = {id: o.id, name: o.name.trim(), device: b.device || '', enabled: o.enabled || !!twinOn[o.name], system: !b.device, hog: !!b.hog, fixed: b.mixer === 'none', dop: !!b.dop};
+      if (twinOn[o.name]) r.hdcd = true;
+      return r;
     });
     var managed = self.conf().indexOf(BEGIN) >= 0;
     var confText = self.conf();
@@ -374,9 +411,11 @@ MacAudio.prototype.status = function(cb) {
       /* the expert settings per device: those of the device playing now (none: the system output plays) */
       var cur = list.filter(function(o){ return o.enabled && !o.system && !o.via && o.device; })[0];
       self.ffmpegOk(function(ff){
-      cb(null, {outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS,
+      self.hdcdOk(function(hok){
+      cb(null, {hdcd: {ok: hok, on: conf.some(isTwin), playing: list.some(function(o){ return o.hdcd; })}, twins: twins, outputs: list, dsdFfmpeg: dsdViaFfmpeg(confText), ffmpegDecoder: ff, stream: streamFormat(confText), streams: self.encoders || [], bufferKib: bufferSize(confText), buffers: BUFFERS,
                 inputCache: inputCache(confText), inputCaches: self.cacheOk ? self.caches() : [], exclusive: !!(cur && cur.hog), fixedVolume: !!(cur && cur.fixed),
                 dop: !!(cur && cur.dop), current: cur ? cur.device : '', currentName: cur ? cur.name : '', managed: managed, busy: self.busy});
+      });
       });
     }
     var sys = outs.filter(function(o){ return o.system; })[0];
@@ -411,6 +450,7 @@ MacAudio.prototype.ampFor = function(amps, cb) {
       return o.enabled && (b ? SOUND_TYPES.test(b.type) : SOUND_TYPES.test(o.plugin));
     })[0];
     if (!out) return cb(null, on[0]);
+    if (isTwin(conf.filter(function(x){ return x.name === out.name; })[0])) out = {name: baseName(out.name)};   /* HDCD twin: as its output */
     var name = out.name.trim();
     var chosen = on.filter(function(k){ return namesOf(amps[k]).indexOf(name) >= 0; })[0];
     if (chosen) return cb(null, chosen);
@@ -450,6 +490,52 @@ MacAudio.prototype.ffmpegOk = function(cb) {
   if (this.ffmpeg !== undefined) return cb(this.ffmpeg);
   if (!this.o.decoders) return cb(false);
   this.o.decoders(function(e, text){ self.ffmpeg = !e && ffmpegDecodes(text); self.encoders = e ? [] : streamsOf(text); self.cacheOk = !e && cacheOk(text); cb(self.ffmpeg); });
+};
+/* does MPD have the hdcd filter (linked with libavfilter, opts.linked)? asked once; false without opts.linked (Windows:
+   the MPD from musicpd.org is built without libavfilter) */
+MacAudio.prototype.hdcdOk = function(cb) {
+  var self = this;
+  if (this.hdcd !== undefined) return cb(this.hdcd);
+  if (!this.o.linked) return cb(false);
+  this.o.linked(function(e, text){ self.hdcd = !e && linksAvfilter(text); cb(self.hdcd); });
+};
+/* HDCD twins on/off: mpd.conf, MPD restarts (the output playing plays again) */
+MacAudio.prototype.setHdcd = function(on, cb) {
+  var self = this;
+  this.hdcdOk(function(ok){
+    if (on && !ok) return cb(new Error('version'));
+    if (self.conf().indexOf(BEGIN) < 0) return cb(new Error('conf'));   /* only the managed part has the outputs to double */
+    self.scan({hdcd: !!on}, function(e){ cb(e); });
+  });
+};
+/* play on the HDCD twin of the output playing now (on) or back on the output itself. Nothing if no sound output plays
+   (e.g. only the stream to the phone) or the output has no twin. The volume of the software mixer goes along.
+   cb(err, switched, the twin plays now). Only MPD's "outputs" and mpd.conf: quick enough for every change of MPD */
+MacAudio.prototype.useTwin = function(on, cb) {
+  var self = this;
+  if (this.busy) return cb(null, false, false);
+  var conf = blocks(this.conf());
+  this.o.mpd(['outputs'], function(err, lists){
+    if (err) return cb(err);
+    var outs = parseOutputs(lists[0]).map(function(o){
+      var b = conf.filter(function(x){ return x.name === o.name; })[0];
+      return b && SOUND_TYPES.test(b.type) ? {id: o.id, name: o.name, enabled: o.enabled, twin: isTwin(b)} : null;
+    }).filter(Boolean);
+    var playing = outs.filter(function(o){ return o.enabled; })[0];
+    if (!playing || playing.twin === !!on) return cb(null, false, !!(playing && playing.twin));
+    var base = playing.twin ? baseName(playing.name) : playing.name;
+    var twin = outs.filter(function(o){ return o.twin && baseName(o.name) === base; })[0];
+    var own = outs.filter(function(o){ return !o.twin && o.name === base; })[0];
+    if (!twin || !own) return cb(null, false, playing.twin);
+    var from = on ? own.id : twin.id, to = on ? twin.id : own.id;
+    self.o.mpd(['status'], function(e1, lists){
+      var vol = -1;
+      (e1 ? [] : lists[0] || []).forEach(function(l){ var m = /^volume: (-?\d+)/.exec(l); if (m) vol = +m[1]; });
+      var cmds = ['disableoutput ' + from, 'enableoutput ' + to];   /* first off: with "exclusive" only one may hold the device */
+      if (vol >= 0) cmds.push('setvol ' + vol);
+      self.o.mpd(cmds, function(e2){ cb(e2, !e2, e2 ? playing.twin : !!on); });
+    });
+  });
 };
 /* format of the stream to the phone (one of STREAM_KEYS that MPD can encode): mpd.conf, MPD restarts */
 MacAudio.prototype.setStream = function(key, cb) {
@@ -546,14 +632,15 @@ MacAudio.prototype.watch = function(cb) {
       if (err) return cb(err);
       var outs = parseOutputs(lists[0]).map(function(o){
         var b = conf.filter(function(x){ return x.name === o.name; })[0];
-        return b ? {id: o.id, name: o.name, enabled: o.enabled, device: b.device || '', system: !b.device} : null;
+        return b ? {id: o.id, name: o.name, enabled: o.enabled, device: b.device || '', system: !b.device, twin: isTwin(b)} : null;
       }).filter(Boolean);
       /* learn the device playing now (also for setups from before pref existed) */
       var playing = outs.filter(function(o){ return o.enabled && o.device && here.indexOf(key(o.device)) >= 0; })[0];
       if (playing) self.setPref(playing.device);
       pref = self.pref(); prefHere = !!pref && here.indexOf(key(pref)) >= 0;
-      var sys = outs.filter(function(o){ return o.system; })[0];
-      var mine = outs.filter(function(o){ return o.device && key(o.device) === key(pref); })[0];
+      var sys = outs.filter(function(o){ return o.system && !o.twin; })[0];
+      var mine = outs.filter(function(o){ return o.device && !o.twin && key(o.device) === key(pref); })[0];
+      if (sys && !sys.enabled && outs.some(function(o){ return o.twin && o.system && o.enabled; })) sys = {id: sys.id, enabled: true};   /* its HDCD twin plays */
       var dev = prefHere && devs.filter(function(d){ return key(devOf(d)) === key(pref); })[0];
       if (prefHere && sys && sys.enabled && !(dev && viaSystem(dev))) {
         if (mine && !mine.enabled) {
@@ -599,7 +686,8 @@ MacAudio.prototype.select = function(id, cb, opts) {
       });
     }
     var cmds = ['enableoutput ' + id];
-    st.outputs.forEach(function(x){ if (x.id !== id && x.enabled && !x.via) cmds.push('disableoutput ' + x.id); });
+    st.outputs.forEach(function(x){ if (x.id !== id && x.enabled && !x.via && !x.hdcd) cmds.push('disableoutput ' + x.id); });
+    (st.twins || []).forEach(function(x){ if (x.enabled) cmds.unshift('disableoutput ' + x.id); });   /* an HDCD twin first: it may hold the device */
     self.o.mpd(cmds, function(e){
       if (!e && !opts.keepPref) self.setPref(o.system ? '' : o.device);   /* chosen: watch() comes back to it */
       cb(e);
@@ -646,4 +734,4 @@ MacAudio.prototype.scan = function(opts, cb) {
   });
 };
 
-module.exports = {MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, WinRegDevices: WinRegDevices, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, inputCache: inputCache, writeInputCache: writeInputCache, cacheOk: cacheOk, cachesFor: cachesFor, CACHES: CACHES, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};
+module.exports = {isTwin: isTwin, baseName: baseName, twinName: twinName, linksAvfilter: linksAvfilter, TWIN: TWIN, MacAudio: MacAudio, WIN_DEVICES: WIN_DEVICES, parseWinDevices: parseWinDevices, WIN_RENDER_KEY: WIN_RENDER_KEY, parseWinReg: parseWinReg, WinRegDevices: WinRegDevices, winKey: winKey, SOUND_TYPES: SOUND_TYPES, DOP_KINDS: DOP_KINDS, PER_DEVICE: PER_DEVICE, streamFormat: streamFormat, writeStream: writeStream, streamsOf: streamsOf, STREAM_KEYS: STREAM_KEYS, missingPreamp: missingPreamp, writeMissingPreamp: writeMissingPreamp, PREAMPS: PREAMPS, writeBuffer: writeBuffer, bufferSize: bufferSize, BUFFERS: BUFFERS, inputCache: inputCache, writeInputCache: writeInputCache, cacheOk: cacheOk, cachesFor: cachesFor, CACHES: CACHES, writeDsd: writeDsd, dsdViaFfmpeg: dsdViaFfmpeg, ffmpegDecodes: ffmpegDecodes, decoderBlocks: decoderBlocks, viaSystem: viaSystem, parseDevices: parseDevices, blocks: blocks, writeConf: writeConf, parseOutputs: parseOutputs, BEGIN: BEGIN, END: END, SYSTEM: SYSTEM};

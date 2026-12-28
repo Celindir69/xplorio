@@ -1082,6 +1082,13 @@ drives.setup(MUSIC_ROOT, function(){ return onLocal(); });
 var m4aprobe = require('./m4aprobe.js');
 var dsdprobe = require('./dsdprobe.js');
 var mqaprobe = require('./mqaprobe.js');
+/* HDCD (hdcdprobe.js): one track per CD-format folder through ffmpeg's hdcd filter, in the background after each album
+   list; new results rebuild the album list (badge in versions and lists), GET /hdcd answers for the playing track */
+var hdcdScan = new (require('./hdcdprobe.js').HdcdScan)({
+  root: MUSIC_ROOT, file: path.join(DATA_DIR, 'hdcd.json'), write: writeAtomic,
+  pauseMs: function(){ return playerIsMpd() ? 0 : 2000; },            /* Volumio (Raspberry Pi): a breath between two files */
+  onChange: function(){ albumChecked = 0; albumsEnsure(null, true); if (typeof hdcdSwitchOn === 'function') hdcdSwitchOn(); }
+});
 var trash = require('./trash.js');
 /* journal of what went into "Xplorio Trash" (trash.js): from where, when, why; for the Papierkorb view */
 var TRASH_FILE = path.join(DATA_DIR, 'trash.json');
@@ -1858,7 +1865,7 @@ var ALBUMS_CHECK_MS = 60000;                             /* ask MPD at most this
 var ALBUMS_QUIET_MS = parseInt(process.env.ALBUMS_QUIET_MS || '300000', 10);   /* database changed: rebuild only after it stayed unchanged this long */
 var albumQuiet = null, albumQuietTimer = null;
 var ALBUMS_AFTER_SCAN_MS = 90000;                        /* after our own scan: update the album list once MPD and Volumio are done */
-var ALBUMS_VERSION = 16;                                 /* 2: with genre, 3: plus library-tracks.json, 4: with duration and album, 5: tracks with genre, 6: albums with year, 7: with modification date, 8: with full date, 9: with album versions, 10: more additions ignored, 11: version name without additions, 12: MQA as addition, 13: file info (fi) per album, 14: channels (ch) in file info and versions, 15: DSD channels from the file header, 16: MQA from the FLAC tags (mq: probe cache) */
+var ALBUMS_VERSION = 17;                                 /* 2: with genre, 3: plus library-tracks.json, 4: with duration and album, 5: tracks with genre, 6: albums with year, 7: with modification date, 8: with full date, 9: with album versions, 10: more additions ignored, 11: version name without additions, 12: MQA as addition, 13: file info (fi) per album, 14: channels (ch) in file info and versions, 15: DSD channels from the file header, 16: MQA from the FLAC tags (mq: probe cache), 17: HDCD (hd: stamp of hdcdprobe.js) */
 var TRACKS_FILE = path.join(DATA_DIR, 'library-tracks.json');   /* [[artist, title, file, seconds, album, album genre], …] */
 
 function albumsEnsure(cb, now) {
@@ -1868,7 +1875,9 @@ function albumsEnsure(cb, now) {
   albumChecked = Date.now();
   libcheck.mpdCommand({host: MPD_HOST, port: MPD_PORT}, 'stats', function(err, st){
     var stamp = !err && st.db_update;
-    if (albumIdx && (err || stamp === albumIdx.db) && albumIdx.v === ALBUMS_VERSION) return cb(albumIdx.list);
+    var hdNew = albumIdx && albumIdx.v === ALBUMS_VERSION && albumIdx.hd !== hdcdScan.stamp();   /* new HDCD results */
+    if (albumIdx && (err || stamp === albumIdx.db) && albumIdx.v === ALBUMS_VERSION && !hdNew) return cb(albumIdx.list);
+    if (hdNew && (err || stamp === albumIdx.db)) now = true;  /* only the HDCD results changed: no need to wait */
     if (albumIdx && albumIdx.v === ALBUMS_VERSION && !now) {     /* changed: wait until the database is quiet (imports) */
       var q = albums.settled(albumQuiet, stamp, Date.now(), ALBUMS_QUIET_MS);
       albumQuiet = q.state;
@@ -1887,7 +1896,9 @@ function albumsEnsure(cb, now) {
       dsdprobe.fixChannels(songs, MUSIC_ROOT, function(){         /* DSD: channels from the file, MPD often has no format */
        mqaprobe.fixMqa(songs, MUSIC_ROOT, albumIdx && albumIdx.mq, function(mq){   /* MQA: MPD does not pass on its tags */
         albumBuilding = false;
-        albumIdx = {v: ALBUMS_VERSION, db: stamp || null, at: Date.now(), list: albums.fromSongs(songs), versions: versions.build(songs, libcheck.artistKey), mq: mq};
+        var hd = hdcdScan.stamp();
+        hdcdScan.apply(songs);                           /* HDCD: from the background probe (s.hdcd) */
+        albumIdx = {v: ALBUMS_VERSION, db: stamp || null, at: Date.now(), list: albums.fromSongs(songs), versions: versions.build(songs, libcheck.artistKey), mq: mq, hd: hd};
         try { writeAtomic(ALBUMS_FILE, JSON.stringify(albumIdx)); } catch (x) { /* next time */ }
         var ge = {};                                     /* album genre (most common in the folder) for each track */
         albumIdx.list.forEach(function(a){ if (a.ge) ge[a.dir] = a.ge; });
@@ -1895,6 +1906,7 @@ function albumsEnsure(cb, now) {
           return [s.artist, s.title, s.file, parseInt(s.time, 10) || 0, s.album, ge[albums.albumDir(s.file)] || ''];
         });
         try { fs.writeFileSync(TRACKS_FILE + '.neu', JSON.stringify(tl)); fs.renameSync(TRACKS_FILE + '.neu', TRACKS_FILE); } catch (x) { /* next time */ }
+        hdcdScan.feed(songs);                            /* new or changed CD-format folders: probed in the background */
        });
       });
     });
@@ -2308,13 +2320,13 @@ function vinylBestFirst(ds) {
   return ds.map(function(d, i){ var x = vinylVersion(d); return {d: d, r: x ? x.rank : 99, i: i}; })
     .sort(function(a, b){ return a.r - b.r || a.i - b.i; }).map(function(x){ return x.d; });
 }
-/* [{dir, al, ext, bits, rate, codec, ch, mqa, tracks, seconds, best}] for the record page */
+/* [{dir, al, ext, bits, rate, codec, ch, mqa, hdcd, tracks, seconds, best}] for the record page */
 function vinylLocal(ds) {
   var list = (albumIdx && albumIdx.list) || [];
   return ds.map(function(d, i){
     var x = vinylVersion(d), a = list.filter(function(l){ return l.dir === d; })[0] || {}, o = {dir: d};
-    if (x) ['al', 'ext', 'bits', 'rate', 'codec', 'ch', 'mqa', 'tracks', 'seconds'].forEach(function(k){ if (x.v[k] !== undefined) o[k] = x.v[k]; });
-    else { o.al = a.al || ''; if (a.fi) { o.ext = a.fi.ext; o.tracks = a.fi.n; if (a.fi.ch) o.ch = a.fi.ch; if (a.fi.mqa) o.mqa = a.fi.mqa; } }
+    if (x) ['al', 'ext', 'bits', 'rate', 'codec', 'ch', 'mqa', 'hdcd', 'tracks', 'seconds'].forEach(function(k){ if (x.v[k] !== undefined) o[k] = x.v[k]; });
+    else { o.al = a.al || ''; if (a.fi) { o.ext = a.fi.ext; o.tracks = a.fi.n; if (a.fi.ch) o.ch = a.fi.ch; if (a.fi.mqa) o.mqa = a.fi.mqa; if (a.fi.hdcd) o.hdcd = a.fi.hdcd; } }
     if (a.y) o.y = a.y;
     if (i === 0 && ds.length > 1) o.best = true;
     return o;
@@ -2827,7 +2839,7 @@ function volumioQueue(cb) {
 }
 var rgAuto = new rgauto.RgAuto({file: path.join(DATA_DIR, 'replaygain.json'), mpd: mpdOne, queue: volumioQueue,
   restore: playerIsMpd(),                               /* Mac: MPD forgets the mode on every start (Volumio keeps its own) */
-  idle: function(onChange){ return rgauto.mpdIdle(MPD_HOST, MPD_PORT, function(connected){ onChange(connected); xfAuto.check(); watchPlayerSoon(); }); }});
+  idle: function(onChange){ return rgauto.mpdIdle(MPD_HOST, MPD_PORT, function(connected){ onChange(connected); xfAuto.check(); if (hdcdAuto) hdcdAuto.check(); watchPlayerSoon(); }); }});
 var xfauto = require('./xfauto.js');                    /* crossfade "Automatic": off inside an album, on for mixes */
 var xfAuto = new xfauto.XfAuto({file: path.join(DATA_DIR, 'crossfade.json'), mpd: mpdOne,
   edges: function(s){ var e = audioStore.get(s.artist, s.title, s.album); return e && e.ed; }});   /* length per transition from the analysis */
@@ -2976,6 +2988,16 @@ function doMqa(query, cb) {
     cb(200, {ok: true, mqa: p.mqa || null});
   });
 }
+
+/* GET /hdcd?uri=: does the folder of this file carry HDCD codes (hdcdprobe.js, background probe)?
+   {ok, hdcd: {r: 1 (no effect) | 2 (peak extend or gain adjustment), pe, gain} | null, probed: false while not probed yet,
+    dec: true while MPD decodes it (Mac: hdcdauto.js)} */
+function doHdcd(query, cb) {
+  var rel = String(query.uri || '').replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, '');
+  var info = rel ? hdcdScan.info(path.dirname(rel)) : null;
+  cb(200, {ok: true, hdcd: info && info.r > 0 ? info : null, probed: !!info, dec: hdcdDecoding(rel)});
+}
+function hdcdDecoding(rel) { return typeof hdcdAuto !== 'undefined' && !!hdcdAuto && hdcdAuto.decoding(rel); }
 
 /* GET /bitrate?uri=: average bitrate of a lossy file for the player view, {ok, kbps: 320|null, vbr: bool}.
    Read from the file (MP3 Xing header, Ogg nominal, …): Volumio's getState has none for files, MPD's status only the
@@ -4229,6 +4251,14 @@ var macAudio = new macaudio.MacAudio({
     if (process.env.XPLORIO_MPD_VERSION) return fs.readFile(process.env.XPLORIO_MPD_VERSION, 'utf8', cb);   /* tests */
     cp.execFile(process.env.MPD_BIN || 'mpd', ['--version'], {timeout: 10000, maxBuffer: 1024 * 1024}, function(e, out){ cb(e, out); });
   },
+  linked: function(cb){                                   /* the libraries of mpd: with libavfilter it has the hdcd filter */
+    if (process.env.XPLORIO_MPD_LINKED) return fs.readFile(process.env.XPLORIO_MPD_LINKED, 'utf8', cb);   /* tests */
+    if (process.platform === 'win32') return cb(null, '');            /* musicpd.org builds it without libavfilter */
+    var bin = process.env.MPD_BIN || ['/opt/local/bin/mpd', '/opt/homebrew/bin/mpd', '/usr/local/bin/mpd', '/usr/bin/mpd'].filter(function(f){ return fs.existsSync(f); })[0];
+    if (!bin) return cb(new Error('mpd'));
+    cp.execFile(process.platform === 'darwin' ? 'otool' : 'ldd', process.platform === 'darwin' ? ['-L', bin] : [bin],
+      {timeout: 10000, maxBuffer: 1024 * 1024}, function(e, out){ cb(e, out); });
+  },
   restart: function(cb){ mpdRestart(cb); }
 });
 /* restart MPD with a changed mpd.conf. "mpd <conf> --kill" needs pid_file in mpd.conf (older setups from ~/xplorio-mpd
@@ -4307,6 +4337,32 @@ function mpdRestart(cb) {
     });
   });
 }
+/* HDCD decoding (hdcdauto.js): only where Xplorio writes mpd.conf (Mac, Linux, Windows). The setting is kept in
+   hdcd-decode.json ({on}); until it was chosen, decoding switches itself on once the probe has found an album with an
+   audible HDCD effect and MPD has the filter (MPD restarts once for it, only while nothing plays) */
+var HDCD_FILE = path.join(DATA_DIR, 'hdcd-decode.json');
+var hdcdAuto = playerIsMpd() && MAC_MPD_CONF ? new (require('./hdcdauto.js').HdcdAuto)({
+  mpd: mpdOne, scan: hdcdScan, audio: macAudio,
+  on: function(){ return macaudio.blocks(macAudio.conf()).some(macaudio.isTwin); }
+}) : null;
+function hdcdChosen() { try { return typeof JSON.parse(fs.readFileSync(HDCD_FILE, 'utf8')).on === 'boolean'; } catch (e) { return false; } }
+function hdcdSwitchOn() {
+  if (!hdcdAuto || hdcdChosen() || !hdcdScan.report().effect || macAudio.busy) return;
+  if (macAudio.conf().indexOf(macaudio.BEGIN) < 0 || hdcdAuto.o.on()) return;
+  macAudio.hdcdOk(function(ok){
+    if (!ok) return;
+    mpdOne('status', function(e, st){
+      if (e || !st || st.state === 'play') return setTimeout(hdcdSwitchOn, 30 * 60000).unref();   /* playing: try again later */
+      macAudio.setHdcd(true, function(e2){
+        if (e2) return console.error('hdcd: switching on failed: ' + e2.message);
+        console.error('hdcd: decoding switched on (an album with HDCD effect was found)');
+        try { writeAtomic(HDCD_FILE, JSON.stringify({on: true, auto: true})); } catch (x) { /* asked again next time */ }
+      });
+    });
+  });
+}
+if (hdcdAuto) setTimeout(hdcdSwitchOn, 2 * 60000).unref();
+
 /* USB DAC switched off and on again: MPD opens it again (macaudio.js watch). Windows: each look starts reg.exe, so only
    while MPD plays, pauses or reports an error (stopped, MPD has closed the device and opens it anew on play; a DAC
    that came back meanwhile is noticed at the first look after that) and every 10 s instead of 5 */
@@ -4339,6 +4395,14 @@ function doMacAudio(body, cb) {
     if (typeof body.device === 'string' && body.device) so.device = body.device;
     ['exclusive', 'fixedVolume', 'dop'].forEach(function(k){ if (typeof body[k] === 'boolean') so[k] = body[k]; });
     return macAudio.scan(so, answer);
+  }
+  if (body.action === 'audioHdcd') {                     /* HDCD decoding by itself on/off (hdcdauto.js) */
+    if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
+    return macAudio.setHdcd(!!body.on, function(e){
+      if (!e) { try { writeAtomic(HDCD_FILE, JSON.stringify({on: !!body.on})); } catch (x) { /* the choice holds until a restart */ } }
+      if (!e && hdcdAuto) hdcdAuto.check();
+      answer(e);
+    });
   }
   if (body.action === 'audioDsd') {
     if (!MAC_MPD_CONF) return cb(200, {ok: false, error: 'audio.conf'});
@@ -4881,6 +4945,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/playback') return doPlaybackGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/m4acodec') return doM4aCodec(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/bitrate') return doBitrate(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/hdcd') return doHdcd(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/mqa') return doMqa(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/signalpath') return doSignalPath(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/replaygain') return doReplayGain(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });

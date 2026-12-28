@@ -823,6 +823,7 @@ function versionQuality(v) {
             bitdepth: v.bits > 1 ? v.bits + ' bit' : '', channels: v.ch || ''};
   if (v.ext === 'm4a' || v.ext === 'mp4') st.fileCodec = v.codec ? {codec: v.codec, bits: v.bits || 0} : false;
   if (v.mqa) st.fileMqa = {orig: typeof v.mqa === 'number' ? v.mqa : null};        /* MQA release (tag service, mqaprobe.js) */
+  if (v.hdcd) st.fileHdcd = {r: v.hdcd};                                           /* HDCD codes (hdcdprobe.js) */
   return classifyQuality(st, window.APP_CONFIG);
 }
 
