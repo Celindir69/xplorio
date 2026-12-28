@@ -1333,6 +1333,7 @@ langRegister('es', 'Español', {
   'files.pickTarget': 'Abre primero la carpeta de destino en la otra columna.',
   'files.rmdir': 'Borrar carpetas vacías',
   'files.editTags': 'Editar etiquetas',
+  'files.play': 'Reproducir',
   'files.preview': 'Vista previa',
   'files.all': 'Marcar todo',
   'files.rename': 'Renombrar',

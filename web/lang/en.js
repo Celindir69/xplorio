@@ -1335,6 +1335,7 @@ langRegister('en', 'English', {
   'files.pickTarget': 'First open the target folder in the other column.',
   'files.rmdir': 'Delete empty folders',
   'files.editTags': 'Edit tags',
+  'files.play': 'Play',
   'files.preview': 'Preview',
   'files.all': 'Tick all',
   'files.rename': 'Rename',

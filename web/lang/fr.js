@@ -1334,6 +1334,7 @@ langRegister('fr', 'Français', {
   'files.pickTarget': 'Ouvrez d’abord le dossier cible dans l’autre colonne.',
   'files.rmdir': 'Supprimer les dossiers vides',
   'files.editTags': 'Modifier les tags',
+  'files.play': 'Lire',
   'files.preview': 'Aperçu',
   'files.all': 'Tout cocher',
   'files.rename': 'Renommer',
