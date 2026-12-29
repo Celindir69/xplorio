@@ -513,6 +513,8 @@ function searchArtistLocal(it) {
   return (!it.service || it.service === 'mpd') && /^artists:\/\//.test(it.uri || '') && typeof artistImgUrl === 'function' && typeof TAGS !== 'undefined' && TAGS;
 }
 
+listIndexOn(searchResults);                                  /* # 0-9 A … Z beside "*" (rows with data-az, listrows.js) */
+
 function searchRow(it, stream) {
   var row = document.createElement('div');
   row.className = 'sRow';
@@ -593,6 +595,7 @@ function renderSearchResults() {
   var genreRows = [];
   list.forEach(function(it){
     var row = searchRow(it, false);
+    if (searchQuery === '*') row.dataset.az = it.title || it.name || '';   /* "*": whole library, A–Z index beside it */
     searchResults.appendChild(row);
     if (searchCat === 'albums') genreRows.push({row: row, uri: it.uri, album: it.title || it.name || '', artist: it.artist || ''});
   });
