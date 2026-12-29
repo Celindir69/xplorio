@@ -11,7 +11,7 @@
    then decoded again.
    opts: root (music folder), file (results), bins {flac, ffmpeg, mp3val} (default: find()), spawn, prio(bin, args) and
          lower(pid) (default lowprio.js), write(file, text), now(), pauseMs (between two decoded files, or a function),
-         timeoutMs (per file), platform */
+         timeoutMs (per file), hold(cb(busy)) / holdMs (wait while music plays, lowprio.whenIdle), platform */
 var fs = require('fs'), path = require('path'), cp = require('child_process');
 var lowprio = require('./lowprio.js');
 
@@ -197,8 +197,7 @@ Integrity.prototype.next = function() {
     var stamp = stampOf(st), old = self.c.f[s.file];
     var need = !old || old.s !== stamp || (old.r === 'noflac' && self.have.flac);   /* flac installed since: the MD5 too */
     if (!need) return go(false);
-    self.cur = s.file;
-    self.test(full, function(r){
+    (self.o.whenIdle || lowprio.whenIdle)(self.o, function(){ self.cur = s.file; self.test(full, function(r){
       self.cur = null;
       if (r.r === 'skip') { if (self.skipped[r.why] !== undefined) self.skipped[r.why]++; return go(false); }
       var v = {s: stamp, r: r.r};
@@ -208,7 +207,7 @@ Integrity.prototype.next = function() {
       }
       self.c.f[s.file] = v; self.dirty++;
       go(true);
-    });
+    }); });
   });
 };
 /* mp3val's report -> {fixed, lines}: what it changed ("FIXED: …"), its warnings without the file name */

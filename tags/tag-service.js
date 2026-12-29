@@ -889,10 +889,14 @@ function checkCovers(songs, cand, cache, extra) {
   }
 }
 
+/* background decoding (damaged files, HDCD) waits while MPD plays (lowprio.whenIdle): next to playback it caused dropouts
+   on an old Mac; an unreachable MPD does not hold it up */
+function bgHold(cb) { libcheck.mpdCommand({host: MPD_HOST, port: MPD_PORT, timeout: 5000}, 'status', function(e, st){ cb(!e && !!st && st.state === 'play'); }); }
 /* ---------- Damaged files (integrity.js): flac -t / ffmpeg over every file, low priority, after each check ---------- */
 var integrity = new (require('./integrity.js').Integrity)({
   root: MUSIC_ROOT, file: path.join(DATA_DIR, 'integrity.json'), write: writeAtomic,
-  pauseMs: function(){ return playerIsMpd() ? 0 : 500; }   /* Volumio (Raspberry Pi): a breath between two files */
+  pauseMs: function(){ return playerIsMpd() ? 0 : 500; },  /* Volumio (Raspberry Pi): a breath between two files */
+  hold: bgHold                                             /* not while music plays */
 });
 /* a round cut short by a restart goes on a few minutes after the start, with MPD's song list of then */
 setTimeout(function(){
@@ -1087,6 +1091,7 @@ var mqaprobe = require('./mqaprobe.js');
 var hdcdScan = new (require('./hdcdprobe.js').HdcdScan)({
   root: MUSIC_ROOT, file: path.join(DATA_DIR, 'hdcd.json'), write: writeAtomic,
   pauseMs: function(){ return playerIsMpd() ? 0 : 2000; },            /* Volumio (Raspberry Pi): a breath between two files */
+  hold: bgHold,                                                        /* not while music plays */
   onChange: function(){ albumChecked = 0; albumsEnsure(null, true); if (typeof hdcdSwitchOn === 'function') hdcdSwitchOn(); }
 });
 /* after a start (update, new MPD, restart of the Mac) the album list is often unchanged and not built again, so the

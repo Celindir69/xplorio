@@ -11,7 +11,7 @@
    folders (stamp()); open: a round is running (left: folders still to probe), at: end of the last round. A round cut
    short by a restart of the tag service goes on with the next feed (tag-service.js feeds a few minutes after the start).
    opts: root (music folder), file, ffmpeg (path, default integrity.find()), spawn, prio, lower (lowprio.js), write(file,
-         text), pauseMs (between two files, or a function), timeoutMs (per file), onChange() (the HDCD folders changed;
+         text), pauseMs (between two files, or a function), timeoutMs (per file), hold(cb(busy)) / holdMs (wait while music plays, lowprio.whenIdle), onChange() (the HDCD folders changed;
          called at most every opts.changeMs, default 10 minutes, and at the end of a round).
    Node 8, ES5 only. */
 var fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -145,7 +145,7 @@ HdcdScan.prototype.next = function() {
   this.run = this.run || {started: this.now()};
   var item = this.queue.shift();
   this.pos++; this.c.left = this.queue.length;
-  this.exec(path.join(this.o.root || '', item.file), function(code, err){
+  (this.o.whenIdle || lowprio.whenIdle)(this.o, function(){ self.exec(path.join(self.o.root || '', item.file), function(code, err){
     var r = code === 0 ? parse(err) : null;                /* a failed run prints "no" as well */
     if (!r && (code === -1 || noFilter(err))) {          /* no ffmpeg or no hdcd filter: stop, the next feed tries again */
       self.missing = true; self.queue = [];
@@ -161,7 +161,7 @@ HdcdScan.prototype.next = function() {
     self.save(); self.change();
     var pause = typeof self.o.pauseMs === 'function' ? self.o.pauseMs() : self.o.pauseMs;
     setTimeout(function(){ self.next(); }, pause || 0);
-  });
+  }); });
 };
 /* for the settings and the library check: progress and what was found */
 HdcdScan.prototype.report = function() {
