@@ -491,12 +491,37 @@ function doSearch(q) {
     });
 }
 
+/* pictures of the search rows only once the row comes into view: "*" lists the whole library, and every cover at once
+   made MPD read thousands of pictures from the disk (load spikes, dropouts on an old Mac) */
+var searchImgSeen = null;
+function searchLazySrc(img, src) {
+  if (!src) return;
+  if (!window.IntersectionObserver) { img.src = src; return; }
+  if (!searchImgSeen) searchImgSeen = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if (!en.isIntersecting) return;
+      searchImgSeen.unobserve(en.target);
+      en.target.src = en.target._lazySrc;
+    });
+  }, {rootMargin: '400px 0px'});
+  img._lazySrc = src;
+  searchImgSeen.observe(img);
+}
+/* a local artist: the photo from the tag service (Deezer), as in the history; Volumio's artist address
+   (/albumart?web=<artist>/large&icon=users) has no picture without Volumio */
+function searchArtistLocal(it) {
+  return (!it.service || it.service === 'mpd') && /^artists:\/\//.test(it.uri || '') && typeof artistImgUrl === 'function' && typeof TAGS !== 'undefined' && TAGS;
+}
+
+listIndexOn(searchResults);                                  /* # 0-9 A … Z beside "*" (rows with data-az, listrows.js) */
+
 function searchRow(it, stream) {
   var row = document.createElement('div');
   row.className = 'sRow';
   var img = document.createElement('img');
   img.className = 'sCover';
-  if (it.albumart) img.src = artUrl(it.albumart);
+  if (searchArtistLocal(it)) { img.className += ' hRound'; searchLazySrc(img, artistImgUrl(it.title || it.name || '')); }
+  else if (it.albumart) searchLazySrc(img, artUrl(it.albumart));
   var meta = document.createElement('div');
   meta.className = 'sMeta';
   var ti = document.createElement('div');
@@ -570,6 +595,7 @@ function renderSearchResults() {
   var genreRows = [];
   list.forEach(function(it){
     var row = searchRow(it, false);
+    if (searchQuery === '*') row.dataset.az = it.title || it.name || '';   /* "*": whole library, A–Z index beside it */
     searchResults.appendChild(row);
     if (searchCat === 'albums') genreRows.push({row: row, uri: it.uri, album: it.title || it.name || '', artist: it.artist || ''});
   });
