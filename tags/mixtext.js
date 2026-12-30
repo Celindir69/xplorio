@@ -190,7 +190,7 @@ var CONCEPTS = [
 
 /* adjective + genre = a Discogs style ("symphonischer Rock" = Symphonic Rock, "jazziger Rock" = Jazz-Rock). pick: what
    to look for, in this order (ds: Discogs style of the tracks, style: Mood Mix style, genre: the library's genre); wide: says
-   less than the words (Rock for "jazziger Rock"), then the first word goes on to the language model as still to interpret */
+   less than the words (Rock for "jazziger Rock"), then the first word is listed as not understood */
 var COMBOS = [
   {w: ['symphon* rock*', 'symphon* prog*', 'symphon* progressiv* rock*', 'symphon* art rock', 'sinfoni* rock*', 'sinfoni* prog*',
        'sinfoni* progressiv* rock*', 'orchestral* rock*', 'orchestral* prog*', 'orchestral* progressiv* rock*', 'symphonic prog*'],   /* "Symphonic Rock" itself: the Discogs style alone */
@@ -425,7 +425,7 @@ function parse(text, vocab) {
   var fxHave = {};
   (vocab.fx || []).forEach(function(f){ fxHave[f] = true; });
   function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
-  var modifiers = [];                                     /* adjectives that only describe the next genre: for the model */
+  var modifiers = [];                                     /* adjectives that only describe the next genre: listed as not understood */
   /* "ohne Klassik", "kein Metal", "keine traurigen Lieder", "kein Klavier": into the lists of what must not be in the mix */
   var xg = [], xs = [], xds = [], xfx = [], xm = [];
   var POS = {g: gOut, s: sOut, ds: dsOut, fx: fxOut}, NOT = {g: xg, s: xs, ds: xds, fx: xfx};
@@ -443,7 +443,7 @@ function parse(text, vocab) {
         if (h.neg) return;
         var pref = e.prefer && dsHave[norm(e.prefer)];
         if (pref) { addAll(dspOut, [pref.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); }
-        if ((pk.wide || (e.prefer && !pref)) && h.len > 1) modifiers.push(wd.orig[h.at]);   /* "symphonischer" without Symphonic Rock: the model reads it */
+        if ((pk.wide || (e.prefer && !pref)) && h.len > 1) modifiers.push(wd.orig[h.at]);   /* "symphonischer" without Symphonic Rock: listed as not understood */
         return;
       }
       out.skipped.push({t: h.t, why: 'missing'});

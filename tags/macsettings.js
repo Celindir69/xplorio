@@ -24,8 +24,6 @@ var FIELDS = [
   {id: 'm4aProbe',     key: 'M4A_PROBE',     kind: 'bool', def: true},
   {id: 'm4aLossless',  key: 'M4A_LOSSLESS',  kind: 'bool', def: true},
   {id: 'allowedHosts', key: 'ALLOWED_HOSTS', kind: 'hosts', def: []},
-  {id: 'mixLlmHost',   key: 'MIX_LLM_HOST',  kind: 'host', def: ''},   /* Mood Mix: computer with Ollama (tags/mixllm.js); '' = word list only */
-  {id: 'mixLlmModel',  key: 'MIX_LLM_MODEL', kind: 'host', def: ''},   /* its model; '' = qwen2.5:3b */
   {id: 'rotel',        key: 'ROTEL',         kind: 'bool', def: false},
   {id: 'rotelHost',    key: 'ROTEL_HOST',    kind: 'host', def: ''},
   {id: 'rotelModel',   key: 'ROTEL_MODEL',   kind: 'select', options: ['RA-1572', 'RA-1592', 'RC-1592', 'RSP-1582'], def: 'RA-1572'},

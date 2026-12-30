@@ -2177,21 +2177,17 @@ function doMoodmix(query, cb) {
   cb(200, m);
 }
 
-/* GET /moodmix/text?q=ruhiger Jazz für abends -> {ok, crit, found, skipped, unknown, via, model, llmError}: the description
-   as Mood Mix criteria. Word list (mixtext.js); with APP_CONFIG.MIX_LLM_HOST also a local language model (Ollama in the
-   home network, mixllm.js), the word list stays the fallback. Genres and styles from the library */
-var mixtext = require('./mixtext.js'), mixllm = require('./mixllm.js'), mixVocab = null;
+/* GET /moodmix/text?q=ruhiger Jazz für abends -> {ok, crit, found, skipped, unknown}: the description as Mood Mix
+   criteria from the word list (mixtext.js, no language model). Genres and styles from the library */
+var mixtext = require('./mixtext.js'), mixVocab = null;
 function doMoodmixText(query, cb) {
   var q = String(query.q || '').slice(0, 300).trim();
   if (!q) return cb(400, {ok: false, error: 'text missing'});
   var idx = moodmix.index(moodCollector);
   if (!mixVocab || mixVocab.idx !== idx) mixVocab = {idx: idx, v: mixtext.vocabOf(idx)};
-  var cfg = appConfig(), host = typeof cfg.MIX_LLM_HOST === 'string' ? cfg.MIX_LLM_HOST.trim() : '';
-  var model = typeof cfg.MIX_LLM_MODEL === 'string' && cfg.MIX_LLM_MODEL.trim() ? cfg.MIX_LLM_MODEL.trim() : mixllm.DEFAULT_MODEL;
-  mixllm.describe(host ? {host: host, model: model} : null, q, mixVocab.v, mixtext.parse(q, mixVocab.v), function(r){
-    r.ok = true;
-    cb(200, r);
-  });
+  var r = mixtext.parse(q, mixVocab.v);
+  r.ok = true;
+  cb(200, r);
 }
 
 var artistPicks = [], trackPicks = [], libTracks = null, artistList = null, libTracksUsed = 0;

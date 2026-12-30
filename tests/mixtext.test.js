@@ -185,7 +185,7 @@ t('compound words and the Discogs top categories', function(){
   assert.deepStrictEqual(mt.parse('entspannte Jazzmusik zum Abendessen', v).unknown, []);                                       /* too short for a compound */
 });
 
-t('adjective + genre: a Discogs style, or the genre with the adjective left for the model', function(){
+t('adjective + genre: a Discogs style, or the genre with the adjective listed as not understood', function(){
   var v = {genres: ['Rock', 'Classical', 'Jazz', 'Pop', 'Metal'], styles: ['progressive rock', 'jazz fusion'], ds: ['Symphonic Rock', 'Prog Rock', 'Jazz-Rock', 'Synth-pop']};
   function r(q, vv) { var x = mt.parse(q, vv || v); return [x.crit.genres, x.crit.styles, x.crit.ds, x.unknown]; }
   /* the test that gave Classical (and then Mozart) */
@@ -196,9 +196,9 @@ t('adjective + genre: a Discogs style, or the genre with the adjective left for 
   assert.deepStrictEqual(r('rockiger Jazz'), [[], ['jazz fusion'], [], []]);
   assert.deepStrictEqual(r('elektronischer Pop'), [[], [], ['synth-pop'], []]);
   assert.deepStrictEqual(r('progressive rock'), [[], ['progressive rock'], [], []]);
-  assert.deepStrictEqual(r('symphonischer Metal'), [['metal'], [], [], ['symphonischer']]);        /* no such style: Metal, the rest for the model */
+  assert.deepStrictEqual(r('symphonischer Metal'), [['metal'], [], [], ['symphonischer']]);        /* no such style: Metal, the adjective is not understood */
   var less = {genres: ['Rock', 'Classical'], styles: ['progressive rock'], ds: ['Prog Rock']};
-  assert.deepStrictEqual(r('symphonischer progressive Rock', less), [[], ['progressive rock'], [], ['symphonischer']]);   /* no Symphonic Rock in the library: the model reads it */
+  assert.deepStrictEqual(r('symphonischer progressive Rock', less), [[], ['progressive rock'], [], ['symphonischer']]);   /* no Symphonic Rock in the library: the adjective is not understood */
   assert.deepStrictEqual(r('etwas Klassisches'), [['classical'], [], [], []]);                    /* alone the adjective is the genre */
   assert.deepStrictEqual(r('klassische Musik und Rock'), [['classical', 'rock'], [], [], []]);
 });

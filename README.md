@@ -102,9 +102,8 @@ Die Analyse hört außerdem Instrumente, Frauen- oder Männerstimme, akustisch o
 nebenbei läuft; die Beschreibung kann danach fragen („Jazz mit Saxophon“, „Hintergrundmusik mit Klavier“).
 Statt zu wählen kann man den Mix auch beschreiben, z. B. „ruhiger Jazz für abends“ oder „Party mit 80ern, eine Stunde“.
 Eine Wortliste auf dem Player (Deutsch und Englisch, ohne KI und ohne Internet) setzt daraus Stimmung, Energie, Genre,
-Jahre, Länge und Entdeckungsgrad; was sie nicht versteht, steht in der Vorschau. Wer einen Mac mit Apple-Chip oder einen
-starken PC hat, kann dort optional ein lokales Sprachmodell (Ollama) eintragen, das auch freie Sätze versteht
-([Anleitung](docs/sprachmodell.md)).
+Jahre, Länge und Entdeckungsgrad; „ohne Klassik“ oder „kein Klavier“ lässt etwas weg. Was sie nicht versteht, steht in
+der Vorschau.
 
 <p>
   <img src="docs/bilder/mix-auswahl.jpg" width="200" alt="Mood Mix: Auswahl">

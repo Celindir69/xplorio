@@ -1426,15 +1426,6 @@ function msUiCard(d) {
   var hosts = msInput(cur('allowedHosts'), 'xplorio.local, 192.168.1.20');
   hosts.addEventListener('input', function(){ ch.allowedHosts = hosts.value; });
   line(T('mac.set.allowedHosts'), hosts);
-  /* Mood Mix from a description: optional local language model (Ollama on a computer in the home network, tags/mixllm.js) */
-  c.appendChild(histEl('div', 'msSetHead', T('mac.mixLlm')));
-  var llmHost = msInput(cur('mixLlmHost'), 'macbook.local');
-  llmHost.addEventListener('input', function(){ ch.mixLlmHost = llmHost.value.trim(); });
-  line(T('mac.set.mixLlmHost'), llmHost);
-  var llmModel = msInput(cur('mixLlmModel'), 'qwen2.5:3b');
-  llmModel.addEventListener('input', function(){ ch.mixLlmModel = llmModel.value.trim(); });
-  line(T('mac.set.mixLlmModel'), llmModel);
-  c.appendChild(histEl('div', 'syNote', T('mac.mixLlmNote')));
   line(T('mac.set.effects'), pbChips([['full', T('mac.fxFull')], ['lite', T('mac.fxLite')]], cur('effects'), function(v){ ch.effects = v; msRender(); }));
   c.appendChild(histEl('div', 'syNote', T('mac.fxNote')));
   /* VU meter (as on the plugin's page): level shown as 0 VU, needle, delay to the sound */

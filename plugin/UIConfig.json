@@ -182,9 +182,7 @@
 					"qobuz",
 					"hra",
 					"spotify",
-					"allowedHosts",
-					"mixLlmHost",
-					"mixLlmModel"
+					"allowedHosts"
 				]
 			},
 			"content": [
@@ -280,22 +278,6 @@
 					"type": "text",
 					"label": "TRANSLATE.XPLORIO.ALLOWED_HOSTS",
 					"doc": "TRANSLATE.XPLORIO.ALLOWED_HOSTS_DOC",
-					"value": ""
-				},
-				{
-					"id": "mixLlmHost",
-					"element": "input",
-					"type": "text",
-					"label": "TRANSLATE.XPLORIO.MIX_LLM_HOST",
-					"doc": "TRANSLATE.XPLORIO.MIX_LLM_HOST_DOC",
-					"value": ""
-				},
-				{
-					"id": "mixLlmModel",
-					"element": "input",
-					"type": "text",
-					"label": "TRANSLATE.XPLORIO.MIX_LLM_MODEL",
-					"doc": "TRANSLATE.XPLORIO.MIX_LLM_MODEL_DOC",
 					"value": ""
 				}
 			]

@@ -203,13 +203,12 @@ function mixTextBox() {
     if (!q) return;
     inp.blur();
     go.disabled = true;
-    var busy = setTimeout(function(){ note.textContent = T('mix.text.busy'); note.style.display = ''; }, 800);   /* a language model takes a few seconds */
     tagGetJson('/moodmix/text?q=' + encodeURIComponent(q)).then(function(r){
-      clearTimeout(busy); note.style.display = 'none';
+      note.style.display = 'none';
       go.disabled = false;
       if (!r || !r.ok) throw new Error('kein Ergebnis');
       if (!r.found.length) {
-        note.textContent = T('mix.text.none') + mixTextLeft(r) + mixTextVia(r);
+        note.textContent = T('mix.text.none') + mixTextLeft(r);
         note.style.display = '';
         return;
       }
@@ -217,12 +216,11 @@ function mixTextBox() {
       mixCrit = {moods: c.moods, emin: c.emin, emax: c.emax, bmin: c.bmin, bmax: c.bmax, ymin: c.ymin, ymax: c.ymax, styles: c.styles,
                  match: c.match, genres: c.genres, ds: c.ds || [], dsp: c.dsp || [], fx: c.fx || [],
                  xg: c.xg || [], xs: c.xs || [], xds: c.xds || [], xfx: c.xfx || [], xm: c.xm || [], n: c.n, disc: c.disc, maxd: mixCrit.maxd};
-      mixState.text = {q: q, left: mixTextLeft(r) + mixTextVia(r), crit: JSON.stringify(mixCrit)};
+      mixState.text = {q: q, left: mixTextLeft(r), crit: JSON.stringify(mixCrit)};
       mixState.styles = null; mixState.styleKey = null; mixState.genreKey = null;
       mixSave();
       mixBuild();
     }).catch(function(){
-      clearTimeout(busy);
       go.disabled = false;
       note.textContent = T('mix.offline');
       note.style.display = '';
@@ -233,17 +231,6 @@ function mixTextBox() {
   if (T('mix.text.lang')) mixBody.appendChild(histEl('div', 'mxHint mxTextNote', T('mix.text.lang')));
   mixBody.appendChild(note);
   mixBody.appendChild(histEl('div', 'mxHint mxTextOr', T('mix.text.or')));
-}
-/* language model used, or why not (only if one is set up) */
-function mixTextVia(r) {
-  if (r.via === 'llm') return ' ' + T('mix.text.llm', {m: r.model || ''});
-  if (r.complete) return ' ' + T('mix.text.complete');
-  if (r.llmError === 'timeout') return ' ' + T('mix.text.llmSlow');
-  if (r.llmError === 'model') return ' ' + T('mix.text.llmModel', {m: r.model || ''});
-  if (r.llmError === 'name') return ' ' + T('mix.text.llmName');
-  if (r.llmError === 'refused') return ' ' + T('mix.text.llmRefused');
-  if (r.llmError) return ' ' + T('mix.text.llmFail');
-  return '';
 }
 /* what the word list left out: " Nicht berücksichtigt: Paris, ohne Metal" */
 function mixTextLeft(r) {
