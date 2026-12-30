@@ -48,6 +48,7 @@ function Entry(o, intern) {
   this.hr = hiresauth.fromLine(o.hr, o.en);                         /* real quality of the file (hiresauth.js), else null */
   this.hq = hrState(o.hr);                                  /* why hr is null: 'old', 'err' (Store.hrWhy) */
   this.ed = edgesOf(o.ed);                                  /* silence and fades at both ends (xfauto.js), else null */
+  this.lg = typeof o.lg === 'string' && /^[a-z]{2}$/.test(o.lg) ? intern(o.lg) : '';   /* sung language from the file's tags */
   this.xv = o.xv && !o.xerr ? 1 : 0;                        /* instruments, themes and sound analysed */
   this.fem = num(o.fem); this.acou = num(o.acou); this.elec = num(o.elec); this.brig = num(o.brig);
   this.eng = num(o.eng); this.appr = num(o.appr);
@@ -211,7 +212,7 @@ Store.prototype.classifyNow = function(o) {
     if (parts[0]) raw.push([parts[0], Math.round(w / 2)]);
   });
   var st = raw.length ? moodtags.classify(raw) : null;
-  return {mood: mood.slice(0, 4), energy: energy, style: st ? st.style : [], ds: discogs.fromAudio(o.styles), fx: fxOf(o, s),
+  return {mood: mood.slice(0, 4), energy: energy, style: st ? st.style : [], ds: discogs.fromAudio(o.styles), fx: fxOf(o, s), lang: o.lg,
           bpm: typeof o.bpm === 'number' ? Math.round(o.bpm) : null, key: o.key ? o.key + (o.scale === 'minor' ? 'm' : '') : null,
           dance: typeof o.dance === 'number' ? o.dance : null, voice: typeof o.voice === 'number' ? o.voice : null};
 };
@@ -254,7 +255,7 @@ Store.prototype.status = function() {
 function merge(lf, au) {
   if (!au) return lf;
   var r = {mood: au.mood.slice(), energy: au.energy, style: au.style.slice(), ds: discogs.union(au.ds, lf && lf.ds), src: lf && lf.src === 'track' ? 'track' : 'audio',
-           audio: true, bpm: au.bpm, key: au.key, dance: au.dance, voice: au.voice, fx: au.fx || [], lang: (lf && lf.lang) || ''};
+           audio: true, bpm: au.bpm, key: au.key, dance: au.dance, voice: au.voice, fx: au.fx || [], lang: au.lang || (lf && lf.lang) || ''};   /* the file's own tag first */
   if (lf) {
     lf.mood.forEach(function(x){ if (r.mood.indexOf(x) < 0 && r.mood.length < 5) r.mood.push(x); });
     lf.style.forEach(function(x){ if (r.style.indexOf(x) < 0 && r.style.length < 5) r.style.push(x); });

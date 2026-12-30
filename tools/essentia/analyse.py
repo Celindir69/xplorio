@@ -448,7 +448,7 @@ def edges_check(path, ffmpeg=''):
 def needs_extra(path, o):
     """an analysed line without the checks of this version (quality and encoder, the ends for all)"""
     return (hr_stale(path, o.get('hr')) or en_stale(path, o.get('en')) or (o.get('ed') or {}).get('v') != ED_VERSION
-            or xf_stale(o))
+            or xf_stale(o) or 'lg' not in o)
 
 
 def xf_stale(o):
@@ -466,6 +466,8 @@ def extras_only(job):
         rec['en'] = encoder_check(job[0])                   # the header only: fast
     if (rec.get('ed') or {}).get('v') != ED_VERSION:
         rec['ed'] = edges_check(job[0], ff)
+    if 'lg' not in rec:
+        rec['lg'] = sung_language(job[0])                   # the tags only: fast
     if xf_stale(rec):
         try:
             rec.update(xf_only(job[0], bool(job[3])))
@@ -621,6 +623,58 @@ def has_nomix(path):
         return False
 
 
+LANG_CODES = {'deu': 'de', 'ger': 'de', 'de': 'de', 'german': 'de', 'deutsch': 'de',
+              'fra': 'fr', 'fre': 'fr', 'fr': 'fr', 'french': 'fr', 'franzoesisch': 'fr', 'franz\u00f6sisch': 'fr',
+              'ita': 'it', 'it': 'it', 'italian': 'it', 'italienisch': 'it',
+              'spa': 'es', 'es': 'es', 'spanish': 'es', 'spanisch': 'es',
+              'nld': 'nl', 'dut': 'nl', 'nl': 'nl', 'dutch': 'nl', 'niederlaendisch': 'nl', 'niederl\u00e4ndisch': 'nl',
+              'por': 'pt', 'pt': 'pt', 'portuguese': 'pt', 'portugiesisch': 'pt'}
+LANG_WORDS = ('deutsch', 'german', 'franz\u00f6sisch', 'french', 'italienisch', 'italian', 'spanisch', 'spanish',
+              'niederl\u00e4ndisch', 'dutch', 'portugiesisch', 'portuguese')
+
+
+def tag_texts(t, names):
+    """all texts of these tags (any case; ID3 frames, MP4 atoms, Vorbis comments)"""
+    out = []
+    if hasattr(t, 'getall'):                                   # ID3
+        for n in names:
+            if n.upper() in ('COMM', 'TLAN'):
+                for fr in t.getall(n.upper()):
+                    out.extend(str(x) for x in fr.text)
+        for fr in t.getall('TXXX'):
+            if str(fr.desc).lower() in names:
+                out.extend(str(x) for x in fr.text)
+    else:
+        for k, v in t.items():
+            kl = k.lower()
+            if kl in names or kl.split(':')[-1] in names:      # '----:com.apple.iTunes:LANGUAGE'
+                for x in (v if isinstance(v, list) else [v]):
+                    out.append(x.decode('utf-8', 'replace') if isinstance(x, bytes) else str(x))
+    return out
+
+
+def sung_language(path):
+    """language of the vocals from the tags: LANGUAGE (MusicBrainz Picard: ISO 639 'deu', 'fra' …) or a word in the
+    comment ("deutsch", "German", "französisch" …) -> 'de', 'fr', 'it', 'es', 'nl', 'pt' or '' (English and unknown)"""
+    try:
+        import mutagen
+        f = mutagen.File(path)
+        if f is None or f.tags is None:
+            return ''
+        for x in tag_texts(f.tags, ('language', 'tlan', '\xa9lan')):
+            for part in re.split(r'[;,/ ]+', x.strip().lower()):
+                if part in LANG_CODES:
+                    return LANG_CODES[part]
+        for x in tag_texts(f.tags, ('comment', 'description', '\xa9cmt', 'comm')):
+            low = x.lower()
+            for w in LANG_WORDS:
+                if re.search(r'(^|[^a-z\u00e4\u00f6\u00fc])' + w + r'($|[^a-z\u00e4\u00f6\u00fc])', low):
+                    return LANG_CODES[w]
+    except Exception:
+        pass
+    return ''
+
+
 # ---------- Analysis (per worker process) ----------
 
 W = {}
@@ -735,6 +789,7 @@ def analyse_file(rec, path, use_ffmpeg=False):
     rec.update({'ar': ar, 'ti': ti, 'al': al})
     if has_nomix(path):
         rec['nomix'] = 1
+    rec['lg'] = sung_language(path)
     if needs_hr(path):
         rec['hr'] = hires_check(path, W.get('ffmpeg', ''))
         rec['en'] = encoder_check(path)

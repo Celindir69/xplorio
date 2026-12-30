@@ -58,4 +58,14 @@ t('Passt zusammen: same sound but another language never goes together, even lis
   });
 });
 
+t('the sung language from the file (analyse.py "lg": LANGUAGE tag or a word in the comment) wins over Last.fm', function(){
+  var ess = require('../tags/essentia.js'), fs = require('fs'), os = require('os'), path = require('path');
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xplorio-lg-')), file = path.join(dir, 'essentia.jsonl');
+  fs.writeFileSync(file, JSON.stringify({v: 2, p: 'a.flac', ar: 'Pur', ti: 'Lena', d: 200, bpm: 100, mood: {happy: 0.7}, lg: 'de'}) + '\n' +
+    JSON.stringify({v: 2, p: 'b.flac', ar: 'INXS', ti: 'Never', d: 200, bpm: 100, mood: {happy: 0.7}}) + '\n');
+  var st = new ess.Store(file);
+  assert.strictEqual(st.combine({mood: [], energy: null, style: [], ds: [], lang: ''}, 'Pur', 'Lena').lang, 'de');
+  assert.strictEqual(st.combine({mood: [], energy: null, style: [], ds: [], lang: 'fr'}, 'INXS', 'Never').lang, 'fr');
+});
+
 console.log(n + ' tests ok');
