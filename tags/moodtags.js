@@ -4,6 +4,7 @@
    Without a (working) Last.fm key the tags come from MusicBrainz instead (the community tags and genres of the recording,
    else of the artist; free, one request per second; albums of one artist as a whole: one search and one request for all
    tracks). Queries run only while nothing is playing. Node 8, ES5 only. */
+var discogs = require('./discogs.js');
 var fs     = require('fs');
 var path   = require('path');
 var plays  = require('./plays.js');
@@ -241,12 +242,47 @@ Collector.prototype.schedule = function(ms) {
   if (this.running) this.timer = setTimeout(function(){ self.step(); }, ms);
 };
 
+/* language of the vocals from the tags (Last.fm, MusicBrainz) or a genre name: German, French, Italian, Spanish, Dutch,
+   Portuguese; '' = not known (English music is rarely tagged "english"). Strong enough: at least LANG_MIN of the
+   strongest tag. For "Passt zusammen" and the gems: Pur and INXS may sound alike, but they do not go together */
+var LANG_MIN = 0.1;
+var LANG_TAGS = (function(){
+  var m = {
+    de: ['german', 'deutsch', 'deutschrock', 'deutsch rock', 'deutschpop', 'deutsch pop', 'deutschrap', 'deutsch rap', 'german rap',
+         'german rock', 'german pop', 'german hip hop', 'german hip-hop', 'deutscher hip hop', 'deutscher hip-hop', 'deutschpunk', 'deutsch punk',
+         'german punk', 'neue deutsche welle', 'ndw', 'liedermacher', 'schlager', 'deutscher schlager', 'austropop', 'deutsche musik',
+         'german singer-songwriter', 'deutsch-rock', 'deutsch-pop', 'deutschsprachig', 'german lyrics', 'deutsche texte', 'kölsch', 'mundart'],
+    fr: ['french', 'chanson', 'chanson francaise', 'chanson française', 'french pop', 'variete francaise', 'variété française', 'french rock',
+         'rap francais', 'rap français', 'french hip hop', 'francais', 'français'],
+    it: ['italian', 'italiano', 'cantautori', 'cantautore', 'musica italiana', 'italian pop', 'italian rock', 'canzone', 'canzone italiana'],
+    es: ['spanish', 'espanol', 'español', 'rock en espanol', 'rock en español', 'latin pop', 'musica latina', 'flamenco', 'reggaeton'],
+    nl: ['dutch', 'nederlands', 'nederpop', 'nederlandstalig', 'levenslied'],
+    pt: ['portuguese', 'brazilian', 'mpb', 'musica popular brasileira', 'fado', 'sertanejo']
+  }, out = {};
+  Object.keys(m).forEach(function(l){ m[l].forEach(function(t){ out[t] = l; }); });
+  return out;
+})();
+function langOf(raw) {
+  var max = 0, best = {}, top = '', tw = 0;
+  (raw || []).forEach(function(t){ if (t && t[1] > max) max = t[1]; });
+  (raw || []).forEach(function(t){
+    var l = t && LANG_TAGS[canon(t[0])];
+    if (!l || !max || t[1] / max < LANG_MIN) return;
+    best[l] = (best[l] || 0) + t[1];
+    if (best[l] > tw) { tw = best[l]; top = l; }
+  });
+  return top;
+}
+function langOfGenre(ge) { return LANG_TAGS[canon(ge)] || ''; }
+
 /* conversion of a stored entry, computed once */
 function clsOf(rec, factor) {
   if (!rec) return null;
   var k = factor ? '_ca' : '_ct';
   if (rec[k] === undefined) rec[k] = classify(rec.g, factor);
-  return rec[k] && {mood: rec[k].mood, energy: rec[k].energy, style: rec[k].style};
+  if (!factor && rec._ds === undefined) rec._ds = discogs.fromTags(rec.g);   /* Discogs styles among the track's own tags */
+  if (rec._lg === undefined) rec._lg = langOf(rec.g);
+  return rec[k] && {mood: rec[k].mood, energy: rec[k].energy, style: rec[k].style, ds: factor ? [] : rec._ds, lang: rec._lg};
 }
 
 /* next track without tags (or a missing artist); null when everything is done */
@@ -337,6 +373,10 @@ Collector.prototype.moodOf = function(ar, ti, al) {
     r = clsOf(this.artists[artistKey(ar)], ARTIST_FACTOR);
     if (r) r.src = 'artist';
   }
+  if (r && !r.lang) {                                  /* the language is mostly in the artist's tags */
+    var arec = this.artists[artistKey(ar)];
+    if (arec) { if (arec._lg === undefined) arec._lg = langOf(arec.g); r.lang = arec._lg; }
+  }
   return this.audio ? this.audio.combine(r || null, ar, ti, al) : (r || null);
 };
 
@@ -377,4 +417,4 @@ function rankOf(list, keys) {
   return 0;
 }
 
-module.exports = {mbTags: mbTags, mbAlbum: mbAlbum, rankWeight: rankWeight, rankOf: rankOf, Collector: Collector, classify: classify, canon: canon, mainArtist: mainArtist, trackKey: trackKey, artistKey: artistKey};
+module.exports = {langOf: langOf, langOfGenre: langOfGenre, mbTags: mbTags, mbAlbum: mbAlbum, rankWeight: rankWeight, rankOf: rankOf, Collector: Collector, classify: classify, canon: canon, mainArtist: mainArtist, trackKey: trackKey, artistKey: artistKey};

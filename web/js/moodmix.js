@@ -5,7 +5,7 @@ var mixBody    = document.getElementById('mixBody');
 var MIX_CORE   = ['relaxed', 'dreamy', 'uplifting', 'melancholic', 'dark', 'reflective', 'happy', 'romantic'];
 var MIX_MORE   = ['calm', 'atmospheric', 'emotional', 'epic', 'intense', 'aggressive', 'sensual', 'sad'];
 var MIX_DISC   = [[0, T('mix.disc.favorites')], [0.5, T('mix.disc.balanced')], [1, T('mix.disc.hidden')]];
-var mixCrit    = {moods: [], emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, styles: [], match: 'any', genres: [], n: 50, disc: 0.5, maxd: 20};
+var mixCrit    = {moods: [], emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, styles: [], match: 'any', genres: [], ds: [], dsp: [], fx: [], n: 50, disc: 0.5, maxd: 20};
 var MIX_MAXD   = 20;                           /* default maximum length per track in minutes (keeps DJ mixes out); 0 = no limit */
 var MIX_GENRES = 10;                           /* this many genre chips, the rest behind "more" */
 var MIX_BPM    = [60, 180, 5];                 /* tempo slider: left/right end = open (0) */
@@ -18,6 +18,10 @@ if (!mixCrit.bmax) mixCrit.bmax = 0;
 if (!mixCrit.ymin) mixCrit.ymin = 0;
 if (!mixCrit.ymax) mixCrit.ymax = 0;
 if (!mixCrit.genres) mixCrit.genres = [];
+if (!mixCrit.ds) mixCrit.ds = [];
+if (!mixCrit.fx) mixCrit.fx = [];
+['xg', 'xs', 'xds', 'xfx', 'xm'].forEach(function(k){ if (!mixCrit[k]) mixCrit[k] = []; });   /* left out ("ohne Klassik"), only set from a description */            /* attributes of the audio analysis (instruments, voice, sound) */
+if (!mixCrit.dsp) mixCrit.dsp = [];           /* preferred Discogs styles: only brought forward */             /* Discogs styles (only set from a description) */
 if (typeof mixCrit.maxd !== 'number') mixCrit.maxd = MIX_MAXD;
 function mixSave() { try { localStorage.setItem('moodMix', JSON.stringify(mixCrit)); } catch (e) { /* ignore */ } }
 
@@ -25,7 +29,8 @@ function mixName(m) { var s = MOOD_NAMES[m] || m; return s.charAt(0).toUpperCase
 function mixQuery() {
   return 'moods=' + encodeURIComponent(mixCrit.moods.join(',')) + '&emin=' + mixCrit.emin + '&emax=' + mixCrit.emax + '&bmin=' + mixCrit.bmin + '&bmax=' + mixCrit.bmax + '&ymin=' + mixCrit.ymin + '&ymax=' + mixCrit.ymax +
     '&styles=' + encodeURIComponent(mixCrit.styles.join(',')) + '&match=' + mixCrit.match +
-    '&genres=' + encodeURIComponent(mixCrit.genres.join(',')) + '&n=' + mixCrit.n + '&disc=' + mixCrit.disc + '&maxd=' + mixCrit.maxd;
+    '&genres=' + encodeURIComponent(mixCrit.genres.join(',')) + '&ds=' + encodeURIComponent(mixCrit.ds.join(',')) + '&dsp=' + encodeURIComponent(mixCrit.dsp.join(',')) + '&fx=' + encodeURIComponent(mixCrit.fx.join(',')) +
+    ['xg', 'xs', 'xds', 'xfx', 'xm'].map(function(k){ return '&' + k + '=' + encodeURIComponent(mixCrit[k].join(',')); }).join('') + '&n=' + mixCrit.n + '&disc=' + mixCrit.disc + '&maxd=' + mixCrit.maxd;
 }
 function mixClear() { while (mixBody.firstChild) mixBody.removeChild(mixBody.firstChild); }
 function mixDuration(sec) {
@@ -55,6 +60,7 @@ function mixChip(label, on, onClick, cls) {
 
 function mixPick() {
   mixBody.appendChild(histEl('div', 'mxAsk', T('mix.ask')));
+  mixTextBox();
   var chips = histEl('div', 'mxChips');
   function toggle(m) {
     var i = mixCrit.moods.indexOf(m);
@@ -100,6 +106,32 @@ function mixPick() {
   });
   mixBody.appendChild(fold); mixBody.appendChild(fine);
 
+  /* Discogs styles from a description: shown while chosen, a tap removes one */
+  [['ds', 'mix.ds', mixDsName], ['dsp', 'mix.dsp', mixDsName], ['fx', 'mix.fx', mixFxName]].forEach(function(kind){
+    var list = mixCrit[kind[0]];
+    if (!list.length) return;
+    fine.appendChild(histEl('div', 'mxLabel', T(kind[1])));
+    var dsBox = histEl('div', 'mxChips');
+    list.slice().forEach(function(d){
+      dsBox.appendChild(mixChip('✓ ' + kind[2](d), true, function(){
+        list.splice(list.indexOf(d), 1);
+        mixRender(); mixCount();
+      }, 'mxSmall'));
+    });
+    fine.appendChild(dsBox);
+  });
+  if (mixNotList().length) {
+    fine.appendChild(histEl('div', 'mxLabel', T('mix.not')));
+    var notBox = histEl('div', 'mxChips');
+    mixNotList().forEach(function(n){
+      var list = mixCrit[n.k], d = n.v;
+      notBox.appendChild(mixChip('✕ ' + n.name, true, function(){
+        list.splice(list.indexOf(d), 1);
+        mixRender(); mixCount();
+      }, 'mxSmall'));
+    });
+    fine.appendChild(notBox);
+  }
   fine.appendChild(histEl('div', 'mxLabel', T('mix.style')));
   var styleBox = histEl('div', 'mxChips mxStyles');
   fine.appendChild(styleBox);
@@ -147,6 +179,64 @@ function mixPick() {
   mixState.go = go;
   mixBody.appendChild(go);
   mixCount();
+}
+
+/* ---------- Description ("ruhiger Jazz für abends") ---------- */
+/* The tag service turns the text into the criteria below (tags/mixtext.js, word list, no language model); the chips then
+   show what was understood, and the mix is built right away */
+function mixTextBox() {
+  var form = document.createElement('form');
+  form.className = 'mxText';
+  var inp = document.createElement('input');
+  inp.type = 'search'; inp.className = 'mxTextIn'; inp.placeholder = T('mix.text.placeholder');
+  inp.setAttribute('enterkeyhint', 'go'); inp.autocomplete = 'off';
+  inp.value = mixState.textQ || '';
+  var go = histEl('button', 'mxTextGo', T('mix.text.go'));
+  go.type = 'submit';
+  form.appendChild(inp); form.appendChild(go);
+  var note = histEl('div', 'mxHint mxTextNote', '');
+  note.style.display = 'none';
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var q = inp.value.trim();
+    mixState.textQ = inp.value;
+    if (!q) return;
+    inp.blur();
+    go.disabled = true;
+    tagGetJson('/moodmix/text?q=' + encodeURIComponent(q)).then(function(r){
+      note.style.display = 'none';
+      go.disabled = false;
+      if (!r || !r.ok) throw new Error('kein Ergebnis');
+      if (!r.found.length) {
+        note.textContent = T('mix.text.none') + mixTextLeft(r);
+        note.style.display = '';
+        return;
+      }
+      var c = r.crit;
+      mixCrit = {moods: c.moods, emin: c.emin, emax: c.emax, bmin: c.bmin, bmax: c.bmax, ymin: c.ymin, ymax: c.ymax, styles: c.styles,
+                 match: c.match, genres: c.genres, ds: c.ds || [], dsp: c.dsp || [], fx: c.fx || [],
+                 xg: c.xg || [], xs: c.xs || [], xds: c.xds || [], xfx: c.xfx || [], xm: c.xm || [], n: c.n, disc: c.disc, maxd: mixCrit.maxd};
+      mixState.text = {q: q, left: mixTextLeft(r), crit: JSON.stringify(mixCrit)};
+      mixState.styles = null; mixState.styleKey = null; mixState.genreKey = null;
+      mixSave();
+      mixBuild();
+    }).catch(function(){
+      go.disabled = false;
+      note.textContent = T('mix.offline');
+      note.style.display = '';
+    });
+  });
+  mixBody.appendChild(form);
+  /* the word list knows English and German only: say so where the app speaks another language */
+  if (T('mix.text.lang')) mixBody.appendChild(histEl('div', 'mxHint mxTextNote', T('mix.text.lang')));
+  mixBody.appendChild(note);
+  mixBody.appendChild(histEl('div', 'mxHint mxTextOr', T('mix.text.or')));
+}
+/* what the word list left out: " Nicht berücksichtigt: Paris, ohne Metal" */
+function mixTextLeft(r) {
+  var left = (r.skipped || []).map(function(x){ return x.why === 'missing' ? T('mix.text.missing', {t: x.t}) : x.why === 'noaudio' ? T('mix.text.noaudio', {t: x.t}) : T('mix.text.neg', {t: x.t}); })
+    .concat(r.unknown || []);
+  return left.length ? ' ' + T('mix.text.left', {list: left.join(', ')}) + '.' : '';
 }
 
 /* Range with two stacked sliders (energy, tempo); fmt(a, b) -> display, set(a, b) on every change;
@@ -281,7 +371,7 @@ function mixGenres() {
 
 /* fine-tuning collapsed but differing from the defaults: "(active)" after the heading */
 function mixFineActive() {
-  return mixCrit.styles.length > 0 || !!mixCrit.bmin || !!mixCrit.bmax || !!mixCrit.ymin || !!mixCrit.ymax || mixCrit.n !== 50 || mixCrit.disc !== 0.5 || mixCrit.maxd !== MIX_MAXD;
+  return mixCrit.styles.length > 0 || mixCrit.ds.length > 0 || mixCrit.dsp.length > 0 || mixCrit.fx.length > 0 || mixNotList().length > 0 || !!mixCrit.bmin || !!mixCrit.bmax || !!mixCrit.ymin || !!mixCrit.ymax || mixCrit.n !== 50 || mixCrit.disc !== 0.5 || mixCrit.maxd !== MIX_MAXD;
 }
 function mixFineLabel() {
   if (mixState.fineLabel) mixState.fineLabel.textContent = T('mix.fine') + (mixFineActive() ? ' ' + T('mix.fine.active') : '');
@@ -354,7 +444,29 @@ function mixSummary() {
   return parts.join(' · ');
 }
 
+/* Discogs styles are stored lowercase: "hard bop" -> "Hard Bop" (the tree's spelling is in the tracks of the result) */
+function mixDsName(d) {
+  var tr = (mixState.result && mixState.result.tracks) || [];
+  for (var i = 0; i < tr.length; i++) for (var j = 0; j < (tr[i].ds || []).length; j++) if (String(tr[i].ds[j]).toLowerCase() === d) return tr[i].ds[j];
+  return d.replace(/(^|[\s-])([a-z])/g, function(m, a, b){ return a + b.toUpperCase(); });
+}
+
+/* attribute of the audio analysis -> its name ("i:piano" -> "Klavier"); themes without a text: the class name */
+function mixFxName(f) {
+  var k = 'fx.' + f, s = T(k);
+  if (s !== k) return s;
+  var n = String(f).replace(/^[a-z]:/, '');
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
 /* selected genres are stored lowercase in mixCrit; the library's spelling is displayed */
+/* what the description leaves out, with display names */
+function mixNotList() {
+  var names = {xg: mixGenreName, xs: function(v){ return v; }, xds: mixDsName, xfx: mixFxName, xm: mixName}, out = [];
+  ['xg', 'xs', 'xds', 'xfx', 'xm'].forEach(function(k){ (mixCrit[k] || []).forEach(function(v){ out.push({k: k, v: v, name: names[k](v)}); }); });
+  return out;
+}
+
 function mixGenreName(g) {
   var all = (mixState.genres || []).concat((mixState.result && mixState.result.tracks || []).map(function(x){ return [x.ge || '']; }));
   for (var i = 0; i < all.length; i++) if (String(all[i][0]).toLowerCase() === g) return all[i][0];
@@ -368,6 +480,14 @@ function mixPreview() {
   info.appendChild(histEl('div', 'mxSumT', mixSummary()));
   if (mixCrit.genres.length > 1) info.appendChild(histEl('div', 'mxSumS', mixCrit.genres.map(mixGenreName).join(' · ')));
   if (mixCrit.styles.length) info.appendChild(histEl('div', 'mxSumS', mixCrit.styles.join(mixCrit.match === 'all' ? ' + ' : ' · ')));
+  if (mixCrit.ds.length) info.appendChild(histEl('div', 'mxSumS', T('mix.ds.sum', {list: mixCrit.ds.map(mixDsName).join(' · ')})));
+  if (mixCrit.dsp.length) info.appendChild(histEl('div', 'mxSumS', T('mix.dsp.sum', {list: mixCrit.dsp.map(mixDsName).join(' · ')})));
+  if (mixCrit.fx.length) info.appendChild(histEl('div', 'mxSumS', T('mix.fx.sum', {list: mixCrit.fx.map(mixFxName).join(' · ')})));
+  if (mixNotList().length) info.appendChild(histEl('div', 'mxSumS', T('mix.not.sum', {list: mixNotList().map(function(n){ return n.name; }).join(' · ')})));
+  var tx = mixState.text;
+  if (tx && tx.crit === JSON.stringify(mixCrit)) {                 /* from a description and not changed since */
+    info.appendChild(histEl('div', 'mxSumN', T('mix.text.from', {q: tx.q}) + tx.left));
+  }
   var total = tracks.reduce(function(s, x){ return s + (x.d || 0); }, 0);
   head.appendChild(info);
   var edit = histEl('div', 'mxEdit', T('mix.edit'));
@@ -402,7 +522,9 @@ function mixPreview() {
     var meta = histEl('div', 'sMeta');
     meta.appendChild(histEl('div', 'sTitle', x.ti));
     meta.appendChild(histEl('div', 'sSub', x.ar));
-    var why = x.mood.map(mixName).concat(x.y && (mixCrit.ymin || mixCrit.ymax) ? [String(x.y)] : [], x.ge ? [x.ge] : [], x.style.slice(0, 2));
+    var dsHit = (x.ds || []).filter(function(d){ var k = String(d).toLowerCase(); return mixCrit.ds.indexOf(k) >= 0 || mixCrit.dsp.indexOf(k) >= 0; });
+    var fxHit = (x.fx || []).filter(function(f){ return mixCrit.fx.indexOf(f) >= 0; }).map(mixFxName);
+    var why = x.mood.map(mixName).concat(x.y && (mixCrit.ymin || mixCrit.ymax) ? [String(x.y)] : [], x.ge ? [x.ge] : [], dsHit, fxHit, x.style.slice(0, 2));
     if (x.bpm) why.push(x.bpm + '\u00a0BPM');
     if (x.src === 'artist') why.push(T('mix.why.artist'));
     meta.appendChild(histEl('div', 'mxWhy', why.join(' · ')));
@@ -452,6 +574,14 @@ function mixWhySteps(x) {
     else step('bad', 'mix.why.style.none');
   }
   if (c.genres.length && x.ge) step('ok', 'mix.why.genre', {g: x.ge});
+  if (c.ds.length || c.dsp.length) {
+    var dh = (x.ds || []).filter(function(d){ var k = String(d).toLowerCase(); return c.ds.indexOf(k) >= 0 || c.dsp.indexOf(k) >= 0; });
+    if (dh.length) step('ok', 'mix.why.ds', {s: dh.join(' · ')});
+  }
+  if (c.fx && c.fx.length) {
+    var fh = (x.fx || []).filter(function(f){ return c.fx.indexOf(f) >= 0; });
+    if (fh.length) step('ok', 'mix.why.fx', {s: fh.map(mixFxName).join(' · ')});
+  }
   if ((c.ymin || c.ymax) && x.y) step('ok', 'mix.why.year', {y: x.y});
   var plays = x.plays ? T('mix.why.plays', {n: x.plays}) : T('mix.why.plays.none');
   if (c.disc === 0) plays += ' ' + T('mix.why.disc.favorites');

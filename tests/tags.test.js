@@ -85,6 +85,12 @@ else {
     assert.ok(r.ok && r.changed); assert.strictEqual(r.before.title, ''); assert.strictEqual(r.after.title, 'Tëst');
     assert.strictEqual(run({op: 'read', path: dsf}).tags.track, '3/12');
   });
+  t('tags.py: language of the lyrics (ID3 TLAN)', function(){
+    var r = run({op: 'write', path: dsf, tags: {language: 'deu'}});
+    assert.ok(r.ok && r.changed); assert.strictEqual(run({op: 'read', path: dsf}).tags.language, 'deu');
+    run({op: 'write', path: dsf, tags: {language: ''}});
+    assert.strictEqual(run({op: 'read', path: dsf}).tags.language, '');
+  });
   t('tags.py: unchanged fields are skipped', function(){
     var r = run({op: 'write', path: dsf, tags: {title: 'Tëst'}});
     assert.ok(r.ok); assert.strictEqual(r.changed, false);

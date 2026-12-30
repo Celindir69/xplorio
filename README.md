@@ -98,6 +98,12 @@ zeigt erst eine Vorschau mit der Begründung je Titel; einzelne Titel lassen sic
 „Mix abspielen“ ersetzt die Warteschlange. Grundlage sind Last.fm-Tags je Titel, die der Tag-Dienst sammelt, solange
 nichts spielt; die Musikdateien bleiben dabei unverändert. Optional hört Essentia auf Mac oder PC jeden Titel an
 (`tools/essentia/`): Dann kommen Energie und Stimmung aus dem Audio, und ein Tempo-Regler (BPM) kommt dazu.
+Die Analyse hört außerdem Instrumente, Frauen- oder Männerstimme, akustisch oder elektronisch und ob Musik eher
+nebenbei läuft; die Beschreibung kann danach fragen („Jazz mit Saxophon“, „Hintergrundmusik mit Klavier“).
+Statt zu wählen kann man den Mix auch beschreiben, z. B. „ruhiger Jazz für abends“ oder „Party mit 80ern, eine Stunde“.
+Eine Wortliste auf dem Player (Deutsch und Englisch, ohne KI und ohne Internet) setzt daraus Stimmung, Energie, Genre,
+Jahre, Länge und Entdeckungsgrad; „ohne Klassik“ oder „kein Klavier“ lässt etwas weg. Was sie nicht versteht, steht in
+der Vorschau.
 
 <p>
   <img src="docs/bilder/mix-auswahl.jpg" width="200" alt="Mood Mix: Auswahl">

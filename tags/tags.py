@@ -4,7 +4,7 @@
 Usage: python tags.py   -- job as JSON on stdin, response as JSON on stdout
   {"op":"read",  "path":"/mnt/USB/..."}
   {"op":"write", "path":"/mnt/USB/...", "tags":{"title":"...", "track":"3/12"}}
-Fields: title artist album albumartist genre date composer track disc
+Fields: title artist album albumartist genre date composer track disc comment compilation language
 With "write" only the given fields are changed; an empty value deletes the field.
 Response of "write": {"ok":true, "before":{...}, "after":{...}} (before = previous values of the changed fields)
 
@@ -58,7 +58,7 @@ mutagen._util.mmap = None
 from mutagen.dsf import DSF  # noqa: E402
 from mutagen.flac import FLAC  # noqa: E402
 from mutagen.flac import Picture  # noqa: E402
-from mutagen.id3 import (APIC, COMM, TALB, TCMP, TCOM, TCON, TDRC, TIT2, TPE1, TPE2,  # noqa: E402
+from mutagen.id3 import (APIC, COMM, TALB, TCMP, TCOM, TCON, TDRC, TIT2, TLAN, TPE1, TPE2,  # noqa: E402
                          TPOS, TRCK)
 from mutagen.mp3 import MP3, BitrateMode  # noqa: E402
 from mutagen.mp4 import MP4, MP4Cover  # noqa: E402
@@ -67,16 +67,20 @@ PY2 = sys.version_info[0] == 2
 text_type = unicode if PY2 else str  # noqa: F821
 
 FIELDS = ['title', 'artist', 'album', 'albumartist', 'genre', 'date', 'composer', 'track', 'disc', 'comment',
-          'compilation']
+          'compilation', 'language']
+# language: of the lyrics, ISO 639-2 as MusicBrainz Picard writes it ('deu', 'eng' …); m4a has no own atom: freeform
+MP4_LANG = '----:com.apple.iTunes:LANGUAGE'
 # compilation: u'1' when set, u'' otherwise (m4a cpil, ID3 TCMP, Vorbis COMPILATION)
 
 MP4_KEYS = {'title': '\xa9nam', 'artist': '\xa9ART', 'album': '\xa9alb', 'albumartist': 'aART',
             'genre': '\xa9gen', 'date': '\xa9day', 'composer': '\xa9wrt', 'comment': '\xa9cmt'}
 FLAC_KEYS = {'title': 'title', 'artist': 'artist', 'album': 'album', 'albumartist': 'albumartist',
              'genre': 'genre', 'date': 'date', 'composer': 'composer',
-             'track': 'tracknumber', 'disc': 'discnumber', 'comment': 'comment', 'compilation': 'compilation'}
+             'track': 'tracknumber', 'disc': 'discnumber', 'comment': 'comment', 'compilation': 'compilation',
+             'language': 'language'}
 ID3_FRAMES = {'title': TIT2, 'artist': TPE1, 'album': TALB, 'albumartist': TPE2,
-              'genre': TCON, 'date': TDRC, 'composer': TCOM, 'track': TRCK, 'disc': TPOS, 'compilation': TCMP}
+              'genre': TCON, 'date': TDRC, 'composer': TCOM, 'track': TRCK, 'disc': TPOS, 'compilation': TCMP,
+              'language': TLAN}
 
 SEP = u'; '
 
@@ -172,6 +176,10 @@ def read_tags(audio, kind):
             out['disc'] = num_pair(tags['disk'][0])
         if tags.get('cpil'):
             out['compilation'] = u'1'
+        for k in tags.keys():
+            if k.lower() == MP4_LANG.lower() and tags[k]:
+                v = tags[k][0]
+                out['language'] = txt(v.decode('utf-8', 'replace') if isinstance(v, bytes) else v)
     elif kind == 'flac':
         for f, k in FLAC_KEYS.items():
             if k in tags:
@@ -302,6 +310,12 @@ def write_tags(audio, kind, new):
                     tags['cpil'] = True
                 elif 'cpil' in tags:
                     del tags['cpil']
+            elif f == 'language':
+                from mutagen.mp4 import MP4FreeForm
+                for k in [x for x in tags.keys() if x.lower() == MP4_LANG.lower()]:
+                    del tags[k]
+                if v:
+                    tags[MP4_LANG] = [MP4FreeForm(v.encode('utf-8'))]
             elif f in ('track', 'disc'):
                 k = 'trkn' if f == 'track' else 'disk'
                 if v:

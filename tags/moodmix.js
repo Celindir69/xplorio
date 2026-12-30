@@ -27,7 +27,8 @@ function parse(q) {
   if (ymin && ymax && ymin > ymax) { var z = ymin; ymin = ymax; ymax = z; }
   var maxd = parseInt(q.maxd, 10);                                  /* maximum length in minutes; 0 = no limit */
   maxd = maxd > 0 && maxd <= 600 ? maxd : 0;
-  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), match: q.match === 'all' ? 'all' : 'any',
+  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), dsp: list(q.dsp), fx: list(q.fx),
+          xg: list(q.xg), xs: list(q.xs), xds: list(q.xds), xfx: list(q.xfx), xm: list(q.xm), match: q.match === 'all' ? 'all' : 'any',
           emin: emin, emax: emax, bmin: bmin, bmax: bmax, ymin: ymin, ymax: ymax, n: Math.min(Math.max(n || 50, 1), MAX_N), disc: disc >= 0 && disc <= 1 ? disc : 0.5};
 }
 
@@ -85,6 +86,34 @@ function genreOk(it, c) {
   return !c.genres || !c.genres.length || c.genres.indexOf(String(it.ge || '').toLowerCase()) >= 0;
 }
 
+/* Discogs styles (discogs.js: audio analysis or Last.fm tags of the same name, "Krautrock"); like the genre never relaxed */
+function dsOk(r, c) {
+  if (!c.ds || !c.ds.length) return true;
+  return (r.ds || []).some(function(s){ return c.ds.indexOf(String(s).toLowerCase()) >= 0; });
+}
+
+/* attributes of the audio analysis (essentia.js fxOf: 'i:piano', 'v:female', 's:acoustic', 'bg' …): all of them, never relaxed */
+function fxOk(r, c) {
+  if (!c.fx || !c.fx.length) return true;
+  var have = r.fx || [];
+  return c.fx.every(function(f){ return have.indexOf(f) >= 0; });
+}
+
+/* left out ("ohne Klassik", "kein Smooth Jazz", "ohne Klavier", "keine traurigen Lieder"): never relaxed.
+   A mood counts only among the two strongest of a track: "Entspannt, Düster, Traurig" is not a sad track */
+function notOk(it, r, c) {
+  function hit(arr, xs) { return !!(xs && xs.length) && (arr || []).some(function(v){ return xs.indexOf(String(v).toLowerCase()) >= 0; }); }
+  if (hit([it.ge], c.xg)) return false;
+  if (hit(r.style, c.xs) || hit(r.ds, c.xds) || hit(r.fx, c.xfx)) return false;
+  return !hit((r.mood || []).slice(0, 2), c.xm);
+}
+
+/* preferred Discogs styles (dsp): no filter, tracks with one of them only come forward ("symphonischer Prog": prog rock is
+   required, Symphonic Rock is preferred) */
+function dsPreferred(r, c) {
+  return !!(c.dsp && c.dsp.length) && (r.ds || []).some(function(s){ return c.dsp.indexOf(String(s).toLowerCase()) >= 0; });
+}
+
 /* year range (album year via c.yearOf); tracks without known year are then dropped, never relaxed */
 function yearOk(it, c) {
   if (!c.ymin && !c.ymax) return true;
@@ -101,7 +130,7 @@ function candidates(all, c, level, main) {
   var out = [];
   all.forEach(function(x){
     if (c.skip && c.skip(x.it)) return;                  /* e.g. "don't like" */
-    var s = genreOk(x.it, c) && lengthOk(x.it, c) && yearOk(x.it, c) && fit(x.r, c, level, main);
+    var s = genreOk(x.it, c) && dsOk(x.r, c) && fxOk(x.r, c) && notOk(x.it, x.r, c) && lengthOk(x.it, c) && yearOk(x.it, c) && fit(x.r, c, level, main);
     if (s) out.push({it: x.it, r: x.r, s: s});
   });
   return out;
@@ -115,7 +144,7 @@ function count(coll, c) {
   var n = 0, bpm = 0;
   all.forEach(function(x){
     if (x.r.bpm) bpm++;
-    if (!fit(x.r, noStyle, 0) || !lengthOk(x.it, c) || !yearOk(x.it, c)) return;
+    if (!fit(x.r, noStyle, 0) || !lengthOk(x.it, c) || !yearOk(x.it, c) || !dsOk(x.r, c) || !fxOk(x.r, c) || !notOk(x.it, x.r, c)) return;
     if (x.it.ge) genres[x.it.ge] = (genres[x.it.ge] || 0) + 1;
     if (!genreOk(x.it, c)) return;
     x.r.style.forEach(function(s){ styles[s] = (styles[s] || 0) + 1; });
@@ -174,7 +203,8 @@ function build(coll, pc, c, rnd) {
     var w = x.s * Math.pow(1 + (pc[x.it.k] || 0), ex);
     x.key = Math.pow(rnd() || 1e-9, 1 / w);
   });
-  cand.sort(function(a, b){ return a.stage - b.stage || b.key - a.key; });
+  /* preferred Discogs styles first within a stage, then the weighted chance */
+  cand.sort(function(a, b){ return a.stage - b.stage || (dsPreferred(b.r, c) ? 1 : 0) - (dsPreferred(a.r, c) ? 1 : 0) || b.key - a.key; });
   /* only a few tracks per artist; if that is not enough, fill up with the rest */
   var maxPer = Math.max(2, Math.ceil(c.n / 12)), per = {}, picked = [], skipped = [];
   for (var i = 0; i < cand.length && picked.length < c.n; i++) {
@@ -206,11 +236,11 @@ function build(coll, pc, c, rnd) {
   ordered.forEach(function(x){ if (x.level > level) level = x.level; });
   return {level: level, matches: cand.length, tracks: ordered.map(function(x){
     return {f: x.it.f, ar: x.it.ar, ti: x.it.ti, al: x.it.al, ge: x.it.ge || '', d: x.it.d, mood: x.r.mood, energy: x.r.energy,
-            style: x.r.style, src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0,
+            style: x.r.style, ds: x.r.ds || [], fx: x.r.fx || [], src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0,
             /* why in the mix (explanation sheet): place of the chosen mood (0 = main), exact hit or relaxed,
                energy from the audio analysis or the tags */
             place: placeOf(x.r, c), exact: !!fit(x.r, c, 0), esrc: x.r.energy === null ? null : x.r.esrc || 'tags'};
   })};
 }
 
-module.exports = {index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};
+module.exports = {dsOk: dsOk, fxOk: fxOk, notOk: notOk, dsPreferred: dsPreferred, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};

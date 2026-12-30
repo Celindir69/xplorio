@@ -4,16 +4,19 @@
    count extra, less often heard ones get a small head start. The same top genre alone is not enough: the artists must
    share a style (subgenre, e.g. "trip hop" rather than "electronic"), or Last.fm must list them as similar.
    Similarity is scored per part, so that the genre (the same on every track) cannot outweigh the rest:
-   styles 45 %, moods 25 %, tempo and energy 20 %, genre 10 %. Average tempo (half or double counts as the same)
+   styles 30 %, Discogs styles of the audio analysis 20 %, moods 20 %, sound (instruments, voice, acoustic, timbre;
+   audio analysis) 10 %, tempo and energy 15 %, genre 5 %. Artists who sing mostly in different languages never go
+   together (gems.langOk: Pur and INXS), Last.fm or not. Average tempo (half or double counts as the same)
    and average energy must be close. One mix: about 25 tracks, around 40 % favorite tracks
    (often heard, favorite, album with 4–5 stars) and 60 % rarely or never heard; "don't like" and albums with
    1–2 stars stay out. The artists alternate, energy and tempo blend smoothly.
    Works on the prepared state from gems.prepare. Node 8, ES5 only. */
 var plays = require('./plays.js');
+var gems = require('./gems.js');
 
 var MIXES = 6;                   /* mixes per day */
 var MIN_TRACKS = 6;              /* an artist needs this many usable tracks */
-var W = {s: 0.45, m: 0.25, t: 0.2, g: 0.1};   /* weights of the parts: styles, moods, tempo/energy, genre */
+var W = {s: 0.3, d: 0.2, m: 0.2, x: 0.1, t: 0.15, g: 0.05};   /* weights: styles, Discogs styles, moods, sound, tempo/energy, genre */
 var MAX_BPM = 0.15;              /* average tempo at most 15 % apart (half/double tempo counts as the same) */
 var MAX_ENERGY = 1;              /* average energy (1–5) at most one step apart */
 var MIN_SIM = 0.3;               /* minimum sound similarity (cosine) for a pair … */
@@ -63,8 +66,16 @@ function paceSim(a, b) {
 }
 /* sound similarity of two artists, per part (see above) */
 function sim(a, b) {
-  return W.s * cos(a.parts.s, b.parts.s) + W.m * cos(a.parts.m, b.parts.m) + W.t * paceSim(a, b) + W.g * cos(a.parts.g, b.parts.g);
+  /* a part that one of the two lacks (no audio analysis): its weight goes to the others */
+  var tot = 0, sum = 0;
+  ['s', 'd', 'm', 'x', 'g'].forEach(function(k){
+    if (empty(a.parts[k]) || empty(b.parts[k])) return;
+    tot += W[k]; sum += W[k] * cos(a.parts[k], b.parts[k]);
+  });
+  tot += W.t; sum += W.t * paceSim(a, b);
+  return sum / tot;
 }
+function empty(v) { for (var k in v) return false; return true; }
 
 /* randomness from a string (same day, same selection) */
 function seeded(str) {
@@ -96,7 +107,8 @@ function pool(g) {
     var a = by[ak];
     if (a.tracks.length < MIN_TRACKS || !g.byArtist[ak]) return;
     a.v = g.byArtist[ak];
-    a.parts = {s: part(a.v, 's'), m: part(a.v, 'm'), g: part(a.v, 'g')};
+    a.parts = {s: part(a.v, 's'), d: part(a.v, 'd'), m: part(a.v, 'm'), x: part(a.v, 'x'), g: part(a.v, 'g')};
+    a.lang = (g.langArtist || {})[ak] || {};
     var bpms = [], ens = [];
     a.tracks.forEach(function(t){
       if (t.r && t.r.bpm) bpms.push(t.r.bpm);
@@ -135,7 +147,7 @@ function threshold(p) {
 function sharedStyle(members) {
   var best = 0;
   Object.keys(members[0].v).forEach(function(k){
-    if (k.charAt(0) !== 's') return;
+    if (k.charAt(0) !== 's' && k.charAt(0) !== 'd') return;          /* a tag style or a Discogs style of the audio */
     var w = Math.min.apply(null, members.map(function(a){ return a.v[k] || 0; }));
     if (w > best) best = w;
   });
@@ -161,14 +173,14 @@ function weightedOrder(list, w, rnd) {
 
 /* reason: what the artists have in common (mood, style, genre; the weakest weight counts) */
 function why(g, members, lfm) {
-  var best = {m: ['', 0], s: ['', 0], g: ['', 0]};
+  var best = {m: ['', 0], s: ['', 0], d: ['', 0], g: ['', 0]};
   Object.keys(members[0].v).forEach(function(k){
     var w = Math.min.apply(null, members.map(function(a){ return a.v[k] || 0; }));
     var t = k.charAt(0);
     if (best[t] && w > best[t][1]) best[t] = [k.slice(2), w];
   });
   var ge = best.g[0];
-  return {mood: best.m[0], style: best.s[0], ge: (g.geName && g.geName[ge]) || ge, lfm: !!lfm};
+  return {mood: best.m[0], style: best.s[0] || best.d[0], ge: (g.geName && g.geName[ge]) || ge, lfm: !!lfm};
 }
 
 /* mixes of the day. opts: {rnd, similar: {ak: {ak: true}} (Last.fm), avoid: {key: true} (recently shown), n} */
@@ -184,7 +196,7 @@ function build(g, opts) {
   function lf(a, b) { return !!((lfm[a.ak] && lfm[a.ak][b.ak]) || (lfm[b.ak] && lfm[b.ak][a.ak])); }
   function score(a, b) {
     var s = sim(a, b), l = lf(a, b);
-    if (!paceOk(a, b)) return 0;
+    if (!paceOk(a, b) || !gems.langOk(a.lang, b.lang)) return 0;
     if (s < min && !(l && s >= Math.max(min - LFM_BONUS, MIN_SIM))) return 0;
     if (!l && sharedStyle([a, b]) < STYLE_MIN) return 0;          /* the same top genre alone is not enough */
     return s + (l ? LFM_BONUS : 0) + (b.plays * 3 < a.plays ? RARE_BONUS : 0);

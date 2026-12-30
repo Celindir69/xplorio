@@ -6,6 +6,7 @@
    {"v":1,"p":"Musik/A/B/01.flac","ar":"…","ti":"…","al":"…","d":245,"bpm":118.2,"key":"A","scale":"minor",
     "mood":{"happy":0.12,"sad":0.71,"relaxed":0.64,"aggressive":0.03,"party":0.08},"dance":0.31,"voice":0.88,
     "val":4.1,"aro":3.6,"styles":[["Electronic---Trip Hop",0.41],…]} */
+var discogs = require('./discogs.js');
 var fs = require('fs');
 var moodtags = require('./moodtags.js');
 var jsonl = require('./jsonl.js');
@@ -14,7 +15,11 @@ var hiresauth = require('./hiresauth.js');
 var PROB = 0.6;                  /* from this probability on a mood counts */
 var RELOAD_CHECK_MS = 10000;     /* check at most this often whether the file is new */
 var STYLES_MAX = 5, STYLES_MIN = 0.05;   /* strongest styles per track (like analyse.py writes them; older or other files) */
-var MAX_ENTRIES = 200000;        /* about 100 MB in memory; a larger file is read only this far (memory of the service) */
+var MAX_ENTRIES = 200000;
+/* newer heads (analyse.py XF_VERSION): instruments and themes count from FX_PROB on, or from FX_MIN on when the track is
+   among the strongest FX_TOP of the collection for that class (the multi-label models are cautious); voice, sound and
+   timbre from PROB on; background/listening and niche/mainstream are the lowest and highest third of the collection */
+var FX_PROB = 0.3, FX_MIN = 0.1, FX_TOP = 0.15;        /* about 100 MB in memory; a larger file is read only this far (memory of the service) */
 
 /* value at position q (0..1) of a sorted list */
 function quantile(sorted, q) {
@@ -43,7 +48,17 @@ function Entry(o, intern) {
   this.hr = hiresauth.fromLine(o.hr, o.en);                         /* real quality of the file (hiresauth.js), else null */
   this.hq = hrState(o.hr);                                  /* why hr is null: 'old', 'err' (Store.hrWhy) */
   this.ed = edgesOf(o.ed);                                  /* silence and fades at both ends (xfauto.js), else null */
+  this.lg = typeof o.lg === 'string' && /^[a-z]{2}$/.test(o.lg) ? intern(o.lg) : '';   /* sung language from the file's tags */
+  this.xv = o.xv && !o.xerr ? 1 : 0;                        /* instruments, themes and sound analysed */
+  this.fem = num(o.fem); this.acou = num(o.acou); this.elec = num(o.elec); this.brig = num(o.brig);
+  this.eng = num(o.eng); this.appr = num(o.appr);
+  this.inst = pairs(o.inst, intern); this.theme = pairs(o.theme, intern);
   this._c = null;                                           /* classify cache */
+}
+
+function pairs(a, intern) {
+  return (Array.isArray(a) ? a : []).filter(function(x){ return x && x[0] && typeof x[1] === 'number'; })
+    .map(function(x){ return [intern(String(x[0])), x[1]]; });
 }
 
 /* "hr" of a line -> '' (checked), 'err' (the check could not read the file), 'old' (line from an analysis before the check) */
@@ -74,7 +89,7 @@ Store.prototype.reload = function(force) {
     this.byKey = {}; this.n = 0; this.mtime = 0; this.stats = null; return true;
   }
   if (!force && st.mtime.getTime() === this.mtime) return false;
-  var by = {}, n = 0, aro = [], val = [], strings = {};
+  var by = {}, n = 0, aro = [], val = [], strings = {}, eng = [], appr = [], nx = 0, cls = {};
   function intern(x) { return strings.hasOwnProperty(x) ? strings[x] : (strings[x] = x); }
   var ok = jsonl.eachLine(this.file, function(l){            /* line by line: never the whole file in memory at once */
     if (n >= MAX_ENTRIES) return;
@@ -86,12 +101,28 @@ Store.prototype.reload = function(force) {
     n++;
     if (typeof o.aro === 'number') aro.push(o.aro);
     if (typeof o.val === 'number') val.push(o.val);
+    if (o.xv) {
+      nx++;
+      if (o.eng !== null) eng.push(o.eng);
+      if (o.appr !== null) appr.push(o.appr);
+      o.inst.concat(o.theme).forEach(function(x){ (cls[x[0]] || (cls[x[0]] = [])).push(x[1]); });
+    }
   });
   if (!ok) return false;
   aro.sort(function(a, b){ return a - b; }); val.sort(function(a, b){ return a - b; });
   /* energy and mood quadrants relative to the own collection: DEAM values otherwise crowd in the middle */
   this.stats = {aLo: quantile(aro, 0.02), aHi: quantile(aro, 0.98), vLow: quantile(val, 0.33), vHigh: quantile(val, 0.67),
                 aLow: quantile(aro, 0.33), aHigh: quantile(aro, 0.67)};
+  [eng, appr].forEach(function(a){ a.sort(function(x, y){ return x - y; }); });
+  this.stats.eLow = quantile(eng, 0.33); this.stats.eHigh = quantile(eng, 0.67);
+  this.stats.pLow = quantile(appr, 0.33); this.stats.pHigh = quantile(appr, 0.67);
+  /* per instrument or theme: the value from which a track is among the strongest FX_TOP (tracks without the class count 0) */
+  var top = {};
+  Object.keys(cls).forEach(function(k){
+    var a = cls[k].sort(function(x, y){ return y - x; }), i = Math.floor(nx * FX_TOP);
+    top[k] = i < a.length ? a[i] : 0;
+  });
+  this.stats.top = top;
   this.full = n >= MAX_ENTRIES;
   this.byKey = by; this.n = n; this.mtime = st.mtime.getTime(); this.at = this.mtime;
   return true;
@@ -181,10 +212,32 @@ Store.prototype.classifyNow = function(o) {
     if (parts[0]) raw.push([parts[0], Math.round(w / 2)]);
   });
   var st = raw.length ? moodtags.classify(raw) : null;
-  return {mood: mood.slice(0, 4), energy: energy, style: st ? st.style : [],
+  return {mood: mood.slice(0, 4), energy: energy, style: st ? st.style : [], ds: discogs.fromAudio(o.styles), fx: fxOf(o, s), lang: o.lg,
           bpm: typeof o.bpm === 'number' ? Math.round(o.bpm) : null, key: o.key ? o.key + (o.scale === 'minor' ? 'm' : '') : null,
           dance: typeof o.dance === 'number' ? o.dance : null, voice: typeof o.voice === 'number' ? o.voice : null};
 };
+
+/* the newer heads -> attribute tokens for the Mood Mix: 'v:vocal', 'v:instr' (from every analysis), 'i:piano' (instrument),
+   't:christmas' (theme), 'v:female', 'v:male',
+   's:acoustic', 's:electronic', 'c:bright', 'c:dark' (timbre), 'bg' (background), 'fg' (for listening), 'niche', 'main' */
+function fxOf(o, s) {
+  var out = [];
+  if (o.voice !== null) { if (o.voice >= PROB) out.push('v:vocal'); else if (o.voice <= 1 - PROB) out.push('v:instr'); }
+  if (!o.xv) return out;
+  var top = s.top || {};
+  function strong(x) { return x[1] >= FX_PROB || (x[1] >= FX_MIN && top.hasOwnProperty(x[0]) && x[1] >= top[x[0]]); }
+  o.inst.forEach(function(x){ if (strong(x) && x[0] !== 'voice') out.push('i:' + x[0]); });
+  o.theme.forEach(function(x){ if (strong(x)) out.push('t:' + x[0]); });
+  if (o.voice !== null && o.voice >= PROB && o.fem !== null) {
+    if (o.fem >= PROB) out.push('v:female'); else if (o.fem <= 1 - PROB) out.push('v:male');
+  }
+  if (o.acou !== null && o.acou >= PROB) out.push('s:acoustic');
+  if (o.elec !== null && o.elec >= PROB) out.push('s:electronic');
+  if (o.brig !== null) { if (o.brig >= PROB) out.push('c:bright'); else if (o.brig <= 1 - PROB) out.push('c:dark'); }
+  if (o.eng !== null && s.eLow !== null) { if (o.eng <= s.eLow) out.push('bg'); else if (o.eng >= s.eHigh) out.push('fg'); }
+  if (o.appr !== null && s.pLow !== null) { if (o.appr <= s.pLow) out.push('niche'); else if (o.appr >= s.pHigh) out.push('main'); }
+  return out;
+}
 
 /* extend the mood tag result (lf, may be null) with the audio analysis */
 Store.prototype.combine = function(lf, ar, ti, al) {
@@ -201,15 +254,15 @@ Store.prototype.status = function() {
    energy and BPM from the audio, moods and styles from both (audio first) */
 function merge(lf, au) {
   if (!au) return lf;
-  var r = {mood: au.mood.slice(), energy: au.energy, style: au.style.slice(), src: lf && lf.src === 'track' ? 'track' : 'audio',
-           audio: true, bpm: au.bpm, key: au.key, dance: au.dance, voice: au.voice};
+  var r = {mood: au.mood.slice(), energy: au.energy, style: au.style.slice(), ds: discogs.union(au.ds, lf && lf.ds), src: lf && lf.src === 'track' ? 'track' : 'audio',
+           audio: true, bpm: au.bpm, key: au.key, dance: au.dance, voice: au.voice, fx: au.fx || [], lang: au.lang || (lf && lf.lang) || ''};   /* the file's own tag first */
   if (lf) {
     lf.mood.forEach(function(x){ if (r.mood.indexOf(x) < 0 && r.mood.length < 5) r.mood.push(x); });
     lf.style.forEach(function(x){ if (r.style.indexOf(x) < 0 && r.style.length < 5) r.style.push(x); });
     if (r.energy === null) r.energy = lf.energy;
   }
   if (r.energy !== null) r.esrc = au.energy !== null ? 'audio' : 'tags';   /* for the Mood Mix explanation */
-  return r.mood.length || r.energy !== null || r.style.length || r.bpm ? r : lf;
+  return r.mood.length || r.energy !== null || r.style.length || r.bpm || r.ds.length ? r : lf;
 }
 
-module.exports = {edgesOf: edgesOf, Store: Store, merge: merge, PROB: PROB};
+module.exports = {edgesOf: edgesOf, Store: Store, merge: merge, fxOf: fxOf, PROB: PROB};

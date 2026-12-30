@@ -2177,6 +2177,19 @@ function doMoodmix(query, cb) {
   cb(200, m);
 }
 
+/* GET /moodmix/text?q=ruhiger Jazz für abends -> {ok, crit, found, skipped, unknown}: the description as Mood Mix
+   criteria from the word list (mixtext.js, no language model). Genres and styles from the library */
+var mixtext = require('./mixtext.js'), mixVocab = null;
+function doMoodmixText(query, cb) {
+  var q = String(query.q || '').slice(0, 300).trim();
+  if (!q) return cb(400, {ok: false, error: 'text missing'});
+  var idx = moodmix.index(moodCollector);
+  if (!mixVocab || mixVocab.idx !== idx) mixVocab = {idx: idx, v: mixtext.vocabOf(idx)};
+  var r = mixtext.parse(q, mixVocab.v);
+  r.ok = true;
+  cb(200, r);
+}
+
 var artistPicks = [], trackPicks = [], libTracks = null, artistList = null, libTracksUsed = 0;
 /* library track list (library-tracks.json), reread when the file has changed */
 function libTracksLoad() {
@@ -4516,7 +4529,7 @@ function doMac(req, res, route) {
 }
 
 /* ---------- audio analysis on the Mac (essentiarun.js, tools/essentia/analyse.py in the app): GET /mac/analysis = state,
-   POST /mac/analysis {action: start|stop|check} or {nightly: bool}; changes need the password if one is set.
+   POST /mac/analysis {action: start|retry|stop|check} or {nightly: bool} or {fast: bool}; changes need the password if one is set.
    Writes into essentia.jsonl, or into the file it links to (so the link stays a link). */
 var essentiarun = require('./essentiarun.js'), essRun = null;
 var essentiaclean = require('./essentiaclean.js');
@@ -4767,9 +4780,10 @@ function doMacAnalysis(req, res) {
     try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
     var r = essRunner();
-    if (!body.action && body.nightly === undefined) return state();
+    if (!body.action && body.nightly === undefined && body.fast === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
     if (body.nightly !== undefined) { r.setNightly(!!body.nightly); return state({done: 'nightly'}); }
+    if (body.fast !== undefined) { r.setFast(!!body.fast); return state({done: 'fast'}); }
     if (body.action === 'check') return state({done: 'check'}, true);
     if (body.action === 'stop') { r.stop(); return state({done: 'stop'}); }
     if (body.action === 'start' && Array.isArray(body.uris)) {   /* only the folders of these files (tag editor: one album) */
@@ -4783,7 +4797,7 @@ function doMacAnalysis(req, res) {
       if (!roots.length || roots.length > 20) return send(res, 200, {ok: false, startError: 'roots'});
       return r.start(function(e){ state(e ? {startError: e} : {done: 'start', roots: roots.length}); }, {roots: roots, done: function(){}});
     }
-    if (body.action === 'start') return r.start(function(e){ state(e ? {startError: e} : {done: 'start'}); });
+    if (body.action === 'start' || body.action === 'retry') return r.start(function(e){ state(e ? {startError: e} : {done: 'start'}); }, {retry: body.action === 'retry'});   /* retry: files with errors once more */
     if (body.action === 'cleanCheck' || body.action === 'clean') {   /* "Clean up analysis": count first, then remove */
       if (r.child || (rgRun && rgRun.running()) || (musicImp && musicImp.running())) return state({startError: 'running'});
       var inside = [path.resolve(MUSIC_ROOT)], bases = [path.resolve(MUSIC_ROOT)];
@@ -4967,6 +4981,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lyricsoffset') return doOffsetGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/wikilink') return doWikiLinkGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodalbums') return doMoodAlbums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/moodmix/text') return doMoodmixText(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodmix')  return doMoodmix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodtags') return doMoodtags(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/albumprofile') return doAlbumProfile(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });

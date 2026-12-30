@@ -2,8 +2,9 @@
 """Audio analysis of the music collection with Essentia (on the Mac, not on the player).
 
 Listens to every track and writes one line per track to essentia.jsonl: BPM, key, moods
-(happy, sad, relaxed, aggressive, party), danceability, vocals, valence/arousal (DEAM) and
-Discogs styles. The tag service on the player matches the lines by artist and title, so the
+(happy, sad, relaxed, aggressive, party), danceability, vocals, valence/arousal (DEAM),
+Discogs styles, instruments and themes (MTG-Jamendo), voice gender, acoustic/electronic, bright/dark timbre,
+engagement and approachability. The tag service on the player matches the lines by artist and title, so the
 folder structure does not matter. Files already analysed and unchanged are skipped; you can
 abort (Ctrl-C) and continue later at any time. With --upload or --player the progress so far is
 uploaded on abort, with --player also every 2 hours (--upload-every). If a password for the services is
@@ -61,6 +62,24 @@ HEADS = {                                    # name in the output -> model, want
     'voice': ('voice_instrumental', 'voice'),
 }
 GENRE = 'classification-heads/genre_discogs400/genre_discogs400-discogs-effnet-1'
+# More heads on the same Discogs-Effnet embedding (small, hardly any time): instruments, themes, voice, sound.
+# 'xv' in a line says they are there; lines without them get only these on the next run (no full analysis).
+XF_VERSION = 1
+XHEADS = {                                   # name in the output -> model, wanted class (softmax)
+    'fem': ('gender', 'female'),             # female voice (means something only with vocals)
+    'acou': ('mood_acoustic', 'acoustic'),
+    'elec': ('mood_electronic', 'electronic'),
+    'brig': ('timbre', 'bright'),
+}
+XREG = {                                     # regression: lean back (low) or lean forward; niche (low) or mainstream
+    'eng': 'classification-heads/engagement/engagement_regression-discogs-effnet-1',
+    'appr': 'classification-heads/approachability/approachability_regression-discogs-effnet-1',
+}
+XMULTI = {                                   # multi-label (sigmoid): the strongest classes are kept
+    'inst': 'classification-heads/mtg_jamendo_instrument/mtg_jamendo_instrument-discogs-effnet-1',
+    'theme': 'classification-heads/mtg_jamendo_moodtheme/mtg_jamendo_moodtheme-discogs-effnet-1',
+}
+XMULTI_MIN, XMULTI_TOP = 0.05, 6
 DEAM = 'classification-heads/deam/deam-msd-musicnn-2'
 SR = 44100
 SR_MODEL = 16000
@@ -428,7 +447,16 @@ def edges_check(path, ffmpeg=''):
 
 def needs_extra(path, o):
     """an analysed line without the checks of this version (quality and encoder, the ends for all)"""
-    return hr_stale(path, o.get('hr')) or en_stale(path, o.get('en')) or (o.get('ed') or {}).get('v') != ED_VERSION
+    return (hr_stale(path, o.get('hr')) or en_stale(path, o.get('en')) or (o.get('ed') or {}).get('v') != ED_VERSION
+            or xf_stale(o) or 'lg' not in o)
+
+
+RETRY_XF = False     # --retry-errors: also the newer heads that crashed before (xerr)
+
+
+def xf_stale(o):
+    """analysed before the instruments, themes and sound heads existed (or they failed, with --retry-errors)"""
+    return o.get('xv') != XF_VERSION or bool(RETRY_XF and o.get('xerr'))
 
 
 def extras_only(job):
@@ -441,7 +469,52 @@ def extras_only(job):
         rec['en'] = encoder_check(job[0])                   # the header only: fast
     if (rec.get('ed') or {}).get('v') != ED_VERSION:
         rec['ed'] = edges_check(job[0], ff)
+    if 'lg' not in rec:
+        rec['lg'] = sung_language(job[0])                   # the tags only: fast
+    if xf_stale(rec):
+        try:
+            rec.update(xf_only(job[0], bool(job[3])))
+        except Exception as e:
+            rec['xv'] = XF_VERSION                    # not again on every run; the rest of the line stays good
+            rec['xerr'] = (str(e) or e.__class__.__name__)[:120]
     return rec
+
+
+def crashed_extras(path, o):
+    """the newer checks of an analysed line crashed: mark only the stale ones, the rest of the line stays"""
+    rec = dict(o)
+    if hr_stale(path, rec.get('hr')):
+        rec['hr'] = {'v': HR_VERSION, 'err': CRASH}
+    if (rec.get('ed') or {}).get('v') != ED_VERSION:
+        rec['ed'] = {'v': ED_VERSION, 'err': CRASH}
+    if xf_stale(rec):
+        rec['xv'], rec['xerr'] = XF_VERSION, CRASH
+    return rec
+
+
+def xf_only(path, use_ffmpeg=False):
+    """the newer heads for a line analysed before them: load, the same middle part, Effnet, the heads"""
+    load_models()
+    audio = load_audio({}, path, use_ffmpeg)
+    n, sec = len(audio), W['seconds']
+    if sec and n > sec * SR:
+        start = (n - sec * SR) // 2
+        audio = audio[start:start + sec * SR]
+    return features(W['effnet'](W['resample'](audio)))
+
+
+def features(emb):
+    """instruments, themes, voice gender, acoustic/electronic, bright timbre, engagement, approachability"""
+    out = {'xv': XF_VERSION}
+    for name, (model, idx) in W['xheads'].items():
+        out[name] = round(float(mean_rows(model(emb))[idx]), 3)
+    for name, model in W['xreg'].items():
+        out[name] = round(float(mean_rows(model(emb))[0]), 3)
+    for name, (model, cls) in W['xmulti'].items():
+        p = mean_rows(model(emb))
+        top = sorted(range(len(p)), key=lambda i: -p[i])[:XMULTI_TOP]
+        out[name] = [[cls[i], round(float(p[i]), 3)] for i in top if p[i] >= XMULTI_MIN]
+    return out
 
 
 def head_path(model):
@@ -450,6 +523,7 @@ def head_path(model):
 
 def all_models():
     out = [EFFNET, MUSICNN, GENRE, DEAM] + [head_path(m) for m, _ in HEADS.values()]
+    out += [head_path(m) for m, _ in XHEADS.values()] + list(XREG.values()) + list(XMULTI.values())
     return out
 
 
@@ -552,6 +626,58 @@ def has_nomix(path):
         return False
 
 
+LANG_CODES = {'deu': 'de', 'ger': 'de', 'de': 'de', 'german': 'de', 'deutsch': 'de',
+              'fra': 'fr', 'fre': 'fr', 'fr': 'fr', 'french': 'fr', 'franzoesisch': 'fr', 'franz\u00f6sisch': 'fr',
+              'ita': 'it', 'it': 'it', 'italian': 'it', 'italienisch': 'it',
+              'spa': 'es', 'es': 'es', 'spanish': 'es', 'spanisch': 'es',
+              'nld': 'nl', 'dut': 'nl', 'nl': 'nl', 'dutch': 'nl', 'niederlaendisch': 'nl', 'niederl\u00e4ndisch': 'nl',
+              'por': 'pt', 'pt': 'pt', 'portuguese': 'pt', 'portugiesisch': 'pt'}
+LANG_WORDS = ('deutsch', 'german', 'franz\u00f6sisch', 'french', 'italienisch', 'italian', 'spanisch', 'spanish',
+              'niederl\u00e4ndisch', 'dutch', 'portugiesisch', 'portuguese')
+
+
+def tag_texts(t, names):
+    """all texts of these tags (any case; ID3 frames, MP4 atoms, Vorbis comments)"""
+    out = []
+    if hasattr(t, 'getall'):                                   # ID3
+        for n in names:
+            if n.upper() in ('COMM', 'TLAN'):
+                for fr in t.getall(n.upper()):
+                    out.extend(str(x) for x in fr.text)
+        for fr in t.getall('TXXX'):
+            if str(fr.desc).lower() in names:
+                out.extend(str(x) for x in fr.text)
+    else:
+        for k, v in t.items():
+            kl = k.lower()
+            if kl in names or kl.split(':')[-1] in names:      # '----:com.apple.iTunes:LANGUAGE'
+                for x in (v if isinstance(v, list) else [v]):
+                    out.append(x.decode('utf-8', 'replace') if isinstance(x, bytes) else str(x))
+    return out
+
+
+def sung_language(path):
+    """language of the vocals from the tags: LANGUAGE (MusicBrainz Picard: ISO 639 'deu', 'fra' …) or a word in the
+    comment ("deutsch", "German", "französisch" …) -> 'de', 'fr', 'it', 'es', 'nl', 'pt' or '' (English and unknown)"""
+    try:
+        import mutagen
+        f = mutagen.File(path)
+        if f is None or f.tags is None:
+            return ''
+        for x in tag_texts(f.tags, ('language', 'tlan', '\xa9lan')):
+            for part in re.split(r'[;,/ ]+', x.strip().lower()):
+                if part in LANG_CODES:
+                    return LANG_CODES[part]
+        for x in tag_texts(f.tags, ('comment', 'description', '\xa9cmt', 'comm')):
+            low = x.lower()
+            for w in LANG_WORDS:
+                if re.search(r'(^|[^a-z\u00e4\u00f6\u00fc])' + w + r'($|[^a-z\u00e4\u00f6\u00fc])', low):
+                    return LANG_CODES[w]
+    except Exception:
+        pass
+    return ''
+
+
 # ---------- Analysis (per worker process) ----------
 
 W = {}
@@ -594,6 +720,15 @@ def load_models():
     W['genre_cls'] = classes_of(folder, GENRE)
     W['deam'] = es.TensorflowPredict2D(graphFilename=model_file(folder, DEAM), output='model/Identity')
     W['deam_cls'] = classes_of(folder, DEAM)
+    W['xheads'] = {}
+    for name, (m, want) in XHEADS.items():
+        cls = classes_of(folder, head_path(m))
+        W['xheads'][name] = (es.TensorflowPredict2D(graphFilename=model_file(folder, head_path(m)), output='model/Softmax'),
+                             cls.index(want))
+    W['xreg'] = dict((name, es.TensorflowPredict2D(graphFilename=model_file(folder, m), output='model/Identity'))
+                     for name, m in XREG.items())
+    W['xmulti'] = dict((name, (es.TensorflowPredict2D(graphFilename=model_file(folder, m), output='model/Sigmoid'),
+                               classes_of(folder, m))) for name, m in XMULTI.items())
 
 
 def mean_rows(a):
@@ -604,8 +739,6 @@ def mean_rows(a):
 
 def analyse(job):
     path, size, mtime, use_ffmpeg = job[:4]
-    if len(job) > 4 and job[4]:
-        return extras_only(job)
     rec = {'v': VERSION, 'p': path, 'sz': size, 'mt': mtime}
     # marker per process: if the process crashes on this file (Essentia/TensorFlow), the main process knows which one
     mark = os.path.join(W['marks'], str(os.getpid())) if W.get('marks') else ''
@@ -613,6 +746,8 @@ def analyse(job):
         with open(mark, 'w', encoding='utf-8') as m:
             m.write(path)
     try:
+        if len(job) > 4 and job[4]:
+            return extras_only(job)
         return analyse_file(rec, path, use_ffmpeg)
     finally:
         if mark:
@@ -657,6 +792,7 @@ def analyse_file(rec, path, use_ffmpeg=False):
     rec.update({'ar': ar, 'ti': ti, 'al': al})
     if has_nomix(path):
         rec['nomix'] = 1
+    rec['lg'] = sung_language(path)
     if needs_hr(path):
         rec['hr'] = hires_check(path, W.get('ffmpeg', ''))
         rec['en'] = encoder_check(path)
@@ -709,6 +845,7 @@ def analyse_file(rec, path, use_ffmpeg=False):
         g = mean_rows(W['genre'](emb))
         top = sorted(range(len(g)), key=lambda i: -g[i])[:5]
         rec['styles'] = [[W['genre_cls'][i], round(float(g[i]), 3)] for i in top if g[i] >= 0.05]
+        rec.update(features(emb))
         lap('mood+genre')
         m = MUSICNN_SECONDS * SR_MODEL
         mid = a16[(len(a16) - m) // 2:(len(a16) - m) // 2 + m] if len(a16) > m else a16
@@ -930,6 +1067,8 @@ def main():
                     help='upload the progress this often, only while the player is not playing '
                          '(default with --player 120, else 0 = only at the end)')
     a = ap.parse_args()
+    global RETRY_XF
+    RETRY_XF = bool(a.retry_errors)
     a.jobs_auto = a.jobs is None
     if a.jobs is None:
         a.jobs = max(1, (os.cpu_count() or 4) // 4)
@@ -984,6 +1123,8 @@ def main():
                     moved.append(o)
             if o and o.get('sz') == size and o.get('mt') == mtime and o.get('v') == VERSION and not (a.retry_errors and o.get('err') and not o.get('skip')):
                 if not o.get('err') and needs_extra(p, o):
+                    if RETRY_XF and o.get('xerr'):                 # the worker processes do not see RETRY_XF: forget the old try
+                        o = {k: v for k, v in o.items() if k not in ('xv', 'xerr')}
                     hr_only.append((p, size, mtime, False, o))     # analysed before the newer checks existed: only those
                 continue
             # after a crash read with ffmpeg right away, else it crashes again
@@ -995,14 +1136,19 @@ def main():
             again = set(j[0] for j in todo)
             print('%d files recognised in a new location (file name and size), %d of them without a new analysis.'
                   % (len(moved), sum(1 for o in moved if o['p'] not in again)), flush=True)
-        if hr_only and not todo and a.jobs_auto:
+        if hr_only and not todo and a.jobs_auto and not any(xf_stale(j[4]) for j in hr_only):
             a.jobs = max(a.jobs, (os.cpu_count() or 4) // 2)   # only the quick checks: no models, more at once
         todo += hr_only                       # after the new files: the quick check of older ones
         if a.limit:
             todo = todo[:a.limit]
         print('%d audio files found, %d to analyse (%d processes).' % (len(present), len(todo), a.jobs), flush=True)
         if hr_only:
-            print('%d of them only need the newer checks (quality, beginning and end; fast).' % len(hr_only), flush=True)
+            nx = sum(1 for j in hr_only if xf_stale(j[4]))
+            if nx:
+                print('%d of them only need the newer checks; %d get instruments, themes and sound (Effnet only, '
+                      'no full analysis).' % (len(hr_only), nx), flush=True)
+            else:
+                print('%d of them only need the newer checks (quality, beginning and end; fast).' % len(hr_only), flush=True)
         if todo:
             t0, n, errs, skips, prof = time.time(), 0, 0, 0, {}
             marks = a.out + '.laeuft'
@@ -1098,7 +1244,7 @@ def main():
                                         solo.append((j[0], j[1], j[2], True) + tuple(j[4:]))
                                         queue = [q for q in queue if q[0] != j[0]]
                                     elif len(j) > 4 and j[4]:   # only the newer checks crashed: the analysis stays
-                                        handle(f, dict(j[4], hr={'v': HR_VERSION, 'err': CRASH}, ed={'v': ED_VERSION, 'err': CRASH}))
+                                        handle(f, crashed_extras(j[0], j[4]))
                                     else:
                                         handle(f, {'v': VERSION, 'p': j[0], 'sz': j[1], 'mt': j[2], 'err': CRASH})
                             else:
