@@ -27,7 +27,8 @@ function parse(q) {
   if (ymin && ymax && ymin > ymax) { var z = ymin; ymin = ymax; ymax = z; }
   var maxd = parseInt(q.maxd, 10);                                  /* maximum length in minutes; 0 = no limit */
   maxd = maxd > 0 && maxd <= 600 ? maxd : 0;
-  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), dsp: list(q.dsp), fx: list(q.fx), match: q.match === 'all' ? 'all' : 'any',
+  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), dsp: list(q.dsp), fx: list(q.fx),
+          xg: list(q.xg), xs: list(q.xs), xds: list(q.xds), xfx: list(q.xfx), xm: list(q.xm), match: q.match === 'all' ? 'all' : 'any',
           emin: emin, emax: emax, bmin: bmin, bmax: bmax, ymin: ymin, ymax: ymax, n: Math.min(Math.max(n || 50, 1), MAX_N), disc: disc >= 0 && disc <= 1 ? disc : 0.5};
 }
 
@@ -98,6 +99,15 @@ function fxOk(r, c) {
   return c.fx.every(function(f){ return have.indexOf(f) >= 0; });
 }
 
+/* left out ("ohne Klassik", "kein Smooth Jazz", "ohne Klavier", "keine traurigen Lieder"): never relaxed.
+   A mood counts only among the two strongest of a track: "Entspannt, Düster, Traurig" is not a sad track */
+function notOk(it, r, c) {
+  function hit(arr, xs) { return !!(xs && xs.length) && (arr || []).some(function(v){ return xs.indexOf(String(v).toLowerCase()) >= 0; }); }
+  if (hit([it.ge], c.xg)) return false;
+  if (hit(r.style, c.xs) || hit(r.ds, c.xds) || hit(r.fx, c.xfx)) return false;
+  return !hit((r.mood || []).slice(0, 2), c.xm);
+}
+
 /* preferred Discogs styles (dsp): no filter, tracks with one of them only come forward ("symphonischer Prog": prog rock is
    required, Symphonic Rock is preferred) */
 function dsPreferred(r, c) {
@@ -120,7 +130,7 @@ function candidates(all, c, level, main) {
   var out = [];
   all.forEach(function(x){
     if (c.skip && c.skip(x.it)) return;                  /* e.g. "don't like" */
-    var s = genreOk(x.it, c) && dsOk(x.r, c) && fxOk(x.r, c) && lengthOk(x.it, c) && yearOk(x.it, c) && fit(x.r, c, level, main);
+    var s = genreOk(x.it, c) && dsOk(x.r, c) && fxOk(x.r, c) && notOk(x.it, x.r, c) && lengthOk(x.it, c) && yearOk(x.it, c) && fit(x.r, c, level, main);
     if (s) out.push({it: x.it, r: x.r, s: s});
   });
   return out;
@@ -134,7 +144,7 @@ function count(coll, c) {
   var n = 0, bpm = 0;
   all.forEach(function(x){
     if (x.r.bpm) bpm++;
-    if (!fit(x.r, noStyle, 0) || !lengthOk(x.it, c) || !yearOk(x.it, c) || !dsOk(x.r, c) || !fxOk(x.r, c)) return;
+    if (!fit(x.r, noStyle, 0) || !lengthOk(x.it, c) || !yearOk(x.it, c) || !dsOk(x.r, c) || !fxOk(x.r, c) || !notOk(x.it, x.r, c)) return;
     if (x.it.ge) genres[x.it.ge] = (genres[x.it.ge] || 0) + 1;
     if (!genreOk(x.it, c)) return;
     x.r.style.forEach(function(s){ styles[s] = (styles[s] || 0) + 1; });
@@ -233,4 +243,4 @@ function build(coll, pc, c, rnd) {
   })};
 }
 
-module.exports = {dsOk: dsOk, fxOk: fxOk, dsPreferred: dsPreferred, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};
+module.exports = {dsOk: dsOk, fxOk: fxOk, notOk: notOk, dsPreferred: dsPreferred, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};

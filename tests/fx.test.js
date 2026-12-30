@@ -43,13 +43,13 @@ t('Mood Mix: every asked attribute, never relaxed', function(){
   assert.ok(mm.fxOk({}, mm.parse({})));
 });
 
-t('word list: instruments and voices, "kein Klavier" cannot exclude, not analysed yet', function(){
+t('word list: instruments and voices, "kein Klavier" leaves piano out, not analysed yet', function(){
   var v = {genres: ['Jazz'], styles: [], ds: [], fx: ['i:piano', 'i:saxophone', 'v:female', 'v:instr', 'bg', 's:acoustic', 'i:orchestra']};
   function p(q, vv) { return mt.parse(q, vv || v); }
   assert.deepStrictEqual(p('Jazz mit Klavier und Saxophon').crit.fx, ['i:piano', 'i:saxophone']);
   assert.deepStrictEqual(p('ruhige Lieder einer Sängerin').crit.fx, ['v:female']);
   assert.deepStrictEqual(p('Jazz ohne Gesang').crit.fx, ['v:instr']);
-  assert.deepStrictEqual(p('kein Klavier').skipped, [{t: 'Klavier', why: 'neg'}]);
+  assert.deepStrictEqual(p('kein Klavier').crit.xfx, ['i:piano']);
   assert.deepStrictEqual(p('Hintergrundmusik').crit.fx, ['bg']);
   assert.deepStrictEqual(p('Hintergrundmusik', {genres: [], styles: [], ds: [], fx: []}).crit.fx, []);    /* energy only, no note */
   assert.deepStrictEqual(p('akustisch').crit.fx, ['s:acoustic']);

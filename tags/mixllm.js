@@ -156,7 +156,11 @@ function merge(words, llm) {
   if (!found.year) { c.ymin = llm.ymin; c.ymax = llm.ymax; }
   if (!found.length && llm.n) c.n = llm.n;
   if (!found.discovery) c.disc = llm.disc;
-  var any = c.moods.length || c.genres.length || c.styles.length || c.ds.length || c.fx.length || c.emin > 1 || c.emax < 5 || c.ymin || c.ymax;
+  /* what the word list leaves out ("ohne Klassik") the model must not bring back: a small model often names it */
+  function drop(k, x) { if (c[x] && c[x].length) c[k] = c[k].filter(function(v){ return c[x].indexOf(v) < 0; }); }
+  drop('genres', 'xg'); drop('styles', 'xs'); drop('ds', 'xds'); drop('fx', 'xfx'); drop('moods', 'xm');
+  var any = c.moods.length || c.genres.length || c.styles.length || c.ds.length || c.fx.length || c.emin > 1 || c.emax < 5 || c.ymin || c.ymax ||
+            ['xg', 'xs', 'xds', 'xfx', 'xm'].some(function(k){ return c[k] && c[k].length; });
   /* the model decides what it understood; the word list's notes (e.g. "kein Metal" cannot be excluded) stay */
   return {crit: c, found: any ? [{k: 'llm', t: ''}] : words.found, skipped: words.skipped.filter(function(s){ return s.why === 'neg'; }), unknown: [], via: 'llm'};
 }

@@ -19,7 +19,7 @@ t('the example: calm jazz for the evening', function(){
 
 t('result has the shape of moodmix.parse', function(){
   var c = p('irgendwas').crit;
-  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], xg: [], xs: [], xds: [], xfx: [], xm: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
   assert.deepStrictEqual(p('irgendwas').found, []);
 });
 
@@ -122,7 +122,7 @@ t('discovery: favorites or hidden gems', function(){
   assert.strictEqual(p('jazz').crit.disc, 0.5);
 });
 
-t('negation: "nicht zu laut" limits energy, excluding is reported', function(){
+t('negation: "nicht zu laut" limits energy, "ohne Jazz" leaves out', function(){
   var a = p('nicht zu laut');
   assert.deepStrictEqual([a.crit.emin, a.crit.emax], [1, 3]);
   var b = p('nicht zu ruhig');
@@ -131,9 +131,13 @@ t('negation: "nicht zu laut" limits energy, excluding is reported', function(){
   var c = p('keine traurigen Lieder, ohne Jazz');
   assert.deepStrictEqual(c.crit.moods, []);
   assert.deepStrictEqual(c.crit.genres, []);
-  assert.deepStrictEqual(c.skipped, [{t: 'traurigen', why: 'neg'}, {t: 'Jazz', why: 'neg'}]);
+  assert.deepStrictEqual([c.crit.xm, c.crit.xg], [['sad'], ['jazz', 'acid jazz']]);
+  assert.deepStrictEqual(c.skipped, []);
   assert.deepStrictEqual(c.unknown, []);
-  assert.deepStrictEqual(p('kein Metal').skipped, [{t: 'Metal', why: 'neg'}]);    /* not in the library either */
+  var k = p('entspannt, aber keine Klassik');
+  assert.deepStrictEqual([k.crit.moods, k.crit.xg, k.crit.genres], [['relaxed'], ['klassik'], []]);
+  assert.deepStrictEqual(p('kein Metal').skipped, []);           /* not in the library: nothing to leave out */
+  assert.deepStrictEqual(p('ohne Xylofonquatsch').unknown, ['Xylofonquatsch']);
 });
 
 t('words it does not know are listed, filler words not', function(){

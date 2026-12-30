@@ -23,8 +23,8 @@ function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
 
 t('parse criteria: limits and defaults', function(){
   var c = mm.parse({moods: 'Relaxed, dreamy', emin: '4', emax: '2', n: '999', disc: '7', match: 'x'});
-  assert.deepStrictEqual(c, {maxd: 0, moods: ['relaxed', 'dreamy'], styles: [], genres: [], ds: [], dsp: [], fx: [], match: 'any', emin: 2, emax: 4, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 200, disc: 0.5});
-  assert.deepStrictEqual(mm.parse({}), {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(c, {maxd: 0, moods: ['relaxed', 'dreamy'], styles: [], genres: [], ds: [], dsp: [], fx: [], xg: [], xs: [], xds: [], xfx: [], xm: [], match: 'any', emin: 2, emax: 4, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 200, disc: 0.5});
+  assert.deepStrictEqual(mm.parse({}), {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], xg: [], xs: [], xds: [], xfx: [], xm: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
 });
 
 t('hit count and styles among the hits', function(){

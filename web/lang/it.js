@@ -1649,6 +1649,8 @@ langRegister('it', 'Italiano', {
   'mix.ds.sum': 'Discogs: {list}',
   'mix.fx': 'Dall\'analisi audio',
   'mix.fx.sum': 'Rilevato: {list}',
+  'mix.not': 'Escludi',
+  'mix.not.sum': 'Senza: {list}',
   'mix.why.fx': 'L\'analisi audio rileva {s}.',
   'mix.text.noaudio': '{t} (non ancora nell\'analisi audio, rianalizza)',
   'fx.i:accordion': 'fisarmonica',

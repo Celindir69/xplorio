@@ -111,7 +111,7 @@ t('merge: mood, energy, genre from the model; years, length, discovery from the 
   assert.deepStrictEqual(r.crit.styles, ['ambient']);
   assert.strictEqual(r.via, 'llm');
   assert.deepStrictEqual(r.unknown, []);                          /* the model read Paris too */
-  assert.deepStrictEqual(r.skipped, [{t: 'Metal', why: 'neg'}]);  /* excluding still impossible */
+  assert.deepStrictEqual(r.skipped, []);                          /* Metal is not in the library */
   var empty = ml.merge(mt.parse('irgendwas', VOCAB), ml.sanitize({moods: [], energy_min: 1, energy_max: 5}, VOCAB));
   assert.deepStrictEqual(empty.found, []);                        /* nothing understood stays nothing understood */
   done();
@@ -220,6 +220,14 @@ t('features (audio analysis): word list exact, the model only from the list of t
   assert.ok(r.format.properties.features.items.enum.indexOf('v:female') >= 0);
   var m = ml.merge(mt.parse('irgendwas Schönes von einer Sängerin', {genres: [], styles: [], ds: [], fx: []}), ml.sanitize({moods: [], energy_min: 1, energy_max: 5, features: ['v:female', 'i:harp']}, V));
   assert.deepStrictEqual(m.crit.fx, ['v:female']);                                       /* i:harp is not in the library */
+  done();
+});
+
+t('merge: what the word list leaves out the model cannot bring back', function(done){
+  var words = mt.parse('ruhig, ohne Klassik', VOCAB);
+  var r = ml.merge(words, ml.sanitize({moods: ['calm', 'relaxed'], energy_min: 1, energy_max: 2, genres: ['Klassik', 'Jazz'], styles: []}, VOCAB));
+  assert.deepStrictEqual(r.crit.xg, ['klassik']);
+  assert.ok(r.crit.genres.indexOf('klassik') < 0);
   done();
 });
 

@@ -426,18 +426,21 @@ function parse(text, vocab) {
   (vocab.fx || []).forEach(function(f){ fxHave[f] = true; });
   function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
   var modifiers = [];                                     /* adjectives that only describe the next genre: for the model */
+  /* "ohne Klassik", "kein Metal", "keine traurigen Lieder", "kein Klavier": into the lists of what must not be in the mix */
+  var xg = [], xs = [], xds = [], xfx = [], xm = [];
+  var POS = {g: gOut, s: sOut, ds: dsOut, fx: fxOut}, NOT = {g: xg, s: xs, ds: xds, fx: xfx};
   hits.forEach(function(h, hi){
-    var e = h.x.e;
+    var e = h.x.e, to = h.neg ? NOT : POS, kx = h.neg ? 'not' : null;
     if (h.x.kind === 'combo') {
-      if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
       for (var pi = 0; pi < e.pick.length; pi++) {
         var pk = e.pick[pi], got = null, k = null;
-        if (pk.ds && dsHave[norm(pk.ds)]) { got = [dsHave[norm(pk.ds)].toLowerCase()]; k = 'dstyle'; addAll(dsOut, got); }
-        else if (pk.style && (got = lookup(styles, [pk.style])).length) { k = 'style'; addAll(sOut, got); }
-        else if (pk.genre && (got = lookup(genres, [pk.genre])).length) { k = 'genre'; addAll(gOut, got.map(function(x){ return x.toLowerCase(); })); }
+        if (pk.ds && dsHave[norm(pk.ds)]) { got = [dsHave[norm(pk.ds)].toLowerCase()]; k = 'dstyle'; addAll(to.ds, got); }
+        else if (pk.style && (got = lookup(styles, [pk.style])).length) { k = 'style'; addAll(to.s, got); }
+        else if (pk.genre && (got = lookup(genres, [pk.genre])).length) { k = 'genre'; addAll(to.g, got.map(function(x){ return x.toLowerCase(); })); }
         else got = null;
         if (!got) continue;
-        out.found.push({k: k, t: h.t});
+        out.found.push({k: kx || k, t: h.t});
+        if (h.neg) return;
         var pref = e.prefer && dsHave[norm(e.prefer)];
         if (pref) { addAll(dspOut, [pref.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); }
         if ((pk.wide || (e.prefer && !pref)) && h.len > 1) modifiers.push(wd.orig[h.at]);   /* "symphonischer" without Symphonic Rock: the model reads it */
@@ -451,22 +454,20 @@ function parse(text, vocab) {
       if (nx && nx.at === h.at + h.len && (nx.x.kind === 'concept' || nx.x.kind === 'combo')) { modifiers.push(h.t); return; }
     }
     if (h.x.kind === 'concept') {
-      if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
-      if (e.fx && e.fxFirst && fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); return; }
+      if (e.fx && e.fxFirst && fxHave[e.fx]) { addAll(to.fx, [e.fx]); out.found.push({k: kx || 'feature', t: h.t}); return; }
       var g = lookup(genres, e.t);
-      if (g.length) { addAll(gOut, g.map(function(x){ return x.toLowerCase(); })); out.found.push({k: 'genre', t: h.t}); return; }
+      if (g.length) { addAll(to.g, g.map(function(x){ return x.toLowerCase(); })); out.found.push({k: kx || 'genre', t: h.t}); return; }
       var s = lookup(styles, e.t);
-      if (s.length) { addAll(sOut, s); out.found.push({k: 'style', t: h.t}); return; }
+      if (s.length) { addAll(to.s, s); out.found.push({k: kx || 'style', t: h.t}); return; }
       var d = e.ds && dsHave[norm(e.t[0])];
-      if (d) { addAll(dsOut, [d.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); return; }
-      if (e.fx && fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); return; }
-      out.skipped.push({t: h.t, why: 'missing'});
+      if (d) { addAll(to.ds, [d.toLowerCase()]); out.found.push({k: kx || 'dstyle', t: h.t}); return; }
+      if (e.fx && fxHave[e.fx]) { addAll(to.fx, [e.fx]); out.found.push({k: kx || 'feature', t: h.t}); return; }
+      if (!h.neg) out.skipped.push({t: h.t, why: 'missing'});     /* "kein Metal" without Metal in the library: nothing to leave out */
       return;
     }
     if (e.fx && !e.opt) {
-      /* "ohne Gesang" is a phrase of its own; "kein Klavier" cannot exclude */
-      if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
-      if (fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); }
+      /* "ohne Gesang" is a phrase of its own (instrumental); "kein Klavier" leaves piano out */
+      if (fxHave[e.fx]) { addAll(to.fx, [e.fx]); out.found.push({k: kx || 'feature', t: h.t}); }
       else out.skipped.push({t: h.t, why: 'noaudio'});
       return;
     }
@@ -475,8 +476,9 @@ function parse(text, vocab) {
       /* "nicht zu laut", "nicht so wild" -> at most medium; "nicht zu ruhig" -> at least medium; "keine traurigen Lieder": cannot exclude */
       if (h.neg === 'too' && e.hi) { energy.push([1, 3]); out.found.push({k: 'energy', t: h.t}); return; }
       if (h.neg === 'too' && e.lo) { energy.push([3, 5]); out.found.push({k: 'energy', t: h.t}); return; }
-      if (h.neg === 'neg' && e.hi && !e.m) { energy.push([1, 3]); out.found.push({k: 'energy', t: h.t}); return; }
-      if (h.neg === 'neg' && e.lo && !e.m) { energy.push([3, 5]); out.found.push({k: 'energy', t: h.t}); return; }
+      if (h.neg === 'neg' && e.hi) { energy.push([1, 3]); out.found.push({k: 'energy', t: h.t}); return; }     /* "nicht aggressiv" */
+      if (h.neg === 'neg' && e.lo) { energy.push([3, 5]); out.found.push({k: 'energy', t: h.t}); return; }     /* "nicht ruhig" */
+      if (h.neg === 'neg' && e.m && !e.sit) { addAll(xm, e.m.slice(0, 1)); out.found.push({k: 'not', t: h.t}); return; }   /* "keine traurigen Lieder" */
       out.skipped.push({t: h.t, why: 'neg'});
       return;
     }
@@ -503,9 +505,9 @@ function parse(text, vocab) {
         var hg = lookup(genres, tails[hk].t);
         if (!hg.length) continue;
         used[i] = true;
-        if (i > 0 && NEG[tk[i - 1]]) { out.skipped.push({t: wd.orig[i], why: 'neg'}); return; }
-        addAll(gOut, hg.map(function(x){ return x.toLowerCase(); }));
-        out.found.push({k: 'genre', t: wd.orig[i]});
+        var neg1 = i > 0 && NEG[tk[i - 1]];
+        addAll(neg1 ? xg : gOut, hg.map(function(x){ return x.toLowerCase(); }));
+        out.found.push({k: neg1 ? 'not' : 'genre', t: wd.orig[i]});
         return;
       }
     }
@@ -515,6 +517,7 @@ function parse(text, vocab) {
         var g = lookup(genres, tl.t);
         if (!g.length) continue;
         used[i] = true;
+        /* "kein Deutschrock": leaving out all rock would be too much */
         if (i > 0 && NEG[tk[i - 1]]) { out.skipped.push({t: wd.orig[i], why: 'neg'}); return; }
         addAll(gOut, g.map(function(x){ return x.toLowerCase(); }));
         out.found.push({k: 'genre', t: wd.orig[i]});
@@ -535,12 +538,11 @@ function parse(text, vocab) {
   var unknown = modifiers.slice();
   tk.forEach(function(t, i){
     if (used[i] || FILLER[t] || t.length <= 2 || /^\d+$/.test(t) || unknown.indexOf(wd.orig[i]) >= 0) return;
-    if (i > 0 && NEG[tk[i - 1]]) out.skipped.push({t: wd.orig[i], why: 'neg'});   /* "kein Metal" without Metal in the library */
-    else unknown.push(wd.orig[i]);
+    unknown.push(wd.orig[i]);      /* also after "ohne": "ohne Trompete" is not understood, so it is not left out */
   });
 
   return {
-    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, fx: fxOut, match: 'any', emin: emin, emax: emax,
+    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, fx: fxOut, xg: xg, xs: xs, xds: xds, xfx: xfx, xm: xm, match: 'any', emin: emin, emax: emax,
            bmin: bpm ? bpm[0] : 0, bmax: bpm ? bpm[1] : 0, ymin: out.years ? out.years[0] : 0, ymax: out.years ? out.years[1] : 0,
            n: out.n || 50, disc: disc === null ? 0.5 : disc},
     found: out.found, skipped: out.skipped, unknown: unknown

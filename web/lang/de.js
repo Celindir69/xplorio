@@ -1649,6 +1649,8 @@ langRegister('de', 'Deutsch', {
   'mix.ds.sum': 'Discogs: {list}',
   'mix.fx': 'Aus der Audioanalyse',
   'mix.fx.sum': 'Gehört: {list}',
+  'mix.not': 'Weglassen',
+  'mix.not.sum': 'Ohne: {list}',
   'mix.why.fx': 'Die Audioanalyse hört {s}.',
   'mix.text.noaudio': '{t} (die Audioanalyse kennt das noch nicht, bitte neu analysieren)',
   'fx.i:accordion': 'Akkordeon',

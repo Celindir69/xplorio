@@ -1650,6 +1650,8 @@ langRegister('fr', 'Français', {
   'mix.ds.sum': 'Discogs : {list}',
   'mix.fx': 'De l\'analyse audio',
   'mix.fx.sum': 'Détecté : {list}',
+  'mix.not': 'Exclure',
+  'mix.not.sum': 'Sans : {list}',
   'mix.why.fx': 'L\'analyse audio détecte {s}.',
   'mix.text.noaudio': '{t} (pas encore dans l\'analyse audio, relance l\'analyse)',
   'fx.i:accordion': 'accordéon',

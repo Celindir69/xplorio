@@ -1233,6 +1233,7 @@ function tagCoverSection(good) {
 /* ---------- Bulk editing (all tracks of an artist or an album) ---------- */
 var TAG_BULK_FIELDS = [['artist', T('tag.field.artist')], ['albumartist', T('tag.field.albumartist')], ['album', T('tag.field.album')],
                        ['title', T('tag.field.title')], ['genre', T('tag.field.genre')], ['date', T('tag.field.year')], ['composer', T('tag.field.composer')],
+                       ['language', T('tag.field.language')],               /* language of the lyrics: e.g. a whole artist at once */
                        ['comment', T('tag.field.comment')]];                 /* comment: e.g. NoMix (nomix.js) */
 var TAG_BULK_ACTIONS = [['set', T('tag.bulk.set')], ['replace', T('tag.bulk.replace')], ['split', T('tag.bulk.split')]].concat(
   TEXT_FUNCS.map(function(f){ return [f[0], f[1]]; }));
@@ -1474,8 +1475,9 @@ function artistRender() {
   ui.value.placeholder = T('tag.bulk.valuePh');
   ui.find.placeholder = T('tag.bulk.findPh');
   ui.repl.placeholder = T('tag.bulk.replPh');
-  var genreMenu = tagGenreMenu(ui.value);
-  var fValue = tagField(T('tag.bulk.value'), ui.value, genreMenu), fFind = tagField(T('tag.bulk.find'), ui.find), fRepl = tagField(T('tag.bulk.repl'), ui.repl);
+  var genreMenu = tagGenreMenu(ui.value), langMenu = tagLangMenu(ui.value);
+  var menus = document.createDocumentFragment(); menus.appendChild(genreMenu); menus.appendChild(langMenu);
+  var fValue = tagField(T('tag.bulk.value'), ui.value, menus), fFind = tagField(T('tag.bulk.find'), ui.find), fRepl = tagField(T('tag.bulk.repl'), ui.repl);
   var fPattern = tagField(T('tag.bulk.pattern'), ui.pattern, tagPatternMenu(ui.pattern));
   var hint = document.createElement('div');
   hint.className = 'tagHint';
@@ -1504,12 +1506,14 @@ function artistRender() {
     var a = ui.action.value;
     fValue.style.display = a === 'set' ? '' : 'none';
     genreMenu.style.display = ui.field.value === 'genre' ? '' : 'none';
+    langMenu.style.display = ui.field.value === 'language' ? '' : 'none';
     fFind.style.display = fRepl.style.display = a === 'replace' ? '' : 'none';
     fPattern.style.display = a === 'split' ? '' : 'none';
     fField.firstChild.textContent = a === 'split' ? T('tag.bulk.fieldSplit') : T('tag.bulk.field');
     hint.textContent = T('tag.bulk.patternHint') + (ui.field.value === '@path' ? ' ' + T('tag.bulk.pathHint') : '');
     artChanges = []; ui.list.innerHTML = ''; tagSave.disabled = true; tagStatus.textContent = '';
   }
+  ui.field.addEventListener('change', function(){ if (ui.field.value === 'language') ui.action.value = 'set'; });   /* before sync */
   [ui.field, ui.action].forEach(function(el){ el.addEventListener('change', sync); });
   [ui.value, ui.find, ui.repl, ui.pattern].forEach(function(el){ el.addEventListener('input', function(){
     if (artChanges.length) { artChanges = []; ui.list.innerHTML = ''; tagSave.disabled = true; tagStatus.textContent = ''; }
