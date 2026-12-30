@@ -95,6 +95,9 @@ A dedicated first tab next to Playlists and Radio (playlist button). Select one 
 from calm to high energy, limit it to genres, and under "Fine-tuning" choose styles, mix length, and discovery level: favorites, balanced, or
 hidden gems, based on your listening history. "Create mix" first displays a preview with the reason for each track;
 individual tracks can be removed or the mix can be reshuffled. Only "Play mix" replaces the queue.
+Instead of choosing, you can also describe the mix, e.g. "calm jazz for the evening" or "80s party, one hour". A word list
+on the player (German and English, no AI and no internet) turns it into mood, energy, genre, years, length and discovery
+level; whatever it did not understand is shown in the preview.
 
 The mix is based on Last.fm tags for each track, which the Tag Service collects while nothing is playing; the music files
 remain unchanged. Optionally, Essentia on a Mac or PC can analyze each track directly (`tools/essentia/`): in that case,

@@ -1197,6 +1197,16 @@ html:not(.light) .wCard { background:rgba(40,40,46,.86); }   /* dark: lighter th
 /* Mood Mix */
 .mxAsk { font-size:calc(4.4 * var(--vw)); font-weight:600; padding:calc(2 * var(--vw)) 0 calc(3 * var(--vw)); }
 .mxChips { display:flex; flex-wrap:wrap; gap:calc(2 * var(--vw)); }
+.mxText { display:flex; gap:calc(2 * var(--vw)); margin:0; }
+.mxTextIn { flex:1 1 auto; min-width:0; background:rgba(var(--fg-rgb),.1); border:1px solid rgba(var(--fg-rgb),.25); border-radius:999px;
+  color:var(--fg); font-family:inherit; font-size:max(16px, calc(3.8 * var(--vw))); padding:calc(2.2 * var(--vw)) calc(4 * var(--vw)); outline:none; -webkit-appearance:none; }
+.mxTextIn::placeholder { opacity:.45; }
+.mxTextIn::-webkit-search-cancel-button { -webkit-appearance:none; }
+.mxTextGo { flex:0 0 auto; font:inherit; font-size:calc(3.6 * var(--vw)); font-weight:600; padding:0 calc(4.5 * var(--vw)); border:none; border-radius:999px;
+  background:var(--accent, var(--fg)); color:var(--on-accent); cursor:pointer; }
+.mxTextGo:disabled { opacity:.4; }
+.mxTextNote { opacity:.75; padding-top:calc(2 * var(--vw)); }
+.mxTextOr { padding:calc(3.5 * var(--vw)) 0 calc(2 * var(--vw)); }
 .mxChip { font-size:calc(3.5 * var(--vw)); padding:calc(1.8 * var(--vw)) calc(3.6 * var(--vw)); border-radius:999px; cursor:pointer;
   background:rgba(var(--fg-rgb),.1); border:1px solid rgba(var(--fg-rgb),.12); user-select:none; -webkit-user-select:none; }
 .mxChip.on { background:var(--accent, var(--fg)); border-color:transparent; color:var(--on-accent); font-weight:600; }

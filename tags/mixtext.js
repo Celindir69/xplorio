@@ -1,0 +1,362 @@
+/* Mood Mix from a description ("ruhiger Jazz für abends", "upbeat 80s for the car"): a word list in German and English
+   turns the text into the criteria of the Mood Mix (moodmix.parse), the mix itself is built as usual. Runs on the player,
+   without a language model and without internet. Genres and styles come from the library itself (vocab), so a genre the
+   library does not have is reported instead of giving an empty mix. Node 8, ES5 only. */
+
+var MAX_MOODS = 3;
+var MIN_PER_TRACK = 4.5;            /* "one hour" -> about this many minutes per track */
+var BPM_TOL = 8;                    /* "120 bpm" -> 112–128 */
+var BPM_SLOW = 95, BPM_FAST = 120;  /* "langsam" / "schnell", only when the audio analysis has tempo data */
+
+/* lowercase, without accents (düster = duster = duester), ß = ss, hyphen and slash = space; & stays (r&b, drum & bass) */
+function norm(s) {
+  s = String(s || '').toLowerCase().replace(/ß/g, 'ss');
+  if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  /* "vertraeumt" typed without umlauts = "verträumt"; applied to the text and the word list alike */
+  return s.replace(/[^a-z0-9&]+/g, ' ').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').trim();
+}
+function tokens(s) { var n = norm(s); return n ? n.split(' ') : []; }
+/* the words of the text: normalized (tk) and as written (orig, for "not understood: Paris") */
+function words(s) {
+  var tk = [], orig = [];
+  String(s || '').split(/[^0-9A-Za-z&\u00c0-\u024f\u1e00-\u1eff]+/).forEach(function(w){
+    tokens(w).forEach(function(t){ tk.push(t); orig.push(w); });
+  });
+  return {tk: tk, orig: orig};
+}
+
+/* ---------- word list ---------- */
+/* w: words or phrases; a trailing * matches every ending (ruhig* = ruhig, ruhiger, ruhigen …).
+   m: moods, e: energy range, sit: a situation ("für abends"), counts only when the text names no mood or energy itself,
+   bpm: 'slow' | 'fast', d: discovery 0 (favorites) … 1 (hidden gems), hi/lo: energy word that "nicht zu …" turns around */
+var WORDS = [
+  /* moods */
+  {w: ['entspann*', 'relax*', 'chill*', 'gemutlich*', 'locker*', 'lassig*', 'mellow', 'laid back', 'easy listening', 'zum runterkommen'], m: ['relaxed']},
+  {w: ['ruhig*', 'friedlich*', 'beruhig*', 'besanftig*', 'calm', 'peaceful', 'tranquil', 'serene'], m: ['relaxed', 'calm'], e: [1, 2], lo: true},
+  {w: ['vertraumt*', 'traumerisch*', 'traumhaft*', 'schwebend*', 'spharisch*', 'dreamy', 'ethereal', 'hypnoti*'], m: ['dreamy']},
+  {w: ['aufbauend*', 'motivier*', 'beschwingt*', 'optimistisch*', 'hoffnungsvoll*', 'euphori*', 'uplifting', 'inspir*', 'hopeful'], m: ['uplifting']},
+  {w: ['melanchol*', 'wehmut*', 'bittersuss*', 'bittersweet', 'nostalgi*', 'sehnsucht*', 'sehnsuchtig*', 'longing'], m: ['melancholic']},
+  {w: ['dunkel*', 'duster*', 'finster*', 'unheimlich*', 'bedrohlich*', 'dark', 'darker', 'gloomy', 'ominous', 'haunting', 'spooky', 'gruselig*'], m: ['dark']},
+  {w: ['nachdenklich*', 'besinnlich*', 'introspekti*', 'meditati*', 'reflective', 'reflecti*', 'thoughtful', 'pensive'], m: ['reflective']},
+  {w: ['frohlich*', 'glucklich*', 'heiter*', 'lustig*', 'gut gelaunt*', 'gute laune', 'happy', 'cheerful', 'feel good', 'feelgood', 'joyful', 'fun'], m: ['happy']},
+  {w: ['romanti*', 'verliebt*', 'kuschel*', 'zweisamkeit', 'kerzenschein', 'candlelight', 'liebe', 'love', 'date'], m: ['romantic']},
+  {w: ['atmospharisch*', 'atmospheric', 'stimmungsvoll*', 'moody'], m: ['atmospheric']},
+  {w: ['gefuhlvoll*', 'emotional*', 'beruhrend*', 'bewegend*', 'ergreifend*', 'moving', 'touching', 'heartfelt'], m: ['emotional']},
+  {w: ['episch*', 'bombastisch*', 'monumental*', 'gewaltig*', 'epic', 'majestic', 'majestatisch*'], m: ['epic']},
+  {w: ['intensiv*', 'kraftvoll*', 'intense', 'powerful', 'packend*', 'mitreissend*'], m: ['intense'], e: [4, 5], hi: true},
+  {w: ['aggressiv*', 'wutend*', 'wut', 'zornig*', 'brutal*', 'aggressive', 'angry', 'rage'], m: ['aggressive'], e: [4, 5], hi: true},
+  {w: ['sinnlich*', 'erotisch*', 'verfuhrerisch*', 'sexy', 'sensual', 'seductive', 'sultry'], m: ['sensual']},
+  {w: ['traurig*', 'trauer', 'liebeskummer', 'herzschmerz', 'deprimier*', 'weinen', 'sad', 'sadness', 'heartbreak', 'depressing'], m: ['sad']},
+
+  /* energy */
+  {w: ['leise*', 'sanft*', 'zart*', 'gemachlich*', 'soft', 'gentle', 'quiet', 'low energy', 'wenig energie'], e: [1, 2], lo: true},
+  {w: ['langsam*', 'slow', 'slower'], e: [1, 2], bpm: 'slow', lo: true},
+  {w: ['mittel', 'mittlere energie', 'moderat*', 'medium', 'mid tempo', 'midtempo'], e: [2, 4]},
+  {w: ['energiegeladen*', 'energisch*', 'energie', 'wild*', 'laut*', 'power*', 'treibend*', 'peppig*', 'flott*', 'schwungvoll*', 'lebhaft*', 'tanzbar*',
+       'energetic', 'energy', 'upbeat', 'loud', 'high energy', 'danceable', 'lively', 'banger*'], e: [4, 5], hi: true},
+  {w: ['schnell*', 'fast', 'faster', 'uptempo', 'up tempo'], e: [4, 5], bpm: 'fast', hi: true},
+  {w: ['volle power', 'vollgas', 'voll auf die ohren', 'extrem*', 'full power', 'maximum energy'], e: [5, 5], hi: true},
+
+  /* situations (only when the text names no mood or energy itself) */
+  {w: ['abend*', 'feierabend', 'nacht*', 'spat abends', 'late night', 'night*', 'evening*', 'tonight'], sit: true, m: ['relaxed', 'calm'], e: [1, 3]},
+  {w: ['einschlafen', 'schlafen', 'zum schlafen', 'schlaf*', 'gute nacht', 'sleep*', 'bedtime'], sit: true, m: ['calm', 'relaxed'], e: [1, 2]},
+  {w: ['morgen*', 'fruh*', 'aufwachen', 'sonntag*', 'brunch', 'kaffee', 'morning*', 'breakfast', 'coffee', 'sunday*', 'wake up'], sit: true, m: ['relaxed', 'happy'], e: [2, 3]},
+  {w: ['party*', 'feier*', 'fete', 'tanzen', 'tanz', 'club*', 'dance floor', 'dancefloor', 'dancing'], sit: true, m: ['happy', 'uplifting'], e: [4, 5]},
+  {w: ['sport*', 'training*', 'trainieren', 'workout', 'joggen', 'laufen', 'fitness*', 'gym', 'running', 'radfahren', 'cardio'], sit: true, m: ['uplifting', 'intense'], e: [4, 5]},
+  {w: ['arbeit*', 'buro', 'konzentr*', 'lernen', 'fokus*', 'lesen', 'focus*', 'study*', 'studying', 'work*', 'reading', 'homeoffice', 'home office'], sit: true, m: ['calm', 'atmospheric'], e: [1, 3]},
+  {w: ['autofahrt*', 'roadtrip', 'road trip', 'autobahn', 'im auto', 'unterwegs', 'reise*', 'car', 'on the road'], sit: true, m: ['uplifting', 'happy'], e: [3, 4]},
+  {w: ['kochen', 'abendessen', 'dinner*', 'essen', 'cooking'], sit: true, m: ['happy', 'relaxed'], e: [2, 3]},
+  {w: ['regen*', 'regnerisch*', 'verregnet*', 'grau*', 'herbst*', 'november', 'rain*', 'autumn', 'grey', 'gray'], sit: true, m: ['melancholic', 'reflective'], e: [1, 3]},
+  {w: ['sommer*', 'sonne*', 'sonnig*', 'strand*', 'urlaub*', 'grillen', 'summer*', 'sunny', 'sunshine', 'beach', 'holiday*', 'vacation'], sit: true, m: ['happy', 'uplifting'], e: [3, 4]},
+  {w: ['winter*', 'schnee', 'kaminfeuer', 'kamin', 'snow', 'fireplace'], sit: true, m: ['calm', 'reflective'], e: [1, 3]},
+  {w: ['lagerfeuer', 'campfire'], sit: true, m: ['relaxed'], e: [1, 3]},
+  {w: ['spaziergang', 'spazieren', 'walk'], sit: true, m: ['relaxed', 'reflective'], e: [2, 3]},
+
+  /* discovery */
+  {w: ['lieblings*', 'favorit*', 'bekannt*', 'meistgehort*', 'oft gehort*', 'beste', 'besten', 'best of', 'hits', 'favourite*', 'favorite*', 'most played', 'classics'], d: 0},
+  {w: ['unbekannt*', 'selten*', 'vergessen*', 'versteckt*', 'perle*', 'schatze', 'entdeck*', 'lange nicht gehort*', 'nie gehort*', 'neues',
+       'hidden gem*', 'gems', 'rarely', 'forgotten', 'deep cuts', 'discover*', 'unheard', 'new to me'], d: 1},
+  {w: ['gemischt*', 'ausgewogen*', 'abwechslungsreich*', 'balanced', 'varied'], d: 0.5}
+];
+
+/* genres and styles the library may name differently: the words of the text -> names to look up (whole words inside
+   the library's genre and style names, "jazz" also finds "Acid Jazz") */
+var CONCEPTS = [
+  {w: ['klassik', 'klassisch*', 'klassische musik', 'classical', 'orchester*', 'sinfoni*', 'symphon*', 'orchestral'], t: ['classical', 'klassik', 'orchestral', 'klassisch']},
+  {w: ['elektronisch*', 'elektro*', 'electronic*', 'electro'], t: ['electronic', 'electronica', 'elektronisch', 'elektro', 'electro']},
+  {w: ['jazzig*', 'jazzy'], t: ['jazz']},
+  {w: ['rockig*', 'rocky'], t: ['rock']},
+  {w: ['bluesig*', 'bluesy'], t: ['blues']},
+  {w: ['funky', 'funkig*'], t: ['funk', 'funky']},
+  {w: ['soulig*', 'soulful'], t: ['soul']},
+  {w: ['poppig*', 'poppy'], t: ['pop']},
+  {w: ['hip hop', 'hiphop', 'rap'], t: ['hip hop', 'hiphop', 'rap']},
+  {w: ['trip hop', 'triphop'], t: ['trip hop']},
+  {w: ['drum and bass', 'drum & bass', 'drum n bass', 'dnb'], t: ['drum and bass', 'drum & bass', 'drum n bass']},
+  {w: ['r&b', 'rnb', 'r and b'], t: ['r&b', 'rnb']},
+  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'filmisch*', 'cinematic'], t: ['soundtrack', 'score', 'filmmusik', 'cinematic']},
+  {w: ['liedermacher*', 'singer songwriter'], t: ['singer songwriter', 'liedermacher']},
+  {w: ['akustisch*', 'unplugged', 'acoustic'], t: ['acoustic', 'akustisch', 'unplugged']},
+  {w: ['weltmusik', 'world music', 'world'], t: ['world', 'weltmusik']},
+  {w: ['tanzmusik', 'dance music'], t: ['dance']},
+  {w: ['schwermetall', 'heavy metal'], t: ['heavy metal']},
+  {w: ['volksmusik', 'folk*'], t: ['folk', 'volksmusik']},
+  {w: ['oper', 'opern', 'opera', 'operas', 'arie', 'arien', 'arias'], t: ['opera', 'oper']},
+  {w: ['weihnacht*', 'christmas', 'xmas'], t: ['christmas', 'weihnachten', 'weihnachtsmusik', 'xmas']}
+];
+
+/* names of the library that are no real genre (never matched from the text) */
+var NO_GENRE = {other: 1, others: 1, unknown: 1, misc: 1, sonstige: 1, sonstiges: 1, various: 1, none: 1, genre: 1, andere: 1, divers: 1, mix: 1, music: 1, musik: 1};
+
+var NEG = {kein: 1, keine: 1, keinen: 1, keiner: 1, keinem: 1, ohne: 1, no: 1, without: 1, nix: 1, nichts: 1};
+var NOT_TOO = [['nicht', 'zu'], ['not', 'too'], ['nicht', 'so'], ['nicht', 'allzu'], ['nicht', 'ganz', 'so']];
+
+/* filler words (never reported as "not understood") */
+var FILL = ('a an and am an auf aus bei beim bisschen bitte bis da das dazu dem den der des die du ein eine einem einen einer '
+  + 'eher etwas fur gern gerne gib gibt hab habe hatte hore horen ich im in ist ja jahre jahren jahrzehnt lust mach mache machen mal '
+  + 'me mehr mich mir mit mix musik music noch nur oder of or play playlist please so some something song songs lieder lied titel '
+  + 'track tracks stuck stucke sehr ganz richtig spiel spiele spielen the to und von was want wie wir with zeit zu zum zur '
+  + 'like as als auch sowie sowas irgendwas for me i id d s like listen hear hoeren is it my some kind of sort art ziemlich echt '
+  + 'leicht eher richtig total voll super schon schone schoner schones nice good gut gute guter gutes lass uns let us mood stimmung '
+  + 'jetzt heute today now gerade grad bissel bisserl paar ein paar tune tunes vibe vibes sound sounds klingt klingen sachen sache zeug stuff '
+  + 'er ern ers jahre nach vor ab seit bis before after since until from aus der die das').split(' ');
+var FILLER = {};
+FILL.forEach(function(w){ if (w) FILLER[w] = 1; });
+Object.keys(NEG).concat(['nicht', 'not']).forEach(function(w){ FILLER[w] = 1; });
+
+/* number words for "eine Stunde", "zwei Stunden", "three hours" */
+var NUMWORD = {ein: 1, eine: 1, einer: 1, einen: 1, one: 1, an: 1, a: 1, zwei: 2, two: 2, drei: 3, three: 3, vier: 4, four: 4, funf: 5, five: 5,
+  zehn: 10, ten: 10, zwanzig: 20, twenty: 20, dreissig: 30, thirty: 30, funfzig: 50, fifty: 50, hundert: 100, hundred: 100};
+var DECADEWORD = {zwanziger: 1920, dreissiger: 1930, vierziger: 1940, funfziger: 1950, sechziger: 1960, siebziger: 1970, achtziger: 1980, neunziger: 1990,
+  nuller: 2000, twenties: 1920, thirties: 1930, forties: 1940, fifties: 1950, sixties: 1960, seventies: 1970, eighties: 1980, nineties: 1990, noughties: 2000};
+var TRACKUNIT = {titel: 1, songs: 1, song: 1, lieder: 1, lied: 1, tracks: 1, track: 1, stuck: 1, stucke: 1, stucken: 1, nummern: 1};
+var HOURUNIT = {stunde: 1, stunden: 1, std: 1, h: 1, hour: 1, hours: 1, hr: 1, hrs: 1};
+var MINUNIT = {minuten: 1, minute: 1, min: 1, minutes: 1, mins: 1};
+
+function compilePat(w) {
+  var star = /\*$/.test(w), tk = tokens(w.replace(/\*$/, ''));
+  return tk.map(function(t, i){ return {s: t, pre: star && i === tk.length - 1}; });
+}
+var PATTERNS = null;               /* the fixed word list compiled once */
+function fixedPatterns() {
+  if (PATTERNS) return PATTERNS;
+  PATTERNS = [];
+  WORDS.forEach(function(e){ e.w.forEach(function(w){ PATTERNS.push({p: compilePat(w), e: e, kind: 'word'}); }); });
+  CONCEPTS.forEach(function(c){ c.w.forEach(function(w){ PATTERNS.push({p: compilePat(w), e: c, kind: 'concept'}); }); });
+  return PATTERNS;
+}
+
+/* does the token row contain the name's words in a row? */
+function containsSeq(row, seq) {
+  for (var i = 0; i + seq.length <= row.length; i++) {
+    var ok = true;
+    for (var j = 0; j < seq.length && ok; j++) if (row[i + j] !== seq[j]) ok = false;
+    if (ok) return true;
+  }
+  return false;
+}
+/* library names (genres or styles) that contain one of the terms as whole words */
+function lookup(names, terms) {
+  var out = [];
+  names.forEach(function(n){
+    var row = tokens(n);
+    if (terms.some(function(t){ return containsSeq(row, tokens(t)); }) && out.indexOf(n) < 0) out.push(n);
+  });
+  return out;
+}
+
+function matchAt(tk, used, i, p) {
+  if (i + p.length > tk.length) return false;
+  for (var j = 0; j < p.length; j++) {
+    var t = tk[i + j];
+    if (used[i + j]) return false;
+    if (p[j].pre ? t.indexOf(p[j].s) !== 0 : t !== p[j].s) return false;
+  }
+  return true;
+}
+/* "kein Jazz", "ohne Metal" (-> 'neg') or "nicht zu laut" (-> 'too') right before position i; marks those words as read */
+function negation(tk, used, i) {
+  for (var k = 0; k < NOT_TOO.length; k++) {
+    var n = NOT_TOO[k], s = i - n.length;
+    if (s >= 0 && n.every(function(w, j){ return tk[s + j] === w; })) { for (var j = s; j < i; j++) used[j] = true; return 'too'; }
+  }
+  if (i > 0 && (NEG[tk[i - 1]] || tk[i - 1] === 'nicht' || tk[i - 1] === 'not')) { used[i - 1] = true; return 'neg'; }
+  return null;
+}
+
+function numberAt(tk, i) {
+  var t = tk[i];
+  if (/^\d+$/.test(t)) return parseInt(t, 10);
+  return NUMWORD[t] || 0;
+}
+function decadeOf(t) {
+  var m = /^(\d{2}|\d{4})(er|ern|ers|s)?$/.exec(t);
+  if (!m) return 0;
+  var d = parseInt(m[1], 10);
+  if (d % 10) return 0;
+  if (m[1].length === 2) return d < 30 ? 2000 + d : 1900 + d;
+  return d >= 1900 && d <= 2090 ? d : 0;
+}
+
+/* years, decades, length, tempo: the parts with numbers, read first */
+function readNumbers(tk, used, out) {
+  var spans = [];
+  for (var i = 0; i < tk.length; i++) {
+    if (used[i]) continue;
+    var t = tk[i], nx = tk[i + 1] || '', y;
+    /* decades: 80er, 1980er, 80s, "80 er", achtziger, eighties */
+    var dec = DECADEWORD[t] || (/^\d{2}(er|ern|ers|s)$|^\d{4}(er|ern|ers|s)$/.test(t) ? decadeOf(t) : 0);
+    if (!dec && /^\d{2}$/.test(t) && (nx === 'er' || nx === 'ern' || nx === 's')) { dec = decadeOf(t); if (dec) used[i + 1] = true; }
+    if (dec) {
+      used[i] = true;
+      if (tk[i + 1] === 'jahre' || tk[i + 1] === 'jahren') used[i + 1] = true;
+      spans.push([dec, dec + 9]); out.found.push({k: 'year', t: t});
+      continue;
+    }
+    /* single years, with vor/nach/ab/bis and ranges */
+    if (/^(19|20)\d\d$/.test(t)) {
+      y = parseInt(t, 10);
+      var pv = tk[i - 1] || '', lo = y, hi = y;
+      if (/^(bis|von|from)$/.test(nx) && /^(19|20)\d\d$/.test(tk[i + 2] || '')) {
+        hi = parseInt(tk[i + 2], 10); used[i + 1] = used[i + 2] = true;
+        if (pv === 'von' || pv === 'from' || pv === 'zwischen' || pv === 'between') used[i - 1] = true;
+      } else if (nx === 'and' && (pv === 'between') && /^(19|20)\d\d$/.test(tk[i + 2] || '')) {
+        hi = parseInt(tk[i + 2], 10); used[i + 1] = used[i + 2] = used[i - 1] = true;
+      } else if (nx === 'und' && pv === 'zwischen' && /^(19|20)\d\d$/.test(tk[i + 2] || '')) {
+        hi = parseInt(tk[i + 2], 10); used[i + 1] = used[i + 2] = used[i - 1] = true;
+      } else if (pv === 'vor' || pv === 'before') { lo = 0; hi = y - 1; used[i - 1] = true; }
+      else if (pv === 'bis' || pv === 'until') { lo = 0; used[i - 1] = true; }
+      else if (pv === 'nach' || pv === 'after') { lo = y + 1; hi = 0; used[i - 1] = true; }
+      else if (pv === 'ab' || pv === 'seit' || pv === 'since' || pv === 'from') { hi = 0; used[i - 1] = true; }
+      if (lo && hi && lo > hi) { var x = lo; lo = hi; hi = x; }
+      used[i] = true;
+      spans.push([lo, hi]); out.found.push({k: 'year', t: t});
+      continue;
+    }
+    /* tempo: "120 bpm" */
+    if (/^\d{2,3}$/.test(t) && nx === 'bpm') {
+      var b = parseInt(t, 10);
+      used[i] = used[i + 1] = true;
+      if (b >= 40 && b <= 220) { out.bpm = [b - BPM_TOL, b + BPM_TOL]; out.found.push({k: 'bpm', t: t + ' bpm'}); }
+      continue;
+    }
+    /* length: "30 Titel", "eine Stunde", "zwei Stunden", "90 Minuten", "halbe Stunde", "anderthalb Stunden" */
+    var num = numberAt(tk, i), unit = nx, skip = 1;
+    if (t === 'halbe' || t === 'half') { num = 0.5; }
+    else if (t === 'anderthalb' || t === 'eineinhalb') { num = 1.5; }
+    else if ((t === 'eine' || t === 'a') && (nx === 'halbe' || nx === 'half')) { num = 0.5; unit = tk[i + 2] || ''; skip = 2; }
+    if (!num) continue;
+    if (unit === 'an' && HOURUNIT[tk[i + 1 + skip] || '']) { unit = tk[i + 1 + skip]; skip++; }   /* "half an hour" */
+    var n = 0;
+    if (TRACKUNIT[unit] && num >= 1) n = num;
+    else if (HOURUNIT[unit]) n = num * 60 / MIN_PER_TRACK;
+    else if (MINUNIT[unit] && num >= 5) n = num / MIN_PER_TRACK;
+    if (!n) continue;
+    for (var j = i; j <= i + skip; j++) used[j] = true;
+    out.n = Math.max(5, Math.min(200, Math.round(n)));
+    out.found.push({k: 'length', t: tk.slice(i, i + skip + 1).join(' ')});
+  }
+  if (spans.length) {
+    var lo2 = spans.some(function(s){ return !s[0]; }) ? 0 : Math.min.apply(null, spans.map(function(s){ return s[0]; }));
+    var hi2 = spans.some(function(s){ return !s[1]; }) ? 0 : Math.max.apply(null, spans.map(function(s){ return s[1]; }));
+    out.years = [lo2, hi2];
+  }
+}
+
+/* text -> {crit (as moodmix.parse returns it), found: [{k, t}], skipped: [{t, why: 'neg'|'missing'}], unknown: [words]}
+   vocab: {genres: [names as in the library], styles: [style names], bpm: true if tempo data exists} */
+function parse(text, vocab) {
+  vocab = vocab || {};
+  var genres = (vocab.genres || []).filter(function(g){ var n = norm(g); return n.length >= 2 && !NO_GENRE[n]; });
+  var styles = vocab.styles || [];
+  var wd = words(String(text || '').replace(/(\d{4})\s*[-–]\s*(\d{4})/g, '$1 bis $2'));
+  var tk = wd.tk.slice(0, 60);
+  var used = tk.map(function(){ return false; });
+  var out = {found: [], skipped: [], n: 0, years: null, bpm: null};
+  readNumbers(tk, used, out);
+
+  /* the fixed words plus every genre and style name of the library; longer phrases first */
+  var pats = fixedPatterns().slice();
+  genres.concat(styles).forEach(function(n){ pats.push({p: compilePat(n), e: {t: [n]}, kind: 'concept', lib: true}); });
+  pats = pats.filter(function(x){ return x.p.length; });
+  /* longer phrases first; with equal length the fixed words before the library's names (sort is not stable in Node 8) */
+  function len(x) { return x.p.map(function(y){ return y.s; }).join(' ').length; }
+  pats.forEach(function(x, i){ x.o = x.lib ? 1e6 + i : i; });
+  pats.sort(function(a, b){ return b.p.length - a.p.length || len(b) - len(a) || a.o - b.o; });
+
+  var hits = [];
+  pats.forEach(function(x){
+    for (var i = 0; i < tk.length; i++) {
+      if (!matchAt(tk, used, i, x.p)) continue;
+      for (var j = i; j < i + x.p.length; j++) used[j] = true;
+      hits.push({at: i, x: x, t: wd.orig.slice(i, i + x.p.length).filter(function(w, k, a){ return a.indexOf(w) === k; }).join(' '), neg: negation(tk, used, i)});
+    }
+  });
+  hits.sort(function(a, b){ return a.at - b.at; });
+
+  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [];
+  function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
+  hits.forEach(function(h){
+    var e = h.x.e;
+    if (h.x.kind === 'concept') {
+      if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
+      var g = lookup(genres, e.t);
+      if (g.length) { addAll(gOut, g.map(function(x){ return x.toLowerCase(); })); out.found.push({k: 'genre', t: h.t}); return; }
+      var s = lookup(styles, e.t);
+      if (s.length) { addAll(sOut, s); out.found.push({k: 'style', t: h.t}); return; }
+      out.skipped.push({t: h.t, why: 'missing'});
+      return;
+    }
+    if (h.neg) {
+      /* "nicht zu laut", "nicht so wild" -> at most medium; "nicht zu ruhig" -> at least medium; "keine traurigen Lieder": cannot exclude */
+      if (h.neg === 'too' && e.hi) { energy.push([1, 3]); out.found.push({k: 'energy', t: h.t}); return; }
+      if (h.neg === 'too' && e.lo) { energy.push([3, 5]); out.found.push({k: 'energy', t: h.t}); return; }
+      if (h.neg === 'neg' && e.hi && !e.m) { energy.push([1, 3]); out.found.push({k: 'energy', t: h.t}); return; }
+      if (h.neg === 'neg' && e.lo && !e.m) { energy.push([3, 5]); out.found.push({k: 'energy', t: h.t}); return; }
+      out.skipped.push({t: h.t, why: 'neg'});
+      return;
+    }
+    if (e.sit) { addAll(sitMoods, e.m); if (e.e) sitEnergy.push(e.e); out.found.push({k: 'situation', t: h.t}); return; }
+    if (e.m) addAll(moods, e.m);
+    if (e.e) energy.push(e.e);
+    if (e.bpm && vocab.bpm && !bpm) bpm = e.bpm === 'slow' ? [0, BPM_SLOW] : [BPM_FAST, 0];
+    if (typeof e.d === 'number') disc = e.d;
+    out.found.push({k: e.m ? 'mood' : e.e ? 'energy' : 'discovery', t: h.t});
+  });
+
+  if (!moods.length) moods = sitMoods;
+  if (!energy.length) energy = sitEnergy;
+  /* several energy words: the range that covers them all */
+  var emin = 1, emax = 5;
+  if (energy.length) {
+    emin = Math.min.apply(null, energy.map(function(r){ return r[0]; }));
+    emax = Math.max.apply(null, energy.map(function(r){ return r[1]; }));
+  }
+
+  var unknown = [];
+  tk.forEach(function(t, i){
+    if (used[i] || FILLER[t] || t.length <= 2 || /^\d+$/.test(t) || unknown.indexOf(wd.orig[i]) >= 0) return;
+    if (i > 0 && NEG[tk[i - 1]]) out.skipped.push({t: wd.orig[i], why: 'neg'});   /* "kein Metal" without Metal in the library */
+    else unknown.push(wd.orig[i]);
+  });
+
+  return {
+    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, match: 'any', emin: emin, emax: emax,
+           bmin: bpm ? bpm[0] : 0, bmax: bpm ? bpm[1] : 0, ymin: out.years ? out.years[0] : 0, ymax: out.years ? out.years[1] : 0,
+           n: out.n || 50, disc: disc === null ? 0.5 : disc},
+    found: out.found, skipped: out.skipped, unknown: unknown
+  };
+}
+
+/* vocabulary of the library from the Mood Mix index (moodmix.index): genres as spelled in the tags, styles, tempo data */
+function vocabOf(idx) {
+  var g = {}, s = {}, bpm = false;
+  (idx || []).forEach(function(x){
+    if (x.it.ge) g[x.it.ge] = 1;
+    (x.r.style || []).forEach(function(v){ s[v] = 1; });
+    if (x.r.bpm) bpm = true;
+  });
+  return {genres: Object.keys(g), styles: Object.keys(s), bpm: bpm};
+}
+
+module.exports = {parse: parse, vocabOf: vocabOf, norm: norm};

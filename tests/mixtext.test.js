@@ -1,0 +1,151 @@
+/* Mood Mix from a description (tags/mixtext.js): words, situations, genres from the library, years, length, negation */
+var assert = require('assert');
+var mt = require('../tags/mixtext.js');
+var n = 0;
+function t(name, fn) { fn(); n++; console.log('ok   ' + name); }
+
+var VOCAB = {genres: ['Jazz', 'Acid Jazz', 'Rock', 'Pop/Rock', 'Electronic', 'Klassik', 'Soundtrack', 'Hip-Hop', 'Other', 'Drum & Bass'],
+  styles: ['ambient', 'trip-hop', 'acoustic', 'chillout', 'bossa nova', 'atmospheric', 'driving'], bpm: true};
+function p(q, v) { return mt.parse(q, v || VOCAB); }
+
+t('the example: calm jazz for the evening', function(){
+  var r = p('ruhiger Jazz für abends');
+  assert.deepStrictEqual(r.crit.moods, ['relaxed', 'calm']);
+  assert.deepStrictEqual([r.crit.emin, r.crit.emax], [1, 2]);
+  assert.deepStrictEqual(r.crit.genres, ['jazz', 'acid jazz']);          /* whole word inside the library's genre names */
+  assert.deepStrictEqual(r.unknown, []);
+  assert.deepStrictEqual(r.skipped, []);
+});
+
+t('result has the shape of moodmix.parse', function(){
+  var c = p('irgendwas').crit;
+  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(p('irgendwas').found, []);
+});
+
+t('situation only when the text names no mood or energy', function(){
+  var a = p('Musik für abends');
+  assert.deepStrictEqual(a.crit.moods, ['relaxed', 'calm']);
+  assert.deepStrictEqual([a.crit.emin, a.crit.emax], [1, 3]);
+  var b = p('melancholisch für einen regnerischen Sonntag');
+  assert.deepStrictEqual(b.crit.moods, ['melancholic']);                 /* the named mood wins over rain and Sunday */
+  assert.deepStrictEqual([b.crit.emin, b.crit.emax], [1, 3]);            /* energy of the situations: range over both */
+  var c = p('Upbeat 80s for the car');
+  assert.deepStrictEqual(c.crit.moods, ['uplifting', 'happy']);
+  assert.deepStrictEqual([c.crit.emin, c.crit.emax, c.crit.ymin, c.crit.ymax], [4, 5, 1980, 1989]);
+});
+
+t('umlauts with or without, endings, case', function(){
+  assert.deepStrictEqual(p('VERTRÄUMT').crit.moods, ['dreamy']);
+  assert.deepStrictEqual(p('vertraeumte Sachen').crit.moods, ['dreamy']);
+  assert.deepStrictEqual(p('vertraumten').crit.moods, ['dreamy']);
+  assert.deepStrictEqual(p('düster').crit.moods, ['dark']);
+  assert.deepStrictEqual(p('duester').crit.moods, ['dark']);
+});
+
+t('at most three moods, in the order of the text', function(){
+  assert.deepStrictEqual(p('traurig, romantisch, episch und düster').crit.moods, ['sad', 'romantic', 'epic']);
+});
+
+t('genres and styles from the library; missing ones are reported', function(){
+  var a = p('Trip Hop und Bossa Nova');
+  assert.deepStrictEqual(a.crit.styles, ['trip-hop', 'bossa nova']);
+  assert.deepStrictEqual(a.crit.genres, []);
+  assert.deepStrictEqual(p('etwas Klassik').crit.genres, ['klassik']);
+  assert.deepStrictEqual(p('klassische Musik').crit.genres, ['klassik']);   /* German name -> spelling of the library */
+  assert.deepStrictEqual(p('elektronisch').crit.genres, ['electronic']);
+  assert.deepStrictEqual(p('Hip Hop').crit.genres, ['hip-hop']);
+  assert.deepStrictEqual(p('drum & bass').crit.genres, ['drum & bass']);
+  assert.deepStrictEqual(p('rockig').crit.genres, ['rock', 'pop/rock']);
+  assert.deepStrictEqual(p('am Lagerfeuer, akustisch').crit.styles, ['acoustic']);
+  var b = p('Oper');
+  assert.deepStrictEqual(b.crit.genres, []);
+  assert.deepStrictEqual(b.skipped, [{t: 'Oper', why: 'missing'}]);
+  assert.deepStrictEqual(p('other').crit.genres, []);                    /* no real genre */
+  assert.deepStrictEqual(p('reggae', {genres: ['Reggae']}).crit.genres, ['reggae']);
+  assert.deepStrictEqual(p('Reggae', {genres: []}).unknown, ['Reggae']);
+});
+
+t('the named mood stays a mood when the library has the same style', function(){
+  var r = p('atmospheric');
+  assert.deepStrictEqual(r.crit.moods, ['atmospheric']);
+  assert.deepStrictEqual(r.crit.styles, []);
+});
+
+t('years and decades', function(){
+  function y(q) { var c = p(q).crit; return [c.ymin, c.ymax]; }
+  assert.deepStrictEqual(y('80er'), [1980, 1989]);
+  assert.deepStrictEqual(y('aus den 80ern und 90ern'), [1980, 1999]);
+  assert.deepStrictEqual(y('1970er Jahre'), [1970, 1979]);
+  assert.deepStrictEqual(y('70 er'), [1970, 1979]);
+  assert.deepStrictEqual(y('Achtziger'), [1980, 1989]);
+  assert.deepStrictEqual(y('nineties'), [1990, 1999]);
+  assert.deepStrictEqual(y('2000s'), [2000, 2009]);
+  assert.deepStrictEqual(y('10er'), [2010, 2019]);
+  assert.deepStrictEqual(y('von 1970 bis 1985'), [1970, 1985]);
+  assert.deepStrictEqual(y('1985-1970'), [1970, 1985]);
+  assert.deepStrictEqual(y('zwischen 1990 und 1995'), [1990, 1995]);
+  assert.deepStrictEqual(y('vor 1980'), [0, 1979]);
+  assert.deepStrictEqual(y('bis 1980'), [0, 1980]);
+  assert.deepStrictEqual(y('nach 2000'), [2001, 0]);
+  assert.deepStrictEqual(y('seit 2015'), [2015, 0]);
+  assert.deepStrictEqual(y('1977'), [1977, 1977]);
+  assert.deepStrictEqual(y('85er'), [0, 0]);                              /* no decade */
+});
+
+t('length: tracks, hours, minutes', function(){
+  assert.strictEqual(p('30 Titel').crit.n, 30);
+  assert.strictEqual(p('eine Stunde').crit.n, 13);
+  assert.strictEqual(p('zwei Stunden').crit.n, 27);
+  assert.strictEqual(p('90 Minuten').crit.n, 20);
+  assert.strictEqual(p('eine halbe Stunde').crit.n, 7);
+  assert.strictEqual(p('half an hour').crit.n, 7);
+  assert.strictEqual(p('anderthalb Stunden').crit.n, 20);
+  assert.strictEqual(p('999 songs').crit.n, 200);
+  assert.strictEqual(p('ein Song').crit.n, 5);
+});
+
+t('tempo: number only, slow and fast only with tempo data', function(){
+  var a = p('120 bpm');
+  assert.deepStrictEqual([a.crit.bmin, a.crit.bmax], [112, 128]);
+  var b = p('schnell');
+  assert.deepStrictEqual([b.crit.emin, b.crit.emax, b.crit.bmin, b.crit.bmax], [4, 5, 120, 0]);
+  var c = p('langsam', {genres: [], styles: [], bpm: false});
+  assert.deepStrictEqual([c.crit.emin, c.crit.emax, c.crit.bmin, c.crit.bmax], [1, 2, 0, 0]);
+});
+
+t('discovery: favorites or hidden gems', function(){
+  assert.strictEqual(p('meine Lieblingssongs').crit.disc, 0);
+  assert.strictEqual(p('unbekannte Perlen').crit.disc, 1);
+  assert.strictEqual(p('lange nicht gehört').crit.disc, 1);
+  assert.strictEqual(p('hidden gems').crit.disc, 1);
+  assert.strictEqual(p('jazz').crit.disc, 0.5);
+});
+
+t('negation: "nicht zu laut" limits energy, excluding is reported', function(){
+  var a = p('nicht zu laut');
+  assert.deepStrictEqual([a.crit.emin, a.crit.emax], [1, 3]);
+  var b = p('nicht zu ruhig');
+  assert.deepStrictEqual([b.crit.emin, b.crit.emax], [3, 5]);
+  assert.deepStrictEqual(b.crit.moods, []);
+  var c = p('keine traurigen Lieder, ohne Jazz');
+  assert.deepStrictEqual(c.crit.moods, []);
+  assert.deepStrictEqual(c.crit.genres, []);
+  assert.deepStrictEqual(c.skipped, [{t: 'traurigen', why: 'neg'}, {t: 'Jazz', why: 'neg'}]);
+  assert.deepStrictEqual(c.unknown, []);
+  assert.deepStrictEqual(p('kein Metal').skipped, [{t: 'Metal', why: 'neg'}]);    /* not in the library either */
+});
+
+t('words it does not know are listed, filler words not', function(){
+  var r = p('verträumt wie ein Sonntag in Paris');
+  assert.deepStrictEqual(r.crit.moods, ['dreamy']);
+  assert.deepStrictEqual(r.unknown, ['Paris']);
+});
+
+t('vocabulary from the Mood Mix index', function(){
+  var idx = [{it: {ge: 'Jazz'}, r: {style: ['bebop'], bpm: 0}}, {it: {ge: ''}, r: {style: ['bebop', 'swing'], bpm: 120}}];
+  assert.deepStrictEqual(mt.vocabOf(idx), {genres: ['Jazz'], styles: ['bebop', 'swing'], bpm: true});
+  assert.deepStrictEqual(mt.vocabOf([]), {genres: [], styles: [], bpm: false});
+});
+
+console.log(n + ' tests ok');

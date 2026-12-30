@@ -55,6 +55,7 @@ function mixChip(label, on, onClick, cls) {
 
 function mixPick() {
   mixBody.appendChild(histEl('div', 'mxAsk', T('mix.ask')));
+  mixTextBox();
   var chips = histEl('div', 'mxChips');
   function toggle(m) {
     var i = mixCrit.moods.indexOf(m);
@@ -147,6 +148,60 @@ function mixPick() {
   mixState.go = go;
   mixBody.appendChild(go);
   mixCount();
+}
+
+/* ---------- Description ("ruhiger Jazz für abends") ---------- */
+/* The tag service turns the text into the criteria below (tags/mixtext.js, word list, no language model); the chips then
+   show what was understood, and the mix is built right away */
+function mixTextBox() {
+  var form = document.createElement('form');
+  form.className = 'mxText';
+  var inp = document.createElement('input');
+  inp.type = 'search'; inp.className = 'mxTextIn'; inp.placeholder = T('mix.text.placeholder');
+  inp.setAttribute('enterkeyhint', 'go'); inp.autocomplete = 'off';
+  inp.value = mixState.textQ || '';
+  var go = histEl('button', 'mxTextGo', T('mix.text.go'));
+  go.type = 'submit';
+  form.appendChild(inp); form.appendChild(go);
+  var note = histEl('div', 'mxHint mxTextNote', '');
+  note.style.display = 'none';
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var q = inp.value.trim();
+    mixState.textQ = inp.value;
+    if (!q) return;
+    inp.blur();
+    go.disabled = true;
+    tagGetJson('/moodmix/text?q=' + encodeURIComponent(q)).then(function(r){
+      go.disabled = false;
+      if (!r || !r.ok) throw new Error('kein Ergebnis');
+      if (!r.found.length) {
+        note.textContent = T('mix.text.none') + mixTextLeft(r);
+        note.style.display = '';
+        return;
+      }
+      var c = r.crit;
+      mixCrit = {moods: c.moods, emin: c.emin, emax: c.emax, bmin: c.bmin, bmax: c.bmax, ymin: c.ymin, ymax: c.ymax, styles: c.styles,
+                 match: c.match, genres: c.genres, n: c.n, disc: c.disc, maxd: mixCrit.maxd};
+      mixState.text = {q: q, left: mixTextLeft(r), crit: JSON.stringify(mixCrit)};
+      mixState.styles = null; mixState.styleKey = null; mixState.genreKey = null;
+      mixSave();
+      mixBuild();
+    }).catch(function(){
+      go.disabled = false;
+      note.textContent = T('mix.offline');
+      note.style.display = '';
+    });
+  });
+  mixBody.appendChild(form);
+  mixBody.appendChild(note);
+  mixBody.appendChild(histEl('div', 'mxHint mxTextOr', T('mix.text.or')));
+}
+/* what the word list left out: " Nicht berücksichtigt: Paris, ohne Metal" */
+function mixTextLeft(r) {
+  var left = (r.skipped || []).map(function(x){ return x.why === 'missing' ? T('mix.text.missing', {t: x.t}) : T('mix.text.neg', {t: x.t}); })
+    .concat(r.unknown || []);
+  return left.length ? ' ' + T('mix.text.left', {list: left.join(', ')}) : '';
 }
 
 /* Range with two stacked sliders (energy, tempo); fmt(a, b) -> display, set(a, b) on every change;
@@ -368,6 +423,10 @@ function mixPreview() {
   info.appendChild(histEl('div', 'mxSumT', mixSummary()));
   if (mixCrit.genres.length > 1) info.appendChild(histEl('div', 'mxSumS', mixCrit.genres.map(mixGenreName).join(' · ')));
   if (mixCrit.styles.length) info.appendChild(histEl('div', 'mxSumS', mixCrit.styles.join(mixCrit.match === 'all' ? ' + ' : ' · ')));
+  var tx = mixState.text;
+  if (tx && tx.crit === JSON.stringify(mixCrit)) {                 /* from a description and not changed since */
+    info.appendChild(histEl('div', 'mxSumN', T('mix.text.from', {q: tx.q}) + tx.left));
+  }
   var total = tracks.reduce(function(s, x){ return s + (x.d || 0); }, 0);
   head.appendChild(info);
   var edit = histEl('div', 'mxEdit', T('mix.edit'));

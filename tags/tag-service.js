@@ -2177,6 +2177,19 @@ function doMoodmix(query, cb) {
   cb(200, m);
 }
 
+/* GET /moodmix/text?q=ruhiger Jazz für abends -> {ok, crit, found, skipped, unknown}: the description as Mood Mix criteria
+   (mixtext.js, word list without language model); genres and styles from the library */
+var mixtext = require('./mixtext.js'), mixVocab = null;
+function doMoodmixText(query, cb) {
+  var q = String(query.q || '').slice(0, 300).trim();
+  if (!q) return cb(400, {ok: false, error: 'text missing'});
+  var idx = moodmix.index(moodCollector);
+  if (!mixVocab || mixVocab.idx !== idx) mixVocab = {idx: idx, v: mixtext.vocabOf(idx)};
+  var r = mixtext.parse(q, mixVocab.v);
+  r.ok = true;
+  cb(200, r);
+}
+
 var artistPicks = [], trackPicks = [], libTracks = null, artistList = null, libTracksUsed = 0;
 /* library track list (library-tracks.json), reread when the file has changed */
 function libTracksLoad() {
@@ -4967,6 +4980,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/lyricsoffset') return doOffsetGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/wikilink') return doWikiLinkGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodalbums') return doMoodAlbums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/moodmix/text') return doMoodmixText(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodmix')  return doMoodmix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodtags') return doMoodtags(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/albumprofile') return doAlbumProfile(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
