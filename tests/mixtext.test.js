@@ -204,4 +204,18 @@ t('vocabulary from the Mood Mix index', function(){
   assert.deepStrictEqual(mt.vocabOf([]), {genres: [], styles: [], ds: [], bpm: false});
 });
 
+
+t('descriptions from playlist pages (Apple Music, Qobuz, AllMusic moods)', function(){
+  var v = {genres: ['Jazz', 'Rock'], styles: [], ds: []};
+  function p(q){ return mt.parse(q, v); }
+  assert.deepStrictEqual(p('verträumte Musik für einen Sonnenuntergang am Meer').crit.moods, ['dreamy']);
+  assert.deepStrictEqual(p('düstere, beklemmende Klänge für Halloween').unknown, []);
+  assert.deepStrictEqual(p('zärtliche Balladen für einen Abend zu zweit').crit.moods, ['romantic', 'emotional']);
+  assert.deepStrictEqual(p('Musik zum Aufräumen').crit.moods, ['happy', 'uplifting']);
+  assert.deepStrictEqual(p('ausgelassene Gartenparty').crit.emin, 4);
+  assert.deepStrictEqual(p('auf jeden Fall etwas Ruhiges').unknown, []);         /* "Fall" is no autumn */
+  assert.deepStrictEqual(p('harter Rock').crit.moods, ['intense']);
+  assert.deepStrictEqual(p('wistful and brooding').crit.moods, ['melancholic', 'dark']);
+});
+
 console.log(n + ' tests ok');

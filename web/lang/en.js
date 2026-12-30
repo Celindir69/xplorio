@@ -1667,6 +1667,7 @@ langRegister('en', 'English', {
   'mix.text.none': 'I found no mood, energy, genre or years in that. Try e.g. "relaxed", "party", "80s" or a genre from your collection.',
   'mix.text.or': 'or choose yourself:',
   'mix.text.placeholder': 'e.g. calm jazz for the evening',
+  'mix.text.lang': '',
   'mix.bpm': '{a} BPM',
   'mix.bpm.max': 'up to {b} BPM',
   'mix.bpm.min': 'from {a} BPM',

@@ -213,6 +213,8 @@ function mixTextBox() {
     });
   });
   mixBody.appendChild(form);
+  /* the word list knows English and German only: say so where the app speaks another language */
+  if (T('mix.text.lang')) mixBody.appendChild(histEl('div', 'mxHint mxTextNote', T('mix.text.lang')));
   mixBody.appendChild(note);
   mixBody.appendChild(histEl('div', 'mxHint mxTextOr', T('mix.text.or')));
 }

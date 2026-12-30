@@ -1665,6 +1665,7 @@ langRegister('de', 'Deutsch', {
   'mix.text.none': 'Dazu habe ich keine Stimmung, Energie, Genre oder Jahre gefunden. Versuch z. B. „entspannt“, „Party“, „80er“ oder ein Genre aus deiner Sammlung.',
   'mix.text.or': 'oder selbst auswählen:',
   'mix.text.placeholder': 'z. B. ruhiger Jazz für abends',
+  'mix.text.lang': '',
   'mix.bpm': '{a} BPM',
   'mix.bpm.max': 'bis {b} BPM',
   'mix.bpm.min': 'ab {a} BPM',

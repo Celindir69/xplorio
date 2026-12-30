@@ -33,46 +33,68 @@ function words(s) {
    bpm: 'slow' | 'fast', d: discovery 0 (favorites) … 1 (hidden gems), hi/lo: energy word that "nicht zu …" turns around */
 var WORDS = [
   /* moods */
-  {w: ['entspann*', 'relax*', 'chill*', 'gemutlich*', 'locker*', 'lassig*', 'mellow', 'laid back', 'easy listening', 'zum runterkommen'], m: ['relaxed']},
-  {w: ['ruhig*', 'friedlich*', 'beruhig*', 'besanftig*', 'calm', 'peaceful', 'tranquil', 'serene'], m: ['relaxed', 'calm'], e: [1, 2], lo: true},
-  {w: ['vertraumt*', 'traumerisch*', 'traumhaft*', 'schwebend*', 'spharisch*', 'dreamy', 'ethereal', 'hypnoti*'], m: ['dreamy']},
-  {w: ['aufbauend*', 'motivier*', 'beschwingt*', 'optimistisch*', 'hoffnungsvoll*', 'euphori*', 'uplifting', 'inspir*', 'hopeful'], m: ['uplifting']},
-  {w: ['melanchol*', 'wehmut*', 'bittersuss*', 'bittersweet', 'nostalgi*', 'sehnsucht*', 'sehnsuchtig*', 'longing'], m: ['melancholic']},
-  {w: ['dunkel*', 'duster*', 'finster*', 'unheimlich*', 'bedrohlich*', 'dark', 'darker', 'gloomy', 'ominous', 'haunting', 'spooky', 'gruselig*'], m: ['dark']},
-  {w: ['nachdenklich*', 'besinnlich*', 'introspekti*', 'meditati*', 'reflective', 'reflecti*', 'thoughtful', 'pensive'], m: ['reflective']},
-  {w: ['frohlich*', 'glucklich*', 'heiter*', 'lustig*', 'gut gelaunt*', 'gute laune', 'happy', 'cheerful', 'feel good', 'feelgood', 'joyful', 'fun'], m: ['happy']},
-  {w: ['romanti*', 'verliebt*', 'kuschel*', 'zweisamkeit', 'kerzenschein', 'candlelight', 'liebe', 'love', 'date'], m: ['romantic']},
-  {w: ['atmospharisch*', 'atmospheric', 'stimmungsvoll*', 'moody'], m: ['atmospheric']},
-  {w: ['gefuhlvoll*', 'emotional*', 'beruhrend*', 'bewegend*', 'ergreifend*', 'moving', 'touching', 'heartfelt'], m: ['emotional']},
-  {w: ['episch*', 'bombastisch*', 'monumental*', 'gewaltig*', 'epic', 'majestic', 'majestatisch*'], m: ['epic']},
-  {w: ['intensiv*', 'kraftvoll*', 'intense', 'powerful', 'packend*', 'mitreissend*'], m: ['intense'], e: [4, 5], hi: true},
-  {w: ['aggressiv*', 'wutend*', 'wut', 'zornig*', 'brutal*', 'aggressive', 'angry', 'rage'], m: ['aggressive'], e: [4, 5], hi: true},
-  {w: ['sinnlich*', 'erotisch*', 'verfuhrerisch*', 'sexy', 'sensual', 'seductive', 'sultry'], m: ['sensual']},
-  {w: ['traurig*', 'trauer', 'liebeskummer', 'herzschmerz', 'deprimier*', 'weinen', 'sad', 'sadness', 'heartbreak', 'depressing'], m: ['sad']},
+  {w: ['entspann*', 'relax*', 'chill*', 'gemutlich*', 'locker*', 'lassig*', 'mellow', 'laid back', 'easy listening', 'zum runterkommen', 'entschleunig*', 'gelassen*', 'sorglos*', 'easygoing', 'easy going', 'lazy', 'faulenz*', 'unwind*', 'languid', 'soothing', 'wohlig*'], m: ['relaxed']},
+  {w: ['ruhig*', 'friedlich*', 'beruhig*', 'besanftig*', 'calm', 'peaceful', 'tranquil', 'serene', 'stille', 'in aller ruhe', 'besonnen*', 'ausgeglichen*', 'harmonisch*', 'reassuring', 'consoling', 'trostend*', 'beschaulich*', 'idyll*', 'pastoral*', 'placid'], m: ['relaxed', 'calm'], e: [1, 2], lo: true},
+  {w: ['vertraumt*', 'traumerisch*', 'traumhaft*', 'schwebend*', 'spharisch*', 'dreamy', 'ethereal', 'hypnoti*', 'magisch*', 'magical', 'verzaubert*', 'bezaubernd*', 'marchenhaft*', 'fantasy', 'fantastical', 'surreal*', 'schwerelos*', 'weightless', 'floating', 'spacey', 'spacig*', 'airy', 'luftig*', 'schimmernd*', 'shimmering', 'trippy', 'zum traumen', 'tagtraum*', 'daydream*', 'whimsical'], m: ['dreamy']},
+  {w: ['aufbauend*', 'motivier*', 'beschwingt*', 'optimistisch*', 'hoffnungsvoll*', 'euphori*', 'uplifting', 'inspir*', 'hopeful', 'positiv*', 'positive', 'zuversicht*', 'ermutigend*', 'mutig*', 'empower*', 'erhebend*', 'befreiend*', 'beflugel*', 'aufmunternd*', 'stimmungsaufhell*', 'selbstbewusst*', 'confident', 'motivational', 'motivating', 'triumph*', 'rousing', 'optimistic', 'euphoric', 'hoffnung'], m: ['uplifting']},
+  {w: ['melanchol*', 'wehmut*', 'bittersuss*', 'bittersweet', 'nostalgi*', 'sehnsucht*', 'sehnsuchtig*', 'longing', 'schwermut*', 'elegisch*', 'elegiac', 'einsam*', 'lonely', 'loneliness', 'weltschmerz', 'wistful', 'melancholy', 'plaintive', 'klagend*', 'regretful', 'heimweh', 'homesick', 'abschied*', 'feeling blue', 'verloren*', 'weary'], m: ['melancholic']},
+  {w: ['dunkel*', 'duster*', 'finster*', 'unheimlich*', 'bedrohlich*', 'dark', 'darker', 'gloomy', 'ominous', 'haunting', 'spooky', 'gruselig*', 'schaurig*', 'gespenst*', 'eerie', 'makaber*', 'macabre', 'bedruckend*', 'brooding', 'sinister*', 'unsettling', 'beklemmend*', 'apokalypt*', 'apocalyptic', 'menacing', 'bleak', 'grim', 'dustere', 'scary', 'creepy', 'horror*', 'halloween', 'nihilist*', 'demonic', 'damonisch*', 'unterwelt'], m: ['dark']},
+  {w: ['nachdenklich*', 'besinnlich*', 'introspekti*', 'meditati*', 'reflective', 'reflecti*', 'thoughtful', 'pensive', 'kontemplativ*', 'contemplative', 'philosoph*', 'tiefgrundig*', 'tiefsinnig*', 'grubel*', 'spirituell*', 'spiritual', 'andachtig*', 'sakral*', 'sacred', 'devotional', 'zum nachdenken', 'innehalten', 'introspective', 'cerebral', 'searching', 'ernst*', 'serious'], m: ['reflective']},
+  {w: ['frohlich*', 'glucklich*', 'heiter*', 'lustig*', 'gut gelaunt*', 'gute laune', 'happy', 'cheerful', 'feel good', 'feelgood', 'joyful', 'fun', 'ausgelassen*', 'verspielt*', 'playful', 'spass*', 'witzig*', 'humorvoll*', 'humorous', 'albern*', 'silly', 'quirky', 'skurril*', 'freude*', 'freudig*', 'joy*', 'jubel*', 'gleeful', 'jovial', 'unbeschwert*', 'carefree', 'wohlfuhl*', 'gut drauf', 'lebensfroh*', 'lebensfreude', 'frohsinn', 'ubermutig*', 'bright', 'froh', 'celebratory', 'festlich*', 'funny', 'whimsy'], m: ['happy']},
+  {w: ['romanti*', 'verliebt*', 'kuschel*', 'zweisamkeit', 'kerzenschein', 'candlelight', 'liebe', 'love', 'date', 'zartlich*', 'tender', 'innig*', 'intim*', 'intimate', 'leidenschaft*', 'passionate', 'valentin*', 'hochzeit*', 'wedding', 'first dance', 'schmus*', 'schnulz*', 'zu zweit', 'verknallt*', 'date night', 'in love'], m: ['romantic']},
+  {w: ['atmospharisch*', 'atmospheric', 'stimmungsvoll*', 'moody', 'mystisch*', 'mystical', 'mysterios*', 'mysterious', 'geheimnisvoll*', 'enigmatic', 'cineastisch*', 'cinematic', 'filmisch*', 'nachtlich*', 'nocturnal', 'flachig*', 'klangteppich*', 'texturen', 'lush', 'opulent*', 'nebel*', 'neblig*', 'misty', 'foggy', 'kuhl*', 'unterkuhlt*'], m: ['atmospheric']},
+  {w: ['gefuhlvoll*', 'emotional*', 'beruhrend*', 'bewegend*', 'ergreifend*', 'moving', 'touching', 'heartfelt', 'kathartisch*', 'cathartic', 'poignant', 'ruhrend*', 'zu tranen', 'tearjerker*', 'aufwuhlend*', 'sentimental*', 'seelenvoll*', 'gefuhl*', 'emotion*', 'innerlich*', 'gansehaut', 'goosebumps'], m: ['emotional']},
+  {w: ['episch*', 'bombastisch*', 'monumental*', 'gewaltig*', 'epic', 'majestic', 'majestatisch*', 'dramatisch*', 'dramatic', 'heroisch*', 'heroic', 'heldenhaft*', 'erhaben*', 'hymnisch*', 'hymne*', 'anthem*', 'triumphant', 'feierlich*', 'stately', 'pompos*', 'grandios*', 'grand', 'theatral*', 'theatrical', 'gross angelegt*', 'sweeping'], m: ['epic']},
+  {w: ['intensiv*', 'kraftvoll*', 'intense', 'powerful', 'packend*', 'mitreissend*', 'heftig*', 'druckvoll*', 'wuchtig*', 'explosiv*', 'explosive', 'feurig*', 'fiery', 'fierce', 'hart*', 'harter', 'heavy', 'spannend*', 'suspense*', 'tense', 'angespannt*', 'drangend*', 'urgent', 'visceral', 'kompromisslos*', 'uncompromising', 'krachend*'], m: ['intense'], e: [4, 5], hi: true},
+  {w: ['aggressiv*', 'wutend*', 'wut', 'zornig*', 'brutal*', 'aggressive', 'angry', 'rage', 'rebellisch*', 'rebellious', 'hass*', 'hostile', 'feindselig*', 'savage', 'brachial*', 'defiant', 'trotzig*', 'confrontational', 'wild und laut', 'zornig', 'agro', 'aggro'], m: ['aggressive'], e: [4, 5], hi: true},
+  {w: ['sinnlich*', 'erotisch*', 'verfuhrerisch*', 'sexy', 'sensual', 'seductive', 'sultry', 'sexuell*', 'sexual', 'lasziv*', 'samtig*', 'velvet*', 'smoky', 'rauchig*'], m: ['sensual']},
+  {w: ['traurig*', 'trauer', 'liebeskummer', 'herzschmerz', 'deprimier*', 'weinen', 'sad', 'sadness', 'heartbreak', 'depressing', 'niedergeschlagen*', 'bedruckt*', 'depressiv*', 'tragisch*', 'tragic', 'herzzerreiss*', 'heartbroken', 'heartache', 'verzweif*', 'desperate', 'kummer*', 'schmerz*', 'grief', 'trauer*', 'tranen', 'tears', 'trennung', 'breakup', 'break up', 'somber', 'sombre', 'trostlos*', 'funeral', 'beerdigung', 'feeling down', 'unglucklich*', 'anguish*'], m: ['sad']},
+
+  {w: ['ballade*', 'ballad*', 'schmachtfetzen', 'herzschmerzlied*'], m: ['emotional', 'romantic'], e: [1, 3]},
 
   /* energy */
   {w: ['leise*', 'sanft*', 'zart*', 'gemachlich*', 'soft', 'gentle', 'quiet', 'low energy', 'wenig energie'], e: [1, 2], lo: true},
   {w: ['langsam*', 'slow', 'slower'], e: [1, 2], bpm: 'slow', lo: true},
+  {w: ['hintergrund*', 'background', 'dezent*', 'unaufdringlich*', 'unaufgeregt*', 'zuruckhaltend*', 'understated', 'subtle', 'delicate', 'filigran*',
+       'minimal', 'sparse', 'reduziert*', 'spartanisch*'], e: [1, 2], lo: true},
+  {w: ['groov*', 'swingend*', 'swinging', 'federnd*', 'bouncy', 'hupfend*', 'leichtfussig*', 'sprightly', 'rhythmisch*'], e: [3, 4]},
   {w: ['mittel', 'mittlere energie', 'moderat*', 'medium', 'mid tempo', 'midtempo'], e: [2, 4]},
   {w: ['energiegeladen*', 'energisch*', 'energie', 'wild*', 'laut*', 'power*', 'treibend*', 'peppig*', 'flott*', 'schwungvoll*', 'lebhaft*', 'tanzbar*',
-       'energetic', 'energy', 'upbeat', 'loud', 'high energy', 'danceable', 'lively', 'banger*'], e: [4, 5], hi: true},
+       'energetic', 'energy', 'upbeat', 'loud', 'high energy', 'danceable', 'lively', 'banger*',
+       'rasant*', 'furios*', 'ekstatisch*', 'ecstatic', 'pulsierend*', 'pulsing', 'driving', 'stampfend*', 'pumpend*', 'pumping', 'kinetic',
+       'aufgedreht*', 'spritzig*', 'temporeich*', 'rowdy', 'raucous', 'boisterous', 'exuberant', 'zum abgehen', 'abgehen', 'animated', 'hyper'], e: [4, 5], hi: true},
   {w: ['schnell*', 'fast', 'faster', 'uptempo', 'up tempo'], e: [4, 5], bpm: 'fast', hi: true},
   {w: ['volle power', 'vollgas', 'voll auf die ohren', 'extrem*', 'full power', 'maximum energy'], e: [5, 5], hi: true},
 
   /* situations (only when the text names no mood or energy itself) */
   {w: ['abend*', 'feierabend', 'nacht*', 'spat abends', 'late night', 'night*', 'evening*', 'tonight'], sit: true, m: ['relaxed', 'calm'], e: [1, 3]},
-  {w: ['einschlafen', 'schlafen', 'zum schlafen', 'schlaf*', 'gute nacht', 'sleep*', 'bedtime'], sit: true, m: ['calm', 'relaxed'], e: [1, 2]},
-  {w: ['morgen*', 'fruh*', 'aufwachen', 'sonntag*', 'brunch', 'kaffee', 'morning*', 'breakfast', 'coffee', 'sunday*', 'wake up'], sit: true, m: ['relaxed', 'happy'], e: [2, 3]},
-  {w: ['party*', 'feier*', 'fete', 'tanzen', 'tanz', 'club*', 'dance floor', 'dancefloor', 'dancing'], sit: true, m: ['happy', 'uplifting'], e: [4, 5]},
-  {w: ['sport*', 'training*', 'trainieren', 'workout', 'joggen', 'laufen', 'fitness*', 'gym', 'running', 'radfahren', 'cardio'], sit: true, m: ['uplifting', 'intense'], e: [4, 5]},
-  {w: ['arbeit*', 'buro', 'konzentr*', 'lernen', 'fokus*', 'lesen', 'focus*', 'study*', 'studying', 'work*', 'reading', 'homeoffice', 'home office'], sit: true, m: ['calm', 'atmospheric'], e: [1, 3]},
-  {w: ['autofahrt*', 'roadtrip', 'road trip', 'autobahn', 'im auto', 'unterwegs', 'reise*', 'car', 'on the road'], sit: true, m: ['uplifting', 'happy'], e: [3, 4]},
-  {w: ['kochen', 'abendessen', 'dinner*', 'essen', 'cooking'], sit: true, m: ['happy', 'relaxed'], e: [2, 3]},
-  {w: ['regen*', 'regnerisch*', 'verregnet*', 'grau*', 'herbst*', 'november', 'rain*', 'autumn', 'grey', 'gray'], sit: true, m: ['melancholic', 'reflective'], e: [1, 3]},
-  {w: ['sommer*', 'sonne*', 'sonnig*', 'strand*', 'urlaub*', 'grillen', 'summer*', 'sunny', 'sunshine', 'beach', 'holiday*', 'vacation'], sit: true, m: ['happy', 'uplifting'], e: [3, 4]},
-  {w: ['winter*', 'schnee', 'kaminfeuer', 'kamin', 'snow', 'fireplace'], sit: true, m: ['calm', 'reflective'], e: [1, 3]},
+  {w: ['einschlafen', 'schlafen', 'zum schlafen', 'schlaf*', 'gute nacht', 'sleep*', 'bedtime', 'zur ruhe kommen', 'nickerchen', 'nap'], sit: true, m: ['calm', 'relaxed'], e: [1, 2]},
+  {w: ['morgen*', 'fruh*', 'aufwachen', 'sonntag*', 'brunch', 'kaffee', 'morning*', 'breakfast', 'coffee', 'sunday*', 'wake up', 'aufstehen', 'tee', 'tea', 'fruhstuck*'], sit: true, m: ['relaxed', 'happy'], e: [2, 3]},
+  {w: ['party*', 'feier*', 'fete', 'tanzen', 'tanz', 'club*', 'dance floor', 'dancefloor', 'dancing', 'geburtstag*', 'birthday', 'silvester', 'new year*', 'neujahr', 'disco abend', 'houseparty', 'house party', 'gartenparty', 'grillparty', 'poolparty', 'strandparty', 'beach party', 'vorglühen', 'vorgluhen', 'pregame', 'celebrat*'], sit: true, m: ['happy', 'uplifting'], e: [4, 5]},
+  {w: ['sport*', 'training*', 'trainieren', 'workout', 'joggen', 'laufen', 'fitness*', 'gym', 'running', 'radfahren', 'cardio', 'aufwarmen', 'warm up', 'warming up', 'krafttraining', 'hiit', 'spinning', 'rennrad*', 'radtour', 'schwimmen', 'swimming', 'skifahren', 'skiing'], sit: true, m: ['uplifting', 'intense'], e: [4, 5]},
+  {w: ['arbeit*', 'buro', 'konzentr*', 'lernen', 'fokus*', 'lesen', 'focus*', 'study*', 'studying', 'work*', 'reading', 'homeoffice', 'home office', 'deep focus', 'produktiv*', 'productiv*', 'schreiben', 'writing', 'coding', 'programmieren', 'brainstorm*', 'denken'], sit: true, m: ['calm', 'atmospheric'], e: [1, 3]},
+  {w: ['autofahrt*', 'roadtrip', 'road trip', 'autobahn', 'im auto', 'unterwegs', 'reise*', 'car', 'on the road', 'pendeln', 'commute', 'zugfahrt', 'bahnfahrt', 'im zug', 'train', 'cruisen', 'cruising', 'drive', 'driving home'], sit: true, m: ['uplifting', 'happy'], e: [3, 4]},
+  {w: ['kochen', 'abendessen', 'dinner*', 'essen', 'cooking', 'mittagessen', 'lunch', 'backen', 'baking', 'picknick', 'picnic', 'cocktail*', 'aperitif', 'apero', 'weinabend', 'wein', 'wine', 'gaste', 'guests', 'dinnerparty'], sit: true, m: ['happy', 'relaxed'], e: [2, 3]},
+  {w: ['regen*', 'regnerisch*', 'verregnet*', 'grau*', 'herbst*', 'november', 'rain*', 'autumn', 'grey', 'gray', 'trub*', 'cloudy', 'bewolkt*', 'nebeltag'], sit: true, m: ['melancholic', 'reflective'], e: [1, 3]},
+  {w: ['sommer*', 'sonne*', 'sonnig*', 'strand*', 'urlaub*', 'grillen', 'summer*', 'sunny', 'sunshine', 'beach', 'holiday*', 'vacation', 'grill*', 'bbq', 'barbecue', 'pool*', 'cabrio', 'insel*', 'island', 'tropisch*', 'tropical', 'sonnenschein', 'biergarten'], sit: true, m: ['happy', 'uplifting'], e: [3, 4]},
+  {w: ['winter*', 'schnee', 'kamin*', 'snow', 'fireplace', 'wintry', 'kalt*', 'cold', 'frost*', 'cozy', 'cosy', 'hygge', 'decke', 'sofa', 'couch'], sit: true, m: ['calm', 'reflective'], e: [1, 3]},
   {w: ['lagerfeuer', 'campfire'], sit: true, m: ['relaxed'], e: [1, 3]},
-  {w: ['spaziergang', 'spazieren', 'walk'], sit: true, m: ['relaxed', 'reflective'], e: [2, 3]},
+  {w: ['yoga', 'meditation', 'meditieren', 'achtsam*', 'mindful*', 'wellness', 'spa', 'sauna', 'massage', 'badewanne', 'bath', 'bubble bath', 'stressabbau', 'stress relief', 'entspannungsbad'],
+   sit: true, m: ['calm', 'relaxed'], e: [1, 2]},
+  {w: ['putzen', 'aufraumen', 'hausarbeit', 'haushalt', 'cleaning', 'housework', 'chores', 'fruhjahrsputz', 'staubsaugen'], sit: true, m: ['happy', 'uplifting'], e: [3, 4]},
+  {w: ['fruhling*', 'fruhjahr', 'springtime', 'blute*', 'bloom*'], sit: true, m: ['happy', 'uplifting'], e: [2, 4]},
+  {w: ['sonnenuntergang', 'sunset', 'abendsonne', 'golden hour', 'dammerung', 'dusk', 'twilight'], sit: true, m: ['relaxed', 'dreamy'], e: [2, 3]},
+  {w: ['sonnenaufgang', 'sunrise', 'morgengrauen', 'dawn'], sit: true, m: ['calm', 'uplifting'], e: [1, 3]},
+  {w: ['meer', 'ozean*', 'ocean*', 'kuste', 'seaside', 'wellen', 'waves', 'am see', 'lake'], sit: true, m: ['relaxed', 'dreamy'], e: [1, 3]},
+  {w: ['mondschein', 'moonlight', 'mondnacht', 'sterne*', 'sternenhimmel', 'stars', 'starry', 'weltall', 'weltraum', 'outer space', 'kosmisch*', 'cosmic'],
+   sit: true, m: ['dreamy', 'atmospheric'], e: [1, 3]},
+  {w: ['sturm', 'sturmisch*', 'gewitter', 'storm*', 'unwetter'], sit: true, m: ['dark', 'intense'], e: [3, 5]},
+  {w: ['wochenende', 'weekend', 'freitag*', 'friday', 'samstag*', 'saturday'], sit: true, m: ['happy', 'uplifting'], e: [3, 4]},
+  {w: ['montag*', 'monday', 'motivation'], sit: true, m: ['uplifting'], e: [3, 4]},
+  {w: ['bar', 'kneipe', 'pub', 'cafe', 'coffee shop', 'cafehaus', 'kaffeehaus'], sit: true, m: ['relaxed', 'happy'], e: [2, 3]},
+  {w: ['gaming', 'zocken', 'videospiel*', 'game night', 'spieleabend'], sit: true, m: ['intense', 'uplifting'], e: [3, 5]},
+  {w: ['heimweg', 'nach hause', 'going home', 'heimfahrt', 'nachtfahrt', 'night drive'], sit: true, m: ['reflective', 'atmospheric'], e: [2, 3]},
+  {w: ['spaziergang', 'spazieren', 'walk', 'wandern', 'wanderung', 'hiking', 'hike', 'natur', 'in der natur', 'nature', 'wald', 'waldspaziergang', 'forest', 'berge', 'mountains', 'garten*', 'gartner*', 'garden*', 'gardening'], sit: true, m: ['relaxed', 'reflective'], e: [2, 3]},
 
   /* discovery */
   {w: ['lieblings*', 'favorit*', 'bekannt*', 'meistgehort*', 'oft gehort*', 'beste', 'besten', 'best of', 'hits', 'favourite*', 'favorite*', 'most played', 'classics'], d: 0},
@@ -156,7 +178,9 @@ var FILL = ('a an and am an auf aus bei beim bisschen bitte bis da das dazu dem 
   + 'like as als auch sowie sowas irgendwas for me i id d s like listen hear hoeren is it my some kind of sort art ziemlich echt '
   + 'leicht eher richtig total voll super schon schone schoner schones nice good gut gute guter gutes lass uns let us mood stimmung '
   + 'jetzt heute today now gerade grad bissel bisserl paar ein paar tune tunes vibe vibes sound sounds klingt klingen sachen sache zeug stuff '
-  + 'er ern ers jahre nach vor ab seit bis before after since until from aus der die das').split(' ');
+  + 'er ern ers jahre nach vor ab seit bis before after since until from aus der die das '
+  + 'furs fuer naturlich klang klange klangen klangwelt atmosphare platte platten album alben stucken nummern einfach bisl wenig '
+  + 'am an im beim einem einer eines ins aufs while during when bei waehrend wahrend sitting sitzen dabei jeden fall jedenfalls').split(' ');
 var FILLER = {};
 FILL.forEach(function(w){ if (w) FILLER[w] = 1; });
 Object.keys(NEG).concat(['nicht', 'not']).forEach(function(w){ FILLER[w] = 1; });
