@@ -114,12 +114,12 @@ function setTrackInfo(key, title, data, radio) {
   infoIdx = idx >= 0 ? idx : 0;
   btnInfo.className = 'actBtn' + (infoItems.length ? ' has-content' : '');
   buildInfoTabs();
-  if (idx < 0) renderInfo(false);                      /* the old track tab was open */
+  if (idx < 0 || (infoItems[infoIdx] && infoItems[infoIdx].sound)) renderInfo(false);   /* the old track tab was open, or the sound of the track */
 }
 
 function showInfo(list) {
   list = withTrackInfo(list);
-  infoItems = list.filter(function(i){ return i && (i.data || i.always || i.lazy || i.discover); });
+  infoItems = list.filter(function(i){ return i && (i.data || i.always || i.lazy || i.discover || i.sound); });
   infoIdx = 0;
   btnInfo.className = 'actBtn' + (infoItems.length ? ' has-content' : '');
   buildInfoTabs();
@@ -170,6 +170,14 @@ function renderInfo(dir) {
   }
   while (infoContent.firstChild) infoContent.removeChild(infoContent.firstChild);
 
+
+  /* "Klang" tab: what Xplorio knows about the sound of the playing track (soundinfo.js); follows the track */
+  if (it.sound) {
+    var sn = document.createElement('div');
+    soundFill(sn, curArtist, curTitle, curAlbumTitle || curAlbum);
+    infoContent.appendChild(sn);
+    return;
+  }
 
   /* "Discover" tab: as on the artist page (discover.js); built once, not reloaded when switching back */
   if (it.discover) {

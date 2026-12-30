@@ -330,6 +330,17 @@ function tagReadError(f) {
   return f.error || T('tag.noTagsReadable');
 }
 
+/* i in a track row: what the analysis and Last.fm say about the track's sound (soundinfo.js), as saved in the file */
+function tagSoundButton(f) {
+  var b = document.createElement('button');
+  b.className = 'snBtn'; b.textContent = 'i'; b.title = T('sound.btn');
+  b.addEventListener('click', function(ev){
+    ev.preventDefault(); ev.stopPropagation();
+    soundSheetShow(f.tags.artist || '', f.tags.title || '', f.tags.album || '');
+  });
+  return b;
+}
+
 function tagRender(files, items) {
   tagBusy('');
   tagFiles = items.map(function(it, i){
@@ -409,6 +420,7 @@ function tagRender(files, items) {
         f.artistIn.placeholder = T('tag.field.artist');
         row.appendChild(f.artistIn);
       }
+      if (typeof soundSheetShow === 'function') row.appendChild(tagSoundButton(f));
     }
     tagBody.appendChild(row);
   });
