@@ -4,7 +4,9 @@ var TAGS = 'http://' + location.hostname + ':' + ((window.APP_CONFIG && window.A
 var TAG_LOCAL_RE = /^(music-library\/|\/?mnt\/)?(USB|INTERNAL|NAS)\//;
 var TAG_COMMON = [['artist', T('tag.field.artist')], ['albumartist', T('tag.field.albumartist')], ['album', T('tag.field.album')],
                   ['genre', T('tag.field.genre')], ['date', T('tag.field.year')], ['composer', T('tag.field.composer')], ['disc', T('tag.field.disc')],
-                  ['comment', T('tag.field.comment')]];
+                  ['language', T('tag.field.language')], ['comment', T('tag.field.comment')]];
+/* language of the lyrics as MusicBrainz Picard writes it (ISO 639-2); the Mood Mix extras use it ("Passt zusammen") */
+var TAG_LANGS = ['deu', 'eng', 'fra', 'ita', 'spa', 'nld', 'por', 'swe', 'zxx'];
 
 var overlayTags = document.getElementById('overlayTags');
 var tagBody     = document.getElementById('tagBody');
@@ -180,6 +182,28 @@ function tagAaMenu(onPick, title) {
 /* Discogs main genres (like TOPS in tags/genres.js): picker next to each genre field, custom values remain possible */
 var GENRE_TOPS = ['Blues', 'Brass & Military', "Children's", 'Classical', 'Electronic', 'Folk, World, & Country', 'Funk / Soul',
                   'Hip Hop', 'Jazz', 'Latin', 'Non-Music', 'Pop', 'Reggae', 'Rock', 'Stage & Screen'];
+/* menu right of the language field: "deu – Deutsch" etc.; the field itself stays free (other codes) */
+function tagLangMenu(input) {
+  var sel = document.createElement('select');
+  sel.className = 'tagAa tagGenre';
+  sel.title = T('tag.langHint');
+  [''].concat(TAG_LANGS).forEach(function(c){
+    var o = document.createElement('option');
+    o.value = c; o.textContent = c ? c + ' – ' + T('tag.lang.' + c) : T('tag.langPick');
+    sel.appendChild(o);
+  });
+  sel.addEventListener('click', function(e){ e.stopPropagation(); });
+  sel.addEventListener('change', function(){
+    var c = sel.value;
+    sel.value = '';
+    if (!c) return;
+    input.value = c;
+    input.setAttribute('data-dirty', '1');
+    input.dispatchEvent(new Event('input'));
+  });
+  return sel;
+}
+
 function tagGenreMenu(input) {
   var sel = document.createElement('select');
   sel.className = 'tagAa tagGenre';
@@ -331,7 +355,8 @@ function tagRender(files, items) {
     var inp = tagInput(same ? vals[0] : '', fd[0] === 'comment' ? 'tagMulti' : '');
     if (!same) inp.placeholder = T('tag.mixed');
     tagCommon[fd[0]] = {input: inp, mixed: !same};
-    var aa = fd[0] === 'date' || fd[0] === 'disc' ? null : fd[0] === 'comment' ? tagNoMixButton(tagCommon.comment) : tagAaMenu(function(fn){ tagApplyFn(inp, fn); });
+    var aa = fd[0] === 'date' || fd[0] === 'disc' ? null : fd[0] === 'comment' ? tagNoMixButton(tagCommon.comment)
+      : fd[0] === 'language' ? tagLangMenu(inp) : tagAaMenu(function(fn){ tagApplyFn(inp, fn); });
     if (fd[0] === 'genre') { var both = document.createDocumentFragment(); both.appendChild(tagGenreMenu(inp)); both.appendChild(aa); aa = both; }
     tagCommon[fd[0]].field = tagBody.appendChild(tagField(fd[1], inp, aa));
     if (fd[0] === 'genre') { var gs = tagGenreHint(inp); if (gs) tagBody.appendChild(gs); }
