@@ -475,6 +475,7 @@ Promise.all([
   showInfo([                      /* title: heading in the overlay; label: short tab name (long names would break the bar) */
     {title:album,             label:T('info.tab.album'),       data:res[0], always:true},
     {title:artist,            label:T('info.tab.artist'),    data:res[1], always:true},
+    {title:T('info.sound'),   label:T('info.tab.sound'),   sound:true},   /* soundinfo.js: the playing track, also after a track change */
     {title:T('info.credits'), label:T('info.tab.credits'), data:res[2]},
     {title:T('info.collection'), label:T('info.tab.collection'), data:res[3]},
     {title:T('info.similar'), label:T('info.tab.similar'),   lazy:true, artist:artist},

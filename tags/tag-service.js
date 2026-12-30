@@ -2039,6 +2039,7 @@ function doMoodtags(query, cb) {
     var ar = String(query.artist || ''), ti = String(query.title || ''), k = moodtags.trackKey(ar, ti);
     var t = moodCollector.tracks[k], a = moodCollector.artists[moodtags.artistKey(ar)], au = audioStore.get(ar, ti, query.album);
     return cb(200, {ok: true, track: t ? t.g : null, artist: a ? a.g : null, audio: au ? strip(au) : null,
+                    sound: au ? audioStore.classify(au) : null,          /* what the analysis alone says (soundinfo.js) */
                     result: moodCollector.moodOf(ar, ti, query.album)});
   }
   cb(200, {ok: true, enabled: moodCollector.running, status: moodCollector.status(), summary: moodCollector.summary(),
