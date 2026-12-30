@@ -407,6 +407,20 @@ function parse(text, vocab) {
   CONCEPTS.forEach(function(c){ c.t.forEach(function(x){ var n = norm(x); if (n.indexOf(' ') < 0 && n.length >= 3) tails.push({n: n, t: c.t}); }); });
   tk.forEach(function(t, i){
     if ((used[i] && !viaPrefix[i]) || t.length < 6) return;
+    /* "Jazzmusik", "Rockplatten", "Soulnummern": a genre in front of a word for music */
+    var head = /^(.{3,}?)(musik|music|songs|song|lieder|lied|stucke|stuck|sound|sounds|klange|nummern|platten|alben|titel|tracks)$/.exec(t);
+    if (head && !used[i]) {
+      for (var hk = 0; hk < tails.length; hk++) {
+        if (tails[hk].n !== head[1]) continue;
+        var hg = lookup(genres, tails[hk].t);
+        if (!hg.length) continue;
+        used[i] = true;
+        if (i > 0 && NEG[tk[i - 1]]) { out.skipped.push({t: wd.orig[i], why: 'neg'}); return; }
+        addAll(gOut, hg.map(function(x){ return x.toLowerCase(); }));
+        out.found.push({k: 'genre', t: wd.orig[i]});
+        return;
+      }
+    }
     for (var k = 0; k < tails.length; k++) {
       var tl = tails[k];
       if (t.length > tl.n.length + 2 && t.slice(-tl.n.length) === tl.n) {

@@ -174,7 +174,10 @@ t('compound words and the Discogs top categories', function(){
   assert.deepStrictEqual(g('Funk'), ['funk / soul']);
   assert.deepStrictEqual(mt.parse('Synthpop', v).crit.ds, ['synth-pop']);       /* Discogs style written as one word */
   assert.deepStrictEqual(mt.parse('kein Deutschrock', v).skipped, [{t: 'Deutschrock', why: 'neg'}]);
-  assert.deepStrictEqual(g('Rocker'), []);                                       /* too short for a compound */
+  assert.deepStrictEqual(g('Rocker'), []);
+  assert.deepStrictEqual(g('entspannte Jazzmusik zum Abendessen'), ['jazz']);   /* a genre in front of a word for music */
+  assert.deepStrictEqual(g('Rockplatten'), ['rock']);
+  assert.deepStrictEqual(mt.parse('entspannte Jazzmusik zum Abendessen', v).unknown, []);                                       /* too short for a compound */
 });
 
 t('adjective + genre: a Discogs style, or the genre with the adjective left for the model', function(){
