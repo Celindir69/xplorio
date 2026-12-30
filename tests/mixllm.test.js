@@ -116,9 +116,39 @@ t('not reachable -> word list; without host only the word list', function(done){
       var port = s2.address().port;
       s2.close(function(){
         ml.describe({host: '127.0.0.1:' + port}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r2){
-          assert.strictEqual(r2.llmError, 'unreachable');
+          assert.strictEqual(r2.llmError, 'refused');            /* computer there, Ollama not listening */
           done();
         });
+      });
+    });
+  });
+});
+
+t('name with an IPv6 address first: IPv4 is tried first, a dead address is skipped', function(done){
+  mode = 'ok';
+  var port = srv.address().port, asked = [];
+  var lookup = function(h, o, cb){ asked.push(h); cb(null, [{address: '::1', family: 6}, {address: '127.0.0.3', family: 4}, {address: '127.0.0.1', family: 4}]); };
+  ml.describe({host: 'MacBook-Pro.local:' + port, lookup: lookup}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r){
+    assert.deepStrictEqual(asked, ['MacBook-Pro.local']);
+    assert.strictEqual(r.via, 'llm');                                /* 127.0.0.3 refused, 127.0.0.1 answered */
+    assert.strictEqual(seen.path, '/api/chat');
+    done();
+  });
+});
+
+t('.local name the system cannot resolve: avahi on Linux, else "name"', function(done){
+  var port = srv.address().port;
+  var noDns = function(h, o, cb){ var e = new Error('x'); e.code = 'ENOTFOUND'; cb(e); };
+  var avahi = function(cmd, args, o, cb){ assert.strictEqual(cmd, 'avahi-resolve-host-name'); cb(null, args[1] + '\t127.0.0.1\n'); };
+  var noAvahi = function(cmd, args, o, cb){ cb(new Error('missing')); };
+  var linux = process.platform !== 'darwin' && process.platform !== 'win32';
+  ml.describe({host: 'mbp.local:' + port, lookup: noDns, execFile: avahi}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r){
+    assert.strictEqual(r.via, linux ? 'llm' : 'words');
+    ml.describe({host: 'mbp.local:' + port, lookup: noDns, execFile: noAvahi}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r2){
+      assert.strictEqual(r2.llmError, 'name');
+      ml.describe({host: 'a b'}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r3){
+        assert.strictEqual(r3.llmError, 'name');
+        done();
       });
     });
   });

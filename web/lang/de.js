@@ -1648,6 +1648,8 @@ langRegister('de', 'Deutsch', {
   'mix.text.from': '„{q}“.',
   'mix.text.busy': 'Denke nach …',
   'mix.text.llmModel': 'Modell {m} fehlt in Ollama, Wortliste benutzt.',
+  'mix.text.llmName': 'Sprachmodell: Rechnername nicht gefunden, Wortliste benutzt. Trag in den Einstellungen die IP-Adresse ein.',
+  'mix.text.llmRefused': 'Sprachmodell: Der Rechner antwortet, Ollama aber nicht. Ist Ollama gestartet und fürs Netz freigegeben? Wortliste benutzt.',
   'mix.text.llmSlow': 'Sprachmodell zu langsam, Wortliste benutzt.',
   'mix.text.llmFail': 'Sprachmodell nicht erreichbar, Wortliste benutzt.',
   'mix.text.llm': 'Verstanden vom Sprachmodell {m}.',

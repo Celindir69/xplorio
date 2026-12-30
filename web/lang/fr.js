@@ -1649,6 +1649,8 @@ langRegister('fr', 'Français', {
   'mix.text.from': '« {q} ».',
   'mix.text.busy': 'Réflexion …',
   'mix.text.llmModel': 'Le modèle {m} manque dans Ollama, liste de mots utilisée.',
+  'mix.text.llmName': 'Modèle de langage : nom de l\'ordinateur introuvable, liste de mots utilisée. Indique l\'adresse IP dans les réglages.',
+  'mix.text.llmRefused': 'Modèle de langage : l\'ordinateur répond, mais pas Ollama. Ollama est-il lancé et partagé sur le réseau ? Liste de mots utilisée.',
   'mix.text.llmSlow': 'Modèle de langage trop lent, liste de mots utilisée.',
   'mix.text.llmFail': 'Modèle de langage injoignable, liste de mots utilisée.',
   'mix.text.llm': 'Compris par le modèle de langage {m}.',

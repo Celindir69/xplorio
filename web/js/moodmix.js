@@ -205,6 +205,8 @@ function mixTextVia(r) {
   if (r.via === 'llm') return ' ' + T('mix.text.llm', {m: r.model || ''});
   if (r.llmError === 'timeout') return ' ' + T('mix.text.llmSlow');
   if (r.llmError === 'model') return ' ' + T('mix.text.llmModel', {m: r.model || ''});
+  if (r.llmError === 'name') return ' ' + T('mix.text.llmName');
+  if (r.llmError === 'refused') return ' ' + T('mix.text.llmRefused');
   if (r.llmError) return ' ' + T('mix.text.llmFail');
   return '';
 }

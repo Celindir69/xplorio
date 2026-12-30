@@ -1650,6 +1650,8 @@ langRegister('en', 'English', {
   'mix.text.from': '"{q}".',
   'mix.text.busy': 'Thinking …',
   'mix.text.llmModel': 'Model {m} is missing in Ollama, word list used.',
+  'mix.text.llmName': 'Language model: computer name not found, word list used. Enter the IP address in the settings.',
+  'mix.text.llmRefused': 'Language model: the computer answers but Ollama does not. Is Ollama running and shared with the network? Word list used.',
   'mix.text.llmSlow': 'Language model too slow, word list used.',
   'mix.text.llmFail': 'Language model not reachable, word list used.',
   'mix.text.llm': 'Understood by the language model {m}.',

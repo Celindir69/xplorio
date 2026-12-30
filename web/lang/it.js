@@ -1648,6 +1648,8 @@ langRegister('it', 'Italiano', {
   'mix.text.from': '«{q}».',
   'mix.text.busy': 'Ci penso …',
   'mix.text.llmModel': 'Manca il modello {m} in Ollama, usato l\'elenco di parole.',
+  'mix.text.llmName': 'Modello linguistico: nome del computer non trovato, usato l\'elenco di parole. Inserisci l\'indirizzo IP nelle impostazioni.',
+  'mix.text.llmRefused': 'Modello linguistico: il computer risponde, Ollama no. Ollama è avviato e condiviso in rete? Usato l\'elenco di parole.',
   'mix.text.llmSlow': 'Modello linguistico troppo lento, usato l\'elenco di parole.',
   'mix.text.llmFail': 'Modello linguistico non raggiungibile, usato l\'elenco di parole.',
   'mix.text.llm': 'Capito dal modello linguistico {m}.',

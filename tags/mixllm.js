@@ -2,7 +2,7 @@
    only the text and the vocabulary (moods, the library's genres and styles) go to the model, never the album list;
    the answer is a fixed JSON format, every value is checked here. Without a model, if it is not reachable or too slow,
    the word list (mixtext.js) answers alone. Nothing goes to the internet. Node 8, ES5 only. */
-var http = require('http');
+var http = require('http'), dns = require('dns'), net = require('net'), cp = require('child_process');
 
 var MOODS = ['relaxed', 'calm', 'dreamy', 'uplifting', 'melancholic', 'dark', 'reflective', 'happy', 'romantic',
              'atmospheric', 'emotional', 'epic', 'intense', 'aggressive', 'sensual', 'sad'];
@@ -98,31 +98,65 @@ function merge(words, llm) {
   return {crit: c, found: any ? [{k: 'llm', t: ''}] : words.found, skipped: words.skipped.filter(function(s){ return s.why === 'neg'; }), unknown: [], via: 'llm'};
 }
 
-/* POST to Ollama -> cb(err ('unreachable'|'timeout'|'model'|'bad'), parsed answer) */
-function ask(opts, text, vocab, cb) {
-  var a = address(opts.host), done = false;
-  if (!a) return cb('unreachable');
-  function end(err, v) { if (done) return; done = true; cb(err, v); }
-  var body = JSON.stringify(request(text, vocab, opts.model));
-  var req = (opts.http || http).request({host: a.host, port: a.port, path: '/api/chat', method: 'POST',
-    headers: {'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)}}, function(res){
-    var chunks = [], size = 0;
-    res.on('data', function(d){ size += d.length; if (size < 1e6) chunks.push(d); });
-    res.on('end', function(){
-      var j = null;
-      try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { /* below */ }
-      if (res.statusCode === 404) return end('model');
-      if (res.statusCode !== 200 || !j || !j.message) return end('bad');
-      var o = null;
-      try { o = JSON.parse(String(j.message.content || '')); } catch (e) { /* below */ }
-      if (!o || typeof o !== 'object') return end('bad');
-      end(null, o);
+/* name -> addresses, IPv4 first: Ollama with "expose to the network" listens on 0.0.0.0 (IPv4 only), while a .local name
+   often resolves to an IPv6 link-local address first (curl then tries the next one, Node not always). Where the system
+   cannot resolve .local names (Linux without nss-mdns), avahi asks the network -> cb(err 'name', [addresses]) */
+function resolve(host, o, cb) {
+  if (net.isIP(host)) return cb(null, [host]);
+  (o.lookup || dns.lookup)(host, {all: true}, function(err, list){
+    var ips = (list || []).map(function(x){ return typeof x === 'string' ? {address: x, family: net.isIP(x)} : x; });
+    ips.sort(function(x, y){ return (x.family === 4 ? 0 : 1) - (y.family === 4 ? 0 : 1); });
+    ips = ips.map(function(x){ return x.address; });
+    if (ips.length) return cb(null, ips);
+    if (!/\.local$/i.test(host) || process.platform === 'darwin' || process.platform === 'win32') return cb('name');
+    (o.execFile || cp.execFile)('avahi-resolve-host-name', ['-4', host], {timeout: 4000}, function(e, out){
+      var m = /\s(\d{1,3}(?:\.\d{1,3}){3})\s*$/.exec(String(out || ''));
+      cb(m ? null : 'name', m ? [m[1]] : []);
     });
-    res.on('error', function(){ end('unreachable'); });
   });
-  req.setTimeout(opts.timeoutMs || TIMEOUT_MS, function(){ req.abort(); end('timeout'); });
-  req.on('error', function(){ end('unreachable'); });
-  req.end(body);
+}
+
+/* POST to Ollama -> cb(err ('name'|'refused'|'unreachable'|'timeout'|'model'|'bad'), parsed answer); tries each address
+   of the name in turn until one answers */
+function ask(opts, text, vocab, cb) {
+  var a = address(opts.host), done = false, req = null;
+  if (!a) return cb('name');
+  function end(err, v) { if (done) return; done = true; clearTimeout(timer); cb(err, v); }
+  var timer = setTimeout(function(){ if (req) req.abort(); end('timeout'); }, opts.timeoutMs || TIMEOUT_MS);
+  var body = JSON.stringify(request(text, vocab, opts.model));
+  resolve(a.host, opts, function(err, ips){
+    if (done) return;
+    if (err || !ips.length) return end('name');
+    var lastErr = 'unreachable';
+    (function next(i){
+      if (done) return;
+      if (i >= ips.length) return end(lastErr);
+      var answered = false;
+      req = (opts.http || http).request({host: ips[i], port: a.port, path: '/api/chat', method: 'POST',
+        headers: {'Host': a.host + ':' + a.port, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)}}, function(res){
+        answered = true;
+        var chunks = [], size = 0;
+        res.on('data', function(d){ size += d.length; if (size < 1e6) chunks.push(d); });
+        res.on('end', function(){
+          var j = null;
+          try { j = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { /* below */ }
+          if (res.statusCode === 404) return end('model');
+          if (res.statusCode !== 200 || !j || !j.message) return end('bad');
+          var o = null;
+          try { o = JSON.parse(String(j.message.content || '')); } catch (e) { /* below */ }
+          if (!o || typeof o !== 'object') return end('bad');
+          end(null, o);
+        });
+        res.on('error', function(){ end('unreachable'); });
+      });
+      req.on('error', function(e){
+        if (answered || done) return end('unreachable');
+        if (e && e.code === 'ECONNREFUSED') lastErr = 'refused';   /* the computer answers, Ollama not (not shared with the network) */
+        next(i + 1);                                         /* this address does not answer: the next one */
+      });
+      req.end(body);
+    })(0);
+  });
 }
 
 /* the whole step: word list, then the model if one is set -> cb(result with via 'words'|'llm' and llmError) */

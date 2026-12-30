@@ -1648,6 +1648,8 @@ langRegister('es', 'Español', {
   'mix.text.from': '«{q}».',
   'mix.text.busy': 'Pensando …',
   'mix.text.llmModel': 'Falta el modelo {m} en Ollama, se usó la lista de palabras.',
+  'mix.text.llmName': 'Modelo de lenguaje: no se encontró el nombre del ordenador, se usó la lista de palabras. Introduce la dirección IP en los ajustes.',
+  'mix.text.llmRefused': 'Modelo de lenguaje: el ordenador responde, pero Ollama no. ¿Está Ollama abierto y compartido en la red? Se usó la lista de palabras.',
   'mix.text.llmSlow': 'Modelo de lenguaje demasiado lento, se usó la lista de palabras.',
   'mix.text.llmFail': 'Modelo de lenguaje no disponible, se usó la lista de palabras.',
   'mix.text.llm': 'Entendido por el modelo de lenguaje {m}.',
