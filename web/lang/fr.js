@@ -909,6 +909,7 @@ langRegister('fr', 'Français', {
   'mac.anaStopped': 'interrompue',
   'mac.anaNever': 'Pas encore lancée',
   'mac.anaStart': 'Analyser les nouveaux titres',
+  'mac.anaRetry': 'Réessayer les erreurs',
   'mac.anaStop': 'Arrêter',
   'mac.anaStarted': 'Analyse lancée.',
   'mac.anaStopping': 'Arrêt en cours …',

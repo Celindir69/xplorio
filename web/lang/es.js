@@ -908,6 +908,7 @@ langRegister('es', 'Español', {
   'mac.anaStopped': 'interrumpido',
   'mac.anaNever': 'Aún no se ha ejecutado',
   'mac.anaStart': 'Analizar pistas nuevas',
+  'mac.anaRetry': 'Reintentar errores',
   'mac.anaStop': 'Detener',
   'mac.anaStarted': 'Análisis iniciado.',
   'mac.anaStopping': 'Deteniendo …',

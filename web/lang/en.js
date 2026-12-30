@@ -910,6 +910,7 @@ langRegister('en', 'English', {
   'mac.anaStopped': 'stopped',
   'mac.anaNever': 'Not run yet',
   'mac.anaStart': 'Analyse new tracks',
+  'mac.anaRetry': 'Retry errors',
   'mac.anaStop': 'Stop',
   'mac.anaStarted': 'Analysis started.',
   'mac.anaStopping': 'Stopping …',

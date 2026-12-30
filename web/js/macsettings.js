@@ -787,6 +787,7 @@ function msAnaPart(c) {
     if (a.running) row.appendChild(msButton(T('mac.anaStop'), function(){ msAnaSend({action: 'stop'}, 'mac.anaStopping'); }));
     else {
       row.appendChild(msButton(T('mac.anaStart'), function(){ msAnaSend({action: 'start'}, 'mac.anaStarted'); }, 'on'));
+      row.appendChild(msButton(T('mac.anaRetry'), function(){ msAnaSend({action: 'retry'}, 'mac.anaStarted'); }));   /* --retry-errors */
       row.appendChild(msButton(T('mac.anaClean'), function(){
         msAnaMsg = T('mac.anaCleanChecking'); msAnaBad = false; msRender();
         msAnaSend({action: 'cleanCheck'});

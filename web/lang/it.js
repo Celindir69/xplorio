@@ -908,6 +908,7 @@ langRegister('it', 'Italiano', {
   'mac.anaStopped': 'interrotta',
   'mac.anaNever': 'Non ancora eseguita',
   'mac.anaStart': 'Analizza i brani nuovi',
+  'mac.anaRetry': 'Riprova errori',
   'mac.anaStop': 'Ferma',
   'mac.anaStarted': 'Analisi avviata.',
   'mac.anaStopping': 'Arresto in corso …',

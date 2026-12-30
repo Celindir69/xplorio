@@ -908,6 +908,7 @@ langRegister('de', 'Deutsch', {
   'mac.anaStopped': 'abgebrochen',
   'mac.anaNever': 'Noch nicht gelaufen',
   'mac.anaStart': 'Neue Titel analysieren',
+  'mac.anaRetry': 'Fehler erneut versuchen',
   'mac.anaStop': 'Anhalten',
   'mac.anaStarted': 'Analyse gestartet.',
   'mac.anaStopping': 'Wird angehalten …',

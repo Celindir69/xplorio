@@ -451,9 +451,12 @@ def needs_extra(path, o):
             or xf_stale(o) or 'lg' not in o)
 
 
+RETRY_XF = False     # --retry-errors: also the newer heads that crashed before (xerr)
+
+
 def xf_stale(o):
-    """analysed before the instruments, themes and sound heads existed"""
-    return o.get('xv') != XF_VERSION
+    """analysed before the instruments, themes and sound heads existed (or they failed, with --retry-errors)"""
+    return o.get('xv') != XF_VERSION or bool(RETRY_XF and o.get('xerr'))
 
 
 def extras_only(job):
@@ -1064,6 +1067,8 @@ def main():
                     help='upload the progress this often, only while the player is not playing '
                          '(default with --player 120, else 0 = only at the end)')
     a = ap.parse_args()
+    global RETRY_XF
+    RETRY_XF = bool(a.retry_errors)
     a.jobs_auto = a.jobs is None
     if a.jobs is None:
         a.jobs = max(1, (os.cpu_count() or 4) // 4)
@@ -1118,6 +1123,8 @@ def main():
                     moved.append(o)
             if o and o.get('sz') == size and o.get('mt') == mtime and o.get('v') == VERSION and not (a.retry_errors and o.get('err') and not o.get('skip')):
                 if not o.get('err') and needs_extra(p, o):
+                    if RETRY_XF and o.get('xerr'):                 # the worker processes do not see RETRY_XF: forget the old try
+                        o = {k: v for k, v in o.items() if k not in ('xv', 'xerr')}
                     hr_only.append((p, size, mtime, False, o))     # analysed before the newer checks existed: only those
                 continue
             # after a crash read with ffmpeg right away, else it crashes again

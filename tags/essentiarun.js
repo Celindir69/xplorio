@@ -154,13 +154,13 @@ Runner.prototype.start = function(cb, run) {
     if (w) {
       self.wslOut = w[1];
       var tw = self.o.throttleFile ? wslPath(self.o.throttleFile) : null;
-      var fa = fastArgs(self.s.fast, self.cpus());
+      var fa = fastArgs(self.s.fast, self.cpus()).concat(run.retry ? ['--retry-errors'] : []);
       var line = 'exec nice -n ' + (self.s.fast ? '5' : '15') + ' ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + (tw ? ' --throttle-file ' + sq(tw) : '') +
                  (fa.length ? ' ' + fa.join(' ') : '') + ' ' + w.slice(2).map(sq).join(' ');
       try { ch = self.spawn('wsl.exe', ['-e', 'bash', '-lc', line], {env: self.env(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']}); }
       catch (e) { return cb('start'); }
     } else {
-      var args = [self.o.script, '--out', out].concat(self.o.throttleFile ? ['--throttle-file', self.o.throttleFile] : [], fastArgs(self.s.fast, self.cpus()), roots);
+      var args = [self.o.script, '--out', out].concat(self.o.throttleFile ? ['--throttle-file', self.o.throttleFile] : [], fastArgs(self.s.fast, self.cpus()), run.retry ? ['--retry-errors'] : [], roots);
       var cmd = self.s.fast ? ['nice', ['-n', '5', py].concat(args)] : (self.o.prio || lowprio.wrap)(py, args);
       try { ch = self.spawn(cmd[0], cmd[1], {env: self.env(), detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
       catch (e) { return cb('start'); }

@@ -4529,7 +4529,7 @@ function doMac(req, res, route) {
 }
 
 /* ---------- audio analysis on the Mac (essentiarun.js, tools/essentia/analyse.py in the app): GET /mac/analysis = state,
-   POST /mac/analysis {action: start|stop|check} or {nightly: bool} or {fast: bool}; changes need the password if one is set.
+   POST /mac/analysis {action: start|retry|stop|check} or {nightly: bool} or {fast: bool}; changes need the password if one is set.
    Writes into essentia.jsonl, or into the file it links to (so the link stays a link). */
 var essentiarun = require('./essentiarun.js'), essRun = null;
 var essentiaclean = require('./essentiaclean.js');
@@ -4797,7 +4797,7 @@ function doMacAnalysis(req, res) {
       if (!roots.length || roots.length > 20) return send(res, 200, {ok: false, startError: 'roots'});
       return r.start(function(e){ state(e ? {startError: e} : {done: 'start', roots: roots.length}); }, {roots: roots, done: function(){}});
     }
-    if (body.action === 'start') return r.start(function(e){ state(e ? {startError: e} : {done: 'start'}); });
+    if (body.action === 'start' || body.action === 'retry') return r.start(function(e){ state(e ? {startError: e} : {done: 'start'}); }, {retry: body.action === 'retry'});   /* retry: files with errors once more */
     if (body.action === 'cleanCheck' || body.action === 'clean') {   /* "Clean up analysis": count first, then remove */
       if (r.child || (rgRun && rgRun.running()) || (musicImp && musicImp.running())) return state({startError: 'running'});
       var inside = [path.resolve(MUSIC_ROOT)], bases = [path.resolve(MUSIC_ROOT)];

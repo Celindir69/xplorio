@@ -98,6 +98,15 @@ t('fast: half the cores, normal priority instead of the background class; rememb
   });
 });
 
+t('retry: --retry-errors for files that failed before', function(done){
+  var m = make();
+  m.r.start(function(e){
+    assert.strictEqual(e, null);
+    assert.ok(m.spawned[0].args.indexOf('--retry-errors') >= 0);
+    done();
+  }, {retry: true});
+});
+
 t('Python: one with mutagen preferred (quality check, encoder), else the first with Essentia', function(done){
   var m = make({pythons: ['/a/python3', '/b/python3'], execFile: function(p, a, o, cb){
     cb(a[1] === 'import mutagen' && p === '/a/python3' ? new Error('no mutagen') : null); }});
