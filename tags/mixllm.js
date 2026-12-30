@@ -2,6 +2,7 @@
    only the text and the vocabulary (moods, the library's genres and styles) go to the model, never the album list;
    the answer is a fixed JSON format, every value is checked here. Without a model, if it is not reachable or too slow,
    the word list (mixtext.js) answers alone. Nothing goes to the internet. Node 8, ES5 only. */
+var norm = require('./mixtext.js').norm;
 var http = require('http'), dns = require('dns'), net = require('net'), cp = require('child_process');
 
 var MOODS = ['relaxed', 'calm', 'dreamy', 'uplifting', 'melancholic', 'dark', 'reflective', 'happy', 'romantic',
@@ -41,16 +42,42 @@ function request(text, vocab, model) {
   if (styles.length) props.styles = {type: 'array', items: {type: 'string', enum: styles}, maxItems: 4};
   var sys = [
     'You turn a wish for music (any language) into filter settings for the listener\'s own music library. Answer with JSON only.',
-    'moods: 1 to 3 moods from this list that fit the wish best, strongest first: ' + MOODS.join(', ') + '.',
-    'energy_min and energy_max: 1 = very calm … 5 = very energetic. Use 1 and 5 if the wish says nothing about energy.',
-    genres.length ? 'genres: only if the wish names or clearly means a genre, and only from this list, else []: ' + genres.join(' | ') + '.' : '',
-    styles.length ? 'styles: only if the wish names or clearly means a style, and only from this list, else []: ' + styles.join(' | ') + '.' : '',
+    'Set only what the wish asks for. Everything the wish does not mention stays open: moods [], energy 1 to 5, genres [], styles [], years 0, tracks 0.',
+    'moods: only if the wish describes a feeling, an atmosphere, a situation or a time of day; then 1 to 3 from this list, strongest first: ' + MOODS.join(', ') + '. A genre or a decade alone is no mood: then [].',
+    'energy_min and energy_max: 1 = very calm … 5 = very energetic; only if the wish says how calm or lively, else 1 and 5.',
+    genres.length ? 'genres: only if the wish names or clearly means a genre, and only names from this list, else []: ' + genres.join(' | ') + '.' : '',
+    styles.length ? 'styles: almost always []; only if the wish names one of these styles itself: ' + styles.join(' | ') + '.' : '',
     'year_min and year_max: only if the wish names a time (e.g. 80s = 1980 to 1989), else 0.',
     'tracks: only if the wish names a length (one hour = about 13 tracks), else 0.',
     'discovery: "favorites" for well-known or favourite music, "hidden" for rarely played or unknown music, else "balanced".'
   ].filter(Boolean).join('\n');
+  /* a few examples: small models otherwise fill every field (a decade turned into "calm, relaxed") */
+  function pick(list, word) { for (var i = 0; i < list.length; i++) if (list[i].toLowerCase() === word) return [list[i]]; return []; }
+  function ans(o) {
+    return JSON.stringify({moods: o.m || [], energy_min: o.a || 1, energy_max: o.b || 5, genres: o.g || [], styles: [], year_min: o.y1 || 0, year_max: o.y2 || 0,
+      tracks: o.n || 0, discovery: o.d || 'balanced'});
+  }
+  var shots = [
+    ['Rock der 70er Jahre', ans({g: pick(genres, 'rock'), y1: 1970, y2: 1979})],
+    ['jazz for a rainy sunday', ans({m: ['melancholic', 'reflective', 'calm'], a: 1, b: 3, g: pick(genres, 'jazz')})],
+    ['Party, eine Stunde', ans({m: ['happy', 'uplifting'], a: 4, b: 5, n: 13})],
+    ['lange nicht gehörte Sachen', ans({d: 'hidden'})]
+  ];
+  var msgs = [{role: 'system', content: sys}];
+  shots.forEach(function(x){ msgs.push({role: 'user', content: x[0]}, {role: 'assistant', content: x[1]}); });
+  msgs.push({role: 'user', content: String(text).slice(0, 300)});
   return {model: model || DEFAULT_MODEL, stream: false, keep_alive: '30m', format: {type: 'object', properties: props, required: ['moods', 'energy_min', 'energy_max']},
-          options: {temperature: 0.2}, messages: [{role: 'system', content: sys}, {role: 'user', content: String(text).slice(0, 300)}]};
+          options: {temperature: 0}, messages: msgs};
+}
+
+/* styles from the model only if the text names them (the style's first word in a word of the text, "Prog" for "progressive"):
+   small models like to add a style the text does not ask for, and a style narrows the mix a lot */
+function namedStyles(styles, text) {
+  var words = norm(text).split(' ').filter(function(w){ return w.length >= 4; });
+  return styles.filter(function(st){
+    var sw = norm(st).split(' ')[0];                 /* the telling word: "progressive" rock, "bossa" nova, "smooth" jazz */
+    return sw.length >= 3 && words.some(function(w){ return w.indexOf(sw) >= 0 || sw.indexOf(w) === 0; });
+  });
 }
 
 /* the model's answer -> the parts of the Mood Mix criteria it set (only valid values; genres lowercase like moodmix) */
@@ -165,10 +192,11 @@ function describe(opts, text, vocab, words, cb) {
   ask(opts, text, vocab, function(err, o){
     var s = !err && sanitize(o, vocab);
     if (!s) { words.via = 'words'; words.llmError = err || 'bad'; words.model = opts.model || DEFAULT_MODEL; return cb(words); }
+    s.styles = namedStyles(s.styles, text);
     var r = merge(words, s);
     r.model = opts.model || DEFAULT_MODEL;
     cb(r);
   });
 }
 
-module.exports = {describe: describe, ask: ask, request: request, sanitize: sanitize, merge: merge, address: address, MOODS: MOODS, DEFAULT_MODEL: DEFAULT_MODEL};
+module.exports = {namedStyles: namedStyles, describe: describe, ask: ask, request: request, sanitize: sanitize, merge: merge, address: address, MOODS: MOODS, DEFAULT_MODEL: DEFAULT_MODEL};

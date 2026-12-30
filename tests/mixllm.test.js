@@ -29,10 +29,22 @@ t('request: only text and vocabulary, answer as JSON schema', function(done){
   assert.deepStrictEqual(r.format.properties.genres.items.enum, ['Jazz', 'Klassik', 'Rock']);
   assert.deepStrictEqual(r.format.properties.styles.items.enum, ['ambient', 'bossa nova']);
   assert.deepStrictEqual(r.format.properties.moods.items.enum, ml.MOODS);
-  assert.strictEqual(r.messages[1].content, 'ruhiger Jazz');
+  assert.strictEqual(r.messages[r.messages.length - 1].content, 'ruhiger Jazz');
+  assert.strictEqual(r.options.temperature, 0);
+  /* examples: a genre with a decade sets no mood and no energy */
+  var ex = JSON.parse(r.messages[2].content);
+  assert.strictEqual(r.messages[1].content, 'Rock der 70er Jahre');
+  assert.deepStrictEqual([ex.moods, ex.energy_min, ex.energy_max, ex.genres, ex.styles, ex.year_min], [[], 1, 5, ['Rock'], [], 1970]);
   var none = ml.request('x', {genres: [], styles: []}, 'llama3.2:3b');
   assert.strictEqual(none.model, 'llama3.2:3b');
   assert.ok(!none.format.properties.genres && !none.format.properties.styles);   /* an empty enum is no valid schema */
+  done();
+});
+
+t('styles from the model only if the text names them', function(done){
+  var st = ['classical', 'progressive rock', 'bossa nova', 'ambient'];
+  assert.deepStrictEqual(ml.namedStyles(st, 'Studiorock der 70er Jahre'), []);           /* the test that gave "classical" */
+  assert.deepStrictEqual(ml.namedStyles(st, 'Prog aus den 70ern, Bossa Nova und etwas Ambient'), ['progressive rock', 'bossa nova', 'ambient']);
   done();
 });
 
