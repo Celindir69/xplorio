@@ -920,7 +920,7 @@ langRegister('it', 'Italiano', {
   'mac.anaErrClean': 'Impossibile pulire l’analisi.',
   'mac.anaNightly': 'Ogni notte alle 3',
   'mac.anaFast': 'Analisi veloce',
-  'mac.anaFastNote': 'Usa metà dei core con priorità normale invece di analizzare con discrezione in background. Vale dal prossimo avvio. Mentre suona la musica, l’analisi rallenta comunque da sola.',
+  'mac.anaFastNote': 'Esegue più analisi insieme con priorità normale invece che con discrezione in background. Usa tutto il processore, il Mac può scaldarsi e diventare rumoroso. Pensato per grandi recuperi, poi meglio disattivarlo. Vale dal prossimo avvio. Mentre suona la musica, l’analisi rallenta comunque da sola.',
   'mac.anaErrPython': 'Nessun Python con Essentia trovato.',
   'mac.anaErrScript': 'Nella app manca lo script di analisi. Ricrea la app con make-app.sh.',
   'mac.anaErrRoots': 'Nessuna cartella musicale trovata.',

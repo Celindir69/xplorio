@@ -922,7 +922,7 @@ langRegister('en', 'English', {
   'mac.anaErrClean': 'The analysis could not be cleaned up.',
   'mac.anaNightly': 'Every night at 3 am',
   'mac.anaFast': 'Analyse fast',
-  'mac.anaFastNote': 'Uses half of the processor cores at normal priority instead of running the analysis quietly in the background. Applies from the next start. While music plays, the analysis still slows down by itself.',
+  'mac.anaFastNote': 'Runs several analyses at once at normal priority instead of quietly in the background. This uses the whole processor, so the Mac may get warm and loud. Meant for large catch-up runs; best turned off again afterwards. Applies from the next start. While music plays, the analysis still slows down by itself.',
   'mac.anaErrPython': 'No Python with Essentia found.',
   'mac.anaErrScript': 'The analysis script is missing from the app. Please build the app again with make-app.sh.',
   'mac.anaErrRoots': 'No music folder found.',

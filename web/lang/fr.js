@@ -921,7 +921,7 @@ langRegister('fr', 'Français', {
   'mac.anaErrClean': 'Impossible de nettoyer l’analyse.',
   'mac.anaNightly': 'Chaque nuit à 3 h',
   'mac.anaFast': 'Analyser vite',
-  'mac.anaFastNote': 'Utilise la moitié des cœurs avec une priorité normale au lieu d’analyser discrètement en arrière-plan. S’applique au prochain démarrage. Pendant la lecture, l’analyse ralentit toujours d’elle-même.',
+  'mac.anaFastNote': 'Lance plusieurs analyses à la fois avec une priorité normale au lieu de travailler discrètement en arrière-plan. Le processeur est alors pleinement utilisé, le Mac peut chauffer et devenir bruyant. Prévu pour les gros rattrapages, à désactiver ensuite. S’applique au prochain démarrage. Pendant la lecture, l’analyse ralentit toujours d’elle-même.',
   'mac.anaErrPython': 'Aucun Python avec Essentia trouvé.',
   'mac.anaErrScript': 'Le script d\'analyse manque dans l\'app. Reconstruisez l\'app avec make-app.sh.',
   'mac.anaErrRoots': 'Aucun dossier de musique trouvé.',

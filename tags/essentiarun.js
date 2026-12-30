@@ -235,7 +235,7 @@ Runner.prototype.kill = function() {
 };
 
 Runner.prototype.setNightly = function(on) { this.s.nightly = !!on; this.save(); };
-/* "analyse fast" (settings page): half the cores and normal priority instead of the background class, which on Apple chips
+/* "analyse fast" (settings page): processes for half the cores (each uses several threads, so all cores get busy) and normal priority instead of the background class, which on Apple chips
    allows only the efficiency cores and throttles reading. Applies from the next start; while music plays analyse.py
    still slows down by itself (one file at a time) */
 Runner.prototype.cpus = function() { return this.o.cpus ? this.o.cpus() : (os.cpus() || []).length; };
