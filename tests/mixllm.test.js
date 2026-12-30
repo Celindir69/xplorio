@@ -1,0 +1,127 @@
+/* Mood Mix from a description with a local language model (tags/mixllm.js): request, checking the answer, merging with
+   the word list, and the fallbacks (not reachable, too slow, model missing, nonsense) against a fake Ollama */
+var assert = require('assert'), http = require('http');
+var ml = require('../tags/mixllm.js'), mt = require('../tags/mixtext.js');
+var n = 0, queue = [];
+function t(name, fn) { queue.push([name, fn]); }
+function run() {
+  var x = queue.shift();
+  if (!x) { console.log(n + ' tests ok'); process.exit(0); }
+  var finished = false;
+  x[1](function(){ if (finished) return; finished = true; n++; console.log('ok   ' + x[0]); run(); });
+}
+
+var VOCAB = {genres: ['Jazz', 'Rock', 'Klassik'], styles: ['ambient', 'bossa nova'], bpm: false};
+
+t('address: name or IP, port optional', function(done){
+  assert.deepStrictEqual(ml.address('macbook.local'), {host: 'macbook.local', port: 11434});
+  assert.deepStrictEqual(ml.address(' 192.168.1.20:8080 '), {host: '192.168.1.20', port: 8080});
+  assert.strictEqual(ml.address('a b'), null);
+  assert.strictEqual(ml.address('host:99999'), null);
+  assert.strictEqual(ml.address(''), null);
+  done();
+});
+
+t('request: only text and vocabulary, answer as JSON schema', function(done){
+  var r = ml.request('ruhiger Jazz', VOCAB, '');
+  assert.strictEqual(r.model, 'qwen2.5:3b');
+  assert.strictEqual(r.stream, false);
+  assert.deepStrictEqual(r.format.properties.genres.items.enum, ['Jazz', 'Klassik', 'Rock']);
+  assert.deepStrictEqual(r.format.properties.styles.items.enum, ['ambient', 'bossa nova']);
+  assert.deepStrictEqual(r.format.properties.moods.items.enum, ml.MOODS);
+  assert.strictEqual(r.messages[1].content, 'ruhiger Jazz');
+  var none = ml.request('x', {genres: [], styles: []}, 'llama3.2:3b');
+  assert.strictEqual(none.model, 'llama3.2:3b');
+  assert.ok(!none.format.properties.genres && !none.format.properties.styles);   /* an empty enum is no valid schema */
+  done();
+});
+
+t('sanitize: only known values, ranges clamped', function(done){
+  var s = ml.sanitize({moods: ['Relaxed', 'joyous', 'relaxed', 'calm', 'dark', 'sad'], energy_min: 4, energy_max: 2, genres: ['jazz', 'Metal'],
+    styles: ['Bossa Nova'], year_min: 1999, year_max: 1990, tracks: 3, discovery: 'hidden'}, VOCAB);
+  assert.deepStrictEqual(s, {moods: ['relaxed', 'calm', 'dark'], emin: 2, emax: 4, genres: ['jazz'], styles: ['bossa nova'], ymin: 1990, ymax: 1999, n: 0, disc: 1});
+  assert.deepStrictEqual(ml.sanitize({energy_min: 9}, VOCAB), {moods: [], emin: 1, emax: 5, genres: [], styles: [], ymin: 0, ymax: 0, n: 0, disc: 0.5});
+  assert.strictEqual(ml.sanitize('text', VOCAB), null);
+  done();
+});
+
+t('merge: mood, energy, genre from the model; years, length, discovery from the word list where found', function(done){
+  var words = mt.parse('verregneter Sonntag in Paris, 80er, eine Stunde, kein Metal', VOCAB);
+  var s = ml.sanitize({moods: ['melancholic', 'reflective'], energy_min: 1, energy_max: 3, genres: [], styles: ['ambient'], year_min: 1970, year_max: 1979, tracks: 40, discovery: 'favorites'}, VOCAB);
+  var r = ml.merge(words, s);
+  assert.deepStrictEqual(r.crit.moods, ['melancholic', 'reflective']);
+  assert.deepStrictEqual([r.crit.emin, r.crit.emax, r.crit.ymin, r.crit.ymax, r.crit.n, r.crit.disc], [1, 3, 1980, 1989, 13, 0]);
+  assert.deepStrictEqual(r.crit.styles, ['ambient']);
+  assert.strictEqual(r.via, 'llm');
+  assert.deepStrictEqual(r.unknown, []);                          /* the model read Paris too */
+  assert.deepStrictEqual(r.skipped, [{t: 'Metal', why: 'neg'}]);  /* excluding still impossible */
+  var empty = ml.merge(mt.parse('irgendwas', VOCAB), ml.sanitize({moods: [], energy_min: 1, energy_max: 5}, VOCAB));
+  assert.deepStrictEqual(empty.found, []);                        /* nothing understood stays nothing understood */
+  done();
+});
+
+/* fake Ollama: answers as told by mode */
+var mode = 'ok', seen = null;
+var srv = http.createServer(function(req, res){
+  var b = '';
+  req.on('data', function(d){ b += d; });
+  req.on('end', function(){
+    seen = {path: req.url, body: JSON.parse(b)};
+    if (mode === 'slow') return;                                  /* never answers */
+    if (mode === 'model') { res.writeHead(404); return res.end('{"error":"model not found"}'); }
+    if (mode === 'junk') { res.writeHead(200); return res.end(JSON.stringify({message: {content: 'Gern! Hier ist dein Mix'}})); }
+    res.writeHead(200, {'Content-Type': 'application/json'});
+    res.end(JSON.stringify({message: {role: 'assistant', content: JSON.stringify({moods: ['calm'], energy_min: 1, energy_max: 2, genres: ['Jazz'], styles: [], year_min: 0, year_max: 0, tracks: 0, discovery: 'balanced'})}}));
+  });
+});
+
+t('describe with a fake Ollama: the model\'s criteria', function(done){
+  srv.listen(0, '127.0.0.1', function(){
+    var host = '127.0.0.1:' + srv.address().port;
+    mode = 'ok';
+    ml.describe({host: host, model: 'qwen2.5:3b'}, 'etwas für einen ruhigen Abend am Kamin', VOCAB, mt.parse('etwas für einen ruhigen Abend am Kamin', VOCAB), function(r){
+      assert.strictEqual(seen.path, '/api/chat');
+      assert.strictEqual(seen.body.model, 'qwen2.5:3b');
+      assert.strictEqual(r.via, 'llm');
+      assert.strictEqual(r.model, 'qwen2.5:3b');
+      assert.deepStrictEqual([r.crit.moods, r.crit.genres, r.crit.emin, r.crit.emax], [['calm'], ['jazz'], 1, 2]);
+      done();
+    });
+  });
+});
+
+function fallback(m, want, timeoutMs) {
+  return function(done){
+    mode = m;
+    var words = mt.parse('ruhiger Jazz', VOCAB);
+    ml.describe({host: '127.0.0.1:' + srv.address().port, timeoutMs: timeoutMs}, 'ruhiger Jazz', VOCAB, words, function(r){
+      assert.strictEqual(r.via, 'words');
+      assert.strictEqual(r.llmError, want);
+      assert.deepStrictEqual(r.crit.genres, ['jazz']);            /* the word list answered */
+      done();
+    });
+  };
+}
+t('model missing -> word list', fallback('model', 'model'));
+t('nonsense answer -> word list', fallback('junk', 'bad'));
+t('too slow -> word list', fallback('slow', 'timeout', 300));
+
+t('not reachable -> word list; without host only the word list', function(done){
+  var words = mt.parse('ruhiger Jazz', VOCAB);
+  ml.describe(null, 'ruhiger Jazz', VOCAB, words, function(r){
+    assert.strictEqual(r.via, 'words');
+    assert.strictEqual(r.llmError, undefined);
+    var s2 = http.createServer();
+    s2.listen(0, '127.0.0.1', function(){
+      var port = s2.address().port;
+      s2.close(function(){
+        ml.describe({host: '127.0.0.1:' + port}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r2){
+          assert.strictEqual(r2.llmError, 'unreachable');
+          done();
+        });
+      });
+    });
+  });
+});
+
+run();

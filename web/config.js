@@ -19,6 +19,9 @@ window.APP_CONFIG = {
   PLAYER: 'volumio',  /* who plays: 'volumio' (default) or 'mpd' = MPD alone, without Volumio (e.g. on a Mac with
                          "brew install mpd"). Playback and queue then go through the tag service (tags/mpdplayer.js);
                          streaming services and Volumio's own pages are not available there yet */
+  MIX_LLM_HOST: '',   /* Mood Mix from a description with a local language model: address of a computer with Ollama in the home network,
+                         e.g. 'macbook.local' or '192.168.1.20' (port 11434 unless given); '' = word list only (docs/sprachmodell.md) */
+  MIX_LLM_MODEL: '',  /* Ollama model for it; '' = qwen2.5:3b */
   TAGS_PORT: 8766,    /* port of the tag service (tag editor) on the player */
   ALLOWED_HOSTS: [],  /* tag service and Rotel bridge only answer on IP, names without a dot and .local/.lan/.home/.internal/
                          .home.arpa/.fritz.box. Add further names of the player here, e.g. ['player.example.net'] */

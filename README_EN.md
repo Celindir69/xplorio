@@ -97,7 +97,8 @@ hidden gems, based on your listening history. "Create mix" first displays a prev
 individual tracks can be removed or the mix can be reshuffled. Only "Play mix" replaces the queue.
 Instead of choosing, you can also describe the mix, e.g. "calm jazz for the evening" or "80s party, one hour". A word list
 on the player (German and English, no AI and no internet) turns it into mood, energy, genre, years, length and discovery
-level; whatever it did not understand is shown in the preview.
+level; whatever it did not understand is shown in the preview. With a Mac with Apple chip or a strong PC you can optionally
+add a local language model (Ollama) that also understands free sentences ([guide, German](docs/sprachmodell.md)).
 
 The mix is based on Last.fm tags for each track, which the Tag Service collects while nothing is playing; the music files
 remain unchanged. Optionally, Essentia on a Mac or PC can analyze each track directly (`tools/essentia/`): in that case,

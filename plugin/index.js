@@ -51,6 +51,8 @@ var FIELDS = [
   {id: 'hra',          key: 'HRA',           kind: 'tri'},
   {id: 'spotify',      key: 'SPOTIFY',       kind: 'tri'},
   {id: 'allowedHosts', key: 'ALLOWED_HOSTS', kind: 'hosts'},
+  {id: 'mixLlmHost',   key: 'MIX_LLM_HOST',  kind: 'host'},    /* Mood Mix: computer with Ollama (tags/mixllm.js) */
+  {id: 'mixLlmModel',  key: 'MIX_LLM_MODEL', kind: 'host'},
   {id: 'vuRef',        key: 'VU_REF_DBFS',   kind: 'db', options: ['-4', '-5', '-6', '-7', '-8', '-9', '-10', '-11', '-12', '-13', '-14', '-15', '-16', '-17', '-18'], def: '-8'},
   {id: 'vuNeedle',     key: 'VU_NEEDLE',     kind: 'select', options: ['fast', 'classic']},
   {id: 'vuDelay',      key: 'VU_DELAY_MS',   kind: 'db', options: ['0', '100', '200', '300', '400', '500', '600', '700', '800', '900', '1000', '1200', '1500', '2000'], def: '400', unit: 'ms'},

@@ -100,7 +100,9 @@ nichts spielt; die Musikdateien bleiben dabei unverändert. Optional hört Essen
 (`tools/essentia/`): Dann kommen Energie und Stimmung aus dem Audio, und ein Tempo-Regler (BPM) kommt dazu.
 Statt zu wählen kann man den Mix auch beschreiben, z. B. „ruhiger Jazz für abends“ oder „Party mit 80ern, eine Stunde“.
 Eine Wortliste auf dem Player (Deutsch und Englisch, ohne KI und ohne Internet) setzt daraus Stimmung, Energie, Genre,
-Jahre, Länge und Entdeckungsgrad; was sie nicht versteht, steht in der Vorschau.
+Jahre, Länge und Entdeckungsgrad; was sie nicht versteht, steht in der Vorschau. Wer einen Mac mit Apple-Chip oder einen
+starken PC hat, kann dort optional ein lokales Sprachmodell (Ollama) eintragen, das auch freie Sätze versteht
+([Anleitung](docs/sprachmodell.md)).
 
 <p>
   <img src="docs/bilder/mix-auswahl.jpg" width="200" alt="Mood Mix: Auswahl">

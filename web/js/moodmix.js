@@ -172,22 +172,25 @@ function mixTextBox() {
     if (!q) return;
     inp.blur();
     go.disabled = true;
+    var busy = setTimeout(function(){ note.textContent = T('mix.text.busy'); note.style.display = ''; }, 800);   /* a language model takes a few seconds */
     tagGetJson('/moodmix/text?q=' + encodeURIComponent(q)).then(function(r){
+      clearTimeout(busy); note.style.display = 'none';
       go.disabled = false;
       if (!r || !r.ok) throw new Error('kein Ergebnis');
       if (!r.found.length) {
-        note.textContent = T('mix.text.none') + mixTextLeft(r);
+        note.textContent = T('mix.text.none') + mixTextLeft(r) + mixTextVia(r);
         note.style.display = '';
         return;
       }
       var c = r.crit;
       mixCrit = {moods: c.moods, emin: c.emin, emax: c.emax, bmin: c.bmin, bmax: c.bmax, ymin: c.ymin, ymax: c.ymax, styles: c.styles,
                  match: c.match, genres: c.genres, n: c.n, disc: c.disc, maxd: mixCrit.maxd};
-      mixState.text = {q: q, left: mixTextLeft(r), crit: JSON.stringify(mixCrit)};
+      mixState.text = {q: q, left: mixTextLeft(r) + mixTextVia(r), crit: JSON.stringify(mixCrit)};
       mixState.styles = null; mixState.styleKey = null; mixState.genreKey = null;
       mixSave();
       mixBuild();
     }).catch(function(){
+      clearTimeout(busy);
       go.disabled = false;
       note.textContent = T('mix.offline');
       note.style.display = '';
@@ -197,11 +200,19 @@ function mixTextBox() {
   mixBody.appendChild(note);
   mixBody.appendChild(histEl('div', 'mxHint mxTextOr', T('mix.text.or')));
 }
+/* language model used, or why not (only if one is set up) */
+function mixTextVia(r) {
+  if (r.via === 'llm') return ' ' + T('mix.text.llm', {m: r.model || ''});
+  if (r.llmError === 'timeout') return ' ' + T('mix.text.llmSlow');
+  if (r.llmError === 'model') return ' ' + T('mix.text.llmModel', {m: r.model || ''});
+  if (r.llmError) return ' ' + T('mix.text.llmFail');
+  return '';
+}
 /* what the word list left out: " Nicht berücksichtigt: Paris, ohne Metal" */
 function mixTextLeft(r) {
   var left = (r.skipped || []).map(function(x){ return x.why === 'missing' ? T('mix.text.missing', {t: x.t}) : T('mix.text.neg', {t: x.t}); })
     .concat(r.unknown || []);
-  return left.length ? ' ' + T('mix.text.left', {list: left.join(', ')}) : '';
+  return left.length ? ' ' + T('mix.text.left', {list: left.join(', ')}) + '.' : '';
 }
 
 /* Range with two stacked sliders (energy, tempo); fmt(a, b) -> display, set(a, b) on every change;
