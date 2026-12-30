@@ -19,7 +19,7 @@ t('the example: calm jazz for the evening', function(){
 
 t('result has the shape of moodmix.parse', function(){
   var c = p('irgendwas').crit;
-  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
   assert.deepStrictEqual(p('irgendwas').found, []);
 });
 
@@ -63,7 +63,7 @@ t('genres and styles from the library; missing ones are reported', function(){
   assert.deepStrictEqual(b.skipped, [{t: 'Oper', why: 'missing'}]);
   assert.deepStrictEqual(p('other').crit.genres, []);                    /* no real genre */
   assert.deepStrictEqual(p('reggae', {genres: ['Reggae']}).crit.genres, ['reggae']);
-  assert.deepStrictEqual(p('Reggae', {genres: []}).unknown, ['Reggae']);
+  assert.deepStrictEqual(p('Reggae', {genres: []}).skipped, [{t: 'Reggae', why: 'missing'}]);   /* a Discogs style, none of it in the library */
 });
 
 t('the named mood stays a mood when the library has the same style', function(){
@@ -142,10 +142,29 @@ t('words it does not know are listed, filler words not', function(){
   assert.deepStrictEqual(r.unknown, ['Paris']);
 });
 
+t('the Discogs style tree: library genre or style first, else the Discogs style of the tracks', function(){
+  var v = {genres: ['Rock', 'Electronic'], styles: ['trip-hop', 'ambient'], ds: ['Krautrock', 'Prog Rock', 'Trip Hop', 'Hard Bop'], bpm: false};
+  var a = mt.parse('Krautrock und Prog Rock der 70er', v);
+  assert.deepStrictEqual(a.crit.ds, ['krautrock', 'prog rock']);
+  assert.deepStrictEqual(a.crit.genres, []);                                 /* "Rock" inside "Prog Rock" is not the genre */
+  assert.deepStrictEqual([a.crit.ymin, a.crit.ymax], [1970, 1979]);
+  assert.deepStrictEqual(a.unknown, []);
+  assert.deepStrictEqual(mt.parse('Trip Hop', v).crit.styles, ['trip-hop']);  /* the library's style of that name */
+  assert.deepStrictEqual(mt.parse('Trip Hop', v).crit.ds, []);
+  assert.deepStrictEqual(mt.parse('Rock', v).crit.genres, ['rock']);
+  var b = mt.parse('Jungle und Neofolk', v);
+  assert.deepStrictEqual(b.crit.ds, []);
+  assert.deepStrictEqual(b.skipped, [{t: 'Jungle', why: 'missing'}, {t: 'Neofolk', why: 'missing'}]);
+  var c = mt.parse('instrumental, modern', v);                               /* everyday words, no Discogs style */
+  assert.deepStrictEqual(c.crit.ds, []);
+  assert.deepStrictEqual(c.unknown, ['instrumental', 'modern']);
+  assert.deepStrictEqual(mt.parse('hard bop', v).crit.ds, ['hard bop']);
+});
+
 t('vocabulary from the Mood Mix index', function(){
-  var idx = [{it: {ge: 'Jazz'}, r: {style: ['bebop'], bpm: 0}}, {it: {ge: ''}, r: {style: ['bebop', 'swing'], bpm: 120}}];
-  assert.deepStrictEqual(mt.vocabOf(idx), {genres: ['Jazz'], styles: ['bebop', 'swing'], bpm: true});
-  assert.deepStrictEqual(mt.vocabOf([]), {genres: [], styles: [], bpm: false});
+  var idx = [{it: {ge: 'Jazz'}, r: {style: ['bebop'], bpm: 0, ds: ['Hard Bop']}}, {it: {ge: ''}, r: {style: ['bebop', 'swing'], bpm: 120}}];
+  assert.deepStrictEqual(mt.vocabOf(idx), {genres: ['Jazz'], styles: ['bebop', 'swing'], ds: ['Hard Bop'], bpm: true});
+  assert.deepStrictEqual(mt.vocabOf([]), {genres: [], styles: [], ds: [], bpm: false});
 });
 
 console.log(n + ' tests ok');

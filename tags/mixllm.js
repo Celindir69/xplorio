@@ -28,7 +28,7 @@ function names(list) {
 
 /* the request to Ollama's /api/chat: instructions, lists and the JSON schema of the answer */
 function request(text, vocab, model) {
-  var genres = names(vocab && vocab.genres), styles = names(vocab && vocab.styles);
+  var genres = names(vocab && vocab.genres), styles = names(vocab && vocab.styles), ds = names(vocab && vocab.ds);
   var props = {
     moods: {type: 'array', items: {type: 'string', enum: MOODS}, maxItems: 3},
     energy_min: {type: 'integer', minimum: 1, maximum: 5},
@@ -40,6 +40,7 @@ function request(text, vocab, model) {
   };
   if (genres.length) props.genres = {type: 'array', items: {type: 'string', enum: genres}, maxItems: 8};
   if (styles.length) props.styles = {type: 'array', items: {type: 'string', enum: styles}, maxItems: 4};
+  if (ds.length) props.discogs_styles = {type: 'array', items: {type: 'string', enum: ds}, maxItems: 6};
   var sys = [
     'You turn a wish for music (any language) into filter settings for the listener\'s own music library. Answer with JSON only.',
     'Set only what the wish asks for. Everything the wish does not mention stays open: moods [], energy 1 to 5, genres [], styles [], years 0, tracks 0.',
@@ -47,6 +48,7 @@ function request(text, vocab, model) {
     'energy_min and energy_max: 1 = very calm … 5 = very energetic; only if the wish says how calm or lively, else 1 and 5.',
     genres.length ? 'genres: only if the wish names or clearly means a genre, and only names from this list, else []: ' + genres.join(' | ') + '.' : '',
     styles.length ? 'styles: almost always []; only if the wish names one of these styles itself: ' + styles.join(' | ') + '.' : '',
+    ds.length ? 'discogs_styles: Discogs styles of the library; only if the wish names a subgenre (e.g. Krautrock, Hard Bop, Deep House), else []: ' + ds.join(' | ') + '.' : '',
     'year_min and year_max: only if the wish names a time (e.g. 80s = 1980 to 1989), else 0.',
     'tracks: only if the wish names a length (one hour = about 13 tracks), else 0.',
     'discovery: "favorites" for well-known or favourite music, "hidden" for rarely played or unknown music, else "balanced".'
@@ -54,7 +56,7 @@ function request(text, vocab, model) {
   /* a few examples: small models otherwise fill every field (a decade turned into "calm, relaxed") */
   function pick(list, word) { for (var i = 0; i < list.length; i++) if (list[i].toLowerCase() === word) return [list[i]]; return []; }
   function ans(o) {
-    return JSON.stringify({moods: o.m || [], energy_min: o.a || 1, energy_max: o.b || 5, genres: o.g || [], styles: [], year_min: o.y1 || 0, year_max: o.y2 || 0,
+    return JSON.stringify({moods: o.m || [], energy_min: o.a || 1, energy_max: o.b || 5, genres: o.g || [], styles: [], discogs_styles: [], year_min: o.y1 || 0, year_max: o.y2 || 0,
       tracks: o.n || 0, discovery: o.d || 'balanced'});
   }
   var shots = [
@@ -67,7 +69,7 @@ function request(text, vocab, model) {
   shots.forEach(function(x){ msgs.push({role: 'user', content: x[0]}, {role: 'assistant', content: x[1]}); });
   msgs.push({role: 'user', content: String(text).slice(0, 300)});
   return {model: model || DEFAULT_MODEL, stream: false, keep_alive: '30m', format: {type: 'object', properties: props, required: ['moods', 'energy_min', 'energy_max']},
-          options: {temperature: 0}, messages: msgs};
+          options: {temperature: 0, num_ctx: 8192}, messages: msgs};   /* the lists need more than Ollama's default context */
 }
 
 /* styles from the model only if the text names them (the style's first word in a word of the text, "Prog" for "progressive"):
@@ -100,6 +102,7 @@ function sanitize(o, vocab) {
   out.emin = a; out.emax = b;
   out.genres = lookup(vocab && vocab.genres, o.genres).map(function(g){ return g.toLowerCase(); });
   out.styles = lookup(vocab && vocab.styles, o.styles);
+  out.ds = lookup(vocab && vocab.ds, o.discogs_styles).map(function(g){ return g.toLowerCase(); });
   var y1 = parseInt(o.year_min, 10), y2 = parseInt(o.year_max, 10);
   out.ymin = y1 >= 1900 && y1 <= 2099 ? y1 : 0; out.ymax = y2 >= 1900 && y2 <= 2099 ? y2 : 0;
   if (out.ymin && out.ymax && out.ymin > out.ymax) { var z = out.ymin; out.ymin = out.ymax; out.ymax = z; }
@@ -117,10 +120,11 @@ function merge(words, llm) {
   if (llm.moods.length || !c.moods.length) c.moods = llm.moods;
   c.emin = llm.emin; c.emax = llm.emax;
   c.genres = llm.genres; c.styles = llm.styles;
+  (llm.ds || []).forEach(function(d){ if (c.ds.indexOf(d) < 0) c.ds.push(d); });   /* the word list's Discogs styles stay (exact names) */
   if (!found.year) { c.ymin = llm.ymin; c.ymax = llm.ymax; }
   if (!found.length && llm.n) c.n = llm.n;
   if (!found.discovery) c.disc = llm.disc;
-  var any = c.moods.length || c.genres.length || c.styles.length || c.emin > 1 || c.emax < 5 || c.ymin || c.ymax;
+  var any = c.moods.length || c.genres.length || c.styles.length || c.ds.length || c.emin > 1 || c.emax < 5 || c.ymin || c.ymax;
   /* the model decides what it understood; the word list's notes (e.g. "kein Metal" cannot be excluded) stay */
   return {crit: c, found: any ? [{k: 'llm', t: ''}] : words.found, skipped: words.skipped.filter(function(s){ return s.why === 'neg'; }), unknown: [], via: 'llm'};
 }
@@ -193,6 +197,7 @@ function describe(opts, text, vocab, words, cb) {
     var s = !err && sanitize(o, vocab);
     if (!s) { words.via = 'words'; words.llmError = err || 'bad'; words.model = opts.model || DEFAULT_MODEL; return cb(words); }
     s.styles = namedStyles(s.styles, text);
+    s.ds = namedStyles(s.ds, text);
     var r = merge(words, s);
     r.model = opts.model || DEFAULT_MODEL;
     cb(r);

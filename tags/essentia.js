@@ -6,6 +6,7 @@
    {"v":1,"p":"Musik/A/B/01.flac","ar":"…","ti":"…","al":"…","d":245,"bpm":118.2,"key":"A","scale":"minor",
     "mood":{"happy":0.12,"sad":0.71,"relaxed":0.64,"aggressive":0.03,"party":0.08},"dance":0.31,"voice":0.88,
     "val":4.1,"aro":3.6,"styles":[["Electronic---Trip Hop",0.41],…]} */
+var discogs = require('./discogs.js');
 var fs = require('fs');
 var moodtags = require('./moodtags.js');
 var jsonl = require('./jsonl.js');
@@ -181,7 +182,7 @@ Store.prototype.classifyNow = function(o) {
     if (parts[0]) raw.push([parts[0], Math.round(w / 2)]);
   });
   var st = raw.length ? moodtags.classify(raw) : null;
-  return {mood: mood.slice(0, 4), energy: energy, style: st ? st.style : [],
+  return {mood: mood.slice(0, 4), energy: energy, style: st ? st.style : [], ds: discogs.fromAudio(o.styles),
           bpm: typeof o.bpm === 'number' ? Math.round(o.bpm) : null, key: o.key ? o.key + (o.scale === 'minor' ? 'm' : '') : null,
           dance: typeof o.dance === 'number' ? o.dance : null, voice: typeof o.voice === 'number' ? o.voice : null};
 };
@@ -201,7 +202,7 @@ Store.prototype.status = function() {
    energy and BPM from the audio, moods and styles from both (audio first) */
 function merge(lf, au) {
   if (!au) return lf;
-  var r = {mood: au.mood.slice(), energy: au.energy, style: au.style.slice(), src: lf && lf.src === 'track' ? 'track' : 'audio',
+  var r = {mood: au.mood.slice(), energy: au.energy, style: au.style.slice(), ds: discogs.union(au.ds, lf && lf.ds), src: lf && lf.src === 'track' ? 'track' : 'audio',
            audio: true, bpm: au.bpm, key: au.key, dance: au.dance, voice: au.voice};
   if (lf) {
     lf.mood.forEach(function(x){ if (r.mood.indexOf(x) < 0 && r.mood.length < 5) r.mood.push(x); });
@@ -209,7 +210,7 @@ function merge(lf, au) {
     if (r.energy === null) r.energy = lf.energy;
   }
   if (r.energy !== null) r.esrc = au.energy !== null ? 'audio' : 'tags';   /* for the Mood Mix explanation */
-  return r.mood.length || r.energy !== null || r.style.length || r.bpm ? r : lf;
+  return r.mood.length || r.energy !== null || r.style.length || r.bpm || r.ds.length ? r : lf;
 }
 
 module.exports = {edgesOf: edgesOf, Store: Store, merge: merge, PROB: PROB};

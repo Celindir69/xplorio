@@ -4,6 +4,7 @@
    Without a (working) Last.fm key the tags come from MusicBrainz instead (the community tags and genres of the recording,
    else of the artist; free, one request per second; albums of one artist as a whole: one search and one request for all
    tracks). Queries run only while nothing is playing. Node 8, ES5 only. */
+var discogs = require('./discogs.js');
 var fs     = require('fs');
 var path   = require('path');
 var plays  = require('./plays.js');
@@ -246,7 +247,8 @@ function clsOf(rec, factor) {
   if (!rec) return null;
   var k = factor ? '_ca' : '_ct';
   if (rec[k] === undefined) rec[k] = classify(rec.g, factor);
-  return rec[k] && {mood: rec[k].mood, energy: rec[k].energy, style: rec[k].style};
+  if (!factor && rec._ds === undefined) rec._ds = discogs.fromTags(rec.g);   /* Discogs styles among the track's own tags */
+  return rec[k] && {mood: rec[k].mood, energy: rec[k].energy, style: rec[k].style, ds: factor ? [] : rec._ds};
 }
 
 /* next track without tags (or a missing artist); null when everything is done */

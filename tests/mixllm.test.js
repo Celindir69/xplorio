@@ -11,7 +11,7 @@ function run() {
   x[1](function(){ if (finished) return; finished = true; n++; console.log('ok   ' + x[0]); run(); });
 }
 
-var VOCAB = {genres: ['Jazz', 'Rock', 'Klassik'], styles: ['ambient', 'bossa nova'], bpm: false};
+var VOCAB = {genres: ['Jazz', 'Rock', 'Klassik'], styles: ['ambient', 'bossa nova'], ds: ['Krautrock', 'Hard Bop'], bpm: false};
 
 t('address: name or IP, port optional', function(done){
   assert.deepStrictEqual(ml.address('macbook.local'), {host: 'macbook.local', port: 11434});
@@ -37,7 +37,9 @@ t('request: only text and vocabulary, answer as JSON schema', function(done){
   assert.deepStrictEqual([ex.moods, ex.energy_min, ex.energy_max, ex.genres, ex.styles, ex.year_min], [[], 1, 5, ['Rock'], [], 1970]);
   var none = ml.request('x', {genres: [], styles: []}, 'llama3.2:3b');
   assert.strictEqual(none.model, 'llama3.2:3b');
-  assert.ok(!none.format.properties.genres && !none.format.properties.styles);   /* an empty enum is no valid schema */
+  assert.ok(!none.format.properties.genres && !none.format.properties.styles && !none.format.properties.discogs_styles);
+  assert.deepStrictEqual(r.format.properties.discogs_styles.items.enum, ['Hard Bop', 'Krautrock']);
+  assert.deepStrictEqual(ml.sanitize({discogs_styles: ['krautrock', 'Jungle']}, VOCAB).ds, ['krautrock']);   /* an empty enum is no valid schema */
   done();
 });
 
@@ -51,8 +53,8 @@ t('styles from the model only if the text names them', function(done){
 t('sanitize: only known values, ranges clamped', function(done){
   var s = ml.sanitize({moods: ['Relaxed', 'joyous', 'relaxed', 'calm', 'dark', 'sad'], energy_min: 4, energy_max: 2, genres: ['jazz', 'Metal'],
     styles: ['Bossa Nova'], year_min: 1999, year_max: 1990, tracks: 3, discovery: 'hidden'}, VOCAB);
-  assert.deepStrictEqual(s, {moods: ['relaxed', 'calm', 'dark'], emin: 2, emax: 4, genres: ['jazz'], styles: ['bossa nova'], ymin: 1990, ymax: 1999, n: 0, disc: 1});
-  assert.deepStrictEqual(ml.sanitize({energy_min: 9}, VOCAB), {moods: [], emin: 1, emax: 5, genres: [], styles: [], ymin: 0, ymax: 0, n: 0, disc: 0.5});
+  assert.deepStrictEqual(s, {moods: ['relaxed', 'calm', 'dark'], emin: 2, emax: 4, genres: ['jazz'], styles: ['bossa nova'], ds: [], ymin: 1990, ymax: 1999, n: 0, disc: 1});
+  assert.deepStrictEqual(ml.sanitize({energy_min: 9}, VOCAB), {moods: [], emin: 1, emax: 5, genres: [], styles: [], ds: [], ymin: 0, ymax: 0, n: 0, disc: 0.5});
   assert.strictEqual(ml.sanitize('text', VOCAB), null);
   done();
 });

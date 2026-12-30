@@ -3,6 +3,8 @@
    without a language model and without internet. Genres and styles come from the library itself (vocab), so a genre the
    library does not have is reported instead of giving an empty mix. Node 8, ES5 only. */
 
+var discogs = require('./discogs.js');
+
 var MAX_MOODS = 3;
 var MIN_PER_TRACK = 4.5;            /* "one hour" -> about this many minutes per track */
 var BPM_TOL = 8;                    /* "120 bpm" -> 112–128 */
@@ -107,6 +109,11 @@ var CONCEPTS = [
 
 /* names of the library that are no real genre (never matched from the text) */
 var NO_GENRE = {other: 1, others: 1, unknown: 1, misc: 1, sonstige: 1, sonstiges: 1, various: 1, none: 1, genre: 1, andere: 1, divers: 1, mix: 1, music: 1, musik: 1};
+
+/* Discogs styles that are everyday words or mean something else alone ("Instrumental" is Hip Hop there): not from the text */
+var DS_SKIP = {son: 1, mod: 1, oi: 1, story: 1, theme: 1, education: 1, educational: 1, interview: 1, dialogue: 1, political: 1, religious: 1,
+  promotional: 1, abstract: 1, contemporary: 1, modern: 1, twist: 1, screw: 1, bounce: 1, conscious: 1, ghetto: 1, tribal: 1, instrumental: 1,
+  monolog: 1, beatdown: 1, novelty: 1, vocal: 1, latin: 1, boogie: 1};
 
 var NEG = {kein: 1, keine: 1, keinen: 1, keiner: 1, keinem: 1, ohne: 1, no: 1, without: 1, nix: 1, nichts: 1};
 var NOT_TOO = [['nicht', 'zu'], ['not', 'too'], ['nicht', 'so'], ['nicht', 'allzu'], ['nicht', 'ganz', 'so']];
@@ -278,6 +285,10 @@ function parse(text, vocab) {
   /* the fixed words plus every genre and style name of the library; longer phrases first */
   var pats = fixedPatterns().slice();
   genres.concat(styles).forEach(function(n){ pats.push({p: compilePat(n), e: {t: [n]}, kind: 'concept', lib: true}); });
+  /* the whole Discogs style tree: the library's genre or style of that name if there is one, else the Discogs style of the tracks */
+  var dsHave = {};
+  (vocab.ds || []).forEach(function(n){ dsHave[norm(n)] = n; });
+  discogs.NAMES.forEach(function(n){ if (!DS_SKIP[norm(n)]) pats.push({p: compilePat(n), e: {t: [n], ds: true}, kind: 'concept', lib: true}); });
   pats = pats.filter(function(x){ return x.p.length; });
   /* longer phrases first; with equal length the fixed words before the library's names (sort is not stable in Node 8) */
   function len(x) { return x.p.map(function(y){ return y.s; }).join(' ').length; }
@@ -294,7 +305,7 @@ function parse(text, vocab) {
   });
   hits.sort(function(a, b){ return a.at - b.at; });
 
-  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [];
+  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [], dsOut = [];
   function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
   hits.forEach(function(h){
     var e = h.x.e;
@@ -304,6 +315,8 @@ function parse(text, vocab) {
       if (g.length) { addAll(gOut, g.map(function(x){ return x.toLowerCase(); })); out.found.push({k: 'genre', t: h.t}); return; }
       var s = lookup(styles, e.t);
       if (s.length) { addAll(sOut, s); out.found.push({k: 'style', t: h.t}); return; }
+      var d = e.ds && dsHave[norm(e.t[0])];
+      if (d) { addAll(dsOut, [d.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); return; }
       out.skipped.push({t: h.t, why: 'missing'});
       return;
     }
@@ -341,7 +354,7 @@ function parse(text, vocab) {
   });
 
   return {
-    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, match: 'any', emin: emin, emax: emax,
+    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, match: 'any', emin: emin, emax: emax,
            bmin: bpm ? bpm[0] : 0, bmax: bpm ? bpm[1] : 0, ymin: out.years ? out.years[0] : 0, ymax: out.years ? out.years[1] : 0,
            n: out.n || 50, disc: disc === null ? 0.5 : disc},
     found: out.found, skipped: out.skipped, unknown: unknown
@@ -350,13 +363,14 @@ function parse(text, vocab) {
 
 /* vocabulary of the library from the Mood Mix index (moodmix.index): genres as spelled in the tags, styles, tempo data */
 function vocabOf(idx) {
-  var g = {}, s = {}, bpm = false;
+  var g = {}, s = {}, ds = {}, bpm = false;
   (idx || []).forEach(function(x){
     if (x.it.ge) g[x.it.ge] = 1;
     (x.r.style || []).forEach(function(v){ s[v] = 1; });
+    (x.r.ds || []).forEach(function(v){ ds[v] = 1; });
     if (x.r.bpm) bpm = true;
   });
-  return {genres: Object.keys(g), styles: Object.keys(s), bpm: bpm};
+  return {genres: Object.keys(g), styles: Object.keys(s), ds: Object.keys(ds), bpm: bpm};
 }
 
 module.exports = {parse: parse, vocabOf: vocabOf, norm: norm};
