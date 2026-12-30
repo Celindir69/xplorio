@@ -216,6 +216,7 @@ function mixTextBox() {
 /* language model used, or why not (only if one is set up) */
 function mixTextVia(r) {
   if (r.via === 'llm') return ' ' + T('mix.text.llm', {m: r.model || ''});
+  if (r.complete) return ' ' + T('mix.text.complete');
   if (r.llmError === 'timeout') return ' ' + T('mix.text.llmSlow');
   if (r.llmError === 'model') return ' ' + T('mix.text.llmModel', {m: r.model || ''});
   if (r.llmError === 'name') return ' ' + T('mix.text.llmName');

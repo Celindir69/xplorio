@@ -23,13 +23,13 @@ t('address: name or IP, port optional', function(done){
 });
 
 t('request: only text and vocabulary, answer as JSON schema', function(done){
-  var r = ml.request('ruhiger Jazz', VOCAB, '');
+  var r = ml.request('ruhiger Jazz in Paris', VOCAB, '');
   assert.strictEqual(r.model, 'qwen2.5:3b');
   assert.strictEqual(r.stream, false);
   assert.deepStrictEqual(r.format.properties.genres.items.enum, ['Jazz', 'Klassik', 'Rock']);
   assert.deepStrictEqual(r.format.properties.styles.items.enum, ['ambient', 'bossa nova']);
   assert.deepStrictEqual(r.format.properties.moods.items.enum, ml.MOODS);
-  assert.strictEqual(r.messages[r.messages.length - 1].content, 'ruhiger Jazz');
+  assert.strictEqual(r.messages[r.messages.length - 1].content, 'ruhiger Jazz in Paris');
   assert.strictEqual(r.options.temperature, 0);
   /* examples: a genre with a decade sets no mood and no energy */
   var ex = JSON.parse(r.messages[2].content);
@@ -47,6 +47,39 @@ t('styles from the model only if the text names them', function(done){
   var st = ['classical', 'progressive rock', 'bossa nova', 'ambient'];
   assert.deepStrictEqual(ml.namedStyles(st, 'Studiorock der 70er Jahre'), []);           /* the test that gave "classical" */
   assert.deepStrictEqual(ml.namedStyles(st, 'Prog aus den 70ern, Bossa Nova und etwas Ambient'), ['progressive rock', 'bossa nova', 'ambient']);
+  done();
+});
+
+t('the word list understood every word: no model asked', function(done){
+  var asked = false, words = mt.parse('ruhiger Jazz', VOCAB);
+  ml.describe({host: '127.0.0.1:1', lookup: function(){ asked = true; }}, 'ruhiger Jazz', VOCAB, words, function(r){
+    assert.strictEqual(asked, false);
+    assert.strictEqual(r.via, 'words');
+    assert.strictEqual(r.complete, true);
+    done();
+  });
+});
+
+t('moods and energy the word list named stay, the model fills in the rest', function(done){
+  var v = {genres: ['Rock'], styles: ['progressive rock'], ds: []};
+  var q = 'ruhiger progressive rock aus den 70er und 80er Jahren in Paris';
+  var r = ml.merge(mt.parse(q, v), ml.sanitize({moods: ['epic'], energy_min: 4, energy_max: 5, genres: ['Rock'], styles: []}, v));
+  assert.deepStrictEqual([r.crit.moods, r.crit.emin, r.crit.emax], [['relaxed', 'calm'], 1, 2]);
+  assert.deepStrictEqual(r.crit.styles, ['progressive rock']);                  /* the style named in the text stays */
+  assert.deepStrictEqual([r.crit.ymin, r.crit.ymax], [1970, 1989]);
+  var s2 = ml.merge(mt.parse('Abend in Paris', v), ml.sanitize({moods: ['romantic'], energy_min: 2, energy_max: 3}, v));
+  assert.deepStrictEqual([s2.crit.moods, s2.crit.emin, s2.crit.emax], [['romantic'], 2, 3]);   /* a situation is only a guess */
+  done();
+});
+
+t('genres: the word list wins, the model only with a genre the text names', function(done){
+  var v = {genres: ['Rock', 'Stage & Screen', 'Classical'], styles: [], ds: []};
+  var q = 'Studiorock aus den 70er und 80er Jahren';
+  var r = ml.merge(mt.parse(q, v), ml.sanitize({moods: [], energy_min: 1, energy_max: 5, genres: ['Stage & Screen'], year_min: 1970, year_max: 1989}, v));
+  assert.deepStrictEqual(r.crit.genres, ['rock']);                              /* the test that gave "Stage & Screen" */
+  assert.deepStrictEqual(ml.namedGenres(['stage & screen', 'rock'], q), ['rock']);
+  assert.deepStrictEqual(ml.namedGenres(['classical'], 'etwas Klassik'), ['classical']);
+  assert.deepStrictEqual(ml.namedGenres(['classical'], 'für einen Abend am Kamin'), []);
   done();
 });
 
@@ -93,12 +126,12 @@ t('describe with a fake Ollama: the model\'s criteria', function(done){
   srv.listen(0, '127.0.0.1', function(){
     var host = '127.0.0.1:' + srv.address().port;
     mode = 'ok';
-    ml.describe({host: host, model: 'qwen2.5:3b'}, 'etwas für einen ruhigen Abend am Kamin', VOCAB, mt.parse('etwas für einen ruhigen Abend am Kamin', VOCAB), function(r){
+    ml.describe({host: host, model: 'qwen2.5:3b'}, 'ein Abend am Kamin in Paris', VOCAB, mt.parse('ein Abend am Kamin in Paris', VOCAB), function(r){
       assert.strictEqual(seen.path, '/api/chat');
       assert.strictEqual(seen.body.model, 'qwen2.5:3b');
       assert.strictEqual(r.via, 'llm');
       assert.strictEqual(r.model, 'qwen2.5:3b');
-      assert.deepStrictEqual([r.crit.moods, r.crit.genres, r.crit.emin, r.crit.emax], [['calm'], ['jazz'], 1, 2]);
+      assert.deepStrictEqual([r.crit.moods, r.crit.genres, r.crit.emin, r.crit.emax], [['calm'], [], 1, 2]);   /* Jazz: not in the text */
       done();
     });
   });
@@ -107,8 +140,8 @@ t('describe with a fake Ollama: the model\'s criteria', function(done){
 function fallback(m, want, timeoutMs) {
   return function(done){
     mode = m;
-    var words = mt.parse('ruhiger Jazz', VOCAB);
-    ml.describe({host: '127.0.0.1:' + srv.address().port, timeoutMs: timeoutMs}, 'ruhiger Jazz', VOCAB, words, function(r){
+    var words = mt.parse('ruhiger Jazz in Paris', VOCAB);
+    ml.describe({host: '127.0.0.1:' + srv.address().port, timeoutMs: timeoutMs}, 'ruhiger Jazz in Paris', VOCAB, words, function(r){
       assert.strictEqual(r.via, 'words');
       assert.strictEqual(r.llmError, want);
       assert.deepStrictEqual(r.crit.genres, ['jazz']);            /* the word list answered */
@@ -121,15 +154,15 @@ t('nonsense answer -> word list', fallback('junk', 'bad'));
 t('too slow -> word list', fallback('slow', 'timeout', 300));
 
 t('not reachable -> word list; without host only the word list', function(done){
-  var words = mt.parse('ruhiger Jazz', VOCAB);
-  ml.describe(null, 'ruhiger Jazz', VOCAB, words, function(r){
+  var words = mt.parse('ruhiger Jazz in Paris', VOCAB);
+  ml.describe(null, 'ruhiger Jazz in Paris', VOCAB, words, function(r){
     assert.strictEqual(r.via, 'words');
     assert.strictEqual(r.llmError, undefined);
     var s2 = http.createServer();
     s2.listen(0, '127.0.0.1', function(){
       var port = s2.address().port;
       s2.close(function(){
-        ml.describe({host: '127.0.0.1:' + port}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r2){
+        ml.describe({host: '127.0.0.1:' + port}, 'ruhiger Jazz in Paris', VOCAB, mt.parse('ruhiger Jazz in Paris', VOCAB), function(r2){
           assert.strictEqual(r2.llmError, 'refused');            /* computer there, Ollama not listening */
           done();
         });
@@ -142,7 +175,7 @@ t('name with an IPv6 address first: IPv4 is tried first, a dead address is skipp
   mode = 'ok';
   var port = srv.address().port, asked = [];
   var lookup = function(h, o, cb){ asked.push(h); cb(null, [{address: '::1', family: 6}, {address: '127.0.0.3', family: 4}, {address: '127.0.0.1', family: 4}]); };
-  ml.describe({host: 'MacBook-Pro.local:' + port, lookup: lookup}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r){
+  ml.describe({host: 'MacBook-Pro.local:' + port, lookup: lookup}, 'ruhiger Jazz in Paris', VOCAB, mt.parse('ruhiger Jazz in Paris', VOCAB), function(r){
     assert.deepStrictEqual(asked, ['MacBook-Pro.local']);
     assert.strictEqual(r.via, 'llm');                                /* 127.0.0.3 refused, 127.0.0.1 answered */
     assert.strictEqual(seen.path, '/api/chat');
@@ -156,11 +189,11 @@ t('.local name the system cannot resolve: avahi on Linux, else "name"', function
   var avahi = function(cmd, args, o, cb){ assert.strictEqual(cmd, 'avahi-resolve-host-name'); cb(null, args[1] + '\t127.0.0.1\n'); };
   var noAvahi = function(cmd, args, o, cb){ cb(new Error('missing')); };
   var linux = process.platform !== 'darwin' && process.platform !== 'win32';
-  ml.describe({host: 'mbp.local:' + port, lookup: noDns, execFile: avahi}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r){
+  ml.describe({host: 'mbp.local:' + port, lookup: noDns, execFile: avahi}, 'ruhiger Jazz in Paris', VOCAB, mt.parse('ruhiger Jazz in Paris', VOCAB), function(r){
     assert.strictEqual(r.via, linux ? 'llm' : 'words');
-    ml.describe({host: 'mbp.local:' + port, lookup: noDns, execFile: noAvahi}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r2){
+    ml.describe({host: 'mbp.local:' + port, lookup: noDns, execFile: noAvahi}, 'ruhiger Jazz in Paris', VOCAB, mt.parse('ruhiger Jazz in Paris', VOCAB), function(r2){
       assert.strictEqual(r2.llmError, 'name');
-      ml.describe({host: 'a b'}, 'ruhiger Jazz', VOCAB, mt.parse('ruhiger Jazz', VOCAB), function(r3){
+      ml.describe({host: 'a b'}, 'ruhiger Jazz in Paris', VOCAB, mt.parse('ruhiger Jazz in Paris', VOCAB), function(r3){
         assert.strictEqual(r3.llmError, 'name');
         done();
       });

@@ -2,7 +2,7 @@
    only the text and the vocabulary (moods, the library's genres and styles) go to the model, never the album list;
    the answer is a fixed JSON format, every value is checked here. Without a model, if it is not reachable or too slow,
    the word list (mixtext.js) answers alone. Nothing goes to the internet. Node 8, ES5 only. */
-var norm = require('./mixtext.js').norm;
+var mixtext = require('./mixtext.js'), norm = mixtext.norm;
 var http = require('http'), dns = require('dns'), net = require('net'), cp = require('child_process');
 
 var MOODS = ['relaxed', 'calm', 'dreamy', 'uplifting', 'melancholic', 'dark', 'reflective', 'happy', 'romantic',
@@ -117,9 +117,14 @@ function sanitize(o, vocab) {
 function merge(words, llm) {
   var c = JSON.parse(JSON.stringify(words.crit)), found = {};
   words.found.forEach(function(f){ found[f.k] = true; });
-  if (llm.moods.length || !c.moods.length) c.moods = llm.moods;
-  c.emin = llm.emin; c.emax = llm.emax;
-  c.genres = llm.genres; c.styles = llm.styles;
+  /* what the word list recognized by name stays; the model fills in the rest (a situation like "abends" is only a guess
+     of the word list, there the model may decide) */
+  if (!found.mood) c.moods = llm.moods.length ? llm.moods : c.moods;
+  if (!found.mood && !found.energy) { c.emin = llm.emin; c.emax = llm.emax; }
+  /* genres and styles: what the word list found by name is exact and wins; the model only fills in where it found none,
+     and then only what the text names (a small model mixes them up: "Studiorock" became "Stage & Screen") */
+  if (!c.genres.length) c.genres = llm.genres;
+  if (!c.styles.length) c.styles = llm.styles;
   (llm.ds || []).forEach(function(d){ if (c.ds.indexOf(d) < 0) c.ds.push(d); });   /* the word list's Discogs styles stay (exact names) */
   if (!found.year) { c.ymin = llm.ymin; c.ymax = llm.ymax; }
   if (!found.length && llm.n) c.n = llm.n;
@@ -190,18 +195,30 @@ function ask(opts, text, vocab, cb) {
   });
 }
 
+/* genres from the model only if the text names them: the genre's name or one of the word list's names for it
+   ("Klassik" for Classical, "Hip Hop" for Hip-Hop), also at the end of a compound ("Studiorock") */
+function namedGenres(genres, text) {
+  return genres.filter(function(g){
+    var r = mixtext.parse(text, {genres: [g], styles: [], ds: []});
+    return r.crit.genres.length > 0;
+  });
+}
+
 /* the whole step: word list, then the model if one is set -> cb(result with via 'words'|'llm' and llmError) */
 function describe(opts, text, vocab, words, cb) {
   if (!opts || !opts.host) { words.via = 'words'; return cb(words); }
+  /* the word list understood every word: the model could only add guesses (and costs seconds) */
+  if (words.found.length && !words.unknown.length) { words.via = 'words'; words.complete = true; return cb(words); }
   ask(opts, text, vocab, function(err, o){
     var s = !err && sanitize(o, vocab);
     if (!s) { words.via = 'words'; words.llmError = err || 'bad'; words.model = opts.model || DEFAULT_MODEL; return cb(words); }
     s.styles = namedStyles(s.styles, text);
     s.ds = namedStyles(s.ds, text);
+    s.genres = namedGenres(s.genres, text);
     var r = merge(words, s);
     r.model = opts.model || DEFAULT_MODEL;
     cb(r);
   });
 }
 
-module.exports = {namedStyles: namedStyles, describe: describe, ask: ask, request: request, sanitize: sanitize, merge: merge, address: address, MOODS: MOODS, DEFAULT_MODEL: DEFAULT_MODEL};
+module.exports = {namedStyles: namedStyles, namedGenres: namedGenres, describe: describe, ask: ask, request: request, sanitize: sanitize, merge: merge, address: address, MOODS: MOODS, DEFAULT_MODEL: DEFAULT_MODEL};

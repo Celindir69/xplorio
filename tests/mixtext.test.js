@@ -161,6 +161,22 @@ t('the Discogs style tree: library genre or style first, else the Discogs style 
   assert.deepStrictEqual(mt.parse('hard bop', v).crit.ds, ['hard bop']);
 });
 
+t('compound words and the Discogs top categories', function(){
+  var v = {genres: ['Rock', 'Stage & Screen', 'Jazz', 'Funk / Soul', 'Classical', 'Pop', 'Brass & Military', 'Latin'], styles: [], ds: ['Synth-pop']};
+  function g(q) { return mt.parse(q, v).crit.genres; }
+  assert.deepStrictEqual(g('Studiorock aus den 70er und 80er Jahren'), ['rock']);
+  assert.deepStrictEqual(g('Deutschrock'), ['rock']);
+  assert.deepStrictEqual(mt.parse('Kuscheljazz', v).crit.moods, ['romantic']);   /* both: the mood word and the genre at the end */
+  assert.deepStrictEqual(g('Kuscheljazz'), ['jazz']);
+  assert.deepStrictEqual(g('Barockklassik'), ['classical']);
+  assert.deepStrictEqual(g('Filmmusik'), ['stage & screen']);
+  assert.deepStrictEqual(g('Blasmusik'), ['brass & military']);
+  assert.deepStrictEqual(g('Funk'), ['funk / soul']);
+  assert.deepStrictEqual(mt.parse('Synthpop', v).crit.ds, ['synth-pop']);       /* Discogs style written as one word */
+  assert.deepStrictEqual(mt.parse('kein Deutschrock', v).skipped, [{t: 'Deutschrock', why: 'neg'}]);
+  assert.deepStrictEqual(g('Rocker'), []);                                       /* too short for a compound */
+});
+
 t('vocabulary from the Mood Mix index', function(){
   var idx = [{it: {ge: 'Jazz'}, r: {style: ['bebop'], bpm: 0, ds: ['Hard Bop']}}, {it: {ge: ''}, r: {style: ['bebop', 'swing'], bpm: 120}}];
   assert.deepStrictEqual(mt.vocabOf(idx), {genres: ['Jazz'], styles: ['bebop', 'swing'], ds: ['Hard Bop'], bpm: true});

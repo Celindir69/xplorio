@@ -1657,6 +1657,7 @@ langRegister('en', 'English', {
   'mix.text.llmSlow': 'Language model too slow, word list used.',
   'mix.text.llmFail': 'Language model not reachable, word list used.',
   'mix.text.llm': 'Understood by the language model {m}.',
+  'mix.text.complete': 'The word list understood everything, the language model was not needed.',
   'mix.text.go': 'Go',
   'mix.text.left': 'Not used: {list}',
   'mix.text.missing': '{t} (not in the collection)',

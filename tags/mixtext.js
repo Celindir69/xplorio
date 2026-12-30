@@ -96,7 +96,10 @@ var CONCEPTS = [
   {w: ['trip hop', 'triphop'], t: ['trip hop']},
   {w: ['drum and bass', 'drum & bass', 'drum n bass', 'dnb'], t: ['drum and bass', 'drum & bass', 'drum n bass']},
   {w: ['r&b', 'rnb', 'r and b'], t: ['r&b', 'rnb']},
-  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'filmisch*', 'cinematic'], t: ['soundtrack', 'score', 'filmmusik', 'cinematic']},
+  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'filmisch*', 'cinematic', 'musical*'], t: ['stage & screen', 'soundtrack', 'score', 'filmmusik', 'cinematic']},
+  {w: ['blasmusik', 'marschmusik', 'marsch*', 'brass band', 'militarmusik'], t: ['brass & military', 'brass', 'military', 'blasmusik']},
+  {w: ['kinderlied*', 'kindermusik', 'kinder', 'children*', 'kids'], t: ['children s', 'children', 'kinder', 'kindermusik']},
+  {w: ['lateinamerikanisch*', 'latin*', 'latino'], t: ['latin']},
   {w: ['liedermacher*', 'singer songwriter'], t: ['singer songwriter', 'liedermacher']},
   {w: ['akustisch*', 'unplugged', 'acoustic'], t: ['acoustic', 'akustisch', 'unplugged']},
   {w: ['weltmusik', 'world music', 'world'], t: ['world', 'weltmusik']},
@@ -288,18 +291,23 @@ function parse(text, vocab) {
   /* the whole Discogs style tree: the library's genre or style of that name if there is one, else the Discogs style of the tracks */
   var dsHave = {};
   (vocab.ds || []).forEach(function(n){ dsHave[norm(n)] = n; });
-  discogs.NAMES.forEach(function(n){ if (!DS_SKIP[norm(n)]) pats.push({p: compilePat(n), e: {t: [n], ds: true}, kind: 'concept', lib: true}); });
+  discogs.NAMES.forEach(function(n){
+    if (DS_SKIP[norm(n)]) return;
+    pats.push({p: compilePat(n), e: {t: [n], ds: true}, kind: 'concept', lib: true});
+    if (norm(n).indexOf(' ') > 0) pats.push({p: compilePat(norm(n).replace(/ /g, '')), e: {t: [n], ds: true}, kind: 'concept', lib: true});   /* "Synthpop", "Hardbop" */
+  });
   pats = pats.filter(function(x){ return x.p.length; });
   /* longer phrases first; with equal length the fixed words before the library's names (sort is not stable in Node 8) */
   function len(x) { return x.p.map(function(y){ return y.s; }).join(' ').length; }
   pats.forEach(function(x, i){ x.o = x.lib ? 1e6 + i : i; });
   pats.sort(function(a, b){ return b.p.length - a.p.length || len(b) - len(a) || a.o - b.o; });
 
-  var hits = [];
+  var hits = [], viaPrefix = {};
   pats.forEach(function(x){
     for (var i = 0; i < tk.length; i++) {
       if (!matchAt(tk, used, i, x.p)) continue;
       for (var j = i; j < i + x.p.length; j++) used[j] = true;
+      if (x.p.length === 1 && x.p[0].pre && tk[i] !== x.p[0].s) viaPrefix[i] = true;   /* "kuschel*" took "Kuscheljazz" */
       hits.push({at: i, x: x, t: wd.orig.slice(i, i + x.p.length).filter(function(w, k, a){ return a.indexOf(w) === k; }).join(' '), neg: negation(tk, used, i)});
     }
   });
@@ -335,6 +343,27 @@ function parse(text, vocab) {
     if (e.bpm && vocab.bpm && !bpm) bpm = e.bpm === 'slow' ? [0, BPM_SLOW] : [BPM_FAST, 0];
     if (typeof e.d === 'number') disc = e.d;
     out.found.push({k: e.m ? 'mood' : e.e ? 'energy' : 'discovery', t: h.t});
+  });
+
+  /* compound words ("Studiorock", "Deutschrock", "Kuscheljazz"): a word that ends in a genre of the library or of the
+     genre names above counts as that genre */
+  var tails = [];
+  genres.forEach(function(g){ var n = norm(g); if (n.indexOf(' ') < 0 && n.length >= 3) tails.push({n: n, t: [g]}); });
+  CONCEPTS.forEach(function(c){ c.t.forEach(function(x){ var n = norm(x); if (n.indexOf(' ') < 0 && n.length >= 3) tails.push({n: n, t: c.t}); }); });
+  tk.forEach(function(t, i){
+    if ((used[i] && !viaPrefix[i]) || t.length < 6) return;
+    for (var k = 0; k < tails.length; k++) {
+      var tl = tails[k];
+      if (t.length > tl.n.length + 2 && t.slice(-tl.n.length) === tl.n) {
+        var g = lookup(genres, tl.t);
+        if (!g.length) continue;
+        used[i] = true;
+        if (i > 0 && NEG[tk[i - 1]]) { out.skipped.push({t: wd.orig[i], why: 'neg'}); return; }
+        addAll(gOut, g.map(function(x){ return x.toLowerCase(); }));
+        out.found.push({k: 'genre', t: wd.orig[i]});
+        return;
+      }
+    }
   });
 
   if (!moods.length) moods = sitMoods;

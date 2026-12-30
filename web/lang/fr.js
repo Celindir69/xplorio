@@ -1656,6 +1656,7 @@ langRegister('fr', 'Français', {
   'mix.text.llmSlow': 'Modèle de langage trop lent, liste de mots utilisée.',
   'mix.text.llmFail': 'Modèle de langage injoignable, liste de mots utilisée.',
   'mix.text.llm': 'Compris par le modèle de langage {m}.',
+  'mix.text.complete': 'La liste de mots a tout compris, le modèle de langage n\'a pas été nécessaire.',
   'mix.text.go': 'OK',
   'mix.text.left': 'Non pris en compte : {list}',
   'mix.text.missing': '{t} (absent de la collection)',

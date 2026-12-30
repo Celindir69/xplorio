@@ -1655,6 +1655,7 @@ langRegister('de', 'Deutsch', {
   'mix.text.llmSlow': 'Sprachmodell zu langsam, Wortliste benutzt.',
   'mix.text.llmFail': 'Sprachmodell nicht erreichbar, Wortliste benutzt.',
   'mix.text.llm': 'Verstanden vom Sprachmodell {m}.',
+  'mix.text.complete': 'Die Wortliste hat alles verstanden, das Sprachmodell war nicht nötig.',
   'mix.text.go': 'Los',
   'mix.text.left': 'Nicht berücksichtigt: {list}',
   'mix.text.missing': '{t} (nicht in der Sammlung)',
