@@ -118,7 +118,7 @@ var WORDS = [
   {w: ['volle power', 'vollgas', 'voll auf die ohren', 'extrem*', 'full power', 'maximum energy'], e: [5, 5], hi: true},
 
   /* situations (only when the text names no mood or energy itself) */
-  {w: ['abend*', 'feierabend', 'nacht*', 'spat abends', 'late night', 'night*', 'evening*', 'tonight'], sit: true, m: ['relaxed', 'calm'], e: [1, 3]},
+  {w: ['abend*', 'feierabend', 'nacht*', 'spat abends', 'spatabends', 'spater stunde', 'mitternacht*', 'late night', 'late evening', 'midnight*', 'after dark', 'wee hours', 'small hours', 'night*', 'evening*', 'tonight'], sit: true, m: ['relaxed', 'calm'], e: [1, 3]},
   {w: ['einschlafen', 'schlafen', 'zum schlafen', 'schlaf*', 'gute nacht', 'sleep*', 'bedtime', 'zur ruhe kommen', 'nickerchen', 'nap', 'lullab*', 'wiegenlied*', 'schlaflied*', 'gute nacht lied*', 'deep sleep', 'tiefschlaf'], sit: true, m: ['calm', 'relaxed'], e: [1, 2]},
   {w: ['morgen*', 'fruh*', 'aufwachen', 'sonntag*', 'brunch', 'kaffee', 'morning*', 'breakfast', 'coffee', 'sunday*', 'wake up', 'aufstehen', 'tee', 'tea', 'fruhstuck*', 'nachmittag*', 'afternoon', 'balkon', 'veranda', 'terrasse', 'porch', 'patio', 'teatime'], sit: true, m: ['relaxed', 'happy'], e: [2, 3]},
   {w: ['party*', 'feier*', 'fete', 'tanzen', 'tanz', 'club*', 'dance floor', 'dancefloor', 'dancing', 'geburtstag*', 'birthday', 'silvester', 'new year*', 'neujahr', 'disco abend', 'houseparty', 'house party', 'gartenparty', 'grillparty', 'poolparty', 'strandparty', 'beach party', 'vorglühen', 'vorgluhen', 'pregame', 'celebrat*', 'tailgate', 'tailgating', 'abfeiern gehen', 'ausgehen', 'going out', 'night out', 'clubbing', 'rave*'], sit: true, m: ['happy', 'uplifting'], e: [4, 5]},
@@ -137,7 +137,7 @@ var WORDS = [
   {w: ['sonnenuntergang', 'sunset', 'abendsonne', 'golden hour', 'dammerung', 'dusk', 'twilight', 'abendrot', 'abendlicht', 'dammerlicht', 'tagesausklang', 'sundown'], sit: true, m: ['relaxed', 'dreamy'], e: [2, 3]},
   {w: ['sonnenaufgang', 'sunrise', 'morgengrauen', 'dawn'], sit: true, m: ['calm', 'uplifting'], e: [1, 3]},
   {w: ['meer', 'ozean*', 'ocean*', 'kuste', 'seaside', 'wellen', 'waves', 'am see', 'lake'], sit: true, m: ['relaxed', 'dreamy'], e: [1, 3]},
-  {w: ['mondschein', 'moonlight', 'mondnacht', 'sterne*', 'sternenhimmel', 'stars', 'starry', 'weltall', 'weltraum', 'outer space', 'kosmisch*', 'cosmic'],
+  {w: ['mondschein', 'moonlight', 'mondnacht', 'mondlicht', 'mondhell*', 'vollmond*', 'full moon', 'moonlit', 'moonshine', 'sterne*', 'sternenhimmel', 'stars', 'starry', 'weltall', 'weltraum', 'outer space', 'kosmisch*', 'cosmic'],
    sit: true, m: ['dreamy', 'atmospheric'], e: [1, 3]},
   {w: ['sturm', 'sturmisch*', 'gewitter', 'storm*', 'unwetter'], sit: true, m: ['dark', 'intense'], e: [3, 5]},
   {w: ['wochenende', 'weekend', 'freitag*', 'friday', 'samstag*', 'saturday'], sit: true, m: ['happy', 'uplifting'], e: [3, 4]},
