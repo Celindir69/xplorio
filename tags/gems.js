@@ -18,10 +18,21 @@ var STARS_W = {4: 2, 5: 3}, HEART_W = 3, FAV_W = 1;
 function rel(f) { return String(f || '').replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''); }
 function nk(s) { return plays.norm(s); }
 
-/* features of a track: genre, moods, styles, energy (r: moodtags result or null) */
+/* the parts of the audio analysis that say something about the sound (essentia.js fxOf); themes and background say
+   more about use than sound */
+var FX_SOUND = /^(i:|v:female|v:male|v:instr|s:|c:|main$|niche$)/;
+var FX_W = 0.35, DS_W = 0.7, LANG_W = 0.8;
+
+/* language of a track: tags (moodtags.langOf), else the genre name ("Deutschrock", "Schlager") */
+function langOf(ge, r) { return (r && r.lang) || moodtags.langOfGenre(ge || ''); }
+
+/* features of a track: genre, moods, styles, energy, Discogs styles, sound attributes and language of the vocals
+   (r: moodtags result or null) */
 function trackVec(ge, r) {
   var v = {};
   if (ge) v['g:' + String(ge).toLowerCase()] = 1;
+  var lg = langOf(ge, r);
+  if (lg) v['l:' + lg] = LANG_W;
   if (r) {
     var m = r.mood || [], s = r.style || [];
     /* strongest first: the dominant mood/style weighs most (moodtags.rankWeight), scaled to length 1 per group */
@@ -32,6 +43,9 @@ function trackVec(ge, r) {
     }
     put(m, 'm:', 1); put(s, 's:', 0.8);
     if (typeof r.energy === 'number') v['e:' + r.energy] = 0.5;
+    /* Discogs styles of the audio analysis: finer than the tags (Soul vs. Neo Soul, Mod vs. Pop Rock) */
+    if (r.ds && r.ds.length) put(r.ds.map(function(x){ return String(x).toLowerCase(); }), 'd:', DS_W);
+    (r.fx || []).forEach(function(f){ if (FX_SOUND.test(f)) v['x:' + f] = FX_W; });
   }
   return v;
 }
@@ -54,6 +68,32 @@ function groupVecs(tracks, keyOf) {
   return out;
 }
 
+/* share of each language among the tracks of a group -> {key: {de: 0.9, …}} (tracks without known language count) */
+function groupLangs(tracks, keyOf) {
+  var n = {}, by = {};
+  tracks.forEach(function(t){
+    var k = keyOf(t);
+    if (!k) return;
+    n[k] = (n[k] || 0) + 1;
+    if (t.lg) { var o = by[k] || (by[k] = {}); o[t.lg] = (o[t.lg] || 0) + 1; }
+  });
+  var out = {};
+  Object.keys(n).forEach(function(k){
+    var o = {};
+    Object.keys(by[k] || {}).forEach(function(l){ o[l] = by[k][l] / n[k]; });
+    out[k] = o;
+  });
+  return out;
+}
+/* two language profiles fit unless one sings mostly in a language the other hardly uses (Pur and INXS) */
+var LANG_GAP = 0.5;
+function langOk(a, b) {
+  a = a || {}; b = b || {};
+  var ks = Object.keys(a).concat(Object.keys(b));
+  for (var i = 0; i < ks.length; i++) if (Math.abs((a[ks[i]] || 0) - (b[ks[i]] || 0)) >= LANG_GAP) return false;
+  return true;
+}
+
 /* build taste and features (expensive; once per state of library, ratings, favorites and history).
    inp: {lib: [[ar, ti, f, d, al, ge], …], moodOf: f -> r|null, albums: [{dir, al, ar, ge}], artists: [{ar, n, dir}],
          rated: {artists, albums, tracks} (ratings.json), favs: {file: true}, stats: discover.statIndex(history)} */
@@ -68,10 +108,11 @@ function prepare(inp) {
     var ge = p[5] || albGe[dir], v = trackVec(ge, r);
     if (ge && !geName[String(ge).toLowerCase()]) geName[String(ge).toLowerCase()] = ge;   /* for display */
     if (empty(v)) return;
-    tracks.push({p: p, f: f, dir: dir, ak: nk(p[0]), v: v, r: r, n: stats.track(p).n, bad: !!(rated.tracks[f] && rated.tracks[f].v === -1)});
+    tracks.push({p: p, f: f, dir: dir, ak: nk(p[0]), v: v, r: r, lg: langOf(ge, r), n: stats.track(p).n, bad: !!(rated.tracks[f] && rated.tracks[f].v === -1)});
   });
   var byDir = groupVecs(tracks, function(t){ return t.dir; });
   var byArtist = groupVecs(tracks, function(t){ return t.ak; });
+  var langDir = groupLangs(tracks, function(t){ return t.dir; }), langArtist = groupLangs(tracks, function(t){ return t.ak; });
 
   /* favorite artists: heart, artist of an album with 4–5 stars, artists of favorites */
   var liked = {}, seeds = {}, pr = {};
@@ -118,16 +159,17 @@ function prepare(inp) {
   }
   var seedList = Object.keys(seeds).filter(function(ak){ return byArtist[ak]; })
     .map(function(ak){ return {ak: ak, ar: seeds[ak].ar, v: byArtist[ak]}; });
-  return {geName: geName, tracks: tracks, byDir: byDir, byArtist: byArtist, profile: profile, liked: liked, seeds: seedList,
+  return {geName: geName, tracks: tracks, byDir: byDir, byArtist: byArtist, langDir: langDir, langArtist: langArtist, profile: profile, liked: liked, seeds: seedList,
           rated: rated, favs: favs, stats: stats, albums: inp.albums || [], artists: inp.artists || []};
 }
 
-/* reason: unheard by a favorite artist, similar to a favorite artist, or the best matching features */
-function reason(g, v, ak, name) {
+/* reason: unheard by a favorite artist, similar to a favorite artist (same language of the vocals), or the best matching
+   features. lang: language shares of the gem */
+function reason(g, v, ak, name, lang) {
   if (ak && g.liked[ak]) return {why: 'artist', ar: name};
   var best = null, bs = LIKE;
   g.seeds.forEach(function(s){
-    if (s.ak === ak) return;
+    if (s.ak === ak || !langOk(lang, (g.langArtist || {})[s.ak])) return;
     var c = cos(s.v, v);
     if (c >= bs) { bs = c; best = s; }
   });
@@ -192,9 +234,11 @@ function pick(g, kind, k, rnd) {
     else if (kind === 'album') o = {dir: c.x.dir, al: c.x.al, ar: c.x.ar, plays: c.n};
     else o = {ar: c.x.ar, n: c.x.n, dir: c.x.dir, plays: c.n};
     if (c.last) o.last = c.last;
-    o.why = reason(g, c.v, kind === 'artist' ? '' : c.ak, c.name);
+    var lang = kind === 'track' ? (c.x.lg ? (function(){ var o2 = {}; o2[c.x.lg] = 1; return o2; })() : {})
+      : kind === 'album' ? (g.langDir || {})[c.x.dir] : (g.langArtist || {})[c.ak];
+    o.why = reason(g, c.v, kind === 'artist' ? '' : c.ak, c.name, lang);
     return o;
   });
 }
 
-module.exports = {prepare: prepare, candidates: candidates, pick: pick, trackVec: trackVec, ROW: ROW};
+module.exports = {prepare: prepare, candidates: candidates, pick: pick, trackVec: trackVec, langOk: langOk, ROW: ROW};
