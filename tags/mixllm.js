@@ -27,7 +27,7 @@ function names(list) {
 }
 
 /* the request to Ollama's /api/chat: instructions, lists and the JSON schema of the answer */
-function request(text, vocab, model) {
+function request(text, vocab, model, words) {
   var genres = names(vocab && vocab.genres), styles = names(vocab && vocab.styles), ds = names(vocab && vocab.ds);
   var props = {
     moods: {type: 'array', items: {type: 'string', enum: MOODS}, maxItems: 3},
@@ -67,9 +67,27 @@ function request(text, vocab, model) {
   ];
   var msgs = [{role: 'system', content: sys}];
   shots.forEach(function(x){ msgs.push({role: 'user', content: x[0]}, {role: 'assistant', content: x[1]}); });
-  msgs.push({role: 'user', content: String(text).slice(0, 300)});
+  msgs.push({role: 'user', content: String(text).slice(0, 300) + hints(words)});
   return {model: model || DEFAULT_MODEL, stream: false, keep_alive: '30m', format: {type: 'object', properties: props, required: ['moods', 'energy_min', 'energy_max']},
           options: {temperature: 0, num_ctx: 8192}, messages: msgs};   /* the lists need more than Ollama's default context */
+}
+
+/* what the word list already recognized in this text, for the model: it is fixed, the model only reads the rest */
+function hints(words) {
+  if (!words || !words.found || !words.found.length) return '';
+  var c = words.crit, k = {}, out = [];
+  words.found.forEach(function(f){ k[f.k] = true; });
+  if (k.mood) out.push('moods ' + c.moods.join(', '));
+  if (k.mood || k.energy) out.push('energy ' + c.emin + ' to ' + c.emax);
+  if (c.genres.length) out.push('genres ' + c.genres.join(', '));
+  if (c.styles.length) out.push('styles ' + c.styles.join(', '));
+  if (c.ds && c.ds.length) out.push('discogs_styles ' + c.ds.join(', '));
+  if (k.year) out.push('years ' + (c.ymin || 'open') + ' to ' + (c.ymax || 'open'));
+  if (k.length) out.push('tracks ' + c.n);
+  if (k.discovery) out.push('discovery ' + (c.disc === 0 ? 'favorites' : c.disc === 1 ? 'hidden' : 'balanced'));
+  if (!out.length) return '';
+  return '\n\n(Already recognized, keep exactly: ' + out.join('; ') + '.' +
+    (words.unknown && words.unknown.length ? ' Still to interpret: ' + words.unknown.join(', ') + '.' : '') + ')';
 }
 
 /* styles from the model only if the text names them (the style's first word in a word of the text, "Prog" for "progressive"):
@@ -159,7 +177,7 @@ function ask(opts, text, vocab, cb) {
   if (!a) return cb('name');
   function end(err, v) { if (done) return; done = true; clearTimeout(timer); cb(err, v); }
   var timer = setTimeout(function(){ if (req) req.abort(); end('timeout'); }, opts.timeoutMs || TIMEOUT_MS);
-  var body = JSON.stringify(request(text, vocab, opts.model));
+  var body = JSON.stringify(request(text, vocab, opts.model, opts.words));
   resolve(a.host, opts, function(err, ips){
     if (done) return;
     if (err || !ips.length) return end('name');
@@ -209,7 +227,7 @@ function describe(opts, text, vocab, words, cb) {
   if (!opts || !opts.host) { words.via = 'words'; return cb(words); }
   /* the word list understood every word: the model could only add guesses (and costs seconds) */
   if (words.found.length && !words.unknown.length) { words.via = 'words'; words.complete = true; return cb(words); }
-  ask(opts, text, vocab, function(err, o){
+  ask({host: opts.host, model: opts.model, timeoutMs: opts.timeoutMs, http: opts.http, lookup: opts.lookup, execFile: opts.execFile, words: words}, text, vocab, function(err, o){
     var s = !err && sanitize(o, vocab);
     if (!s) { words.via = 'words'; words.llmError = err || 'bad'; words.model = opts.model || DEFAULT_MODEL; return cb(words); }
     s.styles = namedStyles(s.styles, text);
@@ -221,4 +239,4 @@ function describe(opts, text, vocab, words, cb) {
   });
 }
 
-module.exports = {namedStyles: namedStyles, namedGenres: namedGenres, describe: describe, ask: ask, request: request, sanitize: sanitize, merge: merge, address: address, MOODS: MOODS, DEFAULT_MODEL: DEFAULT_MODEL};
+module.exports = {hints: hints, namedStyles: namedStyles, namedGenres: namedGenres, describe: describe, ask: ask, request: request, sanitize: sanitize, merge: merge, address: address, MOODS: MOODS, DEFAULT_MODEL: DEFAULT_MODEL};

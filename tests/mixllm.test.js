@@ -50,6 +50,16 @@ t('styles from the model only if the text names them', function(done){
   done();
 });
 
+t('the word list\'s hits go along with the text, only those', function(done){
+  var v = {genres: ['Rock'], styles: ['progressive rock'], ds: []};
+  var q = 'progressive rock aus den 70er und 80er Jahren in Paris';
+  var r = ml.request(q, v, '', mt.parse(q, v));
+  assert.strictEqual(r.messages[r.messages.length - 1].content, q + '\n\n(Already recognized, keep exactly: styles progressive rock; years 1970 to 1989. Still to interpret: Paris.)');
+  assert.strictEqual(ml.hints(mt.parse('Paris', v)), '');
+  assert.strictEqual(ml.request('x', v, '').messages[9].content, 'x');
+  done();
+});
+
 t('the word list understood every word: no model asked', function(done){
   var asked = false, words = mt.parse('ruhiger Jazz', VOCAB);
   ml.describe({host: '127.0.0.1:1', lookup: function(){ asked = true; }}, 'ruhiger Jazz', VOCAB, words, function(r){
@@ -129,6 +139,7 @@ t('describe with a fake Ollama: the model\'s criteria', function(done){
     ml.describe({host: host, model: 'qwen2.5:3b'}, 'ein Abend am Kamin in Paris', VOCAB, mt.parse('ein Abend am Kamin in Paris', VOCAB), function(r){
       assert.strictEqual(seen.path, '/api/chat');
       assert.strictEqual(seen.body.model, 'qwen2.5:3b');
+      assert.strictEqual(seen.body.messages[seen.body.messages.length - 1].content, 'ein Abend am Kamin in Paris');   /* situations are no fixed hits */
       assert.strictEqual(r.via, 'llm');
       assert.strictEqual(r.model, 'qwen2.5:3b');
       assert.deepStrictEqual([r.crit.moods, r.crit.genres, r.crit.emin, r.crit.emax], [['calm'], [], 1, 2]);   /* Jazz: not in the text */
