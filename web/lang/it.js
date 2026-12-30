@@ -919,6 +919,8 @@ langRegister('it', 'Italiano', {
   'mac.anaCleaned': '{r} voci rimosse, ne restano {k}. Copia: essentia.jsonl.bak',
   'mac.anaErrClean': 'Impossibile pulire l’analisi.',
   'mac.anaNightly': 'Ogni notte alle 3',
+  'mac.anaFast': 'Analisi veloce',
+  'mac.anaFastNote': 'Usa metà dei core con priorità normale invece di analizzare con discrezione in background. Vale dal prossimo avvio. Mentre suona la musica, l’analisi rallenta comunque da sola.',
   'mac.anaErrPython': 'Nessun Python con Essentia trovato.',
   'mac.anaErrScript': 'Nella app manca lo script di analisi. Ricrea la app con make-app.sh.',
   'mac.anaErrRoots': 'Nessuna cartella musicale trovata.',

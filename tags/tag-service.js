@@ -4529,7 +4529,7 @@ function doMac(req, res, route) {
 }
 
 /* ---------- audio analysis on the Mac (essentiarun.js, tools/essentia/analyse.py in the app): GET /mac/analysis = state,
-   POST /mac/analysis {action: start|stop|check} or {nightly: bool}; changes need the password if one is set.
+   POST /mac/analysis {action: start|stop|check} or {nightly: bool} or {fast: bool}; changes need the password if one is set.
    Writes into essentia.jsonl, or into the file it links to (so the link stays a link). */
 var essentiarun = require('./essentiarun.js'), essRun = null;
 var essentiaclean = require('./essentiaclean.js');
@@ -4780,9 +4780,10 @@ function doMacAnalysis(req, res) {
     try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
     body = fromWhere(body, req);
     var r = essRunner();
-    if (!body.action && body.nightly === undefined) return state();
+    if (!body.action && body.nightly === undefined && body.fast === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
     if (body.nightly !== undefined) { r.setNightly(!!body.nightly); return state({done: 'nightly'}); }
+    if (body.fast !== undefined) { r.setFast(!!body.fast); return state({done: 'fast'}); }
     if (body.action === 'check') return state({done: 'check'}, true);
     if (body.action === 'stop') { r.stop(); return state({done: 'stop'}); }
     if (body.action === 'start' && Array.isArray(body.uris)) {   /* only the folders of these files (tag editor: one album) */

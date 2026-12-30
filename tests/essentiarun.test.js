@@ -82,6 +82,22 @@ t('start: nice, the script, the result file, only existing music folders; progre
   });
 });
 
+t('fast: half the cores, normal priority instead of the background class; remembered', function(done){
+  var m = make({cpus: function(){ return 8; }});
+  m.r.setFast(true);
+  m.r.start(function(e){
+    assert.strictEqual(e, null);
+    var s = m.spawned[0];
+    assert.strictEqual(s.bin, 'nice');
+    assert.deepStrictEqual(s.args, ['-n', '5', '/b/python3', path.join(m.dir, 'analyse.py'), '--out', path.join(m.dir, 'essentia.jsonl'), '--jobs', '4', path.join(m.dir, 'musik')]);
+    m.r.status(function(st){
+      assert.strictEqual(st.fast, true);
+      assert.strictEqual(JSON.parse(fs.readFileSync(path.join(m.dir, 'run.json'), 'utf8')).fast, true);
+      done();
+    });
+  });
+});
+
 t('Python: one with mutagen preferred (quality check, encoder), else the first with Essentia', function(done){
   var m = make({pythons: ['/a/python3', '/b/python3'], execFile: function(p, a, o, cb){
     cb(a[1] === 'import mutagen' && p === '/a/python3' ? new Error('no mutagen') : null); }});

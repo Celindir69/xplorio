@@ -797,6 +797,11 @@ function msAnaPart(c) {
     nr.appendChild(histEl('div', 'msSetLabel', T('mac.anaNightly')));
     nr.appendChild(pbChips([[true, T('pb.on')], [false, T('pb.off')]], !!a.nightly, function(v){ msAnaSend({nightly: v}, 'mac.tidalSaved'); }));
     c.appendChild(nr);
+    var fr = histEl('div', 'msSetRow');            /* half the cores, normal priority (essentiarun.js setFast) */
+    fr.appendChild(histEl('div', 'msSetLabel', T('mac.anaFast')));
+    fr.appendChild(pbChips([[true, T('pb.on')], [false, T('pb.off')]], !!a.fast, function(v){ msAnaSend({fast: v}, 'mac.tidalSaved'); }));
+    c.appendChild(fr);
+    c.appendChild(histEl('div', 'syNote', T('mac.anaFastNote')));
   }
   if (msAnaMsg) c.appendChild(histEl('div', 'syNote' + (msAnaBad ? ' syWarn' : ''), msAnaMsg));
 }

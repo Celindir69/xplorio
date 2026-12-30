@@ -15,7 +15,7 @@
    opts: script (analyse.py), out() -> result file, roots() -> [music folders], stateFile, spawn, execFile, now(),
          pythons ([candidates]), busy() (ReplayGain running), log(text), onDone(), wsl, exists (tests),
          throttleFile (path of the flag file), prio(bin, args) -> [bin, args] (default lowprio.wrap) */
-var fs = require('fs'), cp = require('child_process'), path = require('path');
+var fs = require('fs'), cp = require('child_process'), path = require('path'), os = require('os');
 var lowprio = require('./lowprio.js');
 
 var CHECK_MS = 10 * 60 * 1000;            /* "no Python with Essentia" is remembered this long */
@@ -66,7 +66,7 @@ function Runner(o) {
   this.now = o.now || Date.now;
   this.child = null; this.progress = null; this.tail = [];
   this.py = null; this.pyAt = 0; this.checking = null;
-  this.s = {nightly: false, lastStart: 0, lastEnd: 0, lastAnalysed: 0, lastError: '', lastNight: '', perFile: 0};
+  this.s = {nightly: false, fast: false, lastStart: 0, lastEnd: 0, lastAnalysed: 0, lastError: '', lastNight: '', perFile: 0};
   try { var d = JSON.parse(fs.readFileSync(o.stateFile, 'utf8')); Object.keys(this.s).forEach(function(k){ if (d[k] !== undefined) this.s[k] = d[k]; }, this); }
   catch (e) { /* first start */ }
 }
@@ -123,7 +123,7 @@ Runner.prototype.status = function(cb, force) {
   var self = this, s = this.s;
   this.python(!!force, function(py){
     cb({ok: true, python: py, script: fs.existsSync(self.o.script), running: !!self.child, progress: self.progress,
-        tail: self.tail.slice(-8), nightly: s.nightly, lastStart: s.lastStart, lastEnd: s.lastEnd,
+        tail: self.tail.slice(-8), nightly: s.nightly, fast: !!s.fast, lastStart: s.lastStart, lastEnd: s.lastEnd,
         lastAnalysed: s.lastAnalysed, lastError: s.lastError, perFile: s.perFile, slowed: !!self.child && !!self.playing});
   });
 };
@@ -154,11 +154,14 @@ Runner.prototype.start = function(cb, run) {
     if (w) {
       self.wslOut = w[1];
       var tw = self.o.throttleFile ? wslPath(self.o.throttleFile) : null;
-      var line = 'exec nice -n 15 ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + (tw ? ' --throttle-file ' + sq(tw) : '') + ' ' + w.slice(2).map(sq).join(' ');
+      var fa = fastArgs(self.s.fast, self.cpus());
+      var line = 'exec nice -n ' + (self.s.fast ? '5' : '15') + ' ' + wslPython() + ' -u ' + sq(w[0]) + ' --out ' + sq(w[1]) + (tw ? ' --throttle-file ' + sq(tw) : '') +
+                 (fa.length ? ' ' + fa.join(' ') : '') + ' ' + w.slice(2).map(sq).join(' ');
       try { ch = self.spawn('wsl.exe', ['-e', 'bash', '-lc', line], {env: self.env(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']}); }
       catch (e) { return cb('start'); }
     } else {
-      var cmd = (self.o.prio || lowprio.wrap)(py, [self.o.script, '--out', out].concat(self.o.throttleFile ? ['--throttle-file', self.o.throttleFile] : [], roots));
+      var args = [self.o.script, '--out', out].concat(self.o.throttleFile ? ['--throttle-file', self.o.throttleFile] : [], fastArgs(self.s.fast, self.cpus()), roots);
+      var cmd = self.s.fast ? ['nice', ['-n', '5', py].concat(args)] : (self.o.prio || lowprio.wrap)(py, args);
       try { ch = self.spawn(cmd[0], cmd[1], {env: self.env(), detached: true, stdio: ['ignore', 'pipe', 'pipe']}); }
       catch (e) { return cb('start'); }
     }
@@ -232,6 +235,12 @@ Runner.prototype.kill = function() {
 };
 
 Runner.prototype.setNightly = function(on) { this.s.nightly = !!on; this.save(); };
+/* "analyse fast" (settings page): half the cores and normal priority instead of the background class, which on Apple chips
+   allows only the efficiency cores and throttles reading. Applies from the next start; while music plays analyse.py
+   still slows down by itself (one file at a time) */
+Runner.prototype.cpus = function() { return this.o.cpus ? this.o.cpus() : (os.cpus() || []).length; };
+Runner.prototype.setFast = function(on) { this.s.fast = !!on; this.save(); };
+function fastArgs(on, cpus) { return on ? ['--jobs', String(Math.max(1, Math.floor((cpus || 2) / 2)))] : []; }
 
 /* music plays: the analysis takes one file at a time (the flag file analyse.py looks at); stopped or paused: full speed.
    Only the change touches the file */
