@@ -140,6 +140,12 @@ t('negation: "nicht zu laut" limits energy, "ohne Jazz" leaves out', function(){
   assert.deepStrictEqual(p('ohne Xylofonquatsch').unknown, ['Xylofonquatsch']);
 });
 
+t('night and moon words', function(){
+  assert.deepStrictEqual(p('Musik für Mitternacht').crit.moods, ['relaxed', 'calm']);
+  assert.deepStrictEqual(p('bei Vollmond').crit.moods, ['dreamy', 'atmospheric']);
+  assert.deepStrictEqual(p('im Mondlicht').unknown, []);
+});
+
 t('words it does not know are listed, filler words not', function(){
   var r = p('verträumt wie ein Sonntag in Paris');
   assert.deepStrictEqual(r.crit.moods, ['dreamy']);
