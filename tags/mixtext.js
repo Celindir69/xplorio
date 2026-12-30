@@ -40,7 +40,7 @@ var WORDS = [
   {w: ['melanchol*', 'wehmut*', 'bittersuss*', 'bittersweet', 'nostalgi*', 'sehnsucht*', 'sehnsuchtig*', 'longing', 'schwermut*', 'elegisch*', 'elegiac', 'einsam*', 'lonely', 'loneliness', 'weltschmerz', 'wistful', 'melancholy', 'plaintive', 'klagend*', 'regretful', 'heimweh', 'homesick', 'abschied*', 'feeling blue', 'verloren*', 'weary', 'throwback', 'erinnerung*', 'memories', 'vergangene*', 'herbstgefuhl*', 'autumnal'], m: ['melancholic']},
   {w: ['dunkel*', 'duster*', 'finster*', 'unheimlich*', 'bedrohlich*', 'dark', 'darker', 'gloomy', 'ominous', 'haunting', 'spooky', 'gruselig*', 'schaurig*', 'gespenst*', 'eerie', 'makaber*', 'macabre', 'bedruckend*', 'brooding', 'sinister*', 'unsettling', 'beklemmend*', 'apokalypt*', 'apocalyptic', 'menacing', 'bleak', 'grim', 'dustere', 'scary', 'creepy', 'horror*', 'halloween', 'nihilist*', 'demonic', 'damonisch*', 'unterwelt', 'angst', 'beangstig*', 'furcht*', 'fear*', 'grimy', 'dreckig*', 'gothic', 'unheilvoll*', 'abgrund*', 'schatten*', 'shadow*', 'dystop*', 'nightmar*', 'albtraum*', 'alptraum*', 'finstere'], m: ['dark']},
   {w: ['nachdenklich*', 'besinnlich*', 'introspekti*', 'meditati*', 'reflective', 'reflecti*', 'thoughtful', 'pensive', 'kontemplativ*', 'contemplative', 'philosoph*', 'tiefgrundig*', 'tiefsinnig*', 'grubel*', 'spirituell*', 'spiritual', 'andachtig*', 'sakral*', 'sacred', 'devotional', 'zum nachdenken', 'innehalten', 'introspective', 'cerebral', 'searching', 'ernst*', 'serious', 'solemn', 'andacht', 'gebet*', 'prayer', 'stille momente', 'quiet moment', 'reflecting', 'zum innehalten', 'poetisch*', 'poetic', 'lyrisch*', 'nachdenkliche*'], m: ['reflective']},
-  {w: ['frohlich*', 'glucklich*', 'heiter*', 'lustig*', 'gut gelaunt*', 'gute laune', 'happy', 'cheerful', 'feel good', 'feelgood', 'joyful', 'fun', 'ausgelassen*', 'verspielt*', 'playful', 'spass*', 'witzig*', 'humorvoll*', 'humorous', 'albern*', 'silly', 'quirky', 'skurril*', 'freude*', 'freudig*', 'joy*', 'jubel*', 'gleeful', 'jovial', 'unbeschwert*', 'carefree', 'wohlfuhl*', 'gut drauf', 'lebensfroh*', 'lebensfreude', 'frohsinn', 'ubermutig*', 'bright', 'froh', 'celebratory', 'festlich*', 'funny', 'whimsy', 'cheery', 'good time*', 'good vibes', 'gute vibes', 'sing along', 'singalong', 'mitsing*', 'zum mitsingen', 'mood booster', 'stimmungsmacher', 'gute stimmung', 'catchy', 'eingangig*', 'ohrwurm*', 'friendly', 'freundlich*', 'festive', 'unterhaltsam*', 'sorgenfrei*', 'delightful', 'ebullient', 'vergnugt*', 'beschwipst*', 'aufgekratzt*'], m: ['happy']},
+  {w: ['frohlich*', 'glucklich*', 'heiter*', 'lustig*', 'gut gelaunt*', 'gute laune', 'happy', 'cheerful', 'feel good', 'feelgood', 'joyful', 'fun', 'ausgelassen*', 'verspielt*', 'playful', 'spass*', 'witzig*', 'humorvoll*', 'humorous', 'albern*', 'silly', 'quirky', 'skurril*', 'freude*', 'freudig*', 'joy*', 'jubel*', 'gleeful', 'jovial', 'unbeschwert*', 'carefree', 'wohlfuhl*', 'gut drauf', 'lebensfroh*', 'lebensfreude', 'frohsinn', 'ubermutig*', 'bright', 'froh', 'celebratory', 'festlich*', 'funny', 'whimsy', 'cheery', 'good time*', 'good vibes', 'gute vibes', 'sing along', 'singalong', 'mitsing*', 'zum mitsingen', 'mood booster', 'stimmungsmacher', 'gute stimmung', 'friendly', 'freundlich*', 'festive', 'unterhaltsam*', 'sorgenfrei*', 'delightful', 'ebullient', 'vergnugt*', 'beschwipst*', 'aufgekratzt*'], m: ['happy']},
   {w: ['romanti*', 'verliebt*', 'kuschel*', 'zweisamkeit', 'kerzenschein', 'candlelight', 'liebe', 'love', 'date', 'zartlich*', 'tender', 'innig*', 'intim*', 'intimate', 'leidenschaft*', 'passionate', 'valentin*', 'hochzeit*', 'wedding', 'first dance', 'schmus*', 'schnulz*', 'zu zweit', 'verknallt*', 'date night', 'in love', 'romance', 'zweisam*', 'kuschelig*', 'fur zwei', 'for two', 'candle light'], m: ['romantic']},
   {w: ['atmospharisch*', 'atmospheric', 'stimmungsvoll*', 'moody', 'mystisch*', 'mystical', 'mysterios*', 'mysterious', 'geheimnisvoll*', 'enigmatic', 'cineastisch*', 'cinematic', 'filmisch*', 'nachtlich*', 'nocturnal', 'flachig*', 'klangteppich*', 'texturen', 'lush', 'opulent*', 'nebel*', 'neblig*', 'misty', 'foggy', 'kuhl*', 'unterkuhlt*'], m: ['atmospheric']},
   {w: ['gefuhlvoll*', 'emotional*', 'beruhrend*', 'bewegend*', 'ergreifend*', 'moving', 'touching', 'heartfelt', 'kathartisch*', 'cathartic', 'poignant', 'ruhrend*', 'zu tranen', 'tearjerker*', 'aufwuhlend*', 'sentimental*', 'seelenvoll*', 'gefuhl*', 'emotion*', 'innerlich*', 'gansehaut', 'goosebumps', 'tenderness', 'sehnsuchtsvoll*', 'herzlich*', 'aus tiefstem herzen', 'soulful ballads'], m: ['emotional']},
@@ -52,11 +52,62 @@ var WORDS = [
 
   {w: ['ballade*', 'ballad*', 'schmachtfetzen', 'herzschmerzlied*'], m: ['emotional', 'romantic'], e: [1, 3]},
 
+  {w: ['eingangig*', 'catchy', 'ohrwurm*', 'mainstream', 'radiotauglich*', 'massentauglich*', 'radio friendly', 'popular'], m: ['happy'], fx: 'main', opt: true},
+
+  /* attributes of the audio analysis (fx, essentia.js fxOf): instruments, voice, sound, listening */
+  {w: ['klavier*', 'piano*', 'pianist*', 'flugel', 'konzertflugel'], fx: 'i:piano'},
+  {w: ['e piano*', 'epiano*', 'electric piano*', 'wurlitzer'], fx: 'i:electricpiano'},
+  {w: ['rhodes', 'fender rhodes'], fx: 'i:rhodes'},
+  {w: ['gitarre*', 'guitar', 'guitars', 'gitarrist*', 'guitarist*'], fx: 'i:guitar'},
+  {w: ['akustikgitarre*', 'akustische gitarre*', 'acoustic guitar*', 'wandergitarre*', 'westerngitarre*'], fx: 'i:acousticguitar'},
+  {w: ['konzertgitarre*', 'klassische gitarre*', 'spanische gitarre*', 'classical guitar*', 'nylon gitarre*'], fx: 'i:classicalguitar'},
+  {w: ['e gitarre*', 'egitarre*', 'elektrische gitarre*', 'electric guitar*', 'gitarrensolo*', 'guitar solo*', 'verzerrte gitarre*',
+       'gitarrenriff*', 'guitar riff*'], fx: 'i:electricguitar'},
+  {w: ['bassgitarre*', 'e bass', 'bass guitar*', 'basslauf*', 'bassline*', 'basslinie*'], fx: 'i:bass'},
+  {w: ['kontrabass*', 'double bass', 'upright bass', 'standbass'], fx: 'i:doublebass'},
+  {w: ['schlagzeug*', 'drums', 'drummer*', 'trommel*', 'getrommel'], fx: 'i:drums'},
+  {w: ['drumcomputer*', 'drum machine*', 'beatbox*'], fx: 'i:drummachine'},
+  {w: ['percussion*', 'perkussion*', 'schlagwerk*'], fx: 'i:percussion'},
+  {w: ['bongo*', 'conga*'], fx: 'i:bongo'},
+  {w: ['glocke*', 'glockenspiel*', 'bells', 'glockchen'], fx: 'i:bell'},
+  {w: ['saxophon*', 'saxofon*', 'sax', 'saxophone*', 'saxophonist*', 'tenorsax*', 'altsax*'], fx: 'i:saxophone'},
+  {w: ['trompete*', 'trumpet*', 'trompeter*'], fx: 'i:trumpet'},
+  {w: ['posaune*', 'trombone*'], fx: 'i:trombone'},
+  {w: ['blaser', 'blasersatz', 'blechblaser*', 'horn section', 'brass section', 'blaserensemble'], fx: 'i:brass'},
+  {w: ['waldhorn*', 'french horn', 'horner'], fx: 'i:horn'},
+  {w: ['klarinette*', 'clarinet*'], fx: 'i:clarinet'},
+  {w: ['flote*', 'querflote*', 'flute*', 'panflote*', 'blockflote*'], fx: 'i:flute'},
+  {w: ['oboe*'], fx: 'i:oboe'},
+  {w: ['streicher*', 'streichorchester*', 'strings', 'string section', 'streichersatz'], fx: 'i:strings'},
+  {w: ['geige*', 'violine*', 'violin*', 'fiddle*', 'geiger*'], fx: 'i:violin'},
+  {w: ['bratsche*', 'viola'], fx: 'i:viola'},
+  {w: ['cello*', 'celli', 'violoncello*', 'cellist*'], fx: 'i:cello'},
+  {w: ['harfe*', 'harp', 'harps', 'harfenist*'], fx: 'i:harp'},
+  {w: ['orgel', 'orgeln', 'hammond*', 'organ', 'organs'], fx: 'i:organ'},
+  {w: ['kirchenorgel*', 'pfeifenorgel*', 'pipe organ*', 'orgelmusik'], fx: 'i:pipeorgan'},
+  {w: ['akkordeon*', 'ziehharmonika*', 'accordion*', 'schifferklavier*', 'quetschkommode'], fx: 'i:accordion'},
+  {w: ['mundharmonika*', 'harmonica*', 'blues harp'], fx: 'i:harmonica'},
+  {w: ['synthesizer*', 'synthie*', 'synthi', 'synth', 'synths', 'moog', 'analog synth*'], fx: 'i:synthesizer'},
+  {w: ['keyboard*', 'keys'], fx: 'i:keyboard'},
+  {w: ['sampler', 'samples', 'gesampelt*'], fx: 'i:sampler'},
+  {w: ['frauenstimme*', 'sangerin*', 'weiblich* gesang*', 'weiblich* stimme*', 'female vocal*', 'female voice*', 'female singer*',
+       'diva', 'diven', 'frauengesang'], fx: 'v:female'},
+  {w: ['mannerstimme*', 'sanger', 'mannlich* gesang*', 'mannlich* stimme*', 'male vocal*', 'male voice*', 'male singer*', 'mannergesang'],
+   fx: 'v:male'},
+  {w: ['instrumental*', 'ohne gesang', 'ohne stimme*', 'ohne text', 'no vocals', 'without vocals', 'no singing', 'nur instrumente'], fx: 'v:instr'},
+  {w: ['gesang*', 'mit gesang', 'vocals', 'singing', 'gesungen*', 'stimme', 'stimmen'], fx: 'v:vocal'},
+  {w: ['heller klang', 'hell klingend*', 'brillant*', 'strahlend* klang*', 'bright sound*', 'crisp'], fx: 'c:bright'},
+  {w: ['dunkler klang', 'dunkel klingend*', 'warmer klang', 'warm klingend*', 'warm sound*', 'dark sound*', 'mellow sound*'], fx: 'c:dark'},
+  {w: ['zum zuhoren', 'zum hinhoren', 'genau hinhoren', 'aufmerksam*', 'active listening', 'lean forward', 'anspruchsvoll*', 'fesselnd*'], fx: 'fg'},
+  {w: ['nische*', 'niche', 'experimentell*', 'avantgard*', 'abseitig*', 'sperrig*', 'obscure', 'schrag*', 'eigenwillig*'], fx: 'niche'},
+  {w: ['retro*', 'vintage'], fx: 't:retro'},
+
   /* energy */
   {w: ['leise*', 'sanft*', 'zart*', 'gemachlich*', 'soft', 'gentle', 'quiet', 'low energy', 'wenig energie'], e: [1, 2], lo: true},
   {w: ['langsam*', 'slow', 'slower'], e: [1, 2], bpm: 'slow', lo: true},
-  {w: ['hintergrund*', 'background', 'dezent*', 'unaufdringlich*', 'unaufgeregt*', 'zuruckhaltend*', 'understated', 'subtle', 'delicate', 'filigran*',
-       'minimal', 'sparse', 'reduziert*', 'spartanisch*', 'muted', 'unobtrusive', 'gedimmt*', 'leise im hintergrund', 'sanfte*'], e: [1, 2], lo: true},
+  {w: ['hintergrund*', 'background', 'nebenbei', 'unaufdringlich*', 'unobtrusive'], e: [1, 3], fx: 'bg', opt: true},
+  {w: ['dezent*', 'unaufgeregt*', 'zuruckhaltend*', 'understated', 'subtle', 'delicate', 'filigran*',
+       'minimal', 'sparse', 'reduziert*', 'spartanisch*', 'muted', 'gedimmt*', 'leise im hintergrund', 'sanfte*'], e: [1, 2], lo: true},
   {w: ['groov*', 'swingend*', 'swinging', 'federnd*', 'bouncy', 'hupfend*', 'leichtfussig*', 'sprightly', 'rhythmisch*', 'ansteckend*', 'infectious', 'toe tap*', 'fusswipp*', 'mitwipp*', 'wipp*'], e: [3, 4]},
   {w: ['mittel', 'mittlere energie', 'moderat*', 'medium', 'mid tempo', 'midtempo'], e: [2, 4]},
   {w: ['energiegeladen*', 'energisch*', 'energie', 'wild*', 'laut*', 'power*', 'treibend*', 'peppig*', 'flott*', 'schwungvoll*', 'lebhaft*', 'tanzbar*',
@@ -106,7 +157,8 @@ var WORDS = [
 /* genres and styles the library may name differently: the words of the text -> names to look up (whole words inside
    the library's genre and style names, "jazz" also finds "Acid Jazz") */
 var CONCEPTS = [
-  {w: ['klassik', 'klassische musik', 'classical', 'orchester', 'orchestermusik', 'sinfonie', 'sinfonien', 'symphonie', 'symphonien', 'symphony'], t: ['classical', 'klassik', 'orchestral', 'klassisch']},
+  {w: ['orchester', 'orchestermusik', 'orchestra', 'grosses orchester', 'mit orchester'], t: ['classical', 'klassik', 'orchestral', 'klassisch'], fx: 'i:orchestra', fxFirst: true},
+  {w: ['klassik', 'klassische musik', 'classical', 'sinfonie', 'sinfonien', 'symphonie', 'symphonien', 'symphony'], t: ['classical', 'klassik', 'orchestral', 'klassisch']},
   {w: ['elektro', 'electronica', 'electronic', 'electro', 'elektronische musik', 'electronic music'], t: ['electronic', 'electronica', 'elektronisch', 'elektro', 'electro']},
   /* adjectives: alone they mean the genre ("etwas Jazziges"); right before another genre or style they only describe it
      ("symphonischer Metal" is Metal, see ADJ in parse) */
@@ -122,18 +174,18 @@ var CONCEPTS = [
   {w: ['trip hop', 'triphop'], t: ['trip hop']},
   {w: ['drum and bass', 'drum & bass', 'drum n bass', 'dnb'], t: ['drum and bass', 'drum & bass', 'drum n bass']},
   {w: ['r&b', 'rnb', 'r and b'], t: ['r&b', 'rnb']},
-  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'musical*'], t: ['stage & screen', 'soundtrack', 'score', 'filmmusik', 'cinematic']},
+  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'musical*'], t: ['stage & screen', 'soundtrack', 'score', 'filmmusik', 'cinematic'], fx: 't:film'},
   {w: ['blasmusik', 'marschmusik', 'marsch*', 'brass band', 'militarmusik'], t: ['brass & military', 'brass', 'military', 'blasmusik']},
-  {w: ['kinderlied*', 'kindermusik', 'kinder', 'children*', 'kids'], t: ['children s', 'children', 'kinder', 'kindermusik']},
+  {w: ['kinderlied*', 'kindermusik', 'kinder', 'children*', 'kids'], t: ['children s', 'children', 'kinder', 'kindermusik'], fx: 't:children'},
   {w: ['lateinamerikanisch*', 'latin*', 'latino'], t: ['latin']},
   {w: ['liedermacher*', 'singer songwriter'], t: ['singer songwriter', 'liedermacher']},
-  {w: ['akustisch*', 'unplugged', 'acoustic'], t: ['acoustic', 'akustisch', 'unplugged']},
+  {w: ['akustisch*', 'unplugged', 'acoustic'], t: ['acoustic', 'akustisch', 'unplugged'], fx: 's:acoustic', fxFirst: true},
   {w: ['weltmusik', 'world music', 'world'], t: ['world', 'weltmusik']},
   {w: ['tanzmusik', 'dance music'], t: ['dance']},
   {w: ['schwermetall', 'heavy metal'], t: ['heavy metal']},
   {w: ['volksmusik', 'folk*'], t: ['folk', 'volksmusik']},
   {w: ['oper', 'opern', 'opera', 'operas', 'arie', 'arien', 'arias'], t: ['opera', 'oper']},
-  {w: ['weihnacht*', 'christmas', 'xmas'], t: ['christmas', 'weihnachten', 'weihnachtsmusik', 'xmas']}
+  {w: ['weihnacht*', 'christmas', 'xmas'], t: ['christmas', 'weihnachten', 'weihnachtsmusik', 'xmas'], fx: 't:christmas'}
 ];
 
 /* adjective + genre = a Discogs style ("symphonischer Rock" = Symphonic Rock, "jazziger Rock" = Jazz-Rock). pick: what
@@ -369,7 +421,9 @@ function parse(text, vocab) {
   });
   hits.sort(function(a, b){ return a.at - b.at; });
 
-  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [], dsOut = [], dspOut = [];
+  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [], dsOut = [], dspOut = [], fxOut = [];
+  var fxHave = {};
+  (vocab.fx || []).forEach(function(f){ fxHave[f] = true; });
   function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
   var modifiers = [];                                     /* adjectives that only describe the next genre: for the model */
   hits.forEach(function(h, hi){
@@ -398,15 +452,25 @@ function parse(text, vocab) {
     }
     if (h.x.kind === 'concept') {
       if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
+      if (e.fx && e.fxFirst && fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); return; }
       var g = lookup(genres, e.t);
       if (g.length) { addAll(gOut, g.map(function(x){ return x.toLowerCase(); })); out.found.push({k: 'genre', t: h.t}); return; }
       var s = lookup(styles, e.t);
       if (s.length) { addAll(sOut, s); out.found.push({k: 'style', t: h.t}); return; }
       var d = e.ds && dsHave[norm(e.t[0])];
       if (d) { addAll(dsOut, [d.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); return; }
+      if (e.fx && fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); return; }
       out.skipped.push({t: h.t, why: 'missing'});
       return;
     }
+    if (e.fx && !e.opt) {
+      /* "ohne Gesang" is a phrase of its own; "kein Klavier" cannot exclude */
+      if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
+      if (fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); }
+      else out.skipped.push({t: h.t, why: 'noaudio'});
+      return;
+    }
+    if (e.fx && fxHave[e.fx] && !h.neg) addAll(fxOut, [e.fx]);   /* "Hintergrundmusik": energy, and background where analysed */
     if (h.neg) {
       /* "nicht zu laut", "nicht so wild" -> at most medium; "nicht zu ruhig" -> at least medium; "keine traurigen Lieder": cannot exclude */
       if (h.neg === 'too' && e.hi) { energy.push([1, 3]); out.found.push({k: 'energy', t: h.t}); return; }
@@ -476,7 +540,7 @@ function parse(text, vocab) {
   });
 
   return {
-    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, match: 'any', emin: emin, emax: emax,
+    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, fx: fxOut, match: 'any', emin: emin, emax: emax,
            bmin: bpm ? bpm[0] : 0, bmax: bpm ? bpm[1] : 0, ymin: out.years ? out.years[0] : 0, ymax: out.years ? out.years[1] : 0,
            n: out.n || 50, disc: disc === null ? 0.5 : disc},
     found: out.found, skipped: out.skipped, unknown: unknown
@@ -485,14 +549,15 @@ function parse(text, vocab) {
 
 /* vocabulary of the library from the Mood Mix index (moodmix.index): genres as spelled in the tags, styles, tempo data */
 function vocabOf(idx) {
-  var g = {}, s = {}, ds = {}, bpm = false;
+  var g = {}, s = {}, ds = {}, fx = {}, bpm = false;
   (idx || []).forEach(function(x){
     if (x.it.ge) g[x.it.ge] = 1;
     (x.r.style || []).forEach(function(v){ s[v] = 1; });
     (x.r.ds || []).forEach(function(v){ ds[v] = 1; });
+    (x.r.fx || []).forEach(function(v){ fx[v] = 1; });
     if (x.r.bpm) bpm = true;
   });
-  return {genres: Object.keys(g), styles: Object.keys(s), ds: Object.keys(ds), bpm: bpm};
+  return {genres: Object.keys(g), styles: Object.keys(s), ds: Object.keys(ds), fx: Object.keys(fx), bpm: bpm};
 }
 
 module.exports = {parse: parse, vocabOf: vocabOf, norm: norm};

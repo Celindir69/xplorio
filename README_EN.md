@@ -103,6 +103,8 @@ add a local language model (Ollama) that also understands free sentences ([guide
 The mix is based on Last.fm tags for each track, which the Tag Service collects while nothing is playing; the music files
 remain unchanged. Optionally, Essentia on a Mac or PC can analyze each track directly (`tools/essentia/`): in that case,
 energy and mood are derived from the audio, and a tempo control (BPM) is added.
+The analysis also hears instruments, a female or male voice, acoustic or electronic sound and whether music suits
+the background; a description can ask for them ("jazz with saxophone", "background music with piano").
 
 <p>
   <img src="docs/bilder/en/mix-auswahl.jpg" width="200" alt="Mood-Mix: Selection">

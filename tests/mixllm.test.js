@@ -96,8 +96,8 @@ t('genres: the word list wins, the model only with a genre the text names', func
 t('sanitize: only known values, ranges clamped', function(done){
   var s = ml.sanitize({moods: ['Relaxed', 'joyous', 'relaxed', 'calm', 'dark', 'sad'], energy_min: 4, energy_max: 2, genres: ['jazz', 'Metal'],
     styles: ['Bossa Nova'], year_min: 1999, year_max: 1990, tracks: 3, discovery: 'hidden'}, VOCAB);
-  assert.deepStrictEqual(s, {moods: ['relaxed', 'calm', 'dark'], emin: 2, emax: 4, genres: ['jazz'], styles: ['bossa nova'], ds: [], ymin: 1990, ymax: 1999, n: 0, disc: 1});
-  assert.deepStrictEqual(ml.sanitize({energy_min: 9}, VOCAB), {moods: [], emin: 1, emax: 5, genres: [], styles: [], ds: [], ymin: 0, ymax: 0, n: 0, disc: 0.5});
+  assert.deepStrictEqual(s, {moods: ['relaxed', 'calm', 'dark'], emin: 2, emax: 4, genres: ['jazz'], styles: ['bossa nova'], ds: [], fx: [], ymin: 1990, ymax: 1999, n: 0, disc: 1});
+  assert.deepStrictEqual(ml.sanitize({energy_min: 9}, VOCAB), {moods: [], emin: 1, emax: 5, genres: [], styles: [], ds: [], fx: [], ymin: 0, ymax: 0, n: 0, disc: 0.5});
   assert.strictEqual(ml.sanitize('text', VOCAB), null);
   done();
 });
@@ -210,6 +210,17 @@ t('.local name the system cannot resolve: avahi on Linux, else "name"', function
       });
     });
   });
+});
+
+t('features (audio analysis): word list exact, the model only from the list of the library', function(done){
+  var V = {genres: ['Jazz'], styles: [], ds: [], fx: ['i:piano', 'i:saxophone', 'v:female', 'bg']};
+  var w = mt.parse('Jazz mit Saxophon', V);
+  assert.deepStrictEqual(w.crit.fx, ['i:saxophone']);
+  var r = ml.request('ruhige Stücke mit Frauenstimme', V);
+  assert.ok(r.format.properties.features.items.enum.indexOf('v:female') >= 0);
+  var m = ml.merge(mt.parse('irgendwas Schönes von einer Sängerin', {genres: [], styles: [], ds: [], fx: []}), ml.sanitize({moods: [], energy_min: 1, energy_max: 5, features: ['v:female', 'i:harp']}, V));
+  assert.deepStrictEqual(m.crit.fx, ['v:female']);                                       /* i:harp is not in the library */
+  done();
 });
 
 run();

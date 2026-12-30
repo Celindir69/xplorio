@@ -27,7 +27,7 @@ function parse(q) {
   if (ymin && ymax && ymin > ymax) { var z = ymin; ymin = ymax; ymax = z; }
   var maxd = parseInt(q.maxd, 10);                                  /* maximum length in minutes; 0 = no limit */
   maxd = maxd > 0 && maxd <= 600 ? maxd : 0;
-  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), dsp: list(q.dsp), match: q.match === 'all' ? 'all' : 'any',
+  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), dsp: list(q.dsp), fx: list(q.fx), match: q.match === 'all' ? 'all' : 'any',
           emin: emin, emax: emax, bmin: bmin, bmax: bmax, ymin: ymin, ymax: ymax, n: Math.min(Math.max(n || 50, 1), MAX_N), disc: disc >= 0 && disc <= 1 ? disc : 0.5};
 }
 
@@ -91,6 +91,13 @@ function dsOk(r, c) {
   return (r.ds || []).some(function(s){ return c.ds.indexOf(String(s).toLowerCase()) >= 0; });
 }
 
+/* attributes of the audio analysis (essentia.js fxOf: 'i:piano', 'v:female', 's:acoustic', 'bg' …): all of them, never relaxed */
+function fxOk(r, c) {
+  if (!c.fx || !c.fx.length) return true;
+  var have = r.fx || [];
+  return c.fx.every(function(f){ return have.indexOf(f) >= 0; });
+}
+
 /* preferred Discogs styles (dsp): no filter, tracks with one of them only come forward ("symphonischer Prog": prog rock is
    required, Symphonic Rock is preferred) */
 function dsPreferred(r, c) {
@@ -113,7 +120,7 @@ function candidates(all, c, level, main) {
   var out = [];
   all.forEach(function(x){
     if (c.skip && c.skip(x.it)) return;                  /* e.g. "don't like" */
-    var s = genreOk(x.it, c) && dsOk(x.r, c) && lengthOk(x.it, c) && yearOk(x.it, c) && fit(x.r, c, level, main);
+    var s = genreOk(x.it, c) && dsOk(x.r, c) && fxOk(x.r, c) && lengthOk(x.it, c) && yearOk(x.it, c) && fit(x.r, c, level, main);
     if (s) out.push({it: x.it, r: x.r, s: s});
   });
   return out;
@@ -127,7 +134,7 @@ function count(coll, c) {
   var n = 0, bpm = 0;
   all.forEach(function(x){
     if (x.r.bpm) bpm++;
-    if (!fit(x.r, noStyle, 0) || !lengthOk(x.it, c) || !yearOk(x.it, c) || !dsOk(x.r, c)) return;
+    if (!fit(x.r, noStyle, 0) || !lengthOk(x.it, c) || !yearOk(x.it, c) || !dsOk(x.r, c) || !fxOk(x.r, c)) return;
     if (x.it.ge) genres[x.it.ge] = (genres[x.it.ge] || 0) + 1;
     if (!genreOk(x.it, c)) return;
     x.r.style.forEach(function(s){ styles[s] = (styles[s] || 0) + 1; });
@@ -219,11 +226,11 @@ function build(coll, pc, c, rnd) {
   ordered.forEach(function(x){ if (x.level > level) level = x.level; });
   return {level: level, matches: cand.length, tracks: ordered.map(function(x){
     return {f: x.it.f, ar: x.it.ar, ti: x.it.ti, al: x.it.al, ge: x.it.ge || '', d: x.it.d, mood: x.r.mood, energy: x.r.energy,
-            style: x.r.style, ds: x.r.ds || [], src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0,
+            style: x.r.style, ds: x.r.ds || [], fx: x.r.fx || [], src: x.r.src, bpm: x.r.bpm || null, key: x.r.key || null, plays: pc[x.it.k] || 0,
             /* why in the mix (explanation sheet): place of the chosen mood (0 = main), exact hit or relaxed,
                energy from the audio analysis or the tags */
             place: placeOf(x.r, c), exact: !!fit(x.r, c, 0), esrc: x.r.energy === null ? null : x.r.esrc || 'tags'};
   })};
 }
 
-module.exports = {dsOk: dsOk, dsPreferred: dsPreferred, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};
+module.exports = {dsOk: dsOk, fxOk: fxOk, dsPreferred: dsPreferred, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};

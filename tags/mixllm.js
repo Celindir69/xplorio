@@ -28,7 +28,7 @@ function names(list) {
 
 /* the request to Ollama's /api/chat: instructions, lists and the JSON schema of the answer */
 function request(text, vocab, model, words) {
-  var genres = names(vocab && vocab.genres), styles = names(vocab && vocab.styles), ds = names(vocab && vocab.ds);
+  var genres = names(vocab && vocab.genres), styles = names(vocab && vocab.styles), ds = names(vocab && vocab.ds), fx = names(vocab && vocab.fx);
   var props = {
     moods: {type: 'array', items: {type: 'string', enum: MOODS}, maxItems: 3},
     energy_min: {type: 'integer', minimum: 1, maximum: 5},
@@ -41,6 +41,7 @@ function request(text, vocab, model, words) {
   if (genres.length) props.genres = {type: 'array', items: {type: 'string', enum: genres}, maxItems: 8};
   if (styles.length) props.styles = {type: 'array', items: {type: 'string', enum: styles}, maxItems: 4};
   if (ds.length) props.discogs_styles = {type: 'array', items: {type: 'string', enum: ds}, maxItems: 6};
+  if (fx.length) props.features = {type: 'array', items: {type: 'string', enum: fx}, maxItems: 3};
   var sys = [
     'You turn a wish for music (any language) into filter settings for the listener\'s own music library. Answer with JSON only.',
     'Set only what the wish asks for. Everything the wish does not mention stays open: moods [], energy 1 to 5, genres [], styles [], years 0, tracks 0.',
@@ -49,6 +50,9 @@ function request(text, vocab, model, words) {
     genres.length ? 'genres: only if the wish names or clearly means a genre, and only names from this list, else []: ' + genres.join(' | ') + '.' : '',
     styles.length ? 'styles: almost always []; only if the wish names one of these styles itself: ' + styles.join(' | ') + '.' : '',
     ds.length ? 'discogs_styles: Discogs styles of the library; only if the wish names a subgenre (e.g. Krautrock, Hard Bop, Deep House), else []: ' + ds.join(' | ') + '.' : '',
+    fx.length ? 'features: what the audio analysis heard; only if the wish asks for it, else []. i: an instrument (i:piano, i:saxophone …), ' +
+      'v:female or v:male voice, v:vocal or v:instr (instrumental), s:acoustic or s:electronic sound, c:bright or c:dark timbre, ' +
+      'bg background music, fg music to listen to closely, main catchy and mainstream, niche unusual, t: a theme. Available: ' + fx.join(' | ') + '.' : '',
     'year_min and year_max: only if the wish names a time (e.g. 80s = 1980 to 1989), else 0.',
     'tracks: only if the wish names a length (one hour = about 13 tracks), else 0.',
     'discovery: "favorites" for well-known or favourite music, "hidden" for rarely played or unknown music, else "balanced".'
@@ -83,6 +87,7 @@ function hints(words) {
   if (c.styles.length) out.push('styles ' + c.styles.join(', '));
   if (c.ds && c.ds.length) out.push('discogs_styles ' + c.ds.join(', '));
   if (c.dsp && c.dsp.length) out.push('preferred discogs_styles ' + c.dsp.join(', '));
+  if (c.fx && c.fx.length) out.push('features ' + c.fx.join(', '));
   if (k.year) out.push('years ' + (c.ymin || 'open') + ' to ' + (c.ymax || 'open'));
   if (k.length) out.push('tracks ' + c.n);
   if (k.discovery) out.push('discovery ' + (c.disc === 0 ? 'favorites' : c.disc === 1 ? 'hidden' : 'balanced'));
@@ -122,6 +127,7 @@ function sanitize(o, vocab) {
   out.genres = lookup(vocab && vocab.genres, o.genres).map(function(g){ return g.toLowerCase(); });
   out.styles = lookup(vocab && vocab.styles, o.styles);
   out.ds = lookup(vocab && vocab.ds, o.discogs_styles).map(function(g){ return g.toLowerCase(); });
+  out.fx = lookup(vocab && vocab.fx, o.features);
   var y1 = parseInt(o.year_min, 10), y2 = parseInt(o.year_max, 10);
   out.ymin = y1 >= 1900 && y1 <= 2099 ? y1 : 0; out.ymax = y2 >= 1900 && y2 <= 2099 ? y2 : 0;
   if (out.ymin && out.ymax && out.ymin > out.ymax) { var z = out.ymin; out.ymin = out.ymax; out.ymax = z; }
@@ -145,10 +151,12 @@ function merge(words, llm) {
   if (!c.genres.length) c.genres = llm.genres;
   if (!c.styles.length) c.styles = llm.styles;
   (llm.ds || []).forEach(function(d){ if (c.ds.indexOf(d) < 0) c.ds.push(d); });   /* the word list's Discogs styles stay (exact names) */
+  c.fx = c.fx || [];
+  (llm.fx || []).forEach(function(f){ if (c.fx.indexOf(f) < 0) c.fx.push(f); });
   if (!found.year) { c.ymin = llm.ymin; c.ymax = llm.ymax; }
   if (!found.length && llm.n) c.n = llm.n;
   if (!found.discovery) c.disc = llm.disc;
-  var any = c.moods.length || c.genres.length || c.styles.length || c.ds.length || c.emin > 1 || c.emax < 5 || c.ymin || c.ymax;
+  var any = c.moods.length || c.genres.length || c.styles.length || c.ds.length || c.fx.length || c.emin > 1 || c.emax < 5 || c.ymin || c.ymax;
   /* the model decides what it understood; the word list's notes (e.g. "kein Metal" cannot be excluded) stay */
   return {crit: c, found: any ? [{k: 'llm', t: ''}] : words.found, skipped: words.skipped.filter(function(s){ return s.why === 'neg'; }), unknown: [], via: 'llm'};
 }

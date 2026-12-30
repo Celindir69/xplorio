@@ -19,7 +19,7 @@ t('the example: calm jazz for the evening', function(){
 
 t('result has the shape of moodmix.parse', function(){
   var c = p('irgendwas').crit;
-  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
   assert.deepStrictEqual(p('irgendwas').found, []);
 });
 
@@ -157,7 +157,8 @@ t('the Discogs style tree: library genre or style first, else the Discogs style 
   assert.deepStrictEqual(b.skipped, [{t: 'Jungle', why: 'missing'}, {t: 'Neofolk', why: 'missing'}]);
   var c = mt.parse('instrumental, modern', v);                               /* everyday words, no Discogs style */
   assert.deepStrictEqual(c.crit.ds, []);
-  assert.deepStrictEqual(c.unknown, ['instrumental', 'modern']);
+  assert.deepStrictEqual(c.unknown, ['modern']);                             /* "instrumental" is the audio analysis' vocals attribute */
+  assert.deepStrictEqual(c.skipped, [{t: 'instrumental', why: 'noaudio'}]);
   assert.deepStrictEqual(mt.parse('hard bop', v).crit.ds, ['hard bop']);
 });
 
@@ -200,8 +201,8 @@ t('adjective + genre: a Discogs style, or the genre with the adjective left for 
 
 t('vocabulary from the Mood Mix index', function(){
   var idx = [{it: {ge: 'Jazz'}, r: {style: ['bebop'], bpm: 0, ds: ['Hard Bop']}}, {it: {ge: ''}, r: {style: ['bebop', 'swing'], bpm: 120}}];
-  assert.deepStrictEqual(mt.vocabOf(idx), {genres: ['Jazz'], styles: ['bebop', 'swing'], ds: ['Hard Bop'], bpm: true});
-  assert.deepStrictEqual(mt.vocabOf([]), {genres: [], styles: [], ds: [], bpm: false});
+  assert.deepStrictEqual(mt.vocabOf(idx), {genres: ['Jazz'], styles: ['bebop', 'swing'], ds: ['Hard Bop'], fx: [], bpm: true});
+  assert.deepStrictEqual(mt.vocabOf([]), {genres: [], styles: [], ds: [], fx: [], bpm: false});
 });
 
 
