@@ -48,4 +48,14 @@ t('Mood Mix: filter by Discogs style, never relaxed', function(){
   assert.strictEqual(mm.count(coll, mm.parse({ds: 'krautrock'})).count, 2);
 });
 
+t('Mood Mix: preferred Discogs style only brings tracks forward', function(){
+  var lib = [1, 2, 3, 4, 5, 6].map(function(i){ return {ar: 'A' + i, ti: 'T' + i, k: 'k' + i, f: 'USB/' + i + '.flac', d: 200, al: 'X', ge: 'Rock'}; });
+  var coll = {libAt: 1, fetched: 1, loadLib: function(){ return lib; }, moodOf: function(ar){
+    return {mood: ['epic'], energy: 3, style: ['progressive rock'], src: 'track', ds: ar === 'A5' ? ['Symphonic Rock'] : ['Prog Rock']};
+  }};
+  var m = mm.build(coll, {}, mm.parse({styles: 'progressive rock', dsp: 'symphonic rock', n: '2'}), function(){ return 0.99; });
+  assert.ok(m.tracks.some(function(x){ return x.ar === 'A5'; }));            /* always among the two */
+  assert.strictEqual(mm.build(coll, {}, mm.parse({styles: 'progressive rock', dsp: 'symphonic rock', n: '10'})).tracks.length, 6);   /* no filter */
+});
+
 console.log(n + ' tests ok');

@@ -82,6 +82,7 @@ function hints(words) {
   if (c.genres.length) out.push('genres ' + c.genres.join(', '));
   if (c.styles.length) out.push('styles ' + c.styles.join(', '));
   if (c.ds && c.ds.length) out.push('discogs_styles ' + c.ds.join(', '));
+  if (c.dsp && c.dsp.length) out.push('preferred discogs_styles ' + c.dsp.join(', '));
   if (k.year) out.push('years ' + (c.ymin || 'open') + ' to ' + (c.ymax || 'open'));
   if (k.length) out.push('tracks ' + c.n);
   if (k.discovery) out.push('discovery ' + (c.disc === 0 ? 'favorites' : c.disc === 1 ? 'hidden' : 'balanced'));

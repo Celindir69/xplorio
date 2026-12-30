@@ -1649,6 +1649,8 @@ langRegister('en', 'English', {
   'mix.ask': 'What do you want to hear?',
   'mix.ds': 'Discogs style',
   'mix.ds.sum': 'Discogs: {list}',
+  'mix.dsp': 'Preferred Discogs style',
+  'mix.dsp.sum': 'preferred: {list}',
   'mix.text.from': '"{q}".',
   'mix.text.busy': 'Thinking …',
   'mix.text.llmModel': 'Model {m} is missing in Ollama, word list used.',

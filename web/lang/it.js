@@ -1647,6 +1647,8 @@ langRegister('it', 'Italiano', {
   'mix.ask': 'Cosa vuoi ascoltare?',
   'mix.ds': 'Stile Discogs',
   'mix.ds.sum': 'Discogs: {list}',
+  'mix.dsp': 'Stile Discogs preferito',
+  'mix.dsp.sum': 'preferito: {list}',
   'mix.text.from': '«{q}».',
   'mix.text.busy': 'Ci penso …',
   'mix.text.llmModel': 'Manca il modello {m} in Ollama, usato l\'elenco di parole.',

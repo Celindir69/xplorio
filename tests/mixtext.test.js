@@ -19,7 +19,7 @@ t('the example: calm jazz for the evening', function(){
 
 t('result has the shape of moodmix.parse', function(){
   var c = p('irgendwas').crit;
-  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
   assert.deepStrictEqual(p('irgendwas').found, []);
 });
 
@@ -175,6 +175,24 @@ t('compound words and the Discogs top categories', function(){
   assert.deepStrictEqual(mt.parse('Synthpop', v).crit.ds, ['synth-pop']);       /* Discogs style written as one word */
   assert.deepStrictEqual(mt.parse('kein Deutschrock', v).skipped, [{t: 'Deutschrock', why: 'neg'}]);
   assert.deepStrictEqual(g('Rocker'), []);                                       /* too short for a compound */
+});
+
+t('adjective + genre: a Discogs style, or the genre with the adjective left for the model', function(){
+  var v = {genres: ['Rock', 'Classical', 'Jazz', 'Pop', 'Metal'], styles: ['progressive rock', 'jazz fusion'], ds: ['Symphonic Rock', 'Prog Rock', 'Jazz-Rock', 'Synth-pop']};
+  function r(q, vv) { var x = mt.parse(q, vv || v); return [x.crit.genres, x.crit.styles, x.crit.ds, x.unknown]; }
+  /* the test that gave Classical (and then Mozart) */
+  var sy = mt.parse('symphonischer progressive Rock der 70er und 80er', v);
+  assert.deepStrictEqual([sy.crit.styles, sy.crit.ds, sy.crit.dsp, sy.unknown], [['progressive rock'], [], ['symphonic rock'], []]);   /* prog required, Symphonic Rock only preferred */
+  assert.deepStrictEqual(r('Symphonic Rock'), [[], [], ['symphonic rock'], []]);   /* the style's own name: filter by it, to see its tracks */
+  assert.deepStrictEqual(r('jazziger Rock'), [[], [], ['jazz-rock'], []]);
+  assert.deepStrictEqual(r('rockiger Jazz'), [[], ['jazz fusion'], [], []]);
+  assert.deepStrictEqual(r('elektronischer Pop'), [[], [], ['synth-pop'], []]);
+  assert.deepStrictEqual(r('progressive rock'), [[], ['progressive rock'], [], []]);
+  assert.deepStrictEqual(r('symphonischer Metal'), [['metal'], [], [], ['symphonischer']]);        /* no such style: Metal, the rest for the model */
+  var less = {genres: ['Rock', 'Classical'], styles: ['progressive rock'], ds: ['Prog Rock']};
+  assert.deepStrictEqual(r('symphonischer progressive Rock', less), [[], ['progressive rock'], [], ['symphonischer']]);   /* no Symphonic Rock in the library: the model reads it */
+  assert.deepStrictEqual(r('etwas Klassisches'), [['classical'], [], [], []]);                    /* alone the adjective is the genre */
+  assert.deepStrictEqual(r('klassische Musik und Rock'), [['classical', 'rock'], [], [], []]);
 });
 
 t('vocabulary from the Mood Mix index', function(){

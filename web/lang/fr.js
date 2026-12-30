@@ -1648,6 +1648,8 @@ langRegister('fr', 'Français', {
   'mix.ask': 'Qu\'est-ce que tu veux écouter ?',
   'mix.ds': 'Style Discogs',
   'mix.ds.sum': 'Discogs : {list}',
+  'mix.dsp': 'Style Discogs préféré',
+  'mix.dsp.sum': 'de préférence : {list}',
   'mix.text.from': '« {q} ».',
   'mix.text.busy': 'Réflexion …',
   'mix.text.llmModel': 'Le modèle {m} manque dans Ollama, liste de mots utilisée.',

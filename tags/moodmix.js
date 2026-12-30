@@ -27,7 +27,7 @@ function parse(q) {
   if (ymin && ymax && ymin > ymax) { var z = ymin; ymin = ymax; ymax = z; }
   var maxd = parseInt(q.maxd, 10);                                  /* maximum length in minutes; 0 = no limit */
   maxd = maxd > 0 && maxd <= 600 ? maxd : 0;
-  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), match: q.match === 'all' ? 'all' : 'any',
+  return {maxd: maxd, moods: list(q.moods), styles: list(q.styles), genres: list(q.genres), ds: list(q.ds), dsp: list(q.dsp), match: q.match === 'all' ? 'all' : 'any',
           emin: emin, emax: emax, bmin: bmin, bmax: bmax, ymin: ymin, ymax: ymax, n: Math.min(Math.max(n || 50, 1), MAX_N), disc: disc >= 0 && disc <= 1 ? disc : 0.5};
 }
 
@@ -89,6 +89,12 @@ function genreOk(it, c) {
 function dsOk(r, c) {
   if (!c.ds || !c.ds.length) return true;
   return (r.ds || []).some(function(s){ return c.ds.indexOf(String(s).toLowerCase()) >= 0; });
+}
+
+/* preferred Discogs styles (dsp): no filter, tracks with one of them only come forward ("symphonischer Prog": prog rock is
+   required, Symphonic Rock is preferred) */
+function dsPreferred(r, c) {
+  return !!(c.dsp && c.dsp.length) && (r.ds || []).some(function(s){ return c.dsp.indexOf(String(s).toLowerCase()) >= 0; });
 }
 
 /* year range (album year via c.yearOf); tracks without known year are then dropped, never relaxed */
@@ -180,7 +186,8 @@ function build(coll, pc, c, rnd) {
     var w = x.s * Math.pow(1 + (pc[x.it.k] || 0), ex);
     x.key = Math.pow(rnd() || 1e-9, 1 / w);
   });
-  cand.sort(function(a, b){ return a.stage - b.stage || b.key - a.key; });
+  /* preferred Discogs styles first within a stage, then the weighted chance */
+  cand.sort(function(a, b){ return a.stage - b.stage || (dsPreferred(b.r, c) ? 1 : 0) - (dsPreferred(a.r, c) ? 1 : 0) || b.key - a.key; });
   /* only a few tracks per artist; if that is not enough, fill up with the rest */
   var maxPer = Math.max(2, Math.ceil(c.n / 12)), per = {}, picked = [], skipped = [];
   for (var i = 0; i < cand.length && picked.length < c.n; i++) {
@@ -219,4 +226,4 @@ function build(coll, pc, c, rnd) {
   })};
 }
 
-module.exports = {dsOk: dsOk, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};
+module.exports = {dsOk: dsOk, dsPreferred: dsPreferred, index: index, parse: parse, count: count, build: build, playCounts: playCounts, fit: fit, yearOk: yearOk};

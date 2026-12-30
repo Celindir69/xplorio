@@ -84,19 +84,23 @@ var WORDS = [
 /* genres and styles the library may name differently: the words of the text -> names to look up (whole words inside
    the library's genre and style names, "jazz" also finds "Acid Jazz") */
 var CONCEPTS = [
-  {w: ['klassik', 'klassisch*', 'klassische musik', 'classical', 'orchester*', 'sinfoni*', 'symphon*', 'orchestral'], t: ['classical', 'klassik', 'orchestral', 'klassisch']},
-  {w: ['elektronisch*', 'elektro*', 'electronic*', 'electro'], t: ['electronic', 'electronica', 'elektronisch', 'elektro', 'electro']},
-  {w: ['jazzig*', 'jazzy'], t: ['jazz']},
-  {w: ['rockig*', 'rocky'], t: ['rock']},
-  {w: ['bluesig*', 'bluesy'], t: ['blues']},
-  {w: ['funky', 'funkig*'], t: ['funk', 'funky']},
-  {w: ['soulig*', 'soulful'], t: ['soul']},
-  {w: ['poppig*', 'poppy'], t: ['pop']},
+  {w: ['klassik', 'klassische musik', 'classical', 'orchester', 'orchestermusik', 'sinfonie', 'sinfonien', 'symphonie', 'symphonien', 'symphony'], t: ['classical', 'klassik', 'orchestral', 'klassisch']},
+  {w: ['elektro', 'electronica', 'electronic', 'electro', 'elektronische musik', 'electronic music'], t: ['electronic', 'electronica', 'elektronisch', 'elektro', 'electro']},
+  /* adjectives: alone they mean the genre ("etwas Jazziges"); right before another genre or style they only describe it
+     ("symphonischer Metal" is Metal, see ADJ in parse) */
+  {adj: true, w: ['klassisch*', 'orchestral*', 'orchestr*', 'sinfoni*', 'symphon*'], t: ['classical', 'klassik', 'orchestral', 'klassisch']},
+  {adj: true, w: ['elektronisch*', 'electronic*'], t: ['electronic', 'electronica', 'elektronisch', 'elektro', 'electro']},
+  {adj: true, w: ['jazzig*', 'jazzy'], t: ['jazz']},
+  {adj: true, w: ['rockig*', 'rocky'], t: ['rock']},
+  {adj: true, w: ['bluesig*', 'bluesy'], t: ['blues']},
+  {adj: true, w: ['funky', 'funkig*'], t: ['funk', 'funky']},
+  {adj: true, w: ['soulig*', 'soulful'], t: ['soul']},
+  {adj: true, w: ['poppig*', 'poppy'], t: ['pop']},
   {w: ['hip hop', 'hiphop', 'rap'], t: ['hip hop', 'hiphop', 'rap']},
   {w: ['trip hop', 'triphop'], t: ['trip hop']},
   {w: ['drum and bass', 'drum & bass', 'drum n bass', 'dnb'], t: ['drum and bass', 'drum & bass', 'drum n bass']},
   {w: ['r&b', 'rnb', 'r and b'], t: ['r&b', 'rnb']},
-  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'filmisch*', 'cinematic', 'musical*'], t: ['stage & screen', 'soundtrack', 'score', 'filmmusik', 'cinematic']},
+  {w: ['filmmusik', 'soundtrack*', 'score', 'film score', 'musical*'], t: ['stage & screen', 'soundtrack', 'score', 'filmmusik', 'cinematic']},
   {w: ['blasmusik', 'marschmusik', 'marsch*', 'brass band', 'militarmusik'], t: ['brass & military', 'brass', 'military', 'blasmusik']},
   {w: ['kinderlied*', 'kindermusik', 'kinder', 'children*', 'kids'], t: ['children s', 'children', 'kinder', 'kindermusik']},
   {w: ['lateinamerikanisch*', 'latin*', 'latino'], t: ['latin']},
@@ -108,6 +112,29 @@ var CONCEPTS = [
   {w: ['volksmusik', 'folk*'], t: ['folk', 'volksmusik']},
   {w: ['oper', 'opern', 'opera', 'operas', 'arie', 'arien', 'arias'], t: ['opera', 'oper']},
   {w: ['weihnacht*', 'christmas', 'xmas'], t: ['christmas', 'weihnachten', 'weihnachtsmusik', 'xmas']}
+];
+
+/* adjective + genre = a Discogs style ("symphonischer Rock" = Symphonic Rock, "jazziger Rock" = Jazz-Rock). pick: what
+   to look for, in this order (ds: Discogs style of the tracks, style: Mood Mix style, genre: the library's genre); wide: says
+   less than the words (Rock for "jazziger Rock"), then the first word goes on to the language model as still to interpret */
+var COMBOS = [
+  {w: ['symphon* rock*', 'symphon* prog*', 'symphon* progressiv* rock*', 'symphon* art rock', 'sinfoni* rock*', 'sinfoni* prog*',
+       'sinfoni* progressiv* rock*', 'orchestral* rock*', 'orchestral* prog*', 'orchestral* progressiv* rock*', 'symphonic prog*'],   /* "Symphonic Rock" itself: the Discogs style alone */
+   /* Discogs' Symphonic Rock also holds orchestras playing rock (London Symphony plays Queen); meant here is prog with
+      symphonic parts (Alan Parsons Project): prog rock is required, Symphonic Rock only brings its tracks forward */
+   pick: [{style: 'progressive rock'}, {ds: 'Prog Rock'}, {genre: 'rock', wide: true}], prefer: 'Symphonic Rock'},
+  {w: ['progressiv* rock*', 'prog rock', 'prog', 'progrock', 'progressive'], pick: [{style: 'progressive rock'}, {ds: 'Prog Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['progressiv* metal*', 'prog metal'], pick: [{ds: 'Progressive Metal'}, {style: 'metal', wide: true}, {genre: 'metal', wide: true}]},
+  {w: ['jazzig* rock*', 'jazz rock*', 'jazzrock', 'jazz-rock'], pick: [{ds: 'Jazz-Rock'}, {ds: 'Fusion'}, {style: 'jazz fusion'}, {genre: 'rock', wide: true}]},
+  {w: ['rockig* jazz*', 'fusion jazz', 'jazz fusion'], pick: [{style: 'jazz fusion'}, {ds: 'Fusion'}, {ds: 'Jazz-Rock'}, {genre: 'jazz', wide: true}]},
+  {w: ['elektronisch* pop*', 'electronic pop', 'elektropop', 'electropop', 'synth pop', 'synthpop'], pick: [{ds: 'Synth-pop'}, {genre: 'pop', wide: true}]},
+  {w: ['folkig* rock*', 'folk rock*', 'folkrock'], pick: [{ds: 'Folk Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['poppig* rock*', 'pop rock', 'poprock'], pick: [{ds: 'Pop Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['klassisch* rock*', 'classic rock'], pick: [{ds: 'Classic Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['psychedelisch* rock*', 'psychedelic rock'], pick: [{ds: 'Psychedelic Rock'}, {style: 'psychedelic'}, {genre: 'rock', wide: true}]},
+  {w: ['space rock', 'spacerock', 'weltraum* rock*'], pick: [{ds: 'Space Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['bluesig* rock*', 'blues rock', 'bluesrock'], pick: [{ds: 'Blues Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['elektronisch* jazz*', 'nu jazz'], pick: [{ds: 'Nu Jazz'}, {genre: 'jazz', wide: true}]}
 ];
 
 /* names of the library that are no real genre (never matched from the text) */
@@ -144,8 +171,12 @@ var HOURUNIT = {stunde: 1, stunden: 1, std: 1, h: 1, hour: 1, hours: 1, hr: 1, h
 var MINUNIT = {minuten: 1, minute: 1, min: 1, minutes: 1, mins: 1};
 
 function compilePat(w) {
-  var star = /\*$/.test(w), tk = tokens(w.replace(/\*$/, ''));
-  return tk.map(function(t, i){ return {s: t, pre: star && i === tk.length - 1}; });
+  var out = [];
+  String(w).split(/\s+/).forEach(function(part){
+    var star = /\*$/.test(part), tk = tokens(part.replace(/\*$/, ''));
+    tk.forEach(function(t, i){ out.push({s: t, pre: star && i === tk.length - 1}); });
+  });
+  return out;
 }
 var PATTERNS = null;               /* the fixed word list compiled once */
 function fixedPatterns() {
@@ -153,6 +184,7 @@ function fixedPatterns() {
   PATTERNS = [];
   WORDS.forEach(function(e){ e.w.forEach(function(w){ PATTERNS.push({p: compilePat(w), e: e, kind: 'word'}); }); });
   CONCEPTS.forEach(function(c){ c.w.forEach(function(w){ PATTERNS.push({p: compilePat(w), e: c, kind: 'concept'}); }); });
+  COMBOS.forEach(function(c){ c.w.forEach(function(w){ PATTERNS.push({p: compilePat(w), e: c, kind: 'combo'}); }); });
   return PATTERNS;
 }
 
@@ -308,15 +340,38 @@ function parse(text, vocab) {
       if (!matchAt(tk, used, i, x.p)) continue;
       for (var j = i; j < i + x.p.length; j++) used[j] = true;
       if (x.p.length === 1 && x.p[0].pre && tk[i] !== x.p[0].s) viaPrefix[i] = true;   /* "kuschel*" took "Kuscheljazz" */
-      hits.push({at: i, x: x, t: wd.orig.slice(i, i + x.p.length).filter(function(w, k, a){ return a.indexOf(w) === k; }).join(' '), neg: negation(tk, used, i)});
+      hits.push({at: i, len: x.p.length, x: x, t: wd.orig.slice(i, i + x.p.length).filter(function(w, k, a){ return a.indexOf(w) === k; }).join(' '), neg: negation(tk, used, i)});
     }
   });
   hits.sort(function(a, b){ return a.at - b.at; });
 
-  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [], dsOut = [];
+  var moods = [], sitMoods = [], energy = [], sitEnergy = [], disc = null, bpm = out.bpm, gOut = [], sOut = [], dsOut = [], dspOut = [];
   function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
-  hits.forEach(function(h){
+  var modifiers = [];                                     /* adjectives that only describe the next genre: for the model */
+  hits.forEach(function(h, hi){
     var e = h.x.e;
+    if (h.x.kind === 'combo') {
+      if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
+      for (var pi = 0; pi < e.pick.length; pi++) {
+        var pk = e.pick[pi], got = null, k = null;
+        if (pk.ds && dsHave[norm(pk.ds)]) { got = [dsHave[norm(pk.ds)].toLowerCase()]; k = 'dstyle'; addAll(dsOut, got); }
+        else if (pk.style && (got = lookup(styles, [pk.style])).length) { k = 'style'; addAll(sOut, got); }
+        else if (pk.genre && (got = lookup(genres, [pk.genre])).length) { k = 'genre'; addAll(gOut, got.map(function(x){ return x.toLowerCase(); })); }
+        else got = null;
+        if (!got) continue;
+        out.found.push({k: k, t: h.t});
+        var pref = e.prefer && dsHave[norm(e.prefer)];
+        if (pref) { addAll(dspOut, [pref.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); }
+        if ((pk.wide || (e.prefer && !pref)) && h.len > 1) modifiers.push(wd.orig[h.at]);   /* "symphonischer" without Symphonic Rock: the model reads it */
+        return;
+      }
+      out.skipped.push({t: h.t, why: 'missing'});
+      return;
+    }
+    if (h.x.kind === 'concept' && e.adj && !h.neg) {
+      var nx = hits[hi + 1];
+      if (nx && nx.at === h.at + h.len && (nx.x.kind === 'concept' || nx.x.kind === 'combo')) { modifiers.push(h.t); return; }
+    }
     if (h.x.kind === 'concept') {
       if (h.neg) { out.skipped.push({t: h.t, why: 'neg'}); return; }
       var g = lookup(genres, e.t);
@@ -375,7 +430,7 @@ function parse(text, vocab) {
     emax = Math.max.apply(null, energy.map(function(r){ return r[1]; }));
   }
 
-  var unknown = [];
+  var unknown = modifiers.slice();
   tk.forEach(function(t, i){
     if (used[i] || FILLER[t] || t.length <= 2 || /^\d+$/.test(t) || unknown.indexOf(wd.orig[i]) >= 0) return;
     if (i > 0 && NEG[tk[i - 1]]) out.skipped.push({t: wd.orig[i], why: 'neg'});   /* "kein Metal" without Metal in the library */
@@ -383,7 +438,7 @@ function parse(text, vocab) {
   });
 
   return {
-    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, match: 'any', emin: emin, emax: emax,
+    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, match: 'any', emin: emin, emax: emax,
            bmin: bpm ? bpm[0] : 0, bmax: bpm ? bpm[1] : 0, ymin: out.years ? out.years[0] : 0, ymax: out.years ? out.years[1] : 0,
            n: out.n || 50, disc: disc === null ? 0.5 : disc},
     found: out.found, skipped: out.skipped, unknown: unknown
