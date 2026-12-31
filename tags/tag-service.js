@@ -2108,6 +2108,37 @@ function doMoodAlbums(query, cb) {
   });
 }
 
+/* ---------- Library overview (libstats.js) ---------- */
+/* GET /libstats?f={json filter} -> {ok, total, library, done, dims} (the "Library" page next to the statistics);
+   &list=albums -> {ok, albums, total}, &list=tracks -> {ok, tracks, total} (what lies behind a bar).
+   The index is rebuilt when the track list, the album list or the mood index changes */
+var libstats = require('./libstats.js'), libStatIdx = null;
+function libStatIndex(list) {
+  var tl = libTracksLoad(), idx = moodmix.index(moodCollector);
+  if (!tl) return null;
+  if (!libStatIdx || libStatIdx.tl !== tl || libStatIdx.list !== list || libStatIdx.mood !== idx) {
+    var byKey = {};
+    idx.forEach(function(x){ byKey[x.it.k || moodtags.trackKey(x.it.ar, x.it.ti)] = x.r; });
+    libStatIdx = {tl: tl, list: list, mood: idx,
+                  idx: libstats.build(tl, list, function(ar, ti){ return byKey[moodtags.trackKey(ar, ti)] || null; }, albums.albumDir)};
+  }
+  return libStatIdx.idx;
+}
+function doLibStats(query, cb) {
+  var f = libstats.parse(query.f);
+  if (!f) return cb(400, {ok: false, error: 'invalid f'});
+  albumsEnsure(function(list){
+    if (!list) return cb(200, {ok: false, building: true});
+    var idx = libStatIndex(list);
+    if (!idx) return cb(200, {ok: false, building: albumBuilding});
+    var r = query.list === 'albums' ? libstats.albumList(idx, f, 1000) : query.list === 'tracks' ? libstats.trackList(idx, f, 500) : libstats.overview(idx, f);
+    if (r.tracks) r.tracks.forEach(function(t){ t.f = relUri(t.f) || t.f; });
+    r.ok = true;
+    r.audio = audioStore.status().tracks > 0;
+    cb(200, r);
+  });
+}
+
 /* GET /artistprofile?artist=… -> {ok, n, moods, styles, energy, decades} ("Discover more" on the artist page) */
 function doArtistProfile(query, cb) {
   var artist = String(query.artist || '').trim();
@@ -2666,7 +2697,9 @@ var SHELF_MIX = ['random', 'gems', 'ago', 'forgotten', 'never', 'oldfav'];
 function doRandomMix(body, cb) {
   var many = Array.isArray(body.artists) ? body.artists.slice(0, 50).map(String) : [];
   var shelf = SHELF_MIX.indexOf(body.shelf) >= 0 ? body.shelf : '';
-  if (!shelf && !body.artist && !many.length && !(body.dirs && body.dirs.length)) return cb(400, {ok: false, error: 'artist, artists, dirs or shelf missing'});
+  var libF = body.lib !== undefined ? libstats.parse(body.lib) : null;     /* library page: tracks of the view (libstats.js) */
+  if (body.lib !== undefined && !libF) return cb(400, {ok: false, error: 'invalid lib'});
+  if (!shelf && !libF && !body.artist && !many.length && !(body.dirs && body.dirs.length)) return cb(400, {ok: false, error: 'artist, artists, dirs, lib or shelf missing'});
   albumsEnsure(function(list){
     var tl = libTracksLoad();
     if (!tl || !tl.length) return cb(200, {ok: false, building: albumBuilding, items: []});
@@ -2682,6 +2715,11 @@ function doRandomMix(body, cb) {
        tracks played in the last 14 days only if there is too little otherwise */
     var pl = playStore.load(), now = Math.floor(Date.now() / 1000);
     var rules = {artist: body.artist ? 0 : 3, album: body.artist ? 3 : 2, recent: discover.recentFn(discoverStats(pl), now)};
+    if (libF) {
+      var li = list && libStatIndex(list);
+      if (!li) return cb(200, {ok: false, building: true, items: []});
+      return send(discover.mixCapped(libstats.select(li, libF).filter(function(r){ return !bad[r.t[2]]; }).map(function(r){ return r.t; }), n, rules));
+    }
     if (shelf) {                                                        /* Discover row: tracks of the whole row */
       var extra = {};
       if (shelf === 'ago') {
@@ -4984,6 +5022,7 @@ function handle(req, res) {
   if (req.method === 'GET' && route === '/moodalbums') return doMoodAlbums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodmix/text') return doMoodmixText(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodmix')  return doMoodmix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  if (req.method === 'GET' && route === '/libstats') return doLibStats(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/moodtags') return doMoodtags(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/albumprofile') return doAlbumProfile(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/artistprofile') return doArtistProfile(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });

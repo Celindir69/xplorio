@@ -56,6 +56,7 @@ function histShow(tab) {
   if (tab === 'recent') histRecent(seq);
   else if (tab === 'top') histTop(seq);
   else if (tab === 'year') histYear(seq);
+  else if (tab === 'lib') histLibrary(seq);             /* libview.js */
   else histStats(seq);
 }
 
