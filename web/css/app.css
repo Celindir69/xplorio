@@ -1066,6 +1066,16 @@ html.noStream.hasVinyl #searchSources { display:flex; }
 .hgN { opacity:.6; font-size:calc(2.9 * var(--vw)); min-width:3ch; text-align:right; }
 .hgRow:active .hgName, .hgRow:hover .hgName { opacity:.8; }
 .hBars:has(.hBar.on) .hBar:not(.on) .hFill { opacity:.45; }
+/* library overview (libview.js): filter chips, links to the lists, dice row, rows hidden until "show all" */
+.libFilter { margin:calc(3 * var(--vw)) 0 calc(1 * var(--vw)); }
+.libLinks { display:flex; flex-wrap:wrap; gap:calc(2 * var(--vw)); margin:calc(2 * var(--vw)) 0; }
+.libMix .playCircle svg { fill:var(--on-accent, var(--bg)); }
+.libMix .playCircle.roll svg { animation:dRoll .45s ease-out; }
+.libHint { margin-top:calc(3 * var(--vw)); }
+.hgRow.libHidden { display:none; }
+.libMore { padding:calc(2 * var(--vw)) 0 0; }
+.libDoneRow { cursor:default; }
+.libDone .sHint { margin-top:calc(2 * var(--vw)); }
 
 /* lyrics offset: "− sync +" next to the heading, in the stage view − and + at the top right; only for synced lyrics */
 #lyrSync { display:none; align-items:center; gap:calc(2 * var(--vw)); margin:0 auto 0 calc(4 * var(--vw)); }

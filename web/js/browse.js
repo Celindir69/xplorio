@@ -116,7 +116,7 @@ function browseRender(keep) {
   browseShown = e;
   var seq = ++browseSeq;
   browseBack.style.display = (browseStack.length > 1 || browseOrigin || navStack.length) ? '' : 'none';
-  browseTitle.textContent = e.kind === 'artist' ? e.artist : e.kind === 'playlist' ? e.name : e.kind === 'genre' ? e.genre + (e.sub ? ' · ' + e.sub : '') : e.kind === 'decade' ? T('disc.decade', {d: e.decade}) : e.kind === 'year' ? String(e.year) : e.kind === 'moodset' ? e.title : e.kind === 'similar' ? T('similar.title', {ti: e.title}) : e.kind === 'together' ? togetherName(e.artists) : e.kind === 'records' ? (e.setup ? T('vinyl.setupTitle') : e.artist ? e.artist + ' · ' + T('vinyl.source') : T('vinyl.myRecords')) : e.album;
+  browseTitle.textContent = e.kind === 'artist' ? e.artist : e.kind === 'playlist' ? e.name : e.kind === 'genre' ? e.genre + (e.sub ? ' · ' + e.sub : '') : e.kind === 'decade' ? T('disc.decade', {d: e.decade}) : e.kind === 'year' ? String(e.year) : e.kind === 'moodset' ? e.title : e.kind === 'libstat' ? libTitle(e.f || {}) : e.kind === 'similar' ? T('similar.title', {ti: e.title}) : e.kind === 'together' ? togetherName(e.artists) : e.kind === 'records' ? (e.setup ? T('vinyl.setupTitle') : e.artist ? e.artist + ' · ' + T('vinyl.source') : T('vinyl.myRecords')) : e.album;
   if (pos && pos.top > 0 && same) browseKeepScroll(pos, seq, [].slice.call(browseBody.childNodes));
   else {
     browseBody.scrollTop = 0;
@@ -130,6 +130,7 @@ function browseRender(keep) {
   else if (e.kind === 'decade') browseDecade(e, seq);               /* genre.js */
   else if (e.kind === 'year') browseYear(e, seq);                   /* genre.js */
   else if (e.kind === 'moodset') browseMoodSet(e, seq);             /* genre.js */
+  else if (e.kind === 'libstat') browseLibStat(e, seq);             /* libview.js */
   else if (e.kind === 'similar') browseSimilar(e, seq);             /* discover.js */
   else if (e.kind === 'together') browseTogether(e, seq);           /* discover.js */
   else if (e.kind === 'vinyl') browseVinyl(e, seq);                 /* vinyl.js */
