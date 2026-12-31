@@ -3,6 +3,7 @@
    Stored in releasedates.jsonl ({dir, d: 'YYYY-MM-DD' or '' = not found, at}); items not found are retried after
    RETRY_DAYS. Node 8, ES5 only. */
 var fs = require('fs');
+var util = require('./util.js');
 var coversearch = require('./coversearch.js');
 var libcheck = require('./libcheck.js');
 var mbgate = require('./mbgate.js');            /* all MusicBrainz requests in one queue (one per second, pause on 503) */
@@ -33,7 +34,7 @@ function tkey(s) {
   if (s.normalize) s = s.normalize('NFKD');
   return s.replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^the\s+/, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
 }
-function quote(s) { return '"' + String(s || '').replace(/["\\]/g, '\\$&') + '"'; }
+function quote(s) { return util.mpdQuote(s || ''); }
 /* search words for MusicBrainz (Lucene): punctuation and operators out, so "Live _ Unplugged" or "A - B" still find "A: B";
    the words count as alternatives, pickHit decides. No words left ("!!!"): the exact phrase */
 function terms(s) {

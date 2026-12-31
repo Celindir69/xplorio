@@ -1,6 +1,7 @@
 /* Tag service: reads and writes tags of audio files (m4a, flac, mp3, dsf).
    HTTP, port 8766. Runs on Node 8 (ES5 syntax only). The actual work is done by tags.py (Python 2.7/3 + mutagen). */
 var http  = require('http');
+var util = require('./util.js');
 /* On the Mac (Xplorio.app, xplorio-services.sh) the output goes straight to ~/Library/Logs/Xplorio/tags.log: every line gets
    the local time in front. On Volumio the system log (journald) has its own times. */
 if (process.env.XPLORIO_RUN) (function(){
@@ -1139,7 +1140,7 @@ function macIgnore(drive) {
    current name ("Xplorio Trash"), and every such folder its .mpdignore line. MPD forgets the old path when exactly it is updated.
    On a place that is one drive (Mac, drives.js) the trash folders of its folders are gathered into the one of the drive */
 function dupMigrate() {
-  function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
+  var isDir = util.isDir;
   var forget = [], macNew = [];
   drives.reset();
   try {
@@ -2836,7 +2837,7 @@ function wikiImageLookup(u, cb) {
     coversearch.image(img, function(e2, im){ cb(e2 ? null : im.body, !!e2); });
   });
 }
-function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+var decodeURIComponentSafe = util.decode;
 
 function doArtistImage(query, res) {
   var name = String(query.name || '').trim();
@@ -3285,13 +3286,7 @@ function doWikiLinkSet(body, cb) {
 
 /* ---------- Cover ---------- */
 
-function mkdirs(dir) {
-  var parts = path.resolve(dir).split(path.sep), cur = '';
-  parts.forEach(function(p, i){
-    cur = i ? path.join(cur, p) : (p || path.sep);
-    try { fs.mkdirSync(cur); } catch (e) { /* already exists */ }
-  });
-}
+function mkdirs(dir) { util.mkdirs(dir); }
 
 /* write folder.jpg: follow no link (it could point out of the music folder), and atomically
    (power loss: old or new image, never half of one) */
@@ -4962,12 +4957,70 @@ var server = http.createServer(function(req, res){
     if (!res.headersSent) send(res, 500, {ok: false, error: 'internal error'});
   }
 });
+/* GET routes that only need the query (see handle); filled on the first request, when every do… is defined */
+var GET_JSON = null, GET_RAW = null;
+function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function getRoutes() {
+  GET_JSON = {
+    '/integrityfix': doIntegrityFixGet,
+    '/cdcheck': doCdCheckGet,
+    '/lastfmapi': doLastfmApi,
+    '/folderimage': doFolderImage,
+    '/coversearch': doCoverSearch,
+    '/trashfiles': doTrashFiles,
+    '/check': doCheckGet,
+    '/tracknums': doTrackNums,
+    '/genres': doGenres,
+    '/playback': doPlaybackGet,
+    '/m4acodec': doM4aCodec,
+    '/bitrate': doBitrate,
+    '/hdcd': doHdcd,
+    '/mqa': doMqa,
+    '/signalpath': doSignalPath,
+    '/replaygain': doReplayGain,
+    '/services': doServices,
+    '/lyricsoffset': doOffsetGet,
+    '/wikilink': doWikiLinkGet,
+    '/moodalbums': doMoodAlbums,
+    '/moodmix/text': doMoodmixText,
+    '/moodmix': doMoodmix,
+    '/libstats': doLibStats,
+    '/moodtags': doMoodtags,
+    '/albumprofile': doAlbumProfile,
+    '/artistprofile': doArtistProfile,
+    '/gems': doGems,
+    '/together': doTogether,
+    '/togethermix': doTogetherMix,
+    '/similar': doSimilar,
+    '/suggest': doSuggest,
+    '/vinyl': doVinylGet,
+    '/welcome': doWelcome,
+    '/discover': doDiscover,
+    '/random': doRandom,
+    '/plays': doPlays,
+    '/plays/resolve': doResolve,
+    '/artist': doArtist
+  };
+  GET_RAW = {
+    '/image': doImage,
+    '/coverimage': doCoverImage,
+    '/releasecover': doReleaseCoverImage,
+    '/coverbestimage': doCoverBestImage,
+    '/radiocover': doRadioCover,
+    '/albumcover': doAlbumCover,
+    '/stationlogo': doStationLogo,
+    '/sysinfo': doSysinfo,
+    '/artistimage': doArtistImage,
+    '/vinyl/cover': doVinylCover
+  };
+}
 function handle(req, res) {
   /* only the UI on this device (see guard.js) */
   var g = guard.check(req, req.method === 'POST', extraHosts());
   if (!g.ok) { res.writeHead(403, {'Content-Type': 'application/json; charset=utf-8', 'Vary': 'Origin'}); return res.end(JSON.stringify({ok: false, error: 'not allowed (' + g.reason + ')'})); }
   res.xplorioOrigin = g.origin;
   var route = req.url.split('?')[0];
+  if (!GET_JSON) getRoutes();
   if (req.method === 'OPTIONS') return send(res, 204, {});
   if (route.indexOf('/mpd/') === 0) return doMpd(req, res, route);
   if (route.indexOf('/mac/') === 0) return doMac(req, res, route);
@@ -4975,8 +5028,11 @@ function handle(req, res) {
   if ((req.method === 'GET' || req.method === 'HEAD') && route === '/track') return doTrack(req, res);
   if (req.method === 'GET' && route === '/trip/log') return doTripLog(req, res);
   if (req.method === 'GET' && route === '/remote')  { if (/[?&]trip=1(&|$)/.test(req.url)) tripListen(); return doRemoteGet(function(c, o){ send(res, c, o); }); }
-  if (req.method === 'GET' && route === '/integrityfix') return doIntegrityFixGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/cdcheck') return doCdCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
+  /* GET with only the query: GET_JSON answers as JSON, GET_RAW writes the answer itself (images) */
+  if (req.method === 'GET' && (own(GET_JSON, route) || own(GET_RAW, route))) {
+    var q = url.parse(req.url, true).query;
+    return own(GET_JSON, route) ? GET_JSON[route](q, function(c, o){ send(res, c, o); }) : GET_RAW[route](q, res);
+  }
   if (req.method === 'GET' && route === '/vu')      return doVu(req, res);
   if (req.method === 'GET' && route === '/vustatus') return doVuStatus(function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/art')     return send(res, 200, artState.info());
@@ -4985,61 +5041,15 @@ function handle(req, res) {
   /* tracks the AutoDJ plugin must never pick ("don't like", NoMix in the comment): {ok, files: ["USB/…", …]} */
   if (req.method === 'GET' && route === '/autodj/excluded') return send(res, 200, {ok: true, files: Object.keys(mixExcludedBase())});
   if (req.method === 'GET' && route === '/health')  return send(res, 200, {ok: true, lastfm: !!lfmKeys().key, similar: true, drives: drives.wholeList(MUSIC_ROOT), split: drives.splitList(MUSIC_ROOT), linux: onLinux()});
-  if (req.method === 'GET' && route === '/lastfmapi') return doLastfmApi(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/history') return doHistory(function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/image')   return doImage(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/folderimage') return doFolderImage(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/coverstamps') return send(res, 200, {ok: true, stamps: coverStamps.all(), embedded: embeddedShown()});
-  if (req.method === 'GET' && route === '/coverimage') return doCoverImage(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/releasecover') return doReleaseCoverImage(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/coverbestimage') return doCoverBestImage(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/coversearch') return doCoverSearch(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/scan')    return doScanGet(function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/trash')   return doTrashGet(function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/trashfiles') return doTrashFiles(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/check')   return doCheckGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && ['/genrelist', '/genrealbums', '/albumgenre', '/versions', '/decades', '/decadealbums', '/yearalbums', '/decadeprofile'].indexOf(route) >= 0)
     return doGenreLib(route, url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/tracknums') return doTrackNums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/patterns') return send(res, 200, {ok: true, patterns: patternsLoad()});
-  if (req.method === 'GET' && route === '/genres')  return doGenres(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/radiocover')  return doRadioCover(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/albumcover')  return doAlbumCover(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/stationlogo') return doStationLogo(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/playback') return doPlaybackGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/m4acodec') return doM4aCodec(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/bitrate') return doBitrate(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/hdcd') return doHdcd(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/mqa') return doMqa(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/signalpath') return doSignalPath(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/replaygain') return doReplayGain(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/sysinfo') return doSysinfo(url.parse(req.url, true).query, res);
   if (req.method === 'GET' && route === '/warnings') return send(res, 200, sysWarn.list());
-  if (req.method === 'GET' && route === '/services') return doServices(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/artistimage') return doArtistImage(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/lyricsoffset') return doOffsetGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/wikilink') return doWikiLinkGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/moodalbums') return doMoodAlbums(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/moodmix/text') return doMoodmixText(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/moodmix')  return doMoodmix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/libstats') return doLibStats(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/moodtags') return doMoodtags(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/albumprofile') return doAlbumProfile(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/artistprofile') return doArtistProfile(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/gems') return doGems(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/together') return doTogether(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/togethermix') return doTogetherMix(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/similar') return doSimilar(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/suggest') return doSuggest(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/vinyl/cover') return doVinylCover(url.parse(req.url, true).query, res);
-  if (req.method === 'GET' && route === '/vinyl') return doVinylGet(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/welcome') return doWelcome(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/discover') return doDiscover(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/random')  return doRandom(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/plays')   return doPlays(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
-  if (req.method === 'GET' && route === '/plays/resolve') return doResolve(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'GET' && route === '/lastfm')  return send(res, 200, {ok: true, recording: recording, lastfm: lfm.status(), listenbrainz: lbz.status()});
-  if (req.method === 'GET' && route === '/artist')  return doArtist(url.parse(req.url, true).query, function(c, o){ send(res, c, o); });
   if (req.method === 'POST' && route === '/essentia') return doEssentiaUpload(req, res);
   if (req.method !== 'POST' || ['/read', '/write', '/undo', '/cover', '/scan', '/check', '/checkdone', '/genreok', '/patterns', '/remote', '/dupmove', '/filemove', '/cdcheck', '/integrityfix', '/trashrestore', '/trashdelete', '/files', '/dupfill', '/lastfm', '/lyricsoffset', '/wikilink', '/randommix', '/ratings', '/rate', '/service', '/servicelogin', '/power', '/playback', '/logs', '/applemusic', '/warnings', '/coverbest', '/albumid', '/albumsearch', '/albumrelease', '/vinyl', '/releasecover', '/art', '/art/seen', '/art/mix'].indexOf(route) < 0) return send(res, 404, {ok: false, error: 'unknown path'});
   var data = '', tooBig = false;

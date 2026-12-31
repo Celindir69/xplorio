@@ -161,7 +161,9 @@ t('update script: download, commit from the zip, quit, build, update.json, start
   if (!/zip/.test(cp.spawnSync('bash', ['-c', 'command -v zip && command -v unzip'], {encoding: 'utf8'}).stdout || '')) { console.log('     (zip/unzip missing: skipped)'); return; }
   var d = tmp(), bin = path.join(d, 'bin'), calls = path.join(d, 'calls'), src = path.join(d, 'xplorio-test');
   fs.mkdirSync(bin);
-  w(path.join(src, 'tools', 'mac', 'make-app.sh'), 'echo "make-app $XPLORIO_SUPPORT" >>"' + calls + '"\n');
+  var app = path.join(d, 'Apps', 'Xplorio.app');
+  fs.mkdirSync(app, {recursive: true});
+  w(path.join(src, 'tools', 'mac', 'make-app.sh'), 'echo "make-app $XPLORIO_SUPPORT" >>"' + calls + '"\necho "' + app + '" >"$XPLORIO_APP_PATH_FILE"\n');
   var sha = '0123456789abcdef0123456789abcdef01234567';
   cp.execFileSync('bash', ['-c', 'cd "' + d + '" && zip -qr src.zip xplorio-test && echo ' + sha + ' | zip -qz src.zip']);
   var shim = function(name, body){ fs.writeFileSync(path.join(bin, name), '#!/bin/bash\n' + body + '\n', {mode: 493}); };
@@ -171,13 +173,13 @@ t('update script: download, commit from the zip, quit, build, update.json, start
   shim('open', 'echo "open $*" >>"' + calls + '"');
   var state = path.join(d, 'sup', 'update.json');
   var env = {}; Object.keys(process.env).forEach(function(k){ env[k] = process.env[k]; });
-  env.PATH = bin + ':' + env.PATH; env.XPLORIO_SUPPORT = path.join(d, 'sup'); env.TMPDIR = d; env.XPLORIO_REPO = 'o/r';
+  env.PATH = bin + ':' + env.PATH; env.XPLORIO_PATH_FIRST = bin; env.XPLORIO_SUPPORT = path.join(d, 'sup'); env.TMPDIR = d; env.XPLORIO_REPO = 'o/r';
   fs.writeFileSync(path.join(d, 'running'), '');
   var r = cp.spawnSync('bash', [path.join(__dirname, '..', 'tools', 'mac', 'xplorio-update.sh'), 'zweig'], {env: env, encoding: 'utf8'});
-  assert.strictEqual(r.status, 0, r.stderr);
+  assert.strictEqual(r.status, 0, r.stderr + r.stdout);
   var c = fs.readFileSync(calls, 'utf8').trim().split('\n');
   assert.ok(/^curl .*https:\/\/github.com\/o\/r\/archive\/refs\/heads\/zweig.zip/.test(c[0]), c[0]);
-  assert.deepStrictEqual(c.slice(1), ['quit', 'make-app ' + path.join(d, 'sup'), 'open -a Xplorio']);
+  assert.deepStrictEqual(c.slice(1), ['quit', 'make-app ' + path.join(d, 'sup'), 'open ' + app]);   /* by its path */
   var s = JSON.parse(fs.readFileSync(state, 'utf8'));
   assert.deepStrictEqual([s.sha, s.branch, s.ok, s.error], [sha, 'zweig', true, '']);
   assert.deepStrictEqual(fs.readdirSync(d).filter(function(f){ return /^xplorio-update\./.test(f); }), []);   /* cleaned up */
@@ -186,7 +188,7 @@ t('update script: download, commit from the zip, quit, build, update.json, start
   assert.notStrictEqual(r.status, 0);
   s = JSON.parse(fs.readFileSync(state, 'utf8'));
   assert.deepStrictEqual([s.sha, s.ok, s.error], [sha, false, 'download']);
-  assert.ok(/open -a Xplorio$/.test(fs.readFileSync(calls, 'utf8').trim()));   /* Xplorio is started again anyway */
+  assert.ok(/\nopen \S*Xplorio\.app$/.test(fs.readFileSync(calls, 'utf8').trim()));   /* Xplorio is started again anyway, also without app-path */
 });
 
 t('update on Windows: PowerShell runs a copy of xplorio-update.ps1 with the branch, default branch main', function(){

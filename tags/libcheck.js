@@ -4,6 +4,7 @@
 var net  = require('net');
 var fs   = require('fs');
 var path = require('path');
+var util = require('./util.js');
 var genres = require('./genres.js');
 var duplicates = require('./duplicates.js');
 var hiresauth = require('./hiresauth.js');
@@ -14,7 +15,7 @@ var DISC_DIR_RE = /^(cd|dis[ck]|disco|seite|side|vol(ume)?)[\s._-]*(\d+)\b/i;   
 
 /* ---------- read MPD ---------- */
 
-function mpdQuote(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+var mpdQuote = util.mpdQuote;
 
 /* all tracks below roots: cb(err, songs, dirCount); songs: [{file, artist, albumartist, album, title, track, date, genre, time, disc, format}].
    onProgress(folders done, folders known) */

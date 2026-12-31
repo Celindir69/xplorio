@@ -5,14 +5,15 @@
    folder with files, its old place is the path without "Xplorio Trash". Node 8, ES5 only. */
 var fs = require('fs');
 var path = require('path');
+var util = require('./util.js');
 var duplicates = require('./duplicates.js');
 var drives = require('./drives.js');
 var junk = require('./junk.js');
 var TRASH = duplicates.TRASH;
 
-function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
-function exists(p) { try { fs.lstatSync(p); return true; } catch (e) { return false; } }
-function children(p) { try { return fs.readdirSync(p).sort(); } catch (e) { return []; } }
+var isDir = util.isDir;
+var exists = util.exists;
+var children = util.children;
 
 /* the drives: INTERNAL, USB/<name>, NAS/<name> (or USB, NAS as one drive, drives.js) */
 function driveList(root) {
@@ -94,20 +95,9 @@ function list(root, journal) {
   return out;
 }
 
-function mkdirs(dir) {
-  var parts = path.resolve(dir).split(path.sep), cur = '';
-  parts.forEach(function(p, i){
-    cur = i ? path.join(cur, p) : (p || path.sep);
-    try { fs.mkdirSync(cur); } catch (e) { /* already exists */ }
-  });
-}
+var mkdirs = util.mkdirs;
 
-function rmrf(p) {
-  var st;
-  try { st = fs.lstatSync(p); } catch (e) { return; }
-  if (st.isDirectory()) { children(p).forEach(function(c){ rmrf(path.join(p, c)); }); fs.rmdirSync(p); }
-  else fs.unlinkSync(p);
-}
+var rmrf = util.rmrf;
 
 /* empty folders above rel, up to (not including) the trash folder of its drive; Mac and Windows leftovers do not count */
 function pruneUp(root, rel) {

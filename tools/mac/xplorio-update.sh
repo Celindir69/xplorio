@@ -11,7 +11,7 @@ REPO="${XPLORIO_REPO:-Celindir69/xplorio}"
 SUPPORT="${XPLORIO_SUPPORT:-$HOME/Library/Application Support/Xplorio}"
 STATE="${XPLORIO_UPDATE_STATE:-$SUPPORT/update.json}"
 URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.zip"
-export PATH="/opt/homebrew/bin:/opt/local/bin:/usr/local/bin:$PATH"
+export PATH="${XPLORIO_PATH_FIRST-/opt/homebrew/bin:/opt/local/bin:/usr/local/bin}:$PATH"   # tests: XPLORIO_PATH_FIRST
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/xplorio-update.XXXXXX") || exit 1
 OLD_SHA=$(sed -n 's/.*"sha":"\([0-9a-f]*\)".*/\1/p' "$STATE" 2>/dev/null | head -1)
 STEP=download
@@ -30,7 +30,7 @@ finish() {
   fi
   echo "Starte Xplorio …"
   # by its path: "open -a Xplorio" may start another program of that name (e.g. a Safari web app for Volumio)
-  local app; app=$(cat "$TMP/app-path" 2>/dev/null)
+  local app; app=$(cat "$TMP/app-path" 2>/dev/null || true)   # set -e is on: a missing file must not end the script here
   [ -d "$app" ] || app=/Applications/Xplorio.app
   [ -d "$app" ] || app="$HOME/Applications/Xplorio.app"
   open "$app" 2>/dev/null || echo "Xplorio konnte nicht gestartet werden, bitte von Hand öffnen."

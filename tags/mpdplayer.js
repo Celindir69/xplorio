@@ -4,11 +4,12 @@
    Covers from MPD itself (albumart: image file in the folder, readpicture: image inside the file).
    Node 8, ES5 only, no packages. */
 var net = require('net');
+var util = require('./util.js');
 var applemusic = require('./applemusic.js');
 
 var PREV_RESTART = 3;                                    /* seconds: "back" restarts the track after this */
 
-function quote(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+var quote = util.mpdQuote;
 
 /* ---------- MPD connection ---------- */
 

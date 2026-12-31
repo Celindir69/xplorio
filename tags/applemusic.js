@@ -3,6 +3,7 @@
    searches for Apple's own spelling and gets the right song. Tracks without a match are dropped silently.
    match() is pure and tested by tests/applemusic.test.js. */
 var coversearch = require('./coversearch.js');
+var util = require('./util.js');
 var BASE = process.env.ITUNES_URL || 'https://itunes.apple.com';
 var COUNTRY = process.env.ITUNES_COUNTRY || 'de';
 var MAX = 100;
@@ -68,8 +69,8 @@ function resolve(tracks, cb, cache, now) {
 }
 
 /* ---------- Xplorio items -> tracks ("Apple Music" mode: everything played goes to the shortcut) ---------- */
-function q(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
-function dec(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+var q = util.mpdQuote;
+var dec = util.decode;
 /* MPD command that lists the tracks behind an item, or null (radio, streaming services, unknown) */
 function itemCommand(it) {
   var uri = String((it && it.uri) || ''), m;

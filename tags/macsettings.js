@@ -7,6 +7,7 @@
          essentiaStatus() ({tracks}) */
 var fs = require('fs');
 var path = require('path');
+var util = require('./util.js');
 
 var SLOTS = ['INTERNAL', 'USB', 'NAS'];
 var CMD_RE = /^[a-z0-9_+\-]{1,24}$/;                        /* amplifier command, as in rotel/rotel-bridge.js */
@@ -42,7 +43,7 @@ var FIELDS = [
   {id: 'vuRgOff',      key: 'VU_RG_OFF_DB',  kind: 'num', options: ['0', 'auto', '-2', '-3', '-4', '-5', '-6', '-7', '-8', '-10', '-12'], def: '0'}   /* needles while ReplayGain is off: dB, or 'auto' = the track's own gain */
 ];
 
-function lstat(p) { try { return fs.lstatSync(p); } catch (e) { return null; } }
+var lstat = util.lstat;
 var WIN = process.platform === 'win32';
 /* an absolute path of this system ("/Users/…" on the Mac, "C:\\Users\\…" on Windows), without trailing separators */
 function absPath(p) {
@@ -67,7 +68,7 @@ function linkDir(target, p) {
   try { fs.symlinkSync(target, p, 'dir'); }
   catch (e) { if (e.code === 'EPERM' || e.code === 'EACCES') { var x = new Error('netlink'); x.code = 'netlink'; throw x; } throw e; }
 }
-function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
+var isDir = util.isDir;
 function isFile(p) { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }
 function readText(p) { try { return fs.readFileSync(p, 'utf8'); } catch (e) { return ''; } }
 

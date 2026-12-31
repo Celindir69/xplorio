@@ -180,7 +180,7 @@ Einstellungen (Sprache, Rotel, Dienste ein/aus) stehen auf der Einstellungsseite
 Stimmungs-Tags, Infotexte und Scrobbeln) liegt in `/data/xplorio/data/keys.json` und wird nur vom Tag-Dienst gelesen.
 
 ## Tests
-`node tests/run-all.js` (Node 18 oder neuer, keine Abhängigkeiten; der Tag-Dienst-Test braucht zusätzlich Python).
+`node tests/run-all.js` (Node 18 oder neuer, keine Abhängigkeiten; der Tag-Dienst-Test braucht zusätzlich Python). Bis zu vier Testdateien laufen gleichzeitig; `--serial` nacheinander.
 
 Lizenz: MIT (siehe `LICENSE`), ausgenommen die mitgelieferte Bibliothek in `tags/vendor/mutagen/` (GPLv2 oder neuer, eigene `COPYING`).
 Nicht enthalten, aber genutzt: Volumio (GPL-3.0) mit socket.io (MIT) auf dem Player, Essentia (AGPL-3.0) und dessen Modelle

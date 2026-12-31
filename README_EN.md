@@ -182,7 +182,7 @@ mood tags, information texts, and scrobbling) live in `/data/xplorio/data/keys.j
 
 ## Tests
 
-`node tests/run-all.js` (Node 18 or newer, no dependencies; the Tag Service test additionally requires Python).
+`node tests/run-all.js` (Node 18 or newer, no dependencies; the Tag Service test additionally requires Python). Up to four test files run at once; `--serial` runs them one after another.
 
 License: MIT (see `LICENSE`), except for the bundled library in `tags/vendor/mutagen/` (GPLv2 or later, separate `COPYING`).
 Not included but used: Volumio (GPL-3.0) with socket.io (MIT) on the player, Essentia (AGPL-3.0) and its models

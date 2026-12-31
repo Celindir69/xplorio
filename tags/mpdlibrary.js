@@ -4,8 +4,8 @@
    genres://<genre>, playlists/<name>. Covers as "/albumart?path=/mnt/<folder>" (the interface sends them to /mpd/albumart).
    mpd(cmds, cb(err, lists)) as in mpdplayer.js. Node 8, ES5 only. */
 
-function quote(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
-function dec(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+var util = require('./util.js');
+var quote = util.mpdQuote, dec = util.decode;
 function enc(s) { return encodeURIComponent(s); }
 var SEARCH_MAX = 3000;                                   /* songs per search query (window) */
 var LIST_MAX = 500;                                      /* entries per list in a search answer */
