@@ -19,7 +19,7 @@ t('the example: calm jazz for the evening', function(){
 
 t('result has the shape of moodmix.parse', function(){
   var c = p('irgendwas').crit;
-  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], xg: [], xs: [], xds: [], xfx: [], xm: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
+  assert.deepStrictEqual(c, {maxd: 0, moods: [], styles: [], genres: [], ds: [], dsp: [], fx: [], xg: [], xs: [], xds: [], xfx: [], xm: [], lang: [], xl: [], match: 'any', emin: 1, emax: 5, bmin: 0, bmax: 0, ymin: 0, ymax: 0, n: 50, disc: 0.5});
   assert.deepStrictEqual(p('irgendwas').found, []);
 });
 
@@ -154,6 +154,13 @@ t('contemporary, zeitgenössisch, neo in front of a genre', function(){
   assert.deepStrictEqual(c('Neoklassik'), [['neo-classical'], []]);
   assert.deepStrictEqual(mt.parse('Neo-Prog', v).crit.styles, ['progressive rock']);   /* no Neo-Prog in the library: prog rock */
   assert.deepStrictEqual(mt.parse('ohne Neo Klassik', v).crit.xds, ['neo-classical']);
+});
+
+t('language of the vocals: "deutsche Titel", "keine deutschen Titel"', function(){
+  var a = p('Musik für einen Regentag, keine deutschen Titel');
+  assert.deepStrictEqual([a.crit.lang, a.crit.xl, a.unknown], [[], ['de'], []]);
+  assert.deepStrictEqual(p('italienischer Jazz').crit.lang, ['it']);
+  assert.deepStrictEqual(p('Deutschrock').crit.lang, []);                 /* a genre, not the language word */
 });
 
 t('words it does not know are listed, filler words not', function(){

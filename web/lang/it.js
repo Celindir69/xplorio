@@ -1688,6 +1688,8 @@ langRegister('it', 'Italiano', {
   'mix.ds.sum': 'Discogs: {list}',
   'mix.fx': 'Dall\'analisi audio',
   'mix.fx.sum': 'Rilevato: {list}',
+  'mix.lang': 'Lingua',
+  'mix.lang.sum': 'Canto: {list}',
   'mix.not': 'Escludi',
   'mix.not.sum': 'Senza: {list}',
   'mix.why.fx': 'L\'analisi audio rileva {s}.',
