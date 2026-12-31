@@ -1688,6 +1688,8 @@ langRegister('de', 'Deutsch', {
   'mix.ds.sum': 'Discogs: {list}',
   'mix.fx': 'Aus der Audioanalyse',
   'mix.fx.sum': 'Gehört: {list}',
+  'mix.lang': 'Sprache',
+  'mix.lang.sum': 'Gesang: {list}',
   'mix.not': 'Weglassen',
   'mix.not.sum': 'Ohne: {list}',
   'mix.why.fx': 'Die Audioanalyse hört {s}.',

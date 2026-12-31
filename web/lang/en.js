@@ -1690,6 +1690,8 @@ langRegister('en', 'English', {
   'mix.ds.sum': 'Discogs: {list}',
   'mix.fx': 'From the audio analysis',
   'mix.fx.sum': 'Heard: {list}',
+  'mix.lang': 'Language',
+  'mix.lang.sum': 'Vocals: {list}',
   'mix.not': 'Leave out',
   'mix.not.sum': 'Without: {list}',
   'mix.why.fx': 'The audio analysis hears {s}.',

@@ -23,6 +23,15 @@ t('langOk: mostly different languages do not fit, unknown and mixed do', functio
   assert.ok(gems.langOk({de: 0.3}, {}));                  /* some German songs: still fits */
 });
 
+t('Mood Mix: language filter (file tag, Last.fm, genre name; without one: English)', function(){
+  var mm = require('../tags/moodmix.js');
+  var no = mm.parse({xl: 'de'}), en = mm.parse({lang: 'en'});
+  assert.strictEqual(mm.langOk({ge: 'Rock'}, {lang: 'de'}, no), false);
+  assert.strictEqual(mm.langOk({ge: 'Deutschrock'}, {}, no), false);
+  assert.strictEqual(mm.langOk({ge: 'Rock'}, {lang: ''}, no), true);
+  assert.strictEqual(mm.langOk({ge: 'Rock'}, {lang: 'fr'}, en), false);
+  assert.strictEqual(mm.langOk({ge: 'Rock'}, {}, en), true);
+});
 t('trackVec: Discogs styles, sound attributes and language are part of the profile', function(){
   var v = gems.trackVec('Pop', {mood: ['relaxed'], style: ['soul'], energy: 2, ds: ['Neo Soul'], fx: ['v:male', 'i:piano', 'bg', 't:christmas'], lang: 'de'});
   assert.ok(v['d:neo soul'] > 0 && v['x:v:male'] > 0 && v['x:i:piano'] > 0 && v['l:de'] > 0);

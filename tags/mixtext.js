@@ -32,6 +32,15 @@ function words(s) {
    m: moods, e: energy range, sit: a situation ("für abends"), counts only when the text names no mood or energy itself,
    bpm: 'slow' | 'fast', d: discovery 0 (favorites) … 1 (hidden gems), hi/lo: energy word that "nicht zu …" turns around */
 var WORDS = [
+  /* language of the vocals (moodtags.js langOf, the file's LANGUAGE tag): "deutsche Titel", "keine deutschen Lieder".
+     English: tracks without a recognised other language */
+  {w: ['deutsch', 'deutsche', 'deutschen', 'deutscher', 'deutsches', 'deutschsprachig*', 'auf deutsch', 'german', 'in german', 'german language'], lang: 'de'},
+  {w: ['englisch', 'englische', 'englischen', 'englischer', 'englisches', 'englischsprachig*', 'auf englisch', 'english', 'in english'], lang: 'en'},
+  {w: ['franzosisch*', 'franzosischsprachig*', 'auf franzosisch', 'french', 'in french', 'francais', 'francaise', 'en francais'], lang: 'fr'},
+  {w: ['italienisch*', 'auf italienisch', 'italian', 'in italian', 'italiano', 'italiana', 'italiane', 'italiani'], lang: 'it'},
+  {w: ['spanisch*', 'spanischsprachig*', 'auf spanisch', 'spanish', 'in spanish', 'espanol', 'espanola', 'en espanol'], lang: 'es'},
+  {w: ['niederlandisch*', 'hollandisch*', 'dutch', 'nederlands', 'nederlandstalig*'], lang: 'nl'},
+  {w: ['portugiesisch*', 'portuguese', 'portugues', 'em portugues'], lang: 'pt'},
   /* moods */
   {w: ['entspann*', 'relax*', 'chill*', 'gemutlich*', 'locker*', 'lassig*', 'mellow', 'laid back', 'easy listening', 'zum runterkommen', 'entschleunig*', 'gelassen*', 'sorglos*', 'easygoing', 'easy going', 'lazy', 'faulenz*', 'unwind*', 'languid', 'soothing', 'wohlig*', 'abschalten', 'abhangen', 'nichtstun', 'ohne eile', 'kick back', 'wind down', 'winding down', 'runterfahren', 'stressfrei*', 'stress free', 'warm*', 'gemutlichkeit', 'entspannung'], m: ['relaxed']},
   {w: ['ruhig*', 'friedlich*', 'beruhig*', 'besanftig*', 'calm', 'peaceful', 'tranquil', 'serene', 'stille', 'in aller ruhe', 'besonnen*', 'ausgeglichen*', 'harmonisch*', 'reassuring', 'consoling', 'trostend*', 'beschaulich*', 'idyll*', 'pastoral*', 'placid', 'calm*', 'peacefulness', 'gedampft*', 'himmlisch*', 'heavenly', 'geborgen*'], m: ['relaxed', 'calm'], e: [1, 2], lo: true},
@@ -443,7 +452,7 @@ function parse(text, vocab) {
   function addAll(list, add) { (add || []).forEach(function(m){ if (list.indexOf(m) < 0) list.push(m); }); }
   var modifiers = [];                                     /* adjectives that only describe the next genre: listed as not understood */
   /* "ohne Klassik", "kein Metal", "keine traurigen Lieder", "kein Klavier": into the lists of what must not be in the mix */
-  var xg = [], xs = [], xds = [], xfx = [], xm = [];
+  var xg = [], xs = [], xds = [], xfx = [], xm = [], lOut = [], xl = [];
   var POS = {g: gOut, s: sOut, ds: dsOut, fx: fxOut}, NOT = {g: xg, s: xs, ds: xds, fx: xfx};
   hits.forEach(function(h, hi){
     var e = h.x.e, to = h.neg ? NOT : POS, kx = h.neg ? 'not' : null;
@@ -482,6 +491,7 @@ function parse(text, vocab) {
       if (!h.neg) out.skipped.push({t: h.t, why: 'missing'});     /* "kein Metal" without Metal in the library: nothing to leave out */
       return;
     }
+    if (e.lang) { addAll(h.neg ? xl : lOut, [e.lang]); out.found.push({k: h.neg ? 'not' : 'lang', t: h.t}); return; }   /* "keine deutschen Titel" */
     if (e.fx && !e.opt) {
       /* "ohne Gesang" is a phrase of its own (instrumental); "kein Klavier" leaves piano out */
       if (fxHave[e.fx]) { addAll(to.fx, [e.fx]); out.found.push({k: kx || 'feature', t: h.t}); }
@@ -559,7 +569,7 @@ function parse(text, vocab) {
   });
 
   return {
-    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, fx: fxOut, xg: xg, xs: xs, xds: xds, xfx: xfx, xm: xm, match: 'any', emin: emin, emax: emax,
+    crit: {maxd: 0, moods: moods.slice(0, MAX_MOODS), styles: sOut, genres: gOut, ds: dsOut, dsp: dspOut, fx: fxOut, xg: xg, xs: xs, xds: xds, xfx: xfx, xm: xm, lang: lOut, xl: xl, match: 'any', emin: emin, emax: emax,
            bmin: bpm ? bpm[0] : 0, bmax: bpm ? bpm[1] : 0, ymin: out.years ? out.years[0] : 0, ymax: out.years ? out.years[1] : 0,
            n: out.n || 50, disc: disc === null ? 0.5 : disc},
     found: out.found, skipped: out.skipped, unknown: unknown

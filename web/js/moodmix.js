@@ -20,7 +20,7 @@ if (!mixCrit.ymax) mixCrit.ymax = 0;
 if (!mixCrit.genres) mixCrit.genres = [];
 if (!mixCrit.ds) mixCrit.ds = [];
 if (!mixCrit.fx) mixCrit.fx = [];
-['xg', 'xs', 'xds', 'xfx', 'xm'].forEach(function(k){ if (!mixCrit[k]) mixCrit[k] = []; });   /* left out ("ohne Klassik"), only set from a description */            /* attributes of the audio analysis (instruments, voice, sound) */
+['xg', 'xs', 'xds', 'xfx', 'xm', 'lang', 'xl'].forEach(function(k){ if (!mixCrit[k]) mixCrit[k] = []; });   /* left out ("ohne Klassik"), only set from a description */            /* attributes of the audio analysis (instruments, voice, sound) */
 if (!mixCrit.dsp) mixCrit.dsp = [];           /* preferred Discogs styles: only brought forward */             /* Discogs styles (only set from a description) */
 if (typeof mixCrit.maxd !== 'number') mixCrit.maxd = MIX_MAXD;
 function mixSave() { try { localStorage.setItem('moodMix', JSON.stringify(mixCrit)); } catch (e) { /* ignore */ } }
@@ -30,7 +30,7 @@ function mixQuery() {
   return 'moods=' + encodeURIComponent(mixCrit.moods.join(',')) + '&emin=' + mixCrit.emin + '&emax=' + mixCrit.emax + '&bmin=' + mixCrit.bmin + '&bmax=' + mixCrit.bmax + '&ymin=' + mixCrit.ymin + '&ymax=' + mixCrit.ymax +
     '&styles=' + encodeURIComponent(mixCrit.styles.join(',')) + '&match=' + mixCrit.match +
     '&genres=' + encodeURIComponent(mixCrit.genres.join(',')) + '&ds=' + encodeURIComponent(mixCrit.ds.join(',')) + '&dsp=' + encodeURIComponent(mixCrit.dsp.join(',')) + '&fx=' + encodeURIComponent(mixCrit.fx.join(',')) +
-    ['xg', 'xs', 'xds', 'xfx', 'xm'].map(function(k){ return '&' + k + '=' + encodeURIComponent(mixCrit[k].join(',')); }).join('') + '&n=' + mixCrit.n + '&disc=' + mixCrit.disc + '&maxd=' + mixCrit.maxd;
+    ['xg', 'xs', 'xds', 'xfx', 'xm', 'lang', 'xl'].map(function(k){ return '&' + k + '=' + encodeURIComponent(mixCrit[k].join(',')); }).join('') + '&n=' + mixCrit.n + '&disc=' + mixCrit.disc + '&maxd=' + mixCrit.maxd;
 }
 function mixClear() { while (mixBody.firstChild) mixBody.removeChild(mixBody.firstChild); }
 function mixDuration(sec) {
@@ -107,7 +107,7 @@ function mixPick() {
   mixBody.appendChild(fold); mixBody.appendChild(fine);
 
   /* Discogs styles from a description: shown while chosen, a tap removes one */
-  [['ds', 'mix.ds', mixDsName], ['dsp', 'mix.dsp', mixDsName], ['fx', 'mix.fx', mixFxName]].forEach(function(kind){
+  [['lang', 'mix.lang', mixLangName], ['ds', 'mix.ds', mixDsName], ['dsp', 'mix.dsp', mixDsName], ['fx', 'mix.fx', mixFxName]].forEach(function(kind){
     var list = mixCrit[kind[0]];
     if (!list.length) return;
     fine.appendChild(histEl('div', 'mxLabel', T(kind[1])));
@@ -226,7 +226,7 @@ function mixTextBox() {
       var c = r.crit;
       mixCrit = {moods: c.moods, emin: c.emin, emax: c.emax, bmin: c.bmin, bmax: c.bmax, ymin: c.ymin, ymax: c.ymax, styles: c.styles,
                  match: c.match, genres: c.genres, ds: c.ds || [], dsp: c.dsp || [], fx: c.fx || [],
-                 xg: c.xg || [], xs: c.xs || [], xds: c.xds || [], xfx: c.xfx || [], xm: c.xm || [], n: c.n, disc: c.disc, maxd: mixCrit.maxd};
+                 xg: c.xg || [], xs: c.xs || [], xds: c.xds || [], xfx: c.xfx || [], xm: c.xm || [], lang: c.lang || [], xl: c.xl || [], n: c.n, disc: c.disc, maxd: mixCrit.maxd};
       mixState.text = {q: q, left: mixTextLeft(r), crit: JSON.stringify(mixCrit)};
       mixState.styles = null; mixState.styleKey = null; mixState.genreKey = null;
       mixSave();
@@ -382,7 +382,7 @@ function mixGenres() {
 
 /* fine-tuning collapsed but differing from the defaults: "(active)" after the heading */
 function mixFineActive() {
-  return mixCrit.styles.length > 0 || mixCrit.ds.length > 0 || mixCrit.dsp.length > 0 || mixCrit.fx.length > 0 || mixNotList().length > 0 || !!mixCrit.bmin || !!mixCrit.bmax || !!mixCrit.ymin || !!mixCrit.ymax || mixCrit.n !== 50 || mixCrit.disc !== 0.5 || mixCrit.maxd !== MIX_MAXD;
+  return mixCrit.styles.length > 0 || mixCrit.ds.length > 0 || mixCrit.dsp.length > 0 || mixCrit.fx.length > 0 || mixCrit.lang.length > 0 || mixNotList().length > 0 || !!mixCrit.bmin || !!mixCrit.bmax || !!mixCrit.ymin || !!mixCrit.ymax || mixCrit.n !== 50 || mixCrit.disc !== 0.5 || mixCrit.maxd !== MIX_MAXD;
 }
 function mixFineLabel() {
   if (mixState.fineLabel) mixState.fineLabel.textContent = T('mix.fine') + (mixFineActive() ? ' ' + T('mix.fine.active') : '');
@@ -473,10 +473,14 @@ function mixFxName(f) {
 /* selected genres are stored lowercase in mixCrit; the library's spelling is displayed */
 /* what the description leaves out, with display names */
 function mixNotList() {
-  var names = {xg: mixGenreName, xs: function(v){ return v; }, xds: mixDsName, xfx: mixFxName, xm: mixName}, out = [];
-  ['xg', 'xs', 'xds', 'xfx', 'xm'].forEach(function(k){ (mixCrit[k] || []).forEach(function(v){ out.push({k: k, v: v, name: names[k](v)}); }); });
+  var names = {xg: mixGenreName, xs: function(v){ return v; }, xds: mixDsName, xfx: mixFxName, xm: mixName, xl: mixLangName}, out = [];
+  ['xg', 'xs', 'xds', 'xfx', 'xm', 'xl'].forEach(function(k){ (mixCrit[k] || []).forEach(function(v){ out.push({k: k, v: v, name: names[k](v)}); }); });
   return out;
 }
+
+/* language of the vocals ('de') -> its name, as in the tag editor's language menu */
+var MIX_LANG3 = {de: 'deu', en: 'eng', fr: 'fra', it: 'ita', es: 'spa', nl: 'nld', pt: 'por'};
+function mixLangName(l) { return MIX_LANG3[l] ? T('tag.lang.' + MIX_LANG3[l]) : String(l).toUpperCase(); }
 
 function mixGenreName(g) {
   var all = (mixState.genres || []).concat((mixState.result && mixState.result.tracks || []).map(function(x){ return [x.ge || '']; }));
@@ -494,6 +498,7 @@ function mixPreview() {
   if (mixCrit.ds.length) info.appendChild(histEl('div', 'mxSumS', T('mix.ds.sum', {list: mixCrit.ds.map(mixDsName).join(' · ')})));
   if (mixCrit.dsp.length) info.appendChild(histEl('div', 'mxSumS', T('mix.dsp.sum', {list: mixCrit.dsp.map(mixDsName).join(' · ')})));
   if (mixCrit.fx.length) info.appendChild(histEl('div', 'mxSumS', T('mix.fx.sum', {list: mixCrit.fx.map(mixFxName).join(' · ')})));
+  if (mixCrit.lang.length) info.appendChild(histEl('div', 'mxSumS', T('mix.lang.sum', {list: mixCrit.lang.map(mixLangName).join(' · ')})));
   if (mixNotList().length) info.appendChild(histEl('div', 'mxSumS', T('mix.not.sum', {list: mixNotList().map(function(n){ return n.name; }).join(' · ')})));
   var tx = mixState.text;
   if (tx && tx.crit === JSON.stringify(mixCrit)) {                 /* from a description and not changed since */
