@@ -186,7 +186,7 @@ ta('useTwin: to the twin of the playing output and back, volume along; the setti
     assert.ok(!e && switched && twin);
     var on = f.outs.filter(function(o){ return o.enabled; }).map(function(o){ return o.name; });
     assert.deepStrictEqual(on, ['RME' + ma.TWIN]);
-    assert.deepStrictEqual(f.sent.slice(-3), ['disableoutput 1', 'enableoutput 4', 'setvol 42']);
+    assert.deepStrictEqual(f.sent.slice(-3), ['enableoutput 4', 'disableoutput 1', 'setvol 42']);
     audio.status(function(e2, st){
       assert.ok(!e2);
       assert.deepStrictEqual(st.outputs.map(function(o){ return [o.name, o.enabled]; }), [[ma.SYSTEM, false], ['RME', true], ['Lautsprecher', false]]);

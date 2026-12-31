@@ -531,7 +531,9 @@ MacAudio.prototype.useTwin = function(on, cb) {
     self.o.mpd(['status'], function(e1, lists){
       var vol = -1;
       (e1 ? [] : lists[0] || []).forEach(function(l){ var m = /^volume: (-?\d+)/.exec(l); if (m) vol = +m[1]; });
-      var cmds = ['disableoutput ' + from, 'enableoutput ' + to];   /* first off: with "exclusive" only one may hold the device */
+      /* first on, then off: with no output enabled for a moment MPD pauses ("Failed to open audio output"); both are
+         MPD's own outputs, so "exclusive" (hog mode, per process) lets the second one have the device */
+      var cmds = ['enableoutput ' + to, 'disableoutput ' + from];
       if (vol >= 0) cmds.push('setvol ' + vol);
       self.o.mpd(cmds, function(e2){ cb(e2, !e2, e2 ? playing.twin : !!on); });
     });

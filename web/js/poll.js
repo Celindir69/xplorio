@@ -54,7 +54,9 @@ function hdcdAttach(st) {
   var type = String(st.fileFormat || st.trackType || '').toLowerCase();
   if (!HDCD_TYPES.test(type) || typeof TAGS === 'undefined' || typeof isLocalTrack !== 'function' || !isLocalTrack(st)) return;
   var uri = st.uri, c = hdcdCache[uri];
-  if (c && (c.done || Date.now() - c.at < 60000)) { st.fileHdcd = c.v; return; }
+  /* HDCD with effect not decoded yet: Xplorio switches over a moment after the track starts, so ask again soon */
+  var again = c && c.v && c.v.r === 2 && !c.v.dec ? 3000 : 60000;
+  if (c && (c.done || Date.now() - c.at < again)) { st.fileHdcd = c.v; return; }
   if (hdcdPending[uri]) return;
   hdcdPending[uri] = true;
   withTimeout(fetch(TAGS + '/hdcd?uri=' + encodeURIComponent(uri)), 8000).then(function(r){ return r.json(); })
@@ -62,8 +64,12 @@ function hdcdAttach(st) {
       delete hdcdPending[uri];
       if (!j || !j.ok) return;
       var v = j.hdcd ? {r: j.hdcd.r, pe: j.hdcd.pe || 0, gain: j.hdcd.gain || 0, dec: !!j.dec} : null;
-      hdcdCache[uri] = {v: v, at: Date.now(), done: j.probed && !(v && v.r === 2)};   /* decoding can start a moment later */
+      var tries = ((hdcdCache[uri] && hdcdCache[uri].tries) || 0) + 1;
+      hdcdCache[uri] = {v: v, at: Date.now(), tries: tries, done: j.probed && !(v && v.r === 2)};   /* decoding can start a moment later */
       if (qualityState && qualityState.uri === uri) { qualityState.fileHdcd = v; paintQuality(qualityState); }
+      if (v && v.r === 2 && !v.dec && tries < 10) {     /* ask again in a moment, even if nothing else repaints */
+        setTimeout(function(){ if (qualityState && qualityState.uri === uri) paintQuality(qualityState); }, 3100);
+      }
     }).catch(function(){ delete hdcdPending[uri]; });
 }
 /* Bitrate of a lossy file (GET /bitrate from the tag service): Volumio's getState has none for files, MPD's status only
