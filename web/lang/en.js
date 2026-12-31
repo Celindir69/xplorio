@@ -730,7 +730,6 @@ langRegister('en', 'English', {
   'about.license': 'MIT License',
   'mac.title': 'Settings',
   'mac.menuSub': 'Music folders, streaming, scrobbling, analysis, amplifier, backup and interface',
-  'mac.movedPb': 'Audio output and endless playback (AutoDJ) are now under Playback →',
   'mac.grp.streaming': 'Streaming',
   'mac.grp.scrobble': 'Scrobbling and metadata',
   'mac.grp.ana': 'Analysis',

@@ -728,7 +728,6 @@ langRegister('de', 'Deutsch', {
   'about.license': 'MIT-Lizenz',
   'mac.title': 'Einstellungen',
   'mac.menuSub': 'Musikordner, Streaming, Scrobbling, Analyse, Verstärker, Sicherung und Oberfläche',
-  'mac.movedPb': 'Audio-Ausgabe und Endlos-Wiedergabe (AutoDJ) findest du jetzt unter Wiedergabe →',
   'mac.grp.streaming': 'Streaming',
   'mac.grp.scrobble': 'Scrobbling und Metadaten',
   'mac.grp.ana': 'Analyse',

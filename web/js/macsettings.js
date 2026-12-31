@@ -338,10 +338,6 @@ function msDraw() {
   if (!msLoggedIn()) grid.appendChild(msLoginCard());
   if (msRemote()) grid.appendChild(histEl('div', 'syNote pbFoot', T('mac.remoteNote')));
   grid.appendChild(msMusicCard(d));
-  /* audio output and AutoDJ are on the "Playback" page: a pointer for whoever looks for them here */
-  var moved = histEl('div', 'sHint listLink pbLink pbFoot', T('mac.movedPb'));
-  moved.addEventListener('click', function(){ navChild(function(){ openPlayback(); }); });
-  grid.appendChild(moved);
   var lf = d.lastfm || {}, e = d.essentia || {};
   msGroup(grid, 'mac.grp.streaming', [
     [msTidalCard(), msSumSvc(msTidal)], [msQobuzCard(), msSumSvc(msSvc.qobuz.st)], [msHraCard(), msSumSvc(msSvc.hra.st)]]);
