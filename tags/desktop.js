@@ -9,6 +9,10 @@ var cp = require('child_process');
 var macaudio = require('./macaudio.js');
 var linuxaudio = require('./linuxaudio.js');
 
+/* Windows: the request to stay awake, held by a PowerShell that waits for the tag service (keepAwake) */
+var WIN_AWAKE = "Add-Type -Namespace Xp -Name Pw -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);'; " +
+                "[void][Xp.Pw]::SetThreadExecutionState([uint32]2147483649); Wait-Process -Id ";
+
 function create(o) {
   function choose(kind, cb) {
     if (process.platform === 'win32') {                   /* Windows: the system's folder or file dialog, in front of the browser */
@@ -178,7 +182,28 @@ function create(o) {
     });
   }
 
-  return {choose: choose, canChoose: canChoose, linuxChooser: linuxChooser, devices: devices, listDevices: listDevices,
+  /* while music plays, the computer does not go to sleep. Mac: caffeinate (idle and system sleep; the display may still
+     sleep), ends when playback stops or the tag service ends (-w). Windows: SetThreadExecutionState (system required) in a
+     hidden PowerShell that waits for the tag service; the request ends with that process. Linux: systemd-inhibit holds off
+     sleep while its command (sleep) runs; ends with the tag service's unit (without systemd there is none: the error
+     leaves it empty) */
+  var awake = null;
+  function keepAwake(play) {
+    if (play && !awake) {
+      try {
+        awake = process.platform === 'win32'
+          ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_AWAKE + process.pid], {stdio: 'ignore', windowsHide: true})
+          : o.linux()
+          ? cp.spawn('systemd-inhibit', ['--what=sleep:idle', '--who=Xplorio', '--why=Musik läuft', '--mode=block', 'sleep', 'infinity'], {stdio: 'ignore'})
+          : cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
+        awake.on('error', function(){ awake = null; });
+        awake.on('exit', function(){ awake = null; });
+      } catch (e) { awake = null; }
+    } else if (!play && awake) { try { awake.kill(); } catch (e) { /* gone */ } awake = null; }
+  }
+  process.on('exit', function(){ if (awake) { try { awake.kill(); } catch (e) { /* gone */ } } });
+
+  return {keepAwake: keepAwake, choose: choose, canChoose: canChoose, linuxChooser: linuxChooser, devices: devices, listDevices: listDevices,
     setDefault: setDefault, decoders: decoders, linked: linked, restart: mpdRestart, ping: mpdPing};
 }
 

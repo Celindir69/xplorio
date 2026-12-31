@@ -48,6 +48,20 @@ t('restart on Linux: systemctl --user restart xplorio-mpd.service, then waits un
   });
 });
 
+t('awake while music plays (Linux: systemd-inhibit), ended when it stops', function(){
+  if (process.platform !== 'linux') return;
+  var bin = path.join(dir, 'inh'), log = path.join(dir, 'inhibit'), keep = process.env.PATH;
+  fs.mkdirSync(bin); fs.writeFileSync(path.join(bin, 'systemd-inhibit'), '#!/bin/sh\necho "$*" >"' + log + '"\nexec sleep 30\n', {mode: 493});
+  process.env.PATH = bin + ':' + keep;
+  var d = desktop.create({mpd: function(){}, conf: '', systemctl: 'x', linux: function(){ return true; }});
+  d.keepAwake(true); d.keepAwake(true);                      /* once only */
+  process.env.PATH = keep;
+  return new Promise(function(res){ setTimeout(res, 400); }).then(function(){
+    assert.strictEqual(fs.readFileSync(log, 'utf8'), '--what=sleep:idle --who=Xplorio --why=Musik läuft --mode=block sleep infinity\n');
+    d.keepAwake(false);
+  });
+});
+
 (function next(i){
   if (i >= queue.length) { console.log(n + ' tests passed'); return; }
   Promise.resolve().then(queue[i][1]).then(function(){ n++; console.log('ok   ' + queue[i][0]); next(i + 1); },

@@ -4435,34 +4435,39 @@ function doPlayState(cb) {
     cb(200, {status: m ? m[1] : 'stop'});
   });
 }
-/* while music plays, the Mac does not go to sleep (caffeinate: idle and system sleep; the display may still sleep).
-   Ends when playback stops or the tag service ends (-w) */
-/* Windows: the same with SetThreadExecutionState (system required) in a hidden PowerShell that waits for the tag service;
-   the request ends with that process */
-var WIN_AWAKE = "Add-Type -Namespace Xp -Name Pw -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f);'; " +
-                "[void][Xp.Pw]::SetThreadExecutionState([uint32]2147483649); Wait-Process -Id ";
-var macAwake = null;
+/* while music plays, the computer does not go to sleep (desktop.js keepAwake) */
 setInterval(function(){
   if (!onLocal()) return;
   doPlayState(function(code, o){
     var play = code === 200 && o.status === 'play';
     if (essRun) essRun.setPlaying(play);              /* analysis: one file at a time while music plays */
     if (rgRun) rgRun.setPlaying(play);                /* ReplayGain: the next folder with one thread while music plays */
-    if (play && !macAwake) {
-      try {
-        macAwake = onWin()
-          ? cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_AWAKE + process.pid], {stdio: 'ignore', windowsHide: true})
-          : onLinux()      /* Linux: systemd-inhibit holds off sleep while its command (sleep) runs; ends with the tag service's unit
-                              (without systemd there is none: the error below leaves macAwake empty) */
-          ? cp.spawn('systemd-inhibit', ['--what=sleep:idle', '--who=Xplorio', '--why=Musik läuft', '--mode=block', 'sleep', 'infinity'], {stdio: 'ignore'})
-          : cp.spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], {stdio: 'ignore'});
-        macAwake.on('error', function(){ macAwake = null; });
-        macAwake.on('exit', function(){ macAwake = null; });
-      } catch (e) { macAwake = null; }
-    } else if (!play && macAwake) { try { macAwake.kill(); } catch (e) { /* gone */ } macAwake = null; }
+    desk.keepAwake(play);
   });
 }, 10000).unref();
-process.on('exit', function(){ if (macAwake) { try { macAwake.kill(); } catch (e) { /* gone */ } } });
+
+/* the JSON body of a POST to /mac/… (empty: {}), with where it comes from (fromWhere) */
+function macBody(req, res, cb) {
+  var data = '';
+  req.setEncoding('utf8');
+  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
+  req.on('end', function(){
+    var body;
+    try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
+    cb(fromWhere(body, req));
+  });
+}
+/* the folders of the given files (tag editor: start ReplayGain or the analysis for one album): 1 to 20 folders, else null */
+function uriFolders(uris) {
+  var roots = [];
+  for (var k = 0; k < uris.length && k < 2000; k++) {
+    var p = resolveUri(String(uris[k]));
+    if (!p || p.missing) return null;
+    var d = path.dirname(p.full);
+    if (roots.indexOf(d) < 0) roots.push(d);
+  }
+  return roots.length && roots.length <= 20 ? roots : null;
+}
 
 /* ReplayGain tags with rsgain (rsgainrun.js): GET /mac/rsgain = state, POST {action: start|stop} or {nightly}. Folders: the
    music folders' targets; the analysis entries of the files it writes are carried along; MPD reads the library afterwards */
@@ -4480,27 +4485,15 @@ function doMacRsgain(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra) { var st = rgRunner().status(); st.available = true; st.win = process.platform === 'win32'; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
   if (req.method === 'GET') return state();
-  var data = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var body;
-    try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    body = fromWhere(body, req);
+  macBody(req, res, function(body){
     var r = rgRunner();
     if (!body.action && body.nightly === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
     if (body.nightly !== undefined) { r.setNightly(!!body.nightly); return state({done: 'nightly'}); }
     if (body.action === 'stop') { r.stop(); return state({done: 'stop'}); }
     if (body.action === 'start' && Array.isArray(body.uris)) {   /* only the folders of these files (tag editor: one album) */
-      var roots = [];
-      for (var k = 0; k < body.uris.length && k < 2000; k++) {
-        var p = resolveUri(String(body.uris[k]));
-        if (!p || p.missing) return send(res, 200, {ok: false, startError: 'roots'});
-        var d = path.dirname(p.full);
-        if (roots.indexOf(d) < 0) roots.push(d);
-      }
-      if (!roots.length || roots.length > 20) return send(res, 200, {ok: false, startError: 'roots'});
+      var roots = uriFolders(body.uris);
+      if (!roots) return send(res, 200, {ok: false, startError: 'roots'});
       return r.start(function(e){ state(e ? {startError: e} : {done: 'start', roots: roots.length}); }, {roots: roots, done: function(){}});
     }
     if (body.action === 'start') return r.start(function(e){ state(e ? {startError: e} : {done: 'start'}); });
@@ -4520,13 +4513,7 @@ function musicImport() {
 function doMacImport(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
   if (req.method === 'GET') return send(res, 200, musicImport().status());
-  var data = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var body;
-    try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    body = fromWhere(body, req);
+  macBody(req, res, function(body){
     if (['start', 'resume', 'dismiss', 'recheck'].indexOf(body.action) < 0) return send(res, 200, musicImport().status());
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
     if (body.action === 'recheck') return musicImport().recheck(function(){ send(res, 200, musicImport().status()); });
@@ -4570,17 +4557,6 @@ function macBackup() {
   macBak = new macbackup.Backup({dataDir: DATA_DIR, settings: settings, stateFile: path.join(DATA_DIR, 'backup-run.json'),
                                  log: function(t){ console.error(t); }});
   return macBak;
-}
-function macBody(req, res, cb) {
-  var data = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var body;
-    try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    body = fromWhere(body, req);
-    cb(body);
-  });
 }
 function doMacBackup(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
@@ -4644,13 +4620,7 @@ function doMacAnalysis(req, res) {
     essRunner().status(function(st){ st.available = true; st.wsl = process.platform === 'win32'; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
   }
   if (req.method === 'GET') return state();
-  var data = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var body;
-    try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    body = fromWhere(body, req);
+  macBody(req, res, function(body){
     var r = essRunner();
     if (!body.action && body.nightly === undefined && body.fast === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
@@ -4659,14 +4629,8 @@ function doMacAnalysis(req, res) {
     if (body.action === 'check') return state({done: 'check'}, true);
     if (body.action === 'stop') { r.stop(); return state({done: 'stop'}); }
     if (body.action === 'start' && Array.isArray(body.uris)) {   /* only the folders of these files (tag editor: one album) */
-      var roots = [];
-      for (var k = 0; k < body.uris.length && k < 2000; k++) {
-        var p = resolveUri(String(body.uris[k]));
-        if (!p || p.missing) return send(res, 200, {ok: false, startError: 'roots'});
-        var d = path.dirname(p.full);
-        if (roots.indexOf(d) < 0) roots.push(d);
-      }
-      if (!roots.length || roots.length > 20) return send(res, 200, {ok: false, startError: 'roots'});
+      var roots = uriFolders(body.uris);
+      if (!roots) return send(res, 200, {ok: false, startError: 'roots'});
       return r.start(function(e){ state(e ? {startError: e} : {done: 'start', roots: roots.length}); }, {roots: roots, done: function(){}});
     }
     if (body.action === 'start' || body.action === 'retry') return r.start(function(e){ state(e ? {startError: e} : {done: 'start'}); }, {retry: body.action === 'retry'});   /* retry: files with errors once more */
