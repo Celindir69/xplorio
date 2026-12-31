@@ -9,6 +9,7 @@
    Node 8, ES5 only. */
 var fs = require('fs');
 var path = require('path');
+var util = require('./util.js');
 var cp = require('child_process');
 var duplicates = require('./duplicates.js');
 var drives = require('./drives.js');
@@ -18,22 +19,11 @@ var MAX_LIST = 5000;                                  /* entries shown per folde
 var MAX_ITEMS = 500;                                  /* items per request */
 var AUDIO_RE = /\.(flac|mp3|m4a|mp4|m4b|aac|ogg|oga|opus|wav|aiff?|dsf|dff|wv|ape|alac|wma)$/i;
 
-function children(p) { try { return fs.readdirSync(p); } catch (e) { return []; } }
-function exists(p) { try { fs.lstatSync(p); return true; } catch (e) { return false; } }
-function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
-function mkdirs(dir) {
-  var parts = path.resolve(dir).split(path.sep), cur = '';
-  parts.forEach(function(p, i){
-    cur = i ? path.join(cur, p) : (p || path.sep);
-    try { fs.mkdirSync(cur); } catch (e) { if (!isDir(cur)) throw e; }
-  });
-}
-function rmrf(p) {
-  var st;
-  try { st = fs.lstatSync(p); } catch (e) { return; }
-  if (st.isDirectory()) { children(p).forEach(function(c){ rmrf(path.join(p, c)); }); fs.rmdirSync(p); }
-  else fs.unlinkSync(p);
-}
+var children = util.children;
+var exists = util.exists;
+var isDir = util.isDir;
+function mkdirs(dir) { util.mkdirs(dir, true); }
+var rmrf = util.rmrf;
 /* Mac leftovers: count as nothing in an "empty" folder, never shown */
 var junkFile = require('./junk.js').junkFile, junkDir = require('./junk.js').junkDir;
 

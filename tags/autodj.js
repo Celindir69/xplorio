@@ -10,6 +10,7 @@
    opts: mpd(cmds, cb(err, lists)), file (state JSON), similar(artist, cb(err, [names])) (Last.fm), ready() (key there),
          log(text), random(), skipped() -> {file: true} of tracks never to pick (optional) */
 var fs = require('fs');
+var util = require('./util.js');
 
 var LOW = 3;               /* refill when this many tracks or fewer are left after the current one */
 var SEEDS = 5;             /* seed pool: the last tracks of the queue */
@@ -20,7 +21,7 @@ var MISS_WAIT_MS = 10 * 60000;   /* nothing suitable found for this queue: next 
 var SEARCH_KEEP_MS = 30 * 60000; /* an artist's tracks (MPD search: the whole database each time) kept this long */
 var SEARCH_MAX = 300;
 
-function q(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&') + '"'; }
+var q = util.mpdQuote;
 function norm(s) { return String(s || '').toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9À-ɏ]+/g, ''); }
 
 /* MPD lines -> [{file, artist, title, album, dur}] */

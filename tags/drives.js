@@ -11,15 +11,16 @@
    Node 8, ES5 only. */
 var fs = require('fs');
 var path = require('path');
+var util = require('./util.js');
 
 var SLOTS = ['USB', 'NAS'];
 var TTL = 3000;                                        /* the layout is looked at again after that long */
 
 var macFlag = false, defRoot = null, cache = {};
 
-function lstat(p) { try { return fs.lstatSync(p); } catch (e) { return null; } }
-function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
-function children(p) { try { return fs.readdirSync(p).sort(); } catch (e) { return []; } }
+var lstat = util.lstat;
+var isDir = util.isDir;
+var children = util.children;
 
 /* root: the music root for calls without one; mac: true, false or a function (asked each time the layout is looked at) */
 function setup(root, mac) {

@@ -8,11 +8,12 @@
    out of the hand-made editing. */
 var fs = require('fs');
 var path = require('path');
+var util = require('./util.js');
 var mpdplayer = require('./mpdplayer.js');
 
 var FAV = 'Xplorio Favoriten';
 var RADIO_MAX = 500;
-function quote(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&') + '"'; }
+var quote = util.mpdQuote;
 function fileOf(uri) { return String(uri || '').replace(/^\/+/, '').replace(/^music-library\//, '').replace(/^mnt\//, ''); }
 function nav(items) { return {navigation: {prev: {uri: ''}, lists: [{title: '', availableListViews: ['list'], items: items}]}}; }
 function lines2songs(lines) {

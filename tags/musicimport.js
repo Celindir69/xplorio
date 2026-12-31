@@ -8,12 +8,13 @@
    opts: musicRoot, mpd(cmds, cb(err, lists)), rsgain (rsgainrun Runner), analysis (essentiarun Runner), now(), log(text),
          onDone() */
 var fs = require('fs'), path = require('path');
+var util = require('./util.js');
 
 var AUDIO = ['.flac', '.m4a', '.mp4', '.mp3', '.wav', '.aif', '.aiff', '.dsf', '.dff', '.ogg', '.oga', '.opus', '.wv', '.ape', '.wma', '.alac'];
 var IMAGES = /^(cover|folder|front|album|albumart|albumartsmall)\.(jpe?g|png|webp)$/i;
 var FIELDS = ['artist', 'album', 'title', 'track', 'genre', 'date'];
 
-function q(s) { return '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }
+var q = util.mpdQuote;
 function junk(n) { return n === '.DS_Store' || n.slice(0, 2) === '._'; }
 
 /* every file below dir -> cb(err, [{rel, size, atime, mtime}], dirs [rel]) */

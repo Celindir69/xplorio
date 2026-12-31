@@ -7,6 +7,7 @@
    hit are tried again after RETRY_DAYS. At most one request per stepMs (slower while the release dates also use
    MusicBrainz). Node 8, ES5 only. */
 var fs = require('fs');
+var util = require('./util.js');
 var coversearch = require('./coversearch.js');
 var mbgate = require('./mbgate.js');            /* all MusicBrainz requests in one queue (one per second, pause on 503) */
 
@@ -34,7 +35,7 @@ function same(x, y) {
   var a = keys(x), b = keys(y);
   return !!a[0] && a.some(function(k){ return b.indexOf(k) >= 0; });
 }
-function quote(s) { return '"' + String(s || '').replace(/["\\]/g, '\\$&') + '"'; }
+function quote(s) { return util.mpdQuote(s || ''); }
 function parts(name) { return String(name || '').split(SEP_RE); }          /* [name, separator, name, …] */
 
 /* best MusicBrainz hit: score high enough, and the name or one of its aliases is the same name in another spelling */

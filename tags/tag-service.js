@@ -1,6 +1,7 @@
 /* Tag service: reads and writes tags of audio files (m4a, flac, mp3, dsf).
    HTTP, port 8766. Runs on Node 8 (ES5 syntax only). The actual work is done by tags.py (Python 2.7/3 + mutagen). */
 var http  = require('http');
+var util = require('./util.js');
 /* On the Mac (Xplorio.app, xplorio-services.sh) the output goes straight to ~/Library/Logs/Xplorio/tags.log: every line gets
    the local time in front. On Volumio the system log (journald) has its own times. */
 if (process.env.XPLORIO_RUN) (function(){
@@ -1139,7 +1140,7 @@ function macIgnore(drive) {
    current name ("Xplorio Trash"), and every such folder its .mpdignore line. MPD forgets the old path when exactly it is updated.
    On a place that is one drive (Mac, drives.js) the trash folders of its folders are gathered into the one of the drive */
 function dupMigrate() {
-  function isDir(p) { try { return fs.statSync(p).isDirectory(); } catch (e) { return false; } }
+  var isDir = util.isDir;
   var forget = [], macNew = [];
   drives.reset();
   try {
@@ -2836,7 +2837,7 @@ function wikiImageLookup(u, cb) {
     coversearch.image(img, function(e2, im){ cb(e2 ? null : im.body, !!e2); });
   });
 }
-function decodeURIComponentSafe(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+var decodeURIComponentSafe = util.decode;
 
 function doArtistImage(query, res) {
   var name = String(query.name || '').trim();
@@ -3285,13 +3286,7 @@ function doWikiLinkSet(body, cb) {
 
 /* ---------- Cover ---------- */
 
-function mkdirs(dir) {
-  var parts = path.resolve(dir).split(path.sep), cur = '';
-  parts.forEach(function(p, i){
-    cur = i ? path.join(cur, p) : (p || path.sep);
-    try { fs.mkdirSync(cur); } catch (e) { /* already exists */ }
-  });
-}
+function mkdirs(dir) { util.mkdirs(dir); }
 
 /* write folder.jpg: follow no link (it could point out of the music folder), and atomically
    (power loss: old or new image, never half of one) */

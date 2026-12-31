@@ -7,13 +7,14 @@
    Node 8, ES5 only. opts: mpd(cmds, cb(err, lists)), dir (rules, manifest), log(text) */
 var fs = require('fs');
 var path = require('path');
+var util = require('./util.js');
 
 var SLOTS = 90, MAX_LINE = 2000, API = 1, PAGE = 5000, BATCH = 1000;
 var TEXT = ['album', 'genre', 'title', 'artist', 'albumartist', 'comment'];
 var NUM = ['year', 'originalyear', 'track', 'duration', 'added'];
 var SORT_KEYS = ['originalyear', 'album', 'artist', 'title', 'track', 'year', 'added'];
 
-function quote(s) { return '"' + String(s).replace(/[\\"]/g, '\\$&') + '"'; }
+var quote = util.mpdQuote;
 function trim(s) { return String(s).replace(/^\s+|\s+$/g, ''); }
 function isRuleLine(l) { var t = trim(l || ''); return t !== '' && t.charAt(0) !== '#'; }
 function sanitizeName(name) {
