@@ -3156,7 +3156,7 @@ function services() {
     mpdPort: MPD_PORT, webPort: parseInt(process.env.XPLORIO_WEB_PORT, 10) || 4040, tagsStarted: TAGS_STARTED,
     runDir: process.env.XPLORIO_RUN || '', script: path.join(__dirname, '..', 'mac', 'xplorio-services.sh'),
     mpdRestart: function(cb){ macAudio.o.restart(cb); },
-    rotel: amps.service(false)
+    rotel: amps.service(true)
   });
   return macSvc;
 }

@@ -1,5 +1,5 @@
 /* Services for the "System" page on the Mac (PLAYER 'mpd', Xplorio.app): the same answers as services.js, without
-   systemctl. MPD, tag service, web server and (when it is switched on) the Rotel bridge, each with "restart".
+   systemctl. MPD, tag service, web server and (when it is switched on) the Rotel/Marantz bridge, each with "restart".
    Restarting: MPD as after an audio device scan (mpdRestart); web server: stopped here, then the program's own start
    script (xplorio-services.sh start) starts what is missing, as when Xplorio opens. The tag service restarting itself: answer first, then leave; the script started
    beforehand (it waits a moment) brings it back. No restart or power-off of the Mac.
