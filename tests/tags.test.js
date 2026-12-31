@@ -8,7 +8,8 @@ fs.mkdirSync(path.join(root, 'USB')); fs.mkdirSync(path.join(root, 'USB', 'Ärzt
 fs.writeFileSync(path.join(root, 'USB', 'Ärzte', 'a.flac'), '');
 fs.writeFileSync(path.join(root, 'USB', 'notes.txt'), '');
 fs.mkdirSync(path.join(root, 'elsewhere')); fs.writeFileSync(path.join(root, 'elsewhere', 'x.mp3'), '');
-fs.symlinkSync(path.join(root, 'elsewhere'), path.join(root, 'USB', 'link'));
+/* USB/<x> is a drive of its own (drives.js), so the link that leads out lies inside a drive: USB/Ärzte/link */
+fs.symlinkSync(path.join(root, 'elsewhere'), path.join(root, 'USB', 'Ärzte', 'link'));
 process.env.MUSIC_ROOT = root;
 var svc = require('../tags/tag-service.js');
 
@@ -38,8 +39,8 @@ t('foreign folder, wrong extension, TIDAL, empty are rejected', function(){
   assert.strictEqual(svc.resolveUri(null), null);
   assert.strictEqual(svc.resolveUri('USB/a\0.mp3'), null);
 });
-t('symlink out of the music folder is rejected', function(){
-  assert.strictEqual(svc.resolveUri('USB/link/x.mp3'), null);
+t('symlink out of the drive is rejected', function(){
+  assert.strictEqual(svc.resolveUri('USB/Ärzte/link/x.mp3'), null);
 });
 t('missing file is reported as missing', function(){
   assert.strictEqual(svc.resolveUri('USB/nix.flac').missing, true);
