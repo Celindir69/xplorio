@@ -346,7 +346,7 @@ function msDraw() {
     [msListenbrainzCard(d), T(d.listenbrainz ? 'mac.sumSet' : 'mac.lfNone')],
     [msDiscogsCard(d), T(d.discogs ? 'mac.sumSet' : 'mac.lfNone')]]);
   msGroup(grid, 'mac.grp.ana', [
-    [msEssentiaCard(d), (e.exists ? T('mac.sumTracks', {n: e.tracks || 0}) : T('mac.essNone')) + (msAna && msAna.running ? ' · ' + T('mac.sumRunning') : '')],
+    [msEssentiaCard(d), (e.exists ? T('mac.sumTracks', {n: e.tracks || 0}) : T('mac.essNone')) + msSumAuto(msAna)],
     msRg && msRg.available ? [msRgCard(), msSumRun(msRg, !msRg.rsgain && T('mac.sumNoRsgain'))] : null], 'mac.grp.anaNote');
   msGroup(grid, 'mac.grp.amp', [[msRotelCard(d), msSumAmp(d, 'rotel')], [msMarantzCard(d), msSumAmp(d, 'marantz')]], 'mac.grp.ampNote');
   msGroup(grid, 'mac.grp.bak', [
@@ -372,11 +372,13 @@ function msGroup(grid, key, items, note) {
   grid.appendChild(g);
 }
 function msSumSvc(a) { return a && a.available ? T(a.loggedIn ? 'mac.tidalIn' : 'mac.tidalOut') : ''; }
-/* ReplayGain and backup: running, last run, nightly */
+/* analysis, ReplayGain and backup: running, otherwise automatic (every night) or manual */
+function msSumAuto(a) { return !a || a.nightly === undefined ? '' : ' · ' + T(a.running ? 'mac.sumRunning' : a.nightly ? 'mac.sumAuto' : 'mac.sumManual'); }
+/* ReplayGain and backup: running, last run, automatic or manual */
 function msSumRun(a, missing) {
   if (missing) return missing;
   var t = a.running ? T('mac.sumRunning') : a.lastEnd ? T(a.lastError ? 'mac.bakLastErr' : 'mac.sumLast', {date: langDate(a.lastEnd)}) : T('mac.anaNever');
-  return t + (a.nightly && !a.running ? ' · ' + T('mac.sumNightly') : '');
+  return t + (a.running ? '' : msSumAuto(a));
 }
 /* amplifier: off, or on and over which outputs (automatic: Rotel all but HDMI, Marantz HDMI; Windows: every output) */
 function msSumAmp(d, brand) {
