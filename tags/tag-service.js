@@ -3942,53 +3942,9 @@ var autoDj = new autodjlib.AutoDJ({
   skipped: function(){ return mixExcludedBase(); }     /* "don't like" and NoMix: never picked, like in the mixes */
 });
 setInterval(function(){ if (playerIsMpd()) autoDj.tick(); }, 15 * 1000).unref();   /* cheap while not needed: one status */
-/* TIDAL without Volumio (tags/tidal/: the user's own TIDAL login, proxy for MPD on 127.0.0.1:7780). Only with PLAYER 'mpd'
-   and a Node with fetch (18 or newer); loaded on first use, so Volumio's tag service never touches it */
-var tidal = null;
-function tidalGet() {
-  if (tidal !== null) return tidal || null;
-  if (!playerIsMpd()) return null;
-  tidal = false;
-  if (typeof fetch !== 'function') { console.error('TIDAL: needs Node 18 or newer'); return null; }
-  try {
-    var tidalLib = require('./tidal/service.js');
-    tidal = new tidalLib.TidalService({
-      dataDir: DATA_DIR, mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); },
-      port: parseInt(process.env.TIDAL_PORT, 10) || 7780, cacheMb: parseInt(process.env.TIDAL_CACHE_MB, 10) || 1024,
-      cacheDir: process.env.TIDAL_CACHE || '', ffmpeg: process.env.FFMPEG || 'ffmpeg',
-      logger: {info: function(t){ console.error(t); }, warn: function(t){ console.error(t); }, error: function(t){ console.error(t); }}
-    });
-    tidal.start();
-  } catch (e) { console.error('TIDAL: ' + e.message); tidal = false; }
-  return tidal || null;
-}
-/* Qobuz and HIGHRESAUDIO without Volumio (tags/qobuz/, tags/hra/): the user's own sign-in; MPD gets addresses of a small
-   redirector on 127.0.0.1:7781 (tags/streamkit.js) that sends it on to the service's file. Loaded like TIDAL */
-var STREAM_LIBS = {qobuz: './qobuz/service.js', hra: './hra/service.js'};
-var STREAM_CLASSES = {qobuz: 'QobuzService', hra: 'HraService'};
-var streamSvcs = {}, streamRedirector = null;
-function streamSvcGet(id) {
-  if (streamSvcs[id] !== undefined) return streamSvcs[id] || null;
-  if (!playerIsMpd() || !STREAM_LIBS[id]) return null;
-  streamSvcs[id] = false;
-  if (typeof fetch !== 'function') return null;
-  var log = {info: function(t){ console.error(t); }, warn: function(t){ console.error(t); }, error: function(t){ console.error(t); }};
-  try {
-    if (!streamRedirector) streamRedirector = new (require('./streamkit.js').Redirector)({port: parseInt(process.env.STREAMS_PORT, 10) || 7781, logger: log});
-    var lib = require(STREAM_LIBS[id]);
-    streamSvcs[id] = new lib[STREAM_CLASSES[id]]({dataDir: DATA_DIR, redirector: streamRedirector, logger: log});
-    streamSvcs[id].start();
-  } catch (e) { console.error(id + ': ' + e.message); streamSvcs[id] = false; }
-  return streamSvcs[id] || null;
-}
-/* all services of this kind that are loaded, TIDAL first (the order of the search lists) */
-function streamAll() {
-  var l = [];
-  var t = tidalGet(); if (t) l.push(t);
-  Object.keys(STREAM_LIBS).forEach(function(id){ var s = streamSvcGet(id); if (s) l.push(s); });
-  return l;
-}
-function streamFor(item) { return streamAll().filter(function(s){ return s.handles(item); })[0] || null; }
+/* TIDAL, Qobuz and HIGHRESAUDIO without Volumio (streams.js): loaded on first use, only with PLAYER 'mpd' */
+var streams = require('./streams.js').create({dataDir: DATA_DIR, mpd: function(cmds, cb){ mpdPlayer.mpd(cmds, cb); }, enabled: playerIsMpd});
+var tidalGet = streams.tidal, streamSvcGet = streams.get, streamAll = streams.all, streamFor = streams.forItem;
 /* radio addresses that are playlists (TuneIn from Volumio's favourites, .pls, .m3u): the stream address to MPD */
 var radioresolve = require('./radioresolve.js');
 var radioResolver = new radioresolve.Resolver({log: function(t){ console.error(t); }, file: path.join(DATA_DIR, 'radiostations.json')});
@@ -4005,22 +3961,9 @@ mpdPlayer.expand = function(item, cb){
 };
 mpdPlayer.decorate = function(file, o){
   if (radioResolver.decorate(file, o)) return;
-  if (!/^http:/.test(file)) return;
-  var l = [tidal || null].concat(Object.keys(streamSvcs).map(function(k){ return streamSvcs[k] || null; }));
-  l.some(function(t){ return t && t.decorate(file, o); });
+  if (/^http:/.test(file)) streams.decorate(file, o);
 };
 setTimeout(streamAll, 3000).unref();
-/* POST body of a service's sign-in and settings -> cb(body) or an error answer already sent */
-function streamBody(req, res, cb) {
-  var td = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ td += d; if (td.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var b;
-    try { b = JSON.parse(td || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    cb(fromWhere(b, req));
-  });
-}
 function oauthPage(res, ok) {
   res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
   res.end('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Xplorio · Qobuz</title>' +
@@ -4076,7 +4019,7 @@ function doMpd(req, res, route) {
     });
   }
   if (req.method === 'GET' && route === '/mpd/streams') {     /* which services are signed in (web/js/core.js) */
-    return send(res, 200, {ok: true, on: ['tidal'].concat(Object.keys(STREAM_LIBS)).filter(function(id){
+    return send(res, 200, {ok: true, on: streams.IDS.filter(function(id){
       var s = id === 'tidal' ? tidalGet() : streamSvcGet(id); return s && s.loggedIn();
     })});
   }
@@ -4086,7 +4029,7 @@ function doMpd(req, res, route) {
     return qo.oauthCallback(query).then(function(ok){ oauthPage(res, ok); }, function(){ oauthPage(res, false); });
   }
   if (req.method === 'POST' && (route === '/mpd/qobuz' || route === '/mpd/hra')) {
-    return streamBody(req, res, function(sbody){
+    return readJson(req, res, {}, function(sbody){
       var ss = streamSvcGet(route.slice(5));
       if (!ss) return send(res, 200, {ok: false, available: false, error: 'node'});
       var changes = sbody.action || sbody.format !== undefined || sbody.searchLimit !== undefined;
@@ -4096,13 +4039,7 @@ function doMpd(req, res, route) {
     });
   }
   if (req.method === 'POST' && route === '/mpd/tidal') {
-    var td = '';
-    req.setEncoding('utf8');
-    req.on('data', function(d){ td += d; if (td.length > MAX_BODY) req.destroy(); });
-    req.on('end', function(){
-      var tbody;
-      try { tbody = JSON.parse(td || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-      tbody = fromWhere(tbody, req);
+    readJson(req, res, {}, function(tbody){
       var tt = tidalGet();
       if (!tt) return send(res, 200, {ok: false, available: false, error: 'node'});
       var changes = tbody.action || tbody.quality !== undefined || tbody.searchLimit !== undefined;
@@ -4149,39 +4086,22 @@ function doMpd(req, res, route) {
     return;
   }
   if (req.method === 'POST' && route === '/mpd/autodj') {
-    var ad = '';
-    req.setEncoding('utf8');
-    req.on('data', function(d){ ad += d; if (ad.length > MAX_BODY) req.destroy(); });
-    req.on('end', function(){
-      var ab;
-      try { ab = JSON.parse(ad || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
+    readJson(req, res, {raw: true}, function(ab){
       autoDj.api(ab, function(r){ send(res, r.ok ? 200 : 400, r); });
     });
     return;
   }
   if (req.method === 'POST' && route === '/mpd/smart') {
-    var sd = '';
-    req.setEncoding('utf8');
-    req.on('data', function(d){ sd += d; if (sd.length > MAX_BODY) req.destroy(); });
-    req.on('end', function(){
-      var sb;
-      try { sb = JSON.parse(sd) || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
+    readJson(req, res, {raw: true, strict: true}, function(sb){
       smartLists.api(sb, function(o){ send(res, 200, o); });
     });
     return;
   }
   if (req.method === 'POST' && route === '/mpd/cmd') {
-    var data = '';
-    req.setEncoding('utf8');
-    req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-    req.on('end', function(){
-      var body;
-      try { body = JSON.parse(data); } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-      body = fromWhere(body, req);
-      body = body || {};
+    readJson(req, res, {strict: true}, function(body){
       var la = body.action, done = function(e){ send(res, e ? 502 : 200, e ? {ok: false, error: 'mpd'} : {ok: true}); };
-      if (la === 'seek' && tidal && /^\d{1,6}$/.test(String(body.sec))) {   /* TIDAL track: seeks in its own way */
-        return tidal.seek(+body.sec).then(function(r){
+      if (la === 'seek' && streams.loaded('tidal') && /^\d{1,6}$/.test(String(body.sec))) {   /* TIDAL track: seeks in its own way */
+        return streams.loaded('tidal').seek(+body.sec).then(function(r){
           if (r) return send(res, 200, r);
           mpdPlayer.command(body, function(c, o){ send(res, c, o); });
         }, function(e){ send(res, 200, {ok: false, error: e.code || 'seek'}); });
@@ -4374,13 +4294,7 @@ function doMac(req, res, route) {
     return macLibrary(function(lib){ rd.library = lib; send(res, 200, rd); });
   }
   if (req.method !== 'POST') return send(res, 404, {ok: false, error: 'unknown path'});
-  var data = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var body;
-    try { body = JSON.parse(data) || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    body = fromWhere(body, req);
+  readJson(req, res, {strict: true}, function(body){
     if (body.action === 'password') return doMacPassword(body, function(c, o){ send(res, c, o); });
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
     if (/^audio/.test(String(body.action))) return doMacAudio(body, function(c, o){ send(res, c, o); });
@@ -4446,17 +4360,6 @@ setInterval(function(){
   });
 }, 10000).unref();
 
-/* the JSON body of a POST to /mac/… (empty: {}), with where it comes from (fromWhere) */
-function macBody(req, res, cb) {
-  var data = '';
-  req.setEncoding('utf8');
-  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
-  req.on('end', function(){
-    var body;
-    try { body = JSON.parse(data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
-    cb(fromWhere(body, req));
-  });
-}
 /* the folders of the given files (tag editor: start ReplayGain or the analysis for one album): 1 to 20 folders, else null */
 function uriFolders(uris) {
   var roots = [];
@@ -4485,7 +4388,7 @@ function doMacRsgain(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra) { var st = rgRunner().status(); st.available = true; st.win = process.platform === 'win32'; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
   if (req.method === 'GET') return state();
-  macBody(req, res, function(body){
+  readJson(req, res, {}, function(body){
     var r = rgRunner();
     if (!body.action && body.nightly === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
@@ -4513,7 +4416,7 @@ function musicImport() {
 function doMacImport(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
   if (req.method === 'GET') return send(res, 200, musicImport().status());
-  macBody(req, res, function(body){
+  readJson(req, res, {}, function(body){
     if (['start', 'resume', 'dismiss', 'recheck'].indexOf(body.action) < 0) return send(res, 200, musicImport().status());
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
     if (body.action === 'recheck') return musicImport().recheck(function(){ send(res, 200, musicImport().status()); });
@@ -4562,7 +4465,7 @@ function doMacBackup(req, res) {
   if (!onLocal()) return send(res, 200, {ok: false, available: false});
   function state(extra) { var st = macBackup().status(); st.available = true; if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }
   if (req.method === 'GET') return state();
-  macBody(req, res, function(body){
+  readJson(req, res, {}, function(body){
     var b = macBackup();
     if (!body.action && body.nightly === undefined && body.target === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
@@ -4603,7 +4506,7 @@ function doMacUpdate(req, res) {
     macUpdater().status(force, function(st){ st.available = true; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); });
   }
   if (req.method === 'GET') return state(false);
-  macBody(req, res, function(body){
+  readJson(req, res, {}, function(body){
     if (body.action === 'check') return state(true, {done: 'check'});
     if (body.action !== 'install' && body.branch === undefined && body.autostart === undefined) return state(false);
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
@@ -4620,7 +4523,7 @@ function doMacAnalysis(req, res) {
     essRunner().status(function(st){ st.available = true; st.wsl = process.platform === 'win32'; st.linux = onLinux(); if (extra) Object.keys(extra).forEach(function(k){ st[k] = extra[k]; }); send(res, 200, st); }, force);
   }
   if (req.method === 'GET') return state();
-  macBody(req, res, function(body){
+  readJson(req, res, {}, function(body){
     var r = essRunner();
     if (!body.action && body.nightly === undefined && body.fast === undefined) return state();
     if (authFail(body)) return send(res, 200, {ok: false, error: authFail(body)});
@@ -4737,6 +4640,19 @@ process.on('exit', function(){ [rotelBridge, marantzBridge].forEach(function(b){
 if (process.env.XPLORIO_ROTEL === 'manage') { setTimeout(rotelSync, 1000); setInterval(rotelSync, 30000).unref(); }
 
 /* ---------- HTTP ---------- */
+
+/* the JSON body of a POST -> cb(body), or the error answer is sent here (invalid JSON; too big: the request is dropped).
+   o.strict: an empty body is invalid too (else {}); o.raw: without where it comes from (fromWhere adds _local) */
+function readJson(req, res, o, cb) {
+  var data = '';
+  req.setEncoding('utf8');
+  req.on('data', function(d){ data += d; if (data.length > MAX_BODY) req.destroy(); });
+  req.on('end', function(){
+    var body;
+    try { body = JSON.parse(o.strict ? data : data || '{}') || {}; } catch (e) { return send(res, 400, {ok: false, error: 'invalid JSON'}); }
+    cb(o.raw ? body : fromWhere(body, req));
+  });
+}
 
 function send(res, code, obj) {
   var h = guard.corsHeaders(res.xplorioOrigin);
