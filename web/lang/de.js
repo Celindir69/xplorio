@@ -1751,6 +1751,7 @@ langRegister('de', 'Deutsch', {
   'mix.dsp.sum': 'bevorzugt: {list}',
   'mix.text.from': '„{q}“.',
   'mix.text.go': 'Los',
+  'mix.text.clear': 'Feld leeren',
   'mix.text.left': 'Nicht berücksichtigt: {list}',
   'mix.text.missing': '{t} (nicht in der Sammlung)',
   'mix.text.neg': 'ohne {t} (Ausschließen geht nicht)',

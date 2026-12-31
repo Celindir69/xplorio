@@ -193,9 +193,20 @@ function mixTextBox() {
   inp.value = mixState.textQ || '';
   var go = histEl('button', 'mxTextGo', T('mix.text.go'));
   go.type = 'submit';
-  form.appendChild(inp); form.appendChild(go);
+  /* × in the field: empties it (the browser's own clear button is hidden, it looks different everywhere) */
+  var wrap = histEl('div', 'mxTextWrap'), clr = histEl('button', 'mxTextClr', '×');
+  clr.type = 'button'; clr.title = T('mix.text.clear'); clr.setAttribute('aria-label', T('mix.text.clear'));
+  function clrShow() { clr.style.display = inp.value ? '' : 'none'; }
+  clr.addEventListener('click', function(ev){
+    ev.preventDefault();
+    inp.value = ''; mixState.textQ = ''; note.style.display = 'none'; clrShow(); inp.focus();
+  });
+  inp.addEventListener('input', clrShow);
+  wrap.appendChild(inp); wrap.appendChild(clr);
+  form.appendChild(wrap); form.appendChild(go);
   var note = histEl('div', 'mxHint mxTextNote', '');
   note.style.display = 'none';
+  clrShow();
   form.addEventListener('submit', function(ev){
     ev.preventDefault();
     var q = inp.value.trim();

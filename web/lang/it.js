@@ -1751,6 +1751,7 @@ langRegister('it', 'Italiano', {
   'mix.dsp.sum': 'preferito: {list}',
   'mix.text.from': '«{q}».',
   'mix.text.go': 'Vai',
+  'mix.text.clear': 'Cancella',
   'mix.text.left': 'Non considerato: {list}',
   'mix.text.missing': '{t} (non nella collezione)',
   'mix.text.neg': 'senza {t} (non si può escludere)',

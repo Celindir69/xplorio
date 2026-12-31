@@ -208,7 +208,23 @@ var COMBOS = [
   {w: ['psychedelisch* rock*', 'psychedelic rock'], pick: [{ds: 'Psychedelic Rock'}, {style: 'psychedelic'}, {genre: 'rock', wide: true}]},
   {w: ['space rock', 'spacerock', 'weltraum* rock*'], pick: [{ds: 'Space Rock'}, {genre: 'rock', wide: true}]},
   {w: ['bluesig* rock*', 'blues rock', 'bluesrock'], pick: [{ds: 'Blues Rock'}, {genre: 'rock', wide: true}]},
-  {w: ['elektronisch* jazz*', 'nu jazz'], pick: [{ds: 'Nu Jazz'}, {genre: 'jazz', wide: true}]}
+  {w: ['elektronisch* jazz*', 'nu jazz'], pick: [{ds: 'Nu Jazz'}, {genre: 'jazz', wide: true}]},
+  /* "contemporary" / "zeitgenössisch" alone is an everyday word (DS_SKIP); in front of a genre it names the modern branch */
+  {w: ['contemporary jazz', 'zeitgenossisch* jazz*'], pick: [{ds: 'Contemporary Jazz'}, {style: 'contemporary jazz'}, {genre: 'jazz', wide: true}]},
+  {w: ['contemporary classical', 'contemporary klassik', 'zeitgenossisch* klassik', 'zeitgenossisch* klassisch*', 'zeitgenossisch* musik',
+       'neue musik', 'modern classical', 'moderne klassik', 'zeitgenossisch* kompon*'],
+   pick: [{ds: 'Contemporary'}, {ds: 'Modern Classical'}, {style: 'contemporary classical'}, {style: 'modern classical'}, {genre: 'classical', wide: true}]},
+  {w: ['zeitgenossisch* klavier*', 'contemporary piano', 'zeitgenossisch* piano*', 'modern* klaviermusik', 'modern piano'],
+   pick: [{ds: 'Contemporary'}, {ds: 'Modern Classical'}, {style: 'contemporary classical'}, {style: 'modern classical'}, {genre: 'classical', wide: true}], fx: 'i:piano'},
+  {w: ['contemporary r&b', 'contemporary rnb', 'zeitgenossisch* r&b', 'modern* r&b'], pick: [{ds: 'Contemporary R&B'}, {style: 'rnb'}, {style: 'r&b'}]},
+  /* "neo" in front of a genre: the revival of it */
+  {w: ['neo prog*', 'neoprog*', 'neo progressiv*'], pick: [{style: 'neo-prog'}, {style: 'neo prog'}, {style: 'neoprog'}, {style: 'progressive rock', wide: true}, {ds: 'Prog Rock', wide: true}, {genre: 'rock', wide: true}]},
+  {w: ['neo klassik*', 'neoklassik*', 'neo klassisch*', 'neoklassisch*', 'neo classical', 'neoclassical', 'neo classic'],
+   pick: [{ds: 'Neo-Classical'}, {style: 'neoclassical'}, {style: 'neo-classical'}, {style: 'modern classical'}, {genre: 'classical', wide: true}]},
+  {w: ['neo romanti*', 'neoromanti*'], pick: [{ds: 'Neo-Romantic'}, {style: 'neo-romantic'}, {genre: 'classical', wide: true}]},
+  {w: ['neo soul', 'neosoul'], pick: [{ds: 'Neo Soul'}, {style: 'neo soul'}, {style: 'neo-soul'}, {genre: 'funk / soul', wide: true}, {genre: 'soul', wide: true}]},
+  {w: ['neo folk', 'neofolk'], pick: [{ds: 'Neofolk'}, {style: 'neofolk'}, {genre: 'folk, world, & country', wide: true}, {genre: 'folk', wide: true}]},
+  {w: ['neo psychedeli*', 'neopsychedeli*'], pick: [{style: 'neo-psychedelia'}, {ds: 'Psychedelic Rock', wide: true}, {genre: 'rock', wide: true}]}
 ];
 
 /* names of the library that are no real genre (never matched from the text) */
@@ -441,6 +457,7 @@ function parse(text, vocab) {
         if (!got) continue;
         out.found.push({k: kx || k, t: h.t});
         if (h.neg) return;
+        if (e.fx && fxHave[e.fx]) { addAll(fxOut, [e.fx]); out.found.push({k: 'feature', t: h.t}); }   /* "zeitgenössische Klaviermusik" */
         var pref = e.prefer && dsHave[norm(e.prefer)];
         if (pref) { addAll(dspOut, [pref.toLowerCase()]); out.found.push({k: 'dstyle', t: h.t}); }
         if ((pk.wide || (e.prefer && !pref)) && h.len > 1) modifiers.push(wd.orig[h.at]);   /* "symphonischer" without Symphonic Rock: listed as not understood */

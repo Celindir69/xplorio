@@ -1753,6 +1753,7 @@ langRegister('en', 'English', {
   'mix.dsp.sum': 'preferred: {list}',
   'mix.text.from': '"{q}".',
   'mix.text.go': 'Go',
+  'mix.text.clear': 'Clear',
   'mix.text.left': 'Not used: {list}',
   'mix.text.missing': '{t} (not in the collection)',
   'mix.text.neg': 'without {t} (cannot exclude)',
