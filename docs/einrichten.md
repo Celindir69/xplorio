@@ -513,7 +513,7 @@ Dienst das Kernel-Protokoll nicht lesen, sagt die Karte das; Abhilfe wie bei den
 siehe unten). Mit `SYSWARN=0` in der Umgebung des Tag-Dienstes ist die Prüfung aus.
 
 #### Dienste
-Darunter die Karte „Dienste“: Volumio, MPD, Xplorio-Webserver, Tag-Dienst und Rotel-Steuerung mit Zustand (läuft seit …,
+Darunter die Karte „Dienste“: Volumio, MPD, Xplorio-Webserver, Tag-Dienst und Verstärker-Steuerung (Rotel oder Marantz) mit Zustand (läuft seit …,
 gestoppt, Fehler) und einem Knopf „Neustart“. Vor einem Neustart fragt die Seite nach. Dienste, die auf dem Player nicht
 laufen, fehlen in der Liste. Der Tag-Dienst startet die Dienste über `sudo systemctl` neu, das Volumio dem Benutzer
 `volumio` erlaubt; eine eigene sudo-Regel legt das Plugin nicht an. Lässt der Player das nicht zu, zeigt die Karte den

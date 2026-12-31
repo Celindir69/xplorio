@@ -374,7 +374,7 @@ says so; the fix is the same as for the logs (group `systemd-journal`, see below
 environment the check is off.
 
 #### Services
-Below that, the "Services" card: Volumio, MPD, Xplorio web server, Tag Service and Rotel control with their state (running
+Below that, the "Services" card: Volumio, MPD, Xplorio web server, Tag Service and amplifier control (Rotel or Marantz) with their state (running
 for …, stopped, error) and a "Restart" button. The page asks before restarting. Services that are not running on the player
 are not listed. The Tag Service restarts the services with `sudo systemctl`, which Volumio allows the user `volumio`; the
 plugin adds no sudo rule of its own. If the player does not allow it, the card shows the state and a hint.
