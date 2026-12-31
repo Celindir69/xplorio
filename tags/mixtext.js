@@ -225,6 +225,16 @@ var COMBOS = [
    pick: [{ds: 'Contemporary'}, {ds: 'Modern Classical'}, {style: 'contemporary classical'}, {style: 'modern classical'}, {genre: 'classical', wide: true}]},
   {w: ['zeitgenossisch* klavier*', 'contemporary piano', 'zeitgenossisch* piano*', 'modern* klaviermusik', 'modern piano'],
    pick: [{ds: 'Contemporary'}, {ds: 'Modern Classical'}, {style: 'contemporary classical'}, {style: 'modern classical'}, {genre: 'classical', wide: true}], fx: 'i:piano'},
+  /* "alternative": alone (Alternative Eighties, alternative Musik) the whole indie / new wave branch, every style of it the
+     library has (all: true); before Rock or Pop the one style */
+  {w: ['alternativ* rock*', 'alternative rock', 'alternativrock', 'alternative-rock', 'alt rock', 'alt-rock'],
+   pick: [{ds: 'Alternative Rock'}, {style: 'alternative rock'}, {style: 'alternative'}, {ds: 'Indie Rock'}, {genre: 'rock', wide: true}]},
+  {w: ['alternativ* pop*', 'alternative pop', 'alternativpop', 'alt pop', 'alt-pop'],
+   pick: [{ds: 'Indie Pop'}, {style: 'indie pop'}, {style: 'alternative pop'}, {style: 'alternative'}, {genre: 'pop', wide: true}]},
+  {w: ['alternativ*', 'alternative', 'alternative musik', 'alternative music', 'alternativmusik', 'alternative szene'], all: true,
+   pick: [{ds: 'Alternative Rock'}, {ds: 'Indie Rock'}, {ds: 'Indie Pop'}, {ds: 'New Wave'}, {ds: 'Post-Punk'},
+          {style: 'alternative'}, {style: 'alternative rock'}, {style: 'indie'}, {style: 'indie rock'}, {style: 'indie pop'}, {style: 'new wave'}, {style: 'post-punk'},
+          {genre: 'rock', wide: true}]},
   {w: ['contemporary r&b', 'contemporary rnb', 'zeitgenossisch* r&b', 'modern* r&b'], pick: [{ds: 'Contemporary R&B'}, {style: 'rnb'}, {style: 'r&b'}]},
   /* "neo" in front of a genre: the revival of it */
   {w: ['neo prog*', 'neoprog*', 'neo progressiv*'], pick: [{style: 'neo-prog'}, {style: 'neo prog'}, {style: 'neoprog'}, {style: 'progressive rock', wide: true}, {ds: 'Prog Rock', wide: true}, {genre: 'rock', wide: true}]},
@@ -457,6 +467,18 @@ function parse(text, vocab) {
   hits.forEach(function(h, hi){
     var e = h.x.e, to = h.neg ? NOT : POS, kx = h.neg ? 'not' : null;
     if (h.x.kind === 'combo') {
+      if (e.all) {                                        /* every style of the branch that the library has */
+        var dsA = [], sA = [];
+        e.pick.forEach(function(pk){
+          if (pk.ds && dsHave[norm(pk.ds)]) addAll(dsA, [dsHave[norm(pk.ds)].toLowerCase()]);
+          else if (pk.style) addAll(sA, lookup(styles, [pk.style]));
+        });
+        if (dsA.length || sA.length) {
+          addAll(to.ds, dsA); addAll(to.s, sA);
+          out.found.push({k: kx || (dsA.length ? 'dstyle' : 'style'), t: h.t});
+          return;
+        }
+      }
       for (var pi = 0; pi < e.pick.length; pi++) {
         var pk = e.pick[pi], got = null, k = null;
         if (pk.ds && dsHave[norm(pk.ds)]) { got = [dsHave[norm(pk.ds)].toLowerCase()]; k = 'dstyle'; addAll(to.ds, got); }
