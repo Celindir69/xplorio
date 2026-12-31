@@ -939,7 +939,8 @@ counting. Search, artist, album, genre and folder views and MPD playlists come f
 (`/mpd/browse`, `/mpd/search`, shaped like Volumio's answers). Own lists (favourite tracks, "My stations", smart
 playlists) live in the data folder, TIDAL signs in on its own.
 
-Only with the Mac program, on Windows and with Xplorio4Linux: the settings page (music folders, audio output, backup, update, audio analysis and so on);
+Only with the Mac program, on Windows and with Xplorio4Linux: the settings page (music folders, streaming, scrobbling, analysis, amplifier, backup and update) and, on the
+"Playback" page, audio output and AutoDJ;
 set up by hand, these are set directly in `mpd.conf` and `config.local.js`. Not included: streaming services other than
 TIDAL, Qobuz and HIGHRESAUDIO (i.e. Spotify). With Volumio (the default) nothing changes.
 
@@ -1018,7 +1019,7 @@ rename that web app and open Xplorio from Applications.
 - **Last.fm:** API key and secret (stored in `keys.json` in the data folder).
 - **Password:** for the services on the "System" page and the file manager (which only works with a password).
   Changing it needs the current one; a new one logs out all other devices.
-- **Audio output:** “Find devices” adds every sound device of the Mac as an MPD output to `mpd.conf` (MPD restarts
+- **Audio output** (gear → Playback, at the top): “Find devices” adds every sound device of the Mac as an MPD output to `mpd.conf` (MPD restarts
   briefly), plus “System output”, which follows the Mac's sound output (AirPlay too). One output plays at a time.
   “Exclusive” (`hog_device`) reserves USB DACs and the like for Xplorio; the sample rate then follows the music.
   “Software volume control” off (`mixer_type "none"`): MPD plays at 100 % and leaves the samples untouched
@@ -1061,7 +1062,7 @@ Without Volumio Xplorio also takes over:
 - **Smart playlists:** the same rules and editor as with the plugin; the tag service evaluates them and writes MPD
   playlists (after saving, when the library changes, and once a day). Rules in `smart-playlists/smart_playlists.txt`
   in the data folder (a copied file is picked up after about 2 minutes). MPD needs `playlist_directory` for this (added by `make-app.sh`).
-- **Endless playback (AutoDJ):** ∞ on the repeat button or the card on the settings page. When 3 or fewer tracks are left
+- **Endless playback (AutoDJ):** ∞ on the repeat button or the card under gear → Playback. When 3 or fewer tracks are left
   after the one playing, the tag service adds a track by a similar artist (Last.fm, needs the API key) from your own
   library. As in the plugin: recent artists and tracks are not repeated right away, exclude keywords (title or album)
   and a maximum length. It pauses while repeat is on.
@@ -1121,7 +1122,7 @@ bit-perfect to a USB DAC), `-Device <name>` (output device; the names are in `mp
 (history, ratings, analysis), `musik\USB` (link to the music folder), `mpd.conf` (rewritten on every start), `logs\`
 (`mpd.log`, `mpd-version.txt`, `tags-fehler.log`, `web-fehler.log`).
 
-**Audio output:** gear → Settings → “Audio output” → “Find devices” adds every active Windows playback device (from the
+**Audio output:** gear → Playback → “Audio output” → “Find devices” adds every active Windows playback device (from the
 registry, with the name WASAPI knows) as an MPD output, plus “System output” (Windows' default device, shared).
 Exclusive, volume on the amplifier and DoP per device as on the Mac. From then on the settings page owns the output:
 `mpd.conf` stays as it is on start, `-Device` and `-Exclusive` no longer apply.

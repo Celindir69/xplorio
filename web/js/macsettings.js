@@ -1,6 +1,11 @@
 /* "Settings" page on the Mac (gear menu, only with PLAYER 'mpd'): what the Volumio plugin's settings page does on the player.
-   Music folders (links in the music folder), audio output, the audio analysis file (essentia.jsonl: link or upload), Last.fm
-   access, TIDAL (own account, POST /mpd/tidal, tags/tidal/), Qobuz and HIGHRESAUDIO (POST /mpd/qobuz, /mpd/hra), endless playback (AutoDJ, POST /mpd/autodj, tags/autodj.js) and the interface settings (written to config.local.js, the page loads again after saving).
+   Music folders (links in the music folder), then groups of cards: Streaming (TIDAL with its own account, POST /mpd/tidal,
+   tags/tidal/; Qobuz and HIGHRESAUDIO, POST /mpd/qobuz, /mpd/hra), Scrobbling and metadata (Last.fm, ListenBrainz, Discogs),
+   Analysis (the audio analysis file essentia.jsonl: link or upload; ReplayGain), Amplifier (Rotel and Marantz, both at once,
+   each on its own sound outputs), Backup and update (backup, password, update); last the interface settings (written to
+   config.local.js, the page loads again after saving).
+   Audio output and endless playback (AutoDJ, POST /mpd/autodj, tags/autodj.js) are drawn here too, but shown on the
+   "Playback" page (playback.js, msPlaybackOpen).
    Tag service: GET/POST /mac/settings (tags/macsettings.js), POST /essentia (upload). The folder and file dialog comes from the
    Mac program (message handler "xplorioChoose", tools/mac/Xplorio.swift), otherwise from the tag service (osascript).
    Classic script, shared global scope; see xplorio.html for load order. */
@@ -24,11 +29,26 @@ var MS_BOOLS = ['history', 'releaseDates', 'artistNames', 'moodTags', 'colorMood
 
 function msToken() { return (typeof sysSvcToken === 'function' && sysSvcToken()) || (typeof sysSvcMem !== 'undefined' && sysSvcMem) || ''; }
 
+/* the audio output and AutoDJ cards are drawn on the "Playback" page (playback.js); their loads and answers draw that page
+   again while it is the one open (msView 'playback'), otherwise the settings page */
+var msView = 'settings';
+function msRedraw() {
+  if (msView === 'playback') { if (typeof pbRefresh === 'function') pbRefresh(); }
+  else if (msData) msRender();
+}
+/* "Playback" page opened on the Mac: load the audio output and AutoDJ for its cards (any settings answer still on the way is dropped) */
+function msPlaybackOpen() {
+  msView = 'playback'; msSeq++;
+  msAudioLoad();
+  msAdj = null; msAdjMsg = ''; msAdjBad = false;
+  msAdjSend({});
+}
+
 var msFocus = '';                                          /* card title to unfold and scroll to once (e.g. from the tag editor) */
 var msIgnBox = null;
 function openMacSettings(focus) {
   msFocus = typeof focus === 'string' ? focus : '';
-  msIgnBox = null;
+  msIgnBox = null; msView = 'settings';
   closeAllOverlaysFor(overlayMacSettings);
   overlayMacSettings.classList.add('on');
   msSeq++; msMsg = ''; msData = null; msEdit = {};
@@ -36,8 +56,6 @@ function openMacSettings(focus) {
   msBody.appendChild(browseNote(T('hist.loading')));
   var seq = msSeq;
   msAudioLoad();
-  msAdj = null; msAdjMsg = ''; msAdjBad = false;
-  msAdjSend({});
   msTidal = null; msTidalMsg = ''; msTidalBad = false; msTidalWas = null;
   msTidalSend({});
   ['qobuz', 'hra'].forEach(function(id){ msSvc[id] = {st: null, msg: '', bad: false, was: null}; msSvcSend(id, {}); });
@@ -70,13 +88,13 @@ function msAudioLoad() {
   tagGetJson('/mac/audio').then(function(r){
     if (seq !== msSeq) return;
     if (r && r.ok) msAudio = r; else msAudioMsg = T(MS_AUDIO_ERRORS.indexOf(r && r.error) >= 0 ? 'mac.err.' + r.error : 'mac.err.audio.mpd');
-    if (msData) msRender();
-  }).catch(function(){ if (seq === msSeq) { msAudioMsg = T('mac.err.audio.mpd'); if (msData) msRender(); } });
+    msRedraw();
+  }).catch(function(){ if (seq === msSeq) { msAudioMsg = T('mac.err.audio.mpd'); msRedraw(); } });
 }
 function msAudioSend(body, okText) {
   var seq = msSeq;
   body.token = msToken();
-  msAudioBusy = true; msAudioMsg = body.action === 'audioScan' ? T('mac.audioScanning') : ''; msRender();
+  msAudioBusy = true; msAudioMsg = body.action === 'audioScan' ? T('mac.audioScanning') : ''; msRedraw();
   tagPostJson('/mac/settings', body).then(function(r){
     if (seq !== msSeq) return;
     msAudioBusy = false;
@@ -84,8 +102,8 @@ function msAudioSend(body, okText) {
     if (r && r.ok) { msAudio = r; msAudioMsg = okText ? T(okText, {n: r.devices || 0}) : ''; }
     else if (r && (r.error === 'auth' || r.error === 'pwneeded')) { if (r.error === 'auth') msAuthLost(); msAudioMsg = T(msErrKey(r.error)); }
     else msAudioMsg = T(MS_AUDIO_ERRORS.indexOf(r && r.error) >= 0 ? 'mac.err.' + r.error : 'mac.err.audio.mpd');
-    msRender();
-  }).catch(function(){ if (seq === msSeq) { msAudioBusy = false; msAudioBad = true; msAudioMsg = T('mac.err.audio.mpd'); msRender(); } });
+    msRedraw();
+  }).catch(function(){ if (seq === msSeq) { msAudioBusy = false; msAudioBad = true; msAudioMsg = T('mac.err.audio.mpd'); msRedraw(); } });
 }
 /* how long the buffer lasts: CD 16 bit, 96 and 352.8 kHz as 24 bit (MPD keeps those in 4 bytes), stereo */
 function msBufferTime(kib) {
@@ -144,7 +162,7 @@ function msAudioCard() {
       var on = [a.exclusive ? T('mac.audioExclusiveOn') : '', a.fixedVolume ? T('mac.audioFixedOn') : '', a.dsdFfmpeg ? T('mac.audioDsdFf') : '', a.hdcd && a.hdcd.on ? 'HDCD' : '',
                 a.dop && !a.dsdFfmpeg ? 'DoP' : '', a.bufferKib ? T('mac.audioBufferMb', {n: Math.round(a.bufferKib / 1024)}) : ''].filter(Boolean);
       var head = histEl('div', 'sHint listLink pbLink', (msAudioExpert ? '▾ ' : '▸ ') + T('mac.audioExpert') + (!msAudioExpert && on.length ? ' · ' + on.join(' · ') : ''));
-      head.addEventListener('click', function(){ msAudioExpert = !msAudioExpert; msRender(); });
+      head.addEventListener('click', function(){ msAudioExpert = !msAudioExpert; msRedraw(); });
       c.appendChild(head);
       var cc = c;                                        /* the rows below go into the folding part (drawn, but shown only unfolded) */
       c = histEl('div', 'msExpert');
@@ -157,7 +175,7 @@ function msAudioCard() {
           var val = inverted ? !v : v;
           var ch = {}; ch[key] = val;
           if (!val || !ask) return scan(ch);
-          xpConfirm(T(ask)).then(function(yes){ if (yes) scan(ch); else msRender(); });   /* declined: the chips back as they were */
+          xpConfirm(T(ask)).then(function(yes){ if (yes) scan(ch); else msRedraw(); });   /* declined: the chips back as they were */
         }));
         c.appendChild(r);
         c.appendChild(histEl('div', 'syNote', T(note)));
@@ -320,27 +338,60 @@ function msDraw() {
   if (!msLoggedIn()) grid.appendChild(msLoginCard());
   if (msRemote()) grid.appendChild(histEl('div', 'syNote pbFoot', T('mac.remoteNote')));
   grid.appendChild(msMusicCard(d));
-  grid.appendChild(msAudioCard());
-  grid.appendChild(msEssentiaCard(d));
-  if (msRg && msRg.available) grid.appendChild(msRgCard());
-  grid.appendChild(msLastfmCard(d));
-  grid.appendChild(msListenbrainzCard(d));
-  grid.appendChild(msDiscogsCard(d));
-  grid.appendChild(msTidalCard());
-  grid.appendChild(msQobuzCard());
-  grid.appendChild(msHraCard());
-  grid.appendChild(msAdjCard());
-  grid.appendChild(msRotelCard(d));
-  grid.appendChild(msMarantzCard(d));
-  if (msBak && msBak.available) grid.appendChild(msBakCard());
-  grid.appendChild(msPwCard(d));
-  if (msUpd && msUpd.available) grid.appendChild(msUpdCard());
+  /* audio output and AutoDJ are on the "Playback" page: a pointer for whoever looks for them here */
+  var moved = histEl('div', 'sHint listLink pbLink pbFoot', T('mac.movedPb'));
+  moved.addEventListener('click', function(){ navChild(function(){ openPlayback(); }); });
+  grid.appendChild(moved);
+  var lf = d.lastfm || {}, e = d.essentia || {};
+  msGroup(grid, 'mac.grp.streaming', [
+    [msTidalCard(), msSumSvc(msTidal)], [msQobuzCard(), msSumSvc(msSvc.qobuz.st)], [msHraCard(), msSumSvc(msSvc.hra.st)]]);
+  msGroup(grid, 'mac.grp.scrobble', [
+    [msLastfmCard(d), T(lf.rejected ? 'mac.sumRejected' : lf.key ? 'mac.sumSet' : 'mac.lfNone')],
+    [msListenbrainzCard(d), T(d.listenbrainz ? 'mac.sumSet' : 'mac.lfNone')],
+    [msDiscogsCard(d), T(d.discogs ? 'mac.sumSet' : 'mac.lfNone')]]);
+  msGroup(grid, 'mac.grp.ana', [
+    [msEssentiaCard(d), (e.exists ? T('mac.sumTracks', {n: e.tracks || 0}) : T('mac.essNone')) + (msAna && msAna.running ? ' · ' + T('mac.sumRunning') : '')],
+    msRg && msRg.available ? [msRgCard(), msSumRun(msRg, !msRg.rsgain && T('mac.sumNoRsgain'))] : null], 'mac.grp.anaNote');
+  msGroup(grid, 'mac.grp.amp', [[msRotelCard(d), msSumAmp(d, 'rotel')], [msMarantzCard(d), msSumAmp(d, 'marantz')]], 'mac.grp.ampNote');
+  msGroup(grid, 'mac.grp.bak', [
+    msBak && msBak.available ? [msBakCard(), msSumRun(msBak)] : null,
+    [msPwCard(d), T(d.pw ? 'mac.pwSet' : 'mac.pwUnset')],
+    msUpd && msUpd.available ? [msUpdCard(), msUpd.running ? T('mac.sumRunning') : msUpd.newer ? T('mac.sumNewer') : msUpd.latest && msUpd.latest.sha ? T('mac.sumCurrent') : ''] : null]);
   grid.appendChild(msUiCard(d));
   msFold(grid);
 }
 
-/* every card folds by its title (like the library check); open: music folders, audio output and sign-in, until changed.
-   Remembered per device (localStorage) */
+/* a group of cards in one card (Streaming, Scrobbling and metadata, …): items [card, short state]; folded, the group shows
+   every card's state in one line ("TIDAL: Signed in · Qobuz: Not signed in"), each card its own under its title */
+function msGroup(grid, key, items, note) {
+  items = items.filter(Boolean);
+  if (!items.length) return;
+  var g = sysCard(T(key), 'syWide msGroup');
+  g.msSum = items.map(function(it){
+    var t = it[0].querySelector('.syTitle');
+    return it[1] && t ? t.textContent.replace(/\s*\(.*\)$/, '') + ': ' + it[1] : '';   /* "Audio analysis (essentia.jsonl)" -> "Audio analysis" */
+  }).filter(Boolean).join(' · ');
+  if (note) g.appendChild(histEl('div', 'syNote', T(note)));
+  items.forEach(function(it){ it[0].msSum = it[1]; g.appendChild(it[0]); });
+  grid.appendChild(g);
+}
+function msSumSvc(a) { return a && a.available ? T(a.loggedIn ? 'mac.tidalIn' : 'mac.tidalOut') : ''; }
+/* ReplayGain and backup: running, last run, nightly */
+function msSumRun(a, missing) {
+  if (missing) return missing;
+  var t = a.running ? T('mac.sumRunning') : a.lastEnd ? T(a.lastError ? 'mac.bakLastErr' : 'mac.sumLast', {date: langDate(a.lastEnd)}) : T('mac.anaNever');
+  return t + (a.nightly && !a.running ? ' · ' + T('mac.sumNightly') : '');
+}
+/* amplifier: off, or on and over which outputs (automatic: Rotel all but HDMI, Marantz HDMI; Windows: every output) */
+function msSumAmp(d, brand) {
+  var s = d.settings || {}, outs = s[brand + 'Outputs'] || [];
+  if (!s[brand]) return T('pb.off');
+  if (outs.length) return T('mac.sumAmpOn', {outs: outs.join(', ')});
+  return msAudio && msAudio.win ? T('pb.on') : T(brand === 'rotel' ? 'mac.sumRotelAuto' : 'mac.sumMarantzAuto');
+}
+
+/* every card folds by its title (like the library check); folded at first, until changed, except the sign-in. A group folds
+   as a whole and its cards inside each by themselves. Remembered per device (localStorage) */
 var msOpen = null;
 function msOpenGet() {
   if (msOpen) return msOpen;
@@ -356,17 +407,26 @@ function msFold(grid) {
     var key = t.textContent;
     if (always.indexOf(key) >= 0) return;
     var isOpen = !!open[key];                             /* all folded at first */
+    var group = card.classList.contains('msGroup');
     if (msFocus && key === msFocus) {
       isOpen = true; msFocus = '';
       setTimeout(function(){ card.scrollIntoView({block: 'start', behavior: 'smooth'}); }, 50);
-    }
+    } else if (msFocus && group && [].some.call(card.children, function(c){
+      var ct = c.classList.contains('syCard') && c.querySelector('.syTitle'); return ct && ct.textContent === msFocus; })) isOpen = true;
     card.classList.add('msFoldable');
     card.classList.toggle('msFolded', !isOpen);
-    t.addEventListener('click', function(){
+    function toggle() {
       var o = card.classList.toggle('msFolded');
       msOpen[key] = !o;
       try { localStorage.setItem('xplorio.macOpen', JSON.stringify(msOpen)); } catch (e) { /* private window */ }
-    });
+    }
+    t.addEventListener('click', toggle);
+    if (card.msSum) {                                     /* the state, shown only while folded; a tap on it unfolds too */
+      var sum = histEl('div', 'syNote msSum', card.msSum);
+      sum.addEventListener('click', toggle);
+      t.parentNode.insertBefore(sum, t.nextSibling);
+    }
+    if (group) msFold(card);
   });
 }
 
@@ -1245,8 +1305,8 @@ function msAdjSend(body, okText) {
       msAdj = r; msAdjMsg = okText ? T(okText) : '';
       if (typeof autodjState === 'function' && body.enabled !== undefined) { autodj = autodjState(r); if (typeof updateCtrlUI === 'function') updateCtrlUI(); }
     } else msAdjMsg = T('mac.err.value');
-    if (msData) msRender();
-  }).catch(function(){ if (seq === msSeq) { msAdjBad = true; msAdjMsg = T('mac.err.fs'); if (msData) msRender(); } });
+    msRedraw();
+  }).catch(function(){ if (seq === msSeq) { msAdjBad = true; msAdjMsg = T('mac.err.fs'); msRedraw(); } });
 }
 function msAdjCard() {
   var c = sysCard(T('mac.adj'), 'syWide'), a = msAdj;
