@@ -729,7 +729,6 @@ langRegister('fr', 'Français', {
   'about.license': 'Licence MIT',
   'mac.title': 'Réglages',
   'mac.menuSub': 'Dossiers de musique, streaming, scrobbling, analyse, ampli, sauvegarde et interface',
-  'mac.movedPb': 'La sortie audio et la lecture sans fin (AutoDJ) se trouvent maintenant sous Lecture →',
   'mac.grp.streaming': 'Streaming',
   'mac.grp.scrobble': 'Scrobbling et métadonnées',
   'mac.grp.ana': 'Analyse',

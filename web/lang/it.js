@@ -728,7 +728,6 @@ langRegister('it', 'Italiano', {
   'about.license': 'Licenza MIT',
   'mac.title': 'Impostazioni',
   'mac.menuSub': 'Cartelle musicali, streaming, scrobbling, analisi, amplificatore, backup e interfaccia',
-  'mac.movedPb': "L'uscita audio e la riproduzione infinita (AutoDJ) ora sono in Riproduzione →",
   'mac.grp.streaming': 'Streaming',
   'mac.grp.scrobble': 'Scrobbling e metadati',
   'mac.grp.ana': 'Analisi',
