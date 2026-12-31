@@ -146,6 +146,16 @@ t('night and moon words', function(){
   assert.deepStrictEqual(p('im Mondlicht').unknown, []);
 });
 
+t('contemporary, zeitgenössisch, neo in front of a genre', function(){
+  var v = {genres: ['Jazz', 'Classical', 'Rock'], styles: ['progressive rock'], ds: ['Contemporary Jazz', 'Neo-Classical', 'Contemporary'], fx: ['i:piano']};
+  function c(q) { var r = mt.parse(q, v); return [r.crit.ds, r.crit.fx]; }
+  assert.deepStrictEqual(c('zeitgenössischer Jazz'), [['contemporary jazz'], []]);
+  assert.deepStrictEqual(c('zeitgenössische Klaviermusik'), [['contemporary'], ['i:piano']]);
+  assert.deepStrictEqual(c('Neoklassik'), [['neo-classical'], []]);
+  assert.deepStrictEqual(mt.parse('Neo-Prog', v).crit.styles, ['progressive rock']);   /* no Neo-Prog in the library: prog rock */
+  assert.deepStrictEqual(mt.parse('ohne Neo Klassik', v).crit.xds, ['neo-classical']);
+});
+
 t('words it does not know are listed, filler words not', function(){
   var r = p('verträumt wie ein Sonntag in Paris');
   assert.deepStrictEqual(r.crit.moods, ['dreamy']);

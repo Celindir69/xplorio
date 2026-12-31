@@ -1751,6 +1751,7 @@ langRegister('es', 'Español', {
   'mix.dsp.sum': 'preferido: {list}',
   'mix.text.from': '«{q}».',
   'mix.text.go': 'Ir',
+  'mix.text.clear': 'Borrar',
   'mix.text.left': 'No usado: {list}',
   'mix.text.missing': '{t} (no está en la colección)',
   'mix.text.neg': 'sin {t} (no se puede excluir)',

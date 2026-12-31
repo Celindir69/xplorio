@@ -1201,6 +1201,12 @@ html:not(.light) .wCard { background:rgba(40,40,46,.86); }   /* dark: lighter th
 .mxTextIn { flex:1 1 auto; min-width:0; background:rgba(var(--fg-rgb),.1); border:1px solid rgba(var(--fg-rgb),.25); border-radius:999px;
   color:var(--fg); font-family:inherit; font-size:max(16px, calc(3.8 * var(--vw))); padding:calc(2.2 * var(--vw)) calc(4 * var(--vw)); outline:none; -webkit-appearance:none; }
 .mxTextIn::placeholder { opacity:.45; }
+.mxTextWrap { position:relative; flex:1 1 auto; min-width:0; display:flex; }
+.mxTextWrap .mxTextIn { padding-right:calc(10 * var(--vw)); }
+.mxTextClr { position:absolute; right:calc(1.5 * var(--vw)); top:50%; transform:translateY(-50%); width:calc(7 * var(--vw)); height:calc(7 * var(--vw));
+  min-width:26px; min-height:26px; border:none; border-radius:50%; background:rgba(var(--fg-rgb),.18); color:var(--fg); font:inherit;
+  font-size:max(15px, calc(4 * var(--vw))); line-height:1; padding:0; cursor:pointer; opacity:.75; }
+.mxTextClr:hover { opacity:1; }
 .mxTextIn::-webkit-search-cancel-button { -webkit-appearance:none; }
 .mxTextGo { flex:0 0 auto; font:inherit; font-size:calc(3.6 * var(--vw)); font-weight:600; padding:0 calc(4.5 * var(--vw)); border:none; border-radius:999px;
   background:var(--accent, var(--fg)); color:var(--on-accent); cursor:pointer; }
