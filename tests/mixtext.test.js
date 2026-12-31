@@ -246,4 +246,16 @@ t('descriptions from playlist pages (Apple Music, Qobuz, AllMusic moods)', funct
   assert.deepStrictEqual(p('wistful and brooding').crit.moods, ['melancholic', 'dark']);
 });
 
+t('alternative: the indie / new wave branch, or one style before Rock or Pop', function(){
+  var v = {genres: ['Rock', 'Pop'], styles: ['alternative rock', 'new wave'], ds: ['Alternative Rock', 'Indie Pop', 'New Wave', 'Post-Punk']};
+  var r = mt.parse('Alternative Eighties', v);
+  assert.deepStrictEqual(r.crit.ds, ['alternative rock', 'indie pop', 'new wave', 'post-punk']);
+  assert.deepStrictEqual(r.crit.styles, ['alternative rock', 'new wave']);
+  assert.strictEqual(r.crit.ymin, 1980); assert.deepStrictEqual(r.unknown, []);
+  assert.deepStrictEqual(mt.parse('alternativer Rock der 80er', v).crit.ds, ['alternative rock']);
+  assert.deepStrictEqual(mt.parse('Alternative Pop', v).crit.ds, ['indie pop']);
+  assert.deepStrictEqual(mt.parse('Rock ohne Alternative', v).crit.xds, ['alternative rock', 'indie pop', 'new wave', 'post-punk']);
+  assert.deepStrictEqual(mt.parse('Alternative Eighties', {genres: ['Rock'], styles: [], ds: []}).crit.genres, ['rock']);
+});
+
 console.log(n + ' tests ok');
