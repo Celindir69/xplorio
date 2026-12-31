@@ -1617,6 +1617,12 @@ html.remoteVol #vSlider { pointer-events:none; }
 .msFoldable.msFolded > .syTitle::before { content:'▸'; }
 .msFoldable.msFolded > .syTitle { margin-bottom:0; }
 .msFoldable.msFolded > :not(.syTitle) { display:none; }
+.msFoldable > .msSum { display:none; }                     /* a card's state: only while folded */
+.msFoldable.msFolded > .msSum { display:block; cursor:pointer; color:rgba(var(--fg-rgb),.55); margin:calc(1 * var(--vw)) 0 0 1.4em; }
+/* groups (Streaming, Analysis, …): the cards inside without a frame of their own, a line between them */
+.msGroup > .syCard { background:none; border:0; border-radius:0; border-top:1px solid rgba(var(--fg-rgb),.1);
+  padding:calc(3 * var(--vw)) 0 0; margin-top:calc(3 * var(--vw)); }
+#msBody .msGroup > .syCard > .syTitle { letter-spacing:.08em; color:rgba(var(--fg-rgb),.85); }
 .syWarnRow { padding:calc(2.5 * var(--vw)) 0; border-top:1px solid rgba(var(--fg-rgb),.08); }
 .syWarnHead + .syWarnRow { margin-top:calc(2 * var(--vw)); }
 .syWarnTop { display:flex; align-items:center; justify-content:space-between; gap:12px; }

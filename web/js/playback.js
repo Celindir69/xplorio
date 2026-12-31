@@ -2,6 +2,8 @@
    normalization for viewing (change it in Volumio) and a note about the AutoDJ plugin's automatic mode.
    Values from the tag service (GET/POST /playback, tags/playback.js). With Rotel (APP_CONFIG.ROTEL) also a remote control
    for the amplifier: controls according to the Rotel bridge's device profile (GET /profile, rotel/rotel-bridge.js).
+   On the Mac (PLAYER 'mpd') the audio output at the top and endless playback (AutoDJ) as well: both cards come from
+   macsettings.js (msAudioCard, msAdjCard), loaded by msPlaybackOpen.
    Classic script, shared global scope; see xplorio.html for load order. */
 var overlayPlayback = document.getElementById('overlayPlayback');
 var pbBody = document.getElementById('pbBody');
@@ -23,9 +25,13 @@ function openPlayback(amp) {
   pbSeq++; pbMsg = ''; pbOffline = false; pbData = null;
   while (pbBody.firstChild) pbBody.removeChild(pbBody.firstChild);
   pbBody.appendChild(browseNote(T('hist.loading')));
+  if (pbMac()) msPlaybackOpen();
   pbLoad(amp);
   if (rotelUsed()) pbAmpStart();
 }
+function pbMac() { return player.kind === 'mpd' && typeof msPlaybackOpen === 'function'; }
+/* the audio output or AutoDJ answered: draw again once the page's own values are there */
+function pbRefresh() { if (overlayPlayback.classList.contains('on') && (pbData || pbOffline)) pbRender(); }
 function pbLoad(amp) {
   var seq = pbSeq;
   tagGetJson('/playback').then(function(r){
@@ -64,7 +70,18 @@ function pbChips(list, cur, fn, again) {
   return box;
 }
 
+/* drawing again keeps the scroll position (the page would jump to the top while it is empty for a moment) */
 function pbRender() {
+  var keep = [], el = pbBody;
+  for (; el && el.nodeType === 1; el = el.parentNode) if (el.scrollTop) keep.push([el, el.scrollTop]);
+  var h = pbBody.offsetHeight;
+  if (h) pbBody.style.minHeight = h + 'px';
+  try { pbDraw(); } finally {
+    pbBody.style.minHeight = '';
+    keep.forEach(function(k){ k[0].scrollTop = k[1]; });
+  }
+}
+function pbDraw() {
   var d = pbData;
   while (pbBody.firstChild) pbBody.removeChild(pbBody.firstChild);
   var grid = histEl('div', 'syGridBox');
@@ -74,6 +91,8 @@ function pbRender() {
     if (rotelUsed()) grid.appendChild(pbAmpCard());
     return;
   }
+  /* Mac: the audio output first (switched often, e.g. USB DAC and HDMI); the expert settings stay folded in it */
+  if (pbMac()) grid.appendChild(msAudioCard());
 
   /* crossfade: off/on/automatic and seconds (automatic: off inside an album, on for mixes; the tag service switches) */
   var xf = sysCard(T('pb.xfade'), 'syWide'), auto = !!d.crossfadeAuto, on = auto || d.crossfade > 0;
@@ -124,6 +143,9 @@ function pbRender() {
   grid.appendChild(rg);
 
   if (rotelUsed()) grid.appendChild(pbAmpCard());
+
+  /* Mac: endless playback (AutoDJ of the tag service) */
+  if (pbMac()) grid.appendChild(msAdjCard());
 
   /* on the go (headphones button on "only this device", trip.js): live stream or whole tracks, per device */
   if (typeof tripQ === 'function' && typeof remoteIcon !== 'undefined' && remoteIcon && remoteIcon.style.display !== 'none') {
