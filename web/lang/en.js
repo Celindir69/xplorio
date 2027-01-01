@@ -1664,7 +1664,7 @@ langRegister('en', 'English', {
   'lib.done.of': '{n} of {all} tracks',
   'lib.done.ge': 'Genre tag',
   'lib.done.yr': 'Year',
-  'lib.done.tags': 'Mood tags',
+  'lib.done.tags': 'Online tags',
   'lib.done.mood': 'Mood found',
   'lib.done.au': 'Audio analysis',
   'lib.done.xv': 'Instruments, voices',

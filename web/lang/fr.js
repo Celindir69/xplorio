@@ -1662,7 +1662,7 @@ langRegister('fr', 'Français', {
   'lib.done.of': '{n} titres sur {all}',
   'lib.done.ge': 'Tag genre',
   'lib.done.yr': 'Année',
-  'lib.done.tags': 'Tags d’ambiance',
+  'lib.done.tags': 'Tags en ligne',
   'lib.done.mood': 'Ambiance reconnue',
   'lib.done.au': 'Analyse audio',
   'lib.done.xv': 'Instruments, voix',

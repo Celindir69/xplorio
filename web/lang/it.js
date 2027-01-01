@@ -1661,7 +1661,7 @@ langRegister('it', 'Italiano', {
   'lib.done.of': '{n} brani su {all}',
   'lib.done.ge': 'Tag genere',
   'lib.done.yr': 'Anno',
-  'lib.done.tags': 'Tag d’atmosfera',
+  'lib.done.tags': 'Tag online',
   'lib.done.mood': 'Atmosfera riconosciuta',
   'lib.done.au': 'Analisi audio',
   'lib.done.xv': 'Strumenti, voci',

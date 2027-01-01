@@ -255,6 +255,7 @@ Store.prototype.status = function() {
 function merge(lf, au) {
   if (!au) return lf;
   var r = {mood: au.mood.slice(), energy: au.energy, style: au.style.slice(), ds: discogs.union(au.ds, lf && lf.ds), src: lf && lf.src === 'track' ? 'track' : 'audio',
+           tags: (lf && lf.src) || '',   /* mood tags behind it (track or artist), also when src says audio */
            audio: true, bpm: au.bpm, key: au.key, dance: au.dance, voice: au.voice, fx: au.fx || [], lang: au.lang || (lf && lf.lang) || ''};   /* the file's own tag first */
   if (lf) {
     lf.mood.forEach(function(x){ if (r.mood.indexOf(x) < 0 && r.mood.length < 5) r.mood.push(x); });
