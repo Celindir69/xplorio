@@ -1662,7 +1662,7 @@ langRegister('de', 'Deutsch', {
   'lib.done.of': '{n} von {all} Titeln',
   'lib.done.ge': 'Genre-Tag',
   'lib.done.yr': 'Jahr',
-  'lib.done.tags': 'Stimmungs-Tags',
+  'lib.done.tags': 'Online-Tags',
   'lib.done.mood': 'Stimmung erkannt',
   'lib.done.au': 'Audioanalyse',
   'lib.done.xv': 'Instrumente, Stimmen',

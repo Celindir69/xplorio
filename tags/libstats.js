@@ -64,7 +64,7 @@ function Row(t, a, r, dir) {
   this.voice = voiceOf(fx);
   this.lang = (r && r.lang) || '';
   this.inst = tokens(fx, 'i:'); this.theme = tokens(fx, 't:'); this.snd = tokens(fx, 's:');
-  this.tags = !!(r && r.src !== 'audio');              /* mood tags of the track or artist (Last.fm, MusicBrainz) */
+  this.tags = !!(r && (r.src !== 'audio' || r.tags));   /* mood tags of the track or artist (Last.fm, MusicBrainz), with or without audio */
   this.au = !!(r && r.audio);                          /* audio analysis */
   this.xv = !!(r && r.audio && (this.inst.length || this.theme.length || this.snd.length || fx.some(function(x){ return /^v:(fe)?male$/.test(x); })));
 }

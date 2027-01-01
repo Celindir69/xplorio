@@ -1661,7 +1661,7 @@ langRegister('es', 'Español', {
   'lib.done.of': '{n} de {all} pistas',
   'lib.done.ge': 'Etiqueta de género',
   'lib.done.yr': 'Año',
-  'lib.done.tags': 'Etiquetas de ambiente',
+  'lib.done.tags': 'Etiquetas online',
   'lib.done.mood': 'Ambiente reconocido',
   'lib.done.au': 'Análisis de audio',
   'lib.done.xv': 'Instrumentos, voces',

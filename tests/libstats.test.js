@@ -51,6 +51,10 @@ t('overview of the whole library: totals and completeness', function(){
   assert.strictEqual(o.library, 5);
   assert.strictEqual(o.done.ge, 4); assert.strictEqual(o.done.yr, 4); assert.strictEqual(o.done.au, 3); assert.strictEqual(o.done.mood, 4);
   assert.strictEqual(o.done.tags, 3);                                        /* audio-only results do not count as tags */
+  var j = ls.build([['Dora', 'Six', 'USB/D/X/1.flac', 100, 'X', '']], [], function(){
+    return {mood: ['happy'], energy: 3, style: [], src: 'audio', tags: 'artist', audio: true};   /* analysed, artist tags behind it */
+  }, dirOf);
+  assert.strictEqual(ls.overview(j, {}).done.tags, 1);
   assert.strictEqual(o.done.vocal, 2); assert.strictEqual(o.done.lang, 2);
 });
 
