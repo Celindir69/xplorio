@@ -16,7 +16,7 @@ var fake = http.createServer(function(req, res){
 });
 fake.listen(0, function(){
   var base = 'http://127.0.0.1:' + fake.address().port;
-  process.env.ITUNES_URL = base; process.env.LASTFM_URL = base; process.env.MB_URL = base; process.env.CAA_URL = base;
+  process.env.ITUNES_URL = base; process.env.LASTFM_URL = base; process.env.MB_URL = base; process.env.CAA_URL = base; process.env.DEEZER_URL = base; process.env.COVER_RETRY_MS = "10";
   process.env.COVER_IMAGE_TIMEOUT_MS = '200';
   var cs = require('../tags/coversearch.js');
   var mbAsked = [];
@@ -76,7 +76,7 @@ fake.listen(0, function(){
     });
     fake.listen(0, function(){
       base = 'http://127.0.0.1:' + fake.address().port;
-      env.ITUNES_URL = env.LASTFM_URL = env.MB_URL = env.CAA_URL = base;
+      env.ITUNES_URL = env.LASTFM_URL = env.MB_URL = env.CAA_URL = env.DEEZER_URL = base;
       env.COVER_WAIT_MS = '3000';
       run(function(a){ run(function(b){
       t('ids differ after a restart (the browser cache cannot show the cover of an earlier search)', function(){

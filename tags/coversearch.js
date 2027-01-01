@@ -1,4 +1,4 @@
-/* Search covers online: Last.fm, iTunes and Cover Art Archive (MusicBrainz).
+/* Search covers online: iTunes, Deezer, Last.fm and Cover Art Archive (MusicBrainz).
    Returns suggestions [{source, url}]; the tag service loads the images only when needed. Node 8, ES5 only. */
 var http  = require('http');
 var https = require('https');
@@ -9,6 +9,7 @@ var net   = require('net');
 var UA = 'Xplorio/1.0 ( https://github.com/Celindir69/xplorio )';   /* MusicBrainz requires an identifier */
 var BASE = {
   itunes:  process.env.ITUNES_URL  || 'https://itunes.apple.com',
+  deezer:  process.env.DEEZER_URL  || 'https://api.deezer.com',
   lastfm:  process.env.LASTFM_URL  || 'https://ws.audioscrobbler.com',
   mb:      process.env.MB_URL      || 'https://musicbrainz.org',
   caa:     process.env.CAA_URL     || 'https://coverartarchive.org'
@@ -90,13 +91,49 @@ function similar(a, b) { a = key(a); b = key(b); return !!a && !!b && (a === b |
 
 /* ---------- sources: cb(list of {source, url}) ---------- */
 
-function itunes(artist, album, cb) {
-  getJson(BASE.itunes + '/search?media=music&entity=album&limit=10&term=' + encodeURIComponent(artist + ' ' + album), function(e, j){
-    if (e || !j || !j.results) return cb([]);
-    var hit = j.results.filter(function(r){ return similar(r.collectionName, album) && (!artist || similar(r.artistName, artist)); })[0];
-    if (!hit || !hit.artworkUrl100) return cb([]);
-    cb([{source: 'iTunes', url: hit.artworkUrl100.replace(/\/\d+x\d+(bb)?\.(jpg|png)$/, '/1200x1200bb.jpg')}]);
+/* Apple's store: without country= the search goes to the US store, which often does not find European albums that
+   the German store finds (Patricia Kaas - Sexe fort: US nothing, DE the album). Own store first, the US store only when
+   it had no match. Apple limits the rate and then answers 403 for a while: one more try after a short pause. */
+var ITUNES_COUNTRY = String(process.env.ITUNES_COUNTRY || 'de').toLowerCase();
+var RETRY_MS = process.env.COVER_RETRY_MS !== undefined ? +process.env.COVER_RETRY_MS : 1500;
+function getJsonRetry(u, cb) {
+  getJson(u, function(e, j){
+    if (e && !/^HTTP 404$|no JSON/.test(e.message || '')) return setTimeout(function(){ getJson(u, cb); }, RETRY_MS);
+    cb(e, j);
   });
+}
+function itunes(artist, album, cb) {
+  var stores = [ITUNES_COUNTRY].concat(ITUNES_COUNTRY === 'us' ? [] : ['us']);
+  function next(i) {
+    if (i >= stores.length) return cb([]);
+    getJsonRetry(BASE.itunes + '/search?media=music&entity=album&limit=25&country=' + stores[i] +
+                 '&term=' + encodeURIComponent(artist + ' ' + album), function(e, j){
+      var hit = (!e && j && j.results || []).filter(function(r){
+        return r && r.artworkUrl100 && similar(r.collectionName, album) && (!artist || similar(r.artistName, artist));
+      })[0];
+      if (!hit) return next(i + 1);
+      cb([{source: 'iTunes', url: hit.artworkUrl100.replace(/\/\d+x\d+(bb)?\.(jpg|png)$/, '/1200x1200bb.jpg')}]);
+    });
+  }
+  next(0);
+}
+
+/* Deezer: free, no key, fast, 1000 px covers and good at European releases. Exact search by artist and album first,
+   the plain words after that (the exact search misses e.g. a different artist credit or "feat." in the title) */
+function deezer(artist, album, cb) {
+  var exact = artist ? 'artist:"' + artist.replace(/"/g, '') + '" album:"' + album.replace(/"/g, '') + '"' : album;
+  var terms = [exact].concat(artist ? [artist + ' ' + album] : []);
+  function next(i) {
+    if (i >= terms.length) return cb([]);
+    getJsonRetry(BASE.deezer + '/search/album?limit=25&q=' + encodeURIComponent(terms[i]), function(e, j){
+      var hit = (!e && j && Array.isArray(j.data) ? j.data : []).filter(function(a){
+        return a && (a.cover_xl || a.cover_big) && similar(a.title, album) && (!artist || similar(a.artist && a.artist.name, artist));
+      })[0];
+      if (!hit) return next(i + 1);
+      cb([{source: 'Deezer', url: hit.cover_xl || hit.cover_big}]);
+    });
+  }
+  next(0);
 }
 
 function lastfm(artist, album, apiKey, cb) {
@@ -125,20 +162,24 @@ function coverArtArchive(artist, album, mbJson, cb) {
   });
 }
 
-/* all sources at once; order of the answer: iTunes, Last.fm, Cover Art Archive.
+/* all sources at once; order of the answer: iTunes, Deezer, Last.fm, Cover Art Archive.
    opts.mbJson: MusicBrainz requests through this function (queue); opts.waitMs: answer at the latest after this time,
-   a source still waiting (e.g. MusicBrainz paused after 503) then counts as no hit */
+   a source still waiting (e.g. MusicBrainz paused after 503) then counts as no hit; opts.graceMs: once every source but
+   MusicBrainz has answered and something was found, wait at most this much longer for it (the person should not wait
+   20 s for a fourth suggestion while MusicBrainz is busy) */
 function search(opts, cb) {
   var artist = String(opts.artist || '').trim(), album = String(opts.album || '').trim();
   var jobs = [
     function(done){ itunes(artist, album, done); },
+    function(done){ deezer(artist, album, done); },
     function(done){ lastfm(artist, album, opts.lastfmKey, done); },
     function(done){ coverArtArchive(artist, album, opts.mbJson, done); }
   ];
-  var out = jobs.map(function(){ return []; }), left = jobs.length, sent = false, timer = null;
+  var SLOW = jobs.length - 1;                                 /* MusicBrainz */
+  var out = jobs.map(function(){ return []; }), left = jobs.length, fastLeft = SLOW, sent = false, timer = null, grace = null;
   function answer() {
     if (sent) return;
-    sent = true; if (timer) clearTimeout(timer);
+    sent = true; if (timer) clearTimeout(timer); if (grace) clearTimeout(grace);
     cb([].concat.apply([], out));
   }
   if (opts.waitMs > 0) timer = setTimeout(answer, opts.waitMs);
@@ -147,7 +188,9 @@ function search(opts, cb) {
     job(function(list){
       if (once || sent) return;
       once = true; out[i] = list || [];
-      if (--left === 0) answer();
+      if (--left === 0) return answer();
+      if (i !== SLOW && --fastLeft === 0 && opts.graceMs >= 0 && out.some(function(l){ return l.length; }))
+        grace = setTimeout(answer, opts.graceMs);
     });
   });
 }
