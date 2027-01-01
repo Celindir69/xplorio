@@ -18,7 +18,7 @@ var fake = http.createServer(function(req, res){
 });
 fake.listen(0, function(){
   var base = 'http://127.0.0.1:' + fake.address().port;
-  process.env.ITUNES_URL = base; process.env.LASTFM_URL = base; process.env.MB_URL = base; process.env.CAA_URL = base;
+  process.env.ITUNES_URL = base; process.env.LASTFM_URL = base; process.env.MB_URL = base; process.env.CAA_URL = base; process.env.DEEZER_URL = base;
   var root = fs.mkdtempSync(path.join(os.tmpdir(), 'cbr-')), music = path.join(root, 'music'), data = path.join(root, 'data');
   fs.mkdirSync(music); fs.mkdirSync(path.join(music, 'USB')); fs.mkdirSync(path.join(music, 'USB', 'Glass Hours')); fs.mkdirSync(data);
   fs.writeFileSync(path.join(music, 'USB', 'Glass Hours', 'cover.jpg'), jpeg(300, 300));

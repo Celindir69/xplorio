@@ -1641,6 +1641,7 @@ var coverHits = Object.create(null), coverHitIds = [], coverHitSeq = 0;   /* no 
    at 1 again after a restart it showed the cover of an earlier search (another album) */
 var coverHitRun = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var COVER_WAIT_MS = +process.env.COVER_WAIT_MS || 20000;   /* answer at the latest after this, even if MusicBrainz is paused */
+var COVER_GRACE_MS = process.env.COVER_GRACE_MS !== undefined ? +process.env.COVER_GRACE_MS : 3000;   /* MusicBrainz, when the others found something */
 
 /* reread only when one of the two files has changed (asked for very often) */
 var appConfigCache = null, appConfigStamp = '';
@@ -1662,7 +1663,7 @@ function appConfig() {
 function doCoverSearch(query, cb) {
   var album = String(query.album || '').trim();
   if (!album) return cb(400, {ok: false, error: 'album missing'});
-  coversearch.search({artist: query.artist, album: album, lastfmKey: lfmKeys().key, waitMs: COVER_WAIT_MS,
+  coversearch.search({artist: query.artist, album: album, lastfmKey: lfmKeys().key, waitMs: COVER_WAIT_MS, graceMs: COVER_GRACE_MS,
                       mbJson: function(u, done){ mbgate.getJson(u, done, {front: true}); }}, function(list){
     cb(200, {ok: true, results: list.map(function(r){
       var id = coverHitRun + '-' + (++coverHitSeq);
